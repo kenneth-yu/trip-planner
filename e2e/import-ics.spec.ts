@@ -30,7 +30,7 @@ test("an editor uploads a calendar file inside the trip's dates and lands in the
   await expect(kenny.getByRole("heading", { name: "Import bookings" })).toBeVisible();
   await expect(file.getByLabel("From")).toHaveValue("2027-04-15");
   await expect(file.getByLabel("To")).toHaveValue("2027-04-19");
-  await expect(kenny.getByText("Events outside these dates are left out.")).toBeVisible();
+  await expect(file.getByText("Events outside these dates are left out.")).toBeVisible();
   const { violations } = await new AxeBuilder({ page: kenny }).analyze();
   expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 
