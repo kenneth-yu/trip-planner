@@ -167,6 +167,16 @@
   height: 18px;
 }
 
+.choiceTop {
+  align-items: flex-start;
+  padding-block: 10px;
+  box-sizing: border-box;
+}
+
+.choiceTop input {
+  margin-top: 3px;
+}
+
 .people {
   display: flex;
   flex-direction: column;
