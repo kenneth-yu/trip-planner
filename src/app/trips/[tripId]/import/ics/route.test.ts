@@ -44,6 +44,7 @@ function location(response: Response): string {
 
 describe("the .ics upload route", () => {
   beforeEach(async () => {
+    process.env.SESSION_SECRET = "test-secret-test-secret-test-secret-0123";
     world.ctx = (await testContext({ withItems: false })).ctx;
     world.user = { id: USERS.kenny.id, homeZone: USERS.kenny.homeZone };
   });
@@ -132,15 +133,26 @@ describe("the .ics upload route", () => {
     expect(location(response)).toBe(`/trips/${TRIP_ID}/import?problem=no_file`);
   });
 
-  it("a link that is not https goes back with a plain problem, never shows the address, and nothing is fetched", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("a link that is not https is refused as an invalid link, never shows the address, and imports nothing", async () => {
     const form = new FormData();
     form.set("link", "http://calendar.example.test/SECRETTOKEN.ics");
+    form.set("from", "2026-11-30");
+    form.set("to", "2026-12-16");
     const response = await post(form);
-    expect(location(response)).toBe(`/trips/${TRIP_ID}/import?problem=try_again`);
+    expect(location(response)).toBe(`/trips/${TRIP_ID}/import?problem=link_invalid`);
     expect(location(response)).not.toContain("SECRETTOKEN");
-    expect(fetchSpy).not.toHaveBeenCalled();
-    fetchSpy.mockRestore();
+    expect(await listInbox(present(world.ctx), TRIP_ID, kenny)).toEqual([]);
+  });
+
+  it("a link to a private address is refused as a failed link, never shows the address, and imports nothing", async () => {
+    const form = new FormData();
+    form.set("link", "https://127.0.0.1/SECRETTOKEN.ics");
+    form.set("from", "2026-11-30");
+    form.set("to", "2026-12-16");
+    const response = await post(form);
+    expect(location(response)).toBe(`/trips/${TRIP_ID}/import?problem=link_failed`);
+    expect(location(response)).not.toContain("SECRETTOKEN");
+    expect(await listInbox(present(world.ctx), TRIP_ID, kenny)).toEqual([]);
   });
 });
 
