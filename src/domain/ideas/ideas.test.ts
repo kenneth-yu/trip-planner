@@ -5,7 +5,7 @@ import { buildDays } from "../time/days";
 import { DateTime } from "../time/luxon";
 import type { Requester } from "../types";
 import { projectTrip } from "../visibility/project";
-import { ANYWHERE, canSeeIdea, freeTime, groupIdeas, ideaCity, ideasForDay, otherCity, sleepCity, type Idea } from "./ideas";
+import { ANYWHERE, canSeeIdea, freeTime, groupIdeas, ideaCity, ideasForDay, localTime, otherCity, sleepCity, type Idea } from "./ideas";
 
 const NY = "America/New_York";
 const kenny: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: NY };
@@ -23,6 +23,9 @@ const idea = (title: string, overrides: Partial<Idea> = {}): Idea => ({
   visibility: "everyone",
   visibleToUserIds: [],
   state: "open",
+  onDate: null,
+  startsAt: null,
+  whenZone: null,
   createdBy: USERS.kenny.id,
   doneBy: null,
   doneAt: null,
@@ -95,6 +98,35 @@ describe("the days an idea shows on", () => {
     const both = [idea("A", { city: sleepCity(found) ?? "" }), idea("B", { city: otherCity(found) ?? "" })];
     expect(ideasForDay(found, both).map((d) => d.city)).toEqual([sleepCity(found), otherCity(found)]);
     expect(ideasForDay(found, [idea("B", { city: otherCity(found) ?? "" })]).map((d) => d.city)).toEqual([otherCity(found)]);
+  });
+});
+
+describe("an idea with a date and a time", () => {
+  const massage = idea("Massage", { city: "Shenzhen", onDate: "2026-12-07", startsAt: "2026-12-07T06:00:00.000Z", whenZone: "Asia/Shanghai" });
+  const gold = idea("Buy gold", { city: "Shenzhen" });
+  const market = idea("Night market", { onDate: "2026-12-11" });
+
+  it("keeps its local time in the city's zone, whatever the home zone", () => {
+    expect(localTime(massage)).toBe("2:00pm");
+    expect(localTime(gold)).toBeNull();
+  });
+
+  it("counts on its own date only, while an undated idea counts on every day in the city, the timed one listed first", () => {
+    expect(ideasForDay(day("2026-12-07"), [gold, massage]).map((d) => [d.line, d.ideas.map((i) => i.title)])).toEqual([["2 ideas for Shenzhen", ["Massage", "Buy gold"]]]);
+    expect(ideasForDay(day("2026-12-08"), [gold, massage]).map((d) => [d.line, d.ideas.map((i) => i.title)])).toEqual([["1 idea for Shenzhen", ["Buy gold"]]]);
+  });
+
+  it("with no city counts under the city the trip is in that day, and names its own city when that is a different one", () => {
+    expect(ideasForDay(day("2026-12-11"), [market]).map((d) => d.line)).toEqual(["1 idea for Hong Kong"]);
+    expect(ideasForDay(day("2026-12-12"), [market])).toEqual([]);
+    expect(ideasForDay(day("2026-12-11"), [massage, idea("Dated elsewhere", { city: "Shenzhen", onDate: "2026-12-11" })]).map((d) => d.line)).toEqual(["1 idea for Shenzhen"]);
+  });
+
+  it("is listed on the Ideas page before undated ideas, by date, untimed before timed on the same date", () => {
+    const later = idea("Later", { city: "Shenzhen", onDate: "2026-12-08" });
+    const sameDayUntimed = idea("Same day untimed", { city: "Shenzhen", onDate: "2026-12-07" });
+    const titles = groupIdeas(view, days, [gold, later, massage, sameDayUntimed])[0]?.ideas.map((i) => i.title);
+    expect(titles).toEqual(["Same day untimed", "Massage", "Later", "Buy gold"]);
   });
 });
 

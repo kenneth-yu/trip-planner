@@ -36,7 +36,7 @@ export async function ideaAction(_previous: IdeaState, form: FormData): Promise<
   if (!(await consumeRateLimit(ctx.db, RATE_RULES.ideaChange, requester.userId, ctx.now())).allowed) return { ...NOTHING, error: TOO_MANY };
   const visibility = z.enum(["everyone", "only_me", "specific"]).optional().parse(text(form, "visibility"));
   const sharing = visibility ? { visibility, visibleToUserIds: visibility === "specific" ? form.getAll("visibleTo").filter((v): v is string => typeof v === "string") : [] } : {};
-  const fields = { title: text(form, "title") ?? "", where: typed(form, "where"), note: typed(form, "note"), ...sharing };
+  const fields = { title: text(form, "title") ?? "", where: typed(form, "where"), note: typed(form, "note"), date: typed(form, "date"), time: typed(form, "time"), ...sharing };
   try {
     const id = ideaId ?? "";
     let state: IdeaState = NOTHING;
