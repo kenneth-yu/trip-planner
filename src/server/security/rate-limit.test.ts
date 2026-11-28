@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { createPgliteDb } from "../db/client";
 import { rateLimits } from "../db/schema";
-import { RATE_RULES, consumeRateLimit, ruleForRequest, type RateRule } from "./rate-limit";
+import { RATE_RULES, consumeRateLimit, resetRateLimits, ruleForRequest, type RateRule } from "./rate-limit";
 
 beforeAll(() => {
   process.env.SESSION_SECRET = "test-secret-test-secret-test-secret-0123";
@@ -118,6 +118,18 @@ describe("ruleForRequest", () => {
     ["GET", "/trips/abc/import/google/extra"],
   ])("%s %s is not limited", (method, path) => {
     expect(ruleForRequest(method, path)).toBeNull();
+  });
+});
+
+describe("resetting the limits for a test run", () => {
+  it("starts every rule's count again", async () => {
+    const db = await createPgliteDb();
+    const tight: RateRule = { name: "feed", limit: 1, windowMs: 60_000 };
+    const now = new Date("2026-11-29T12:00:00Z");
+    await consumeRateLimit(db, tight, "a", now);
+    expect((await consumeRateLimit(db, tight, "a", now)).allowed).toBe(false);
+    await resetRateLimits(db);
+    expect((await consumeRateLimit(db, tight, "a", now)).allowed).toBe(true);
   });
 });
 

@@ -28,7 +28,7 @@ export function ImportForm({ action, kind, defaults }: { action: string; kind: "
   const datesHint = hasDates ? "Events outside these dates are left out." : "Leave empty to bring in every event.";
   const sourceHint = kind === "file" ? "An .ics file, up to 2 MB." : "Starts with https:// or webcal://. The app reads it once and does not keep it.";
   return (
-    <form method="post" action={action} encType="multipart/form-data" onSubmit={() => setPending(true)} className={styles.form}>
+    <form method="post" action={action} encType="multipart/form-data" onSubmit={() => setPending(true)} className={styles.form} aria-label={kind === "file" ? "Calendar file import" : "Calendar link import"}>
       <div className={styles.field}>
         <label htmlFor={`${id}-source`}>{kind === "file" ? "Calendar file" : "Calendar link"}</label>
         {kind === "file" ? (

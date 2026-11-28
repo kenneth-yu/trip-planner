@@ -55,6 +55,10 @@ function rateLimitKey(rule: RateRule, subject: string): string {
   return createHmac("sha256", appSecret()).update(`ratelimit:${rule.name}:${subject}`).digest("hex");
 }
 
+export async function resetRateLimits(db: DbOrTx): Promise<void> {
+  await db.delete(rateLimits);
+}
+
 export async function consumeRateLimit(
   db: DbOrTx,
   rule: RateRule,

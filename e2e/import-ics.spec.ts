@@ -26,15 +26,16 @@ const CALENDAR = [
 
 test("an editor uploads a calendar file inside the trip's dates and lands in the review inbox", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${CHICAGO_TRIP}/import`);
+  const file = kenny.getByRole("form", { name: "Calendar file import" });
   await expect(kenny.getByRole("heading", { name: "Import bookings" })).toBeVisible();
-  await expect(kenny.getByLabel("From")).toHaveValue("2027-04-15");
-  await expect(kenny.getByLabel("To")).toHaveValue("2027-04-19");
+  await expect(file.getByLabel("From")).toHaveValue("2027-04-15");
+  await expect(file.getByLabel("To")).toHaveValue("2027-04-19");
   await expect(kenny.getByText("Events outside these dates are left out.")).toBeVisible();
   const { violations } = await new AxeBuilder({ page: kenny }).analyze();
   expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 
-  await kenny.getByLabel("Calendar file").setInputFiles({ name: "chicago.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
-  await kenny.getByRole("button", { name: "Import" }).click();
+  await file.getByLabel("Calendar file").setInputFiles({ name: "chicago.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
+  await file.getByRole("button", { name: "Import" }).click();
   await expect(kenny).toHaveURL(new RegExp(`/trips/${CHICAGO_TRIP}/inbox\\?imported=1&matched=0&left=1$`));
   expect(kenny.url()).not.toContain("chicago.ics");
   await expect(kenny.locator("p[role=status]").filter({ hasText: "1 event is waiting in your inbox." })).toHaveText("1 event is waiting in your inbox. 1 was left out: cancelled, outside your dates, or with no readable time.");
@@ -44,34 +45,40 @@ test("an editor uploads a calendar file inside the trip's dates and lands in the
 
 test("dates that leave nothing, dates the wrong way round, and a file that is no calendar, say so in plain words", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${CHICAGO_TRIP}/import`);
-  await kenny.getByRole("button", { name: "Import" }).click();
+  const file = kenny.getByRole("form", { name: "Calendar file import" });
+  await file.getByRole("button", { name: "Import" }).click();
   await expect(kenny.locator("p[role=alert]")).toHaveText("Choose a file or paste a link.");
   await expect(kenny.locator("p[role=alert]")).toBeFocused();
 
-  await kenny.getByLabel("Calendar file").setInputFiles({ name: "chicago.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
-  await kenny.getByLabel("From").fill("2031-01-01");
-  await kenny.getByLabel("To").fill("2031-01-31");
-  await kenny.getByRole("button", { name: "Import" }).click();
+  await file.getByLabel("Calendar file").setInputFiles({ name: "chicago.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
+  await file.getByLabel("From").fill("2031-01-01");
+  await file.getByLabel("To").fill("2031-01-31");
+  await file.getByRole("button", { name: "Import" }).click();
   await expect(kenny.locator("p[role=alert]")).toHaveText("Nothing in that calendar falls between Jan 1 and Jan 31. Change the dates or leave them empty.");
 
-  await kenny.getByLabel("Calendar file").setInputFiles({ name: "chicago.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
-  await kenny.getByLabel("From").fill("2027-04-19");
-  await kenny.getByLabel("To").fill("2027-04-15");
-  await kenny.getByRole("button", { name: "Import" }).click();
+  await file.getByLabel("Calendar file").setInputFiles({ name: "chicago.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
+  await file.getByLabel("From").fill("2027-04-19");
+  await file.getByLabel("To").fill("2027-04-15");
+  await file.getByRole("button", { name: "Import" }).click();
   await expect(kenny.locator("p[role=alert]")).toHaveText("The From date is after the To date.");
 
-  await kenny.getByLabel("Calendar file").setInputFiles({ name: "notes.ics", mimeType: "text/calendar", buffer: Buffer.from("just some words") });
-  await kenny.getByRole("button", { name: "Import" }).click();
+  await file.getByLabel("Calendar file").setInputFiles({ name: "notes.ics", mimeType: "text/calendar", buffer: Buffer.from("just some words") });
+  await file.getByRole("button", { name: "Import" }).click();
   await expect(kenny.locator("p[role=alert]")).toHaveText("That does not look like a calendar file. Choose a file that ends in .ics.");
   const { violations } = await new AxeBuilder({ page: kenny }).analyze();
   expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 });
 
-test("the link form is not shown until its rate limit rule exists, so no control always refuses", async ({ pageSignedInAs }) => {
+test("the link form is there, and refuses an http link and a local address in plain words", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${CHICAGO_TRIP}/import`);
-  await expect(kenny.getByLabel("Calendar file")).toBeVisible();
-  await expect(kenny.getByLabel("Calendar link")).toHaveCount(0);
-  await expect(kenny.getByRole("button", { name: "Import" })).toHaveCount(1);
+  const link = () => kenny.getByRole("form", { name: "Calendar link import" });
+  await expect(link().getByLabel("Calendar link")).toBeVisible();
+  await link().getByLabel("Calendar link").fill("http://calendar.example.test/a.ics");
+  await link().getByRole("button", { name: "Import" }).click();
+  await expect(kenny.locator("p[role=alert]")).toHaveText("Use a link that starts with https:// or webcal://.");
+  await link().getByLabel("Calendar link").fill("https://127.0.0.1/a.ics");
+  await link().getByRole("button", { name: "Import" }).click();
+  await expect(kenny.locator("p[role=alert]")).toHaveText("That link did not give back a calendar. Check that it is the calendar's share or subscribe link.");
 });
 
 test("the import page is one tap from the add form and from an empty inbox", async ({ pageSignedInAs }) => {
