@@ -233,7 +233,8 @@
 }
 
 .summaryRow {
-  display: flex;
-  align-items: center;
+  display: list-item;
   min-height: 44px;
+  padding-block: 10px;
+  box-sizing: border-box;
 }
