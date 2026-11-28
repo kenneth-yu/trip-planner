@@ -156,13 +156,13 @@
 
 .choice {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  min-height: 32px;
+  min-height: 44px;
 }
 
 .choice input {
-  margin-top: 5px;
+  margin-top: 0;
   width: 18px;
   height: 18px;
 }
