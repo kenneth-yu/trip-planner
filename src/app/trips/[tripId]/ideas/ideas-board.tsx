@@ -215,7 +215,10 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
   const [seen, setSeen] = useState(state);
   if (seen !== state) {
     setSeen(state);
-    if (closesRow(state)) setOpenId(null);
+    if (closesRow(state)) {
+      setOpenId(null);
+      setAdding(false);
+    }
   }
   let status: ReactNode = state.status ?? "";
   if (state.status && state.undo) {
@@ -251,7 +254,7 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
       {canEdit && (
         <div>
           {adding ? (
-            <form action={action} onSubmit={() => setAdding(false)}>
+            <form action={action}>
               <Hidden tripId={tripId} intent="add" />
               <Fields people={people} sharing focus error={state.error} />
               <button disabled={pending}>Add idea</button>
