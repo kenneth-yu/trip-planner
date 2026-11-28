@@ -543,7 +543,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
                 </div>
               )}
               {visibility !== "everyone" && (
-                <label className={styles.choice}>
+                <label className={`${styles.choice} ${styles.choiceTop}`}>
                   <input type="checkbox" name="showAsBusy" defaultChecked={busy} onChange={(e) => setBusy(e.currentTarget.checked)} />
                   <span>
                     Show as busy
