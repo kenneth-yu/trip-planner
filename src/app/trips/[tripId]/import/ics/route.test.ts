@@ -132,12 +132,12 @@ describe("the .ics upload route", () => {
     expect(location(response)).toBe(`/trips/${TRIP_ID}/import?problem=no_file`);
   });
 
-  it("a link is refused while its rate limit rule does not exist, and nothing is fetched", async () => {
+  it("a link that is not https goes back with a plain problem, never shows the address, and nothing is fetched", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const form = new FormData();
-    form.set("link", "https://calendar.example.test/SECRETTOKEN.ics");
+    form.set("link", "http://calendar.example.test/SECRETTOKEN.ics");
     const response = await post(form);
-    expect(location(response)).toBe(`/trips/${TRIP_ID}/import?problem=link_failed`);
+    expect(location(response)).toBe(`/trips/${TRIP_ID}/import?problem=try_again`);
     expect(location(response)).not.toContain("SECRETTOKEN");
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();

@@ -89,6 +89,10 @@ describe("ruleForRequest", () => {
     ["GET", "/api/feed/abc.ics", "feed"],
     ["POST", "/api/mcp", "assistant"],
     ["GET", "/api/mcp/abc", "assistant"],
+    ["GET", "/api/google/import/connect", "googleImport"],
+    ["GET", "/api/google/import/callback", "googleImport"],
+    ["GET", "/trips/abc/import/google", "googleImport"],
+    ["POST", "/trips/abc/import/google", "googleImport"],
   ])("%s %s uses the %s rule", (method, path, name) => {
     expect(ruleForRequest(method, path)).toEqual(RATE_RULES[name]);
   });
@@ -108,8 +112,19 @@ describe("ruleForRequest", () => {
     ["GET", "/invite/problem/expired"],
     ["GET", "/invite/abc/def"],
     ["GET", "/api/auth/session"],
+    ["GET", "/api/google/connect"],
+    ["GET", "/api/google/import/other"],
+    ["GET", "/trips/abc/import"],
+    ["GET", "/trips/abc/import/google/extra"],
   ])("%s %s is not limited", (method, path) => {
     expect(ruleForRequest(method, path)).toBeNull();
+  });
+});
+
+describe("the import rules", () => {
+  it("allow 30 Google import requests and 10 calendar link fetches in a 15 minute window", () => {
+    expect(RATE_RULES.googleImport).toEqual({ name: "googleImport", limit: 30, windowMs: 15 * 60_000 });
+    expect(RATE_RULES.icsUrl).toEqual({ name: "icsUrl", limit: 10, windowMs: 15 * 60_000 });
   });
 });
 

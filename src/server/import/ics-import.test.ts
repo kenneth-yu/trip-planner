@@ -7,7 +7,7 @@ import { jacob, kenny, testContext } from "../testing";
 import { listInbox } from "../services/inbox-service";
 import { NotFound } from "../services/trip-service";
 import { FetchRefused } from "./fetch-guard";
-import { BadDates, importIcsText, importIcsUrl, NothingInDates, TooManyEvents, TooManyUrlImports, UrlImportUnavailable, type UrlImportDeps } from "./ics-import";
+import { BadDates, importIcsText, importIcsUrl, NothingInDates, TooManyEvents, TooManyUrlImports, UrlImportUnavailable, urlImportAvailable, type UrlImportDeps } from "./ics-import";
 
 beforeEach(() => {
   vi.stubEnv("SESSION_SECRET", "test-secret-test-secret-test-secret-0123");
@@ -112,6 +112,13 @@ describe("importing from a link", () => {
     });
     await expect(importIcsUrl(ctx, TRIP_ID, kenny, "https://calendar.example.test/a.ics", anyDates, value)).rejects.toThrow(FetchRefused);
     expect(await db.query.importBatches.findMany()).toEqual([]);
+  });
+});
+
+describe("the link path in this app", () => {
+  it("is open, because the app's own rate rules include the per person icsUrl rule, and closed for a rule set without it", () => {
+    expect(urlImportAvailable()).toBe(true);
+    expect(urlImportAvailable({})).toBe(false);
   });
 });
 
