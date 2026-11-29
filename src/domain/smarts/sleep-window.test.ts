@@ -132,10 +132,11 @@ describe("the window, whatever the flight", () => {
         const from = DateTime.fromISO(found.from.at, { zone: found.from.zone });
         const until = DateTime.fromISO(found.until.at, { zone: found.until.zone });
         const eveningOrLater = from.hour >= 20 || from.hour < 6;
-        const morningOrEarlier = until.diff(from).as("hours") <= 10 && (until.hour < 6 || (until.hour === 6 && until.minute === 0) || Date.parse(found.until.at) === Date.parse(input.end.at) - 1.5 * HOUR);
+        const nextWake = (from.hour < 6 ? from : from.plus({ days: 1 })).set({ hour: 6, minute: 0, second: 0, millisecond: 0 });
+        const morningOrEarlier = until <= nextWake && (until.hour < 6 || (until.hour === 6 && until.minute === 0) || Date.parse(found.until.at) === Date.parse(input.end.at) - 1.5 * HOUR);
         return eveningOrLater && morningOrEarlier;
       }),
-      { numRuns: 500 },
+      { numRuns: 500, examples: [[{ zoneFrom: "Europe/Paris", zoneTo: "Australia/Sydney", startMs: 1775264400001, hours: 19, quarter: 2 }]] },
     );
   });
 

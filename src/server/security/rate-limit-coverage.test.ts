@@ -13,8 +13,6 @@ const ROUTE_ALLOWLIST: Record<string, string> = {
   "/api/dev/outbox": "Answers 404 unless DEV_SIGN_IN is on; never reachable in production.",
   "/api/dev/sign-in": "Answers 404 unless DEV_SIGN_IN is on; never reachable in production.",
   "/api/google/connect": "Signed in redirect to Google carrying a sealed, 10 minute state; reveals nothing and tries no secret.",
-  "/api/google/import/connect": "Closed unless a rule in REQUEST_RULES covers this path (importIsRateLimited answers 503 or redirects away otherwise), and none does yet, so it only runs with the fake Google outside production. Needs a rule before the import is turned on.",
-  "/api/google/import/callback": "Closed unless a rule in REQUEST_RULES covers this path (importIsRateLimited answers 503 or redirects away otherwise), and none does yet, so it only runs with the fake Google outside production. Needs a rule before the import is turned on.",
   "/api/google/callback": "Needs a sealed state minted for the signed in user and a Google code; nothing here can be guessed by repeated calls.",
 };
 
@@ -45,7 +43,7 @@ const ACTION_ALLOWLIST: Record<string, string> = {
   "src/app/trips/[tripId]/share/actions.ts#setLinkDeadlinesAction": "Owner only, checked in the service; a switch that is idempotent and changes one flag.",
   "src/app/trips/[tripId]/share/actions.ts#setViewerDeadlinesAction": "Owner only, checked in the service; a switch that is idempotent and changes one flag.",
   "src/app/trips/[tripId]/activity/actions.ts#undoAction": "Editors only, checked in the service; each call undoes one activity row and is refused if the item changed since, so a repeat does nothing.",
-  "src/app/trips/[tripId]/import/google/actions.ts#runGoogleImport": "Refuses unless a rule in REQUEST_RULES covers the page path or the fake Google is on (importIsRateLimited), and none does yet, so it is closed in production. Needs a rule before the import is turned on.",
+  "src/app/trips/[tripId]/import/google/actions.ts#runGoogleImport": "Posted to the import page path, which the googleImport rule limits per client address in the proxy (30 per 15 minutes); it still refuses if no rule covers that path (importIsRateLimited).",
   "src/app/account/travel-tips-actions.ts#saveTravelTipsAction": "Signed in and writes only the caller's own tip preferences, one row for the account; idempotent and harmless.",
   "src/app/trips/[tripId]/smart-actions.ts#applyFixAction": "Editors only, checked in the service; the anchor must match a check that is showing now or it is refused, and each call changes the one item that check names.",
   "src/app/trips/[tripId]/smart-actions.ts#markFineAction": "Editors only (dismissCheck checks it); idempotent, and the anchor must match a check that is showing now.",

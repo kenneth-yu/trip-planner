@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fakeGoogleActive, IMPORT_CALLBACK_PATH, importIsRateLimited, importOAuthConfig } from "./import-guard";
+import { fakeGoogleActive, importIsRateLimited } from "./import-guard";
 
 const e2e = { GOOGLE_IMPORT_FAKE: "1", DEV_SIGN_IN: "1" };
 
@@ -21,29 +21,23 @@ describe("the fake Google for the end to end tests", () => {
   });
 });
 
-describe("the import guard with the fake flags set", () => {
-  const page = "/trips/x/import/google";
+describe("the import guard", () => {
+  const tripPage = "/trips/00000000-0000-4000-8300-000000000001/import/google";
 
-  it("opens the import for the end to end tests when there is no real Google configuration", () => {
-    expect(importIsRateLimited("GET", page, e2e)).toBe(true);
-    expect(importIsRateLimited("POST", page, e2e)).toBe(true);
+  it("is open, for any environment, on the connect and callback routes and the import page where its action posts, because a rate rule covers them", () => {
+    for (const method of ["GET", "POST"]) {
+      for (const path of ["/api/google/import/connect", "/api/google/import/callback", tripPage, `${tripPage}/`]) expect(importIsRateLimited(method, path), `${method} ${path}`).toBe(true);
+    }
   });
 
-  it("fails closed, staying shut until a rate rule covers it, when real Google credentials are present", () => {
-    const real = { ...e2e, GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret" };
-    expect(importIsRateLimited("GET", page, real)).toBe(false);
-    expect(importIsRateLimited("POST", page, real)).toBe(false);
+  it("does not open anything the rule does not name", () => {
+    for (const path of ["/api/google/connect", "/api/google/callback", "/api/google/import/other", "/trips/x/import", "/trips/x/import/google/extra", "/trips/x/y/import/google"]) {
+      expect(importIsRateLimited("GET", path), path).toBe(false);
+    }
   });
 
-  it("fails closed on a production deployment even with the flags set", () => {
-    expect(importIsRateLimited("GET", page, { ...e2e, VERCEL_ENV: "production" })).toBe(false);
-  });
-});
-
-describe("the import guard in this process", () => {
-  it("opens nothing without a rate rule when the fake is off", () => {
-    expect(importIsRateLimited("GET", "/trips/x/import/google")).toBe(false);
-    expect(importOAuthConfig("https://trips.test")).toBeNull();
-    expect(IMPORT_CALLBACK_PATH).toBe("/api/google/import/callback");
+  it("no longer opens for the fake Google alone: with the flags set and no rule it stays shut", () => {
+    expect(fakeGoogleActive(e2e)).toBe(true);
+    expect(importIsRateLimited("GET", "/trips/x/import/other")).toBe(false);
   });
 });

@@ -71,8 +71,8 @@ describe("the import page", () => {
     expect(html).toContain("Leave empty to bring in every event.");
   });
 
-  it("does not offer the link form while its rate limit rule is missing", async () => {
-    expect(await page()).not.toContain("Calendar link");
+  it("offers the link form, because its per person rate limit rule exists", async () => {
+    expect(await page()).toContain("Calendar link");
   });
 
   it("is a 404 for someone who cannot edit", async () => {
