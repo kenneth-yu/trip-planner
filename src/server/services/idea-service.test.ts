@@ -72,6 +72,43 @@ describe("capturing ideas", () => {
   });
 });
 
+describe("when an idea is for", () => {
+  it("keeps the date and the local time in the city's zone as an instant, 2:00pm in Shenzhen", async () => {
+    const { ctx } = await testContext();
+    const idea = await createIdea(ctx, TRIP_ID, kenny, { title: "Massage", where: "Shenzhen", date: "2026-12-07", time: "14:00" });
+    expect(idea).toMatchObject({ onDate: "2026-12-07", whenZone: "Asia/Shanghai", startsAt: "2026-12-07T06:00:00.000Z" });
+  });
+
+  it("keeps only the date and the zone for a date alone, and nothing for neither", async () => {
+    const { ctx } = await testContext();
+    expect(await createIdea(ctx, TRIP_ID, kenny, { title: "Night market", date: "2026-12-11" })).toMatchObject({ onDate: "2026-12-11", whenZone: "Asia/Hong_Kong", startsAt: null });
+    expect(await createIdea(ctx, TRIP_ID, kenny, { title: "Anytime" })).toMatchObject({ onDate: null, whenZone: null, startsAt: null });
+  });
+
+  it("refuses a time with no date, a date that is not a date and a time that is not a time, saying so", async () => {
+    const { ctx, db } = await testContext();
+    await expect(createIdea(ctx, TRIP_ID, kenny, { title: "x", time: "14:00" })).rejects.toThrow("Add a date for that time.");
+    await expect(createIdea(ctx, TRIP_ID, kenny, { title: "x", date: "2026-13-45" })).rejects.toThrow("That date is not valid.");
+    await expect(createIdea(ctx, TRIP_ID, kenny, { title: "x", date: "2026-12-07", time: "25:00" })).rejects.toThrow("That time is not valid.");
+    expect(await db.select().from(t.ideas)).toEqual([]);
+  });
+
+  it("lets an edit set, change and clear the date and the time", async () => {
+    const { ctx } = await testContext();
+    const idea = await createIdea(ctx, TRIP_ID, kenny, { title: "Massage", where: "Shenzhen" });
+    expect(await editIdea(ctx, TRIP_ID, idea.id, kenny, { title: "Massage", where: "Shenzhen", date: "2026-12-08", time: "10:30" })).toMatchObject({ onDate: "2026-12-08", startsAt: "2026-12-08T02:30:00.000Z" });
+    expect(await editIdea(ctx, TRIP_ID, idea.id, kenny, { title: "Massage", where: "Shenzhen", date: "2026-12-08", time: "" })).toMatchObject({ onDate: "2026-12-08", startsAt: null });
+    expect(await editIdea(ctx, TRIP_ID, idea.id, kenny, { title: "Massage", where: "Shenzhen", date: "", time: "" })).toMatchObject({ onDate: null, startsAt: null, whenZone: null });
+  });
+
+  it("is never in the mirror or the view link, dated or not", async () => {
+    const { ctx } = await testContext();
+    await createIdea(ctx, TRIP_ID, kenny, { title: "Dated DATED-MARK", where: "Shenzhen", date: "2026-12-07", time: "14:00" });
+    const view = await getTripView(ctx, TRIP_ID, kenny);
+    expect(JSON.stringify(buildMirrorEvents(view, { includeSensitive: true, appUrl: "https://trips.test" }))).not.toContain("DATED-MARK");
+  });
+});
+
 describe("who sees which idea", () => {
   it("keeps an only me idea from everyone else, in the list and in the assistant's text", async () => {
     const { ctx, viewer } = await withViewer();

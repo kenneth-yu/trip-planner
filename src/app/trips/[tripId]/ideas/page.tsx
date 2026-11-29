@@ -1,10 +1,11 @@
 import { inArray } from "drizzle-orm";
 import type { Metadata } from "next";
 import pageStyles from "../../../ui/page.module.css";
-import { freeTime, groupIdeas, ideaCity, type Idea } from "@/domain/ideas/ideas";
+import { freeTime, groupIdeas, ideaCity, localTime, type Idea } from "@/domain/ideas/ideas";
+import { DateTime } from "@/domain/time/luxon";
 import { buildDays } from "@/domain/time/days";
 import { firstName } from "@/domain/people/first-name";
-import { formatShortDate, toLocal } from "@/domain/time/format";
+import { formatDayHeader, formatShortDate, toLocal } from "@/domain/time/format";
 import * as t from "@/server/db/schema";
 import { listIdeas } from "@/server/services/idea-service";
 import { listTripMembers } from "@/server/services/member-service";
@@ -16,7 +17,8 @@ export const metadata: Metadata = { title: "Ideas", robots: { index: false, foll
 function secondLine(idea: Idea): string | null {
   const place = idea.location?.name ?? null;
   const note = idea.note.split("\n")[0] ?? "";
-  return [place, note].filter((part) => part && part.length > 0).join(" · ") || null;
+  const when = idea.onDate ? [formatDayHeader(DateTime.fromISO(idea.onDate)), localTime(idea)].filter(Boolean).join(", ") : null;
+  return [when, place, note].filter((part) => part && part.length > 0).join(" · ") || null;
 }
 
 export default async function IdeasPage({ params, searchParams }: PageProps<"/trips/[tripId]/ideas">) {
@@ -38,6 +40,10 @@ export default async function IdeasPage({ params, searchParams }: PageProps<"/tr
       place: idea.location?.name ?? null,
       note: idea.note,
       where: idea.location?.name ?? city ?? "",
+      onDate: idea.onDate,
+      time: idea.startsAt && idea.whenZone ? DateTime.fromISO(idea.startsAt, { zone: "utc" }).setZone(idea.whenZone).toFormat("HH:mm") : null,
+      startLocal: idea.startsAt && idea.whenZone ? DateTime.fromISO(idea.startsAt, { zone: "utc" }).setZone(idea.whenZone).toFormat("yyyy-LL-dd'T'HH:mm") : null,
+      zoneName: city && idea.whenZone ? city : null,
       visibility: idea.visibility,
       visibleTo: idea.visibleToUserIds,
       mine: idea.createdBy === view.viewerUserId,

@@ -3,6 +3,9 @@ import { z } from "zod";
 import { canSeeIdea, type Idea } from "@/domain/ideas/ideas";
 import { InputProblem } from "@/domain/import/problem";
 import { resolvePlace } from "@/domain/time/resolve-place";
+import { whereAt } from "@/domain/time/days";
+import { DateTime } from "@/domain/time/luxon";
+import { cityZone } from "@/domain/time/places";
 import type { Item, Requester } from "@/domain/types";
 import { AccessDenied, assertCanEditTrip, projectTrip } from "@/domain/visibility/project";
 import { placeQueries } from "@/domain/import/quick-add";
@@ -19,6 +22,8 @@ const IdeaInput = z.object({
   title: z.string().trim().min(1).max(200),
   where: z.string().trim().max(300).optional(),
   note: z.string().trim().max(2000).optional(),
+  date: z.string().trim().max(10).optional(),
+  time: z.string().trim().max(5).optional(),
   visibility: z.enum(["everyone", "only_me", "specific"]).optional(),
   visibleToUserIds: z.array(z.string().uuid()).max(50).optional(),
 });
@@ -36,6 +41,9 @@ function toIdea(row: typeof t.ideas.$inferSelect): Idea {
     visibility: row.visibility,
     visibleToUserIds: row.visibleToUserIds,
     state: row.state,
+    onDate: row.onDate,
+    startsAt: row.startsAt ? row.startsAt.toISOString() : null,
+    whenZone: row.whenZone,
     createdBy: row.createdBy,
     doneBy: row.doneBy,
     doneAt: row.doneAt ? row.doneAt.toISOString() : null,
@@ -55,6 +63,29 @@ function placeOf(where: string | undefined): { city: string | null; location: Id
   const city = resolved.status === "unknown" ? (where.includes(",") || /\d/.test(where) ? null : where) : resolved.city;
   const isCity = city !== null && city.toLowerCase() === where.toLowerCase();
   return { city, location: isCity ? null : { name: where, ...(city ? { city } : {}) } };
+}
+
+function isRealDate(date: string): boolean {
+  try {
+    DateTime.fromISO(date);
+    return true;
+  } catch (e) {
+    if (e instanceof Error) return false;
+    throw e;
+  }
+}
+
+type When = { onDate: string | null; startsAt: Date | null; whenZone: string | null };
+
+async function whenOf(ctx: ServiceContext, tripId: string, requester: Requester, city: string | null, date: string | undefined, time: string | undefined): Promise<When> {
+  if (!date && !time) return { onDate: null, startsAt: null, whenZone: null };
+  if (!date) throw new InputProblem("Add a date for that time.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isRealDate(date)) throw new InputProblem("That date is not valid.");
+  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new InputProblem("That time is not valid.");
+  const view = projectTrip(await requireAggregate(ctx.db, tripId), requester);
+  const zone = (city ? cityZone(city) : null) ?? whereAt(DateTime.fromISO(`${date}T12:00`, { zone: view.homeZone }).toMillis(), view.items, view.homeZone).zone;
+  if (!time) return { onDate: date, startsAt: null, whenZone: zone };
+  return { onDate: date, startsAt: DateTime.fromISO(`${date}T${time}`, { zone }).toUTC().toJSDate(), whenZone: zone };
 }
 
 async function load(ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester): Promise<Idea> {
@@ -98,9 +129,10 @@ export async function createIdea(ctx: ServiceContext, tripId: string, requester:
   const input = parse(raw);
   const place = placeOf(input.where);
   const sharing = await sharingFor(ctx, tripId, input);
+  const when = await whenOf(ctx, tripId, requester, place.city, input.date, input.time);
   const [row] = await ctx.db
     .insert(t.ideas)
-    .values({ id: ctx.newId(), tripId, title: input.title, city: place.city, location: place.location, note: input.note ?? "", ...sharing, createdBy: userId, createdAt: ctx.now(), updatedAt: ctx.now() })
+    .values({ id: ctx.newId(), tripId, title: input.title, city: place.city, location: place.location, note: input.note ?? "", ...when, ...sharing, createdBy: userId, createdAt: ctx.now(), updatedAt: ctx.now() })
     .returning();
   if (!row) throw new Error("The idea was not saved.");
   return toIdea(row);
@@ -113,10 +145,11 @@ export async function editIdea(ctx: ServiceContext, tripId: string, ideaId: stri
   const changesSharing = input.visibility !== undefined || input.visibleToUserIds !== undefined;
   if (changesSharing && before.createdBy !== userId) throw new AccessDenied("Only the person who added this can change who sees it.");
   const place = input.where === undefined ? { city: before.city, location: before.location } : placeOf(input.where);
+  const when = input.date === undefined && input.time === undefined ? {} : await whenOf(ctx, tripId, requester, place.city, input.date, input.time);
   const sharing = changesSharing ? await sharingFor(ctx, tripId, { ...input, visibility: input.visibility ?? before.visibility, visibleToUserIds: input.visibleToUserIds ?? before.visibleToUserIds }) : {};
   const [row] = await ctx.db
     .update(t.ideas)
-    .set({ title: input.title, city: place.city, location: place.location, note: input.note ?? before.note, ...sharing, updatedAt: ctx.now() })
+    .set({ title: input.title, city: place.city, location: place.location, note: input.note ?? before.note, ...when, ...sharing, updatedAt: ctx.now() })
     .where(eq(t.ideas.id, ideaId))
     .returning();
   if (!row) throw new NotFound();

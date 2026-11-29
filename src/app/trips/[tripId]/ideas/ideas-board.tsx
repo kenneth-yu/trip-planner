@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import pageStyles from "../../../ui/page.module.css";
 import styles from "./ideas.module.css";
 import { ideaAction, type IdeaState } from "./actions";
@@ -14,6 +14,10 @@ export interface IdeaRow {
   place: string | null;
   note: string;
   where: string;
+  onDate: string | null;
+  time: string | null;
+  startLocal: string | null;
+  zoneName: string | null;
   visibility: "everyone" | "only_me" | "specific";
   visibleTo: string[];
   mine: boolean;
@@ -78,7 +82,15 @@ function Sharing({ idea, people }: { idea?: IdeaRow; people: Person[] }) {
   );
 }
 
-function Fields({ idea, people, sharing, focus = false }: { idea?: IdeaRow; people: Person[]; sharing: boolean; focus?: boolean }) {
+const NEEDS_DATE = "Add a date for that time.";
+
+function Fields({ idea, people, sharing, focus = false, error = null }: { idea?: IdeaRow; people: Person[]; sharing: boolean; focus?: boolean; error?: string | null }) {
+  const dateInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (error === NEEDS_DATE) dateInput.current?.focus();
+  }, [error]);
+  const [date, setDate] = useState(idea?.onDate ?? "");
+  const [time, setTime] = useState(idea?.time ?? "");
   const [title, setTitle] = useState(idea?.title ?? "");
   const [where, setWhere] = useState(idea?.where ?? "");
   const [note, setNote] = useState(idea?.note ?? "");
@@ -95,6 +107,18 @@ function Fields({ idea, people, sharing, focus = false }: { idea?: IdeaRow; peop
           A city, or a specific place. Leave it blank if it could be anywhere.
         </span>
       </label>
+      <fieldset className={styles.suggestions}>
+        <legend>When</legend>
+        <p className={pageStyles.muted}>Optional. Leave it empty if any day works.</p>
+        <label className={styles.field}>
+          Date
+          <input ref={dateInput} type="date" name="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <label className={styles.field}>
+          {idea?.zoneName ? `Time (${idea.zoneName} time)` : "Time"}
+          <input type="time" name="time" value={time} onChange={(e) => setTime(e.target.value)} />
+        </label>
+      </fieldset>
       <label className={styles.field}>
         Note
         <textarea name="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={2} />
@@ -104,9 +128,9 @@ function Fields({ idea, people, sharing, focus = false }: { idea?: IdeaRow; peop
   );
 }
 
-function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending }: { tripId: string; idea: IdeaRow; people: Person[]; canEdit: boolean; open: boolean; onToggle: () => void; action: (form: FormData) => void; pending: boolean }) {
+function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, error }: { tripId: string; idea: IdeaRow; people: Person[]; canEdit: boolean; open: boolean; onToggle: () => void; action: (form: FormData) => void; pending: boolean; error: string | null }) {
   const [mode, setMode] = useState<Mode>("actions");
-  const [start, setStart] = useState("");
+  const [start, setStart] = useState(idea.startLocal ?? "");
   const [end, setEnd] = useState("");
   const panel = `idea-${idea.id}`;
   return (
@@ -143,7 +167,7 @@ function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending }:
           {canEdit && mode === "edit" && (
             <form action={action}>
               <Hidden tripId={tripId} ideaId={idea.id} intent="edit" />
-              <Fields idea={idea} people={people} sharing={idea.mine} />
+              <Fields idea={idea} people={people} sharing={idea.mine} error={error} />
               <button disabled={pending}>Save changes</button>
             </form>
           )}
@@ -191,7 +215,10 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
   const [seen, setSeen] = useState(state);
   if (seen !== state) {
     setSeen(state);
-    if (closesRow(state)) setOpenId(null);
+    if (closesRow(state)) {
+      setOpenId(null);
+      setAdding(false);
+    }
   }
   let status: ReactNode = state.status ?? "";
   if (state.status && state.undo) {
@@ -219,7 +246,7 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
           <h3 className={pageStyles.sectionTitle}>{group.title}</h3>
           <ul className={styles.list}>
             {group.ideas.map((idea) => (
-              <Row key={idea.id} tripId={tripId} idea={idea} people={people} canEdit={canEdit} open={openId === idea.id} onToggle={() => toggle(idea.id)} action={action} pending={pending} />
+              <Row key={idea.id} tripId={tripId} idea={idea} people={people} canEdit={canEdit} open={openId === idea.id} onToggle={() => toggle(idea.id)} action={action} pending={pending} error={state.error} />
             ))}
           </ul>
         </section>
@@ -227,9 +254,9 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
       {canEdit && (
         <div>
           {adding ? (
-            <form action={action} onSubmit={() => setAdding(false)}>
+            <form action={action}>
               <Hidden tripId={tripId} intent="add" />
-              <Fields people={people} sharing focus />
+              <Fields people={people} sharing focus error={state.error} />
               <button disabled={pending}>Add idea</button>
             </form>
           ) : (

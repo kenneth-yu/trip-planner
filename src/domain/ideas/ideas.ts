@@ -18,6 +18,9 @@ export interface Idea {
   visibility: Visibility;
   visibleToUserIds: string[];
   state: IdeaState;
+  onDate: string | null;
+  startsAt: string | null;
+  whenZone: Zone | null;
   createdBy: string | null;
   doneBy: string | null;
   doneAt: string | null;
@@ -81,6 +84,17 @@ const rangeTitle = (city: string, first: string, last: string) => {
   return `${city}, ${dates}`;
 };
 
+export function whenOrder(a: Idea, b: Idea): number {
+  if (a.onDate === null || b.onDate === null) return a.onDate === b.onDate ? 0 : a.onDate === null ? 1 : -1;
+  if (a.onDate !== b.onDate) return a.onDate.localeCompare(b.onDate);
+  if (a.startsAt === null || b.startsAt === null) return a.startsAt === b.startsAt ? 0 : a.startsAt === null ? -1 : 1;
+  return a.startsAt.localeCompare(b.startsAt);
+}
+
+export function localTime(idea: Pick<Idea, "startsAt" | "whenZone">): string | null {
+  return idea.startsAt && idea.whenZone ? formatClock(DateTime.fromISO(idea.startsAt, { zone: "utc" }).setZone(idea.whenZone)) : null;
+}
+
 export function groupIdeas(view: TripView, days: Day[], ideas: Idea[]): IdeaGroup[] {
   const route = dayCities(view, days);
   const byCity = new Map<string | null, Idea[]>();
@@ -91,12 +105,12 @@ export function groupIdeas(view: TripView, days: Day[], ideas: Idea[]): IdeaGrou
   const groups: IdeaGroup[] = [];
   for (const [city, span] of route) {
     const list = byCity.get(city);
-    if (list) groups.push({ city, title: rangeTitle(city, span.first, span.last), ideas: list });
+    if (list) groups.push({ city, title: rangeTitle(city, span.first, span.last), ideas: [...list].sort(whenOrder) });
     byCity.delete(city);
   }
-  for (const [city, list] of byCity) if (city !== null) groups.push({ city, title: city, ideas: list });
+  for (const [city, list] of byCity) if (city !== null) groups.push({ city, title: city, ideas: [...list].sort(whenOrder) });
   const anywhere = byCity.get(null);
-  if (anywhere) groups.push({ city: null, title: ANYWHERE, ideas: anywhere });
+  if (anywhere) groups.push({ city: null, title: ANYWHERE, ideas: [...anywhere].sort(whenOrder) });
   return groups;
 }
 
@@ -106,12 +120,18 @@ export interface DayIdeas {
   ideas: Idea[];
 }
 
-export function ideasForDay(day: Pick<Day, "place">, ideas: Idea[]): DayIdeas[] {
+export function ideasForDay(day: Pick<Day, "place" | "key"> & { keys?: string[] }, ideas: Idea[]): DayIdeas[] {
+  const keys = day.keys ?? [day.key];
+  const open = ideas.filter((idea) => idea.state === "open");
+  const home = [sleepCity(day), otherCity(day)].filter((city): city is string => city !== null);
+  const cityOf = (idea: Idea) => ideaCity(idea) ?? (idea.onDate !== null && keys.includes(idea.onDate) ? sleepCity(day) : null);
+  const here = open.filter((idea) => (idea.onDate === null ? home.includes(ideaCity(idea) ?? "") : keys.includes(idea.onDate)));
+  const cities = [...home, ...here.map(cityOf).filter((city): city is string => city !== null)];
   const found: DayIdeas[] = [];
-  for (const city of [sleepCity(day), otherCity(day)]) {
-    if (!city) continue;
-    const list = ideas.filter((idea) => idea.state === "open" && ideaCity(idea) === city);
-    if (list.length > 0) found.push({ city, line: `${list.length} ${list.length === 1 ? "idea" : "ideas"} for ${city}`, ideas: list });
+  for (const city of [...new Set(cities)]) {
+    const list = here.filter((idea) => cityOf(idea) === city).sort(whenOrder);
+    const ordered = [...list.filter((idea) => idea.startsAt !== null).sort(whenOrder), ...list.filter((idea) => idea.startsAt === null)];
+    if (ordered.length > 0) found.push({ city, line: `${ordered.length} ${ordered.length === 1 ? "idea" : "ideas"} for ${city}`, ideas: ordered });
   }
   return found;
 }

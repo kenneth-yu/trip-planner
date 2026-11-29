@@ -92,6 +92,11 @@ describe("the Ideas page actions", () => {
     await expect(ideaAction(idle, form({ intent: "add", title: "x", visibility: "world" }))).rejects.toThrow();
   });
 
+  it("says to add a date for a time with no date, and keeps nothing", async () => {
+    expect((await ideaAction(idle, form({ intent: "add", title: "Massage", time: "14:00" }))).error).toBe("Add a date for that time.");
+    expect(await listIdeas(ctx(), TRIP_ID, kenny)).toEqual([]);
+  });
+
   it("lets an edit clear the place and the note", async () => {
     await ideaAction(idle, form({ intent: "add", title: "Massage", where: "Tianyuan Foot Spa, Luohu, Shenzhen", note: "Ask for Ms Lin" }));
     const idea = present((await listIdeas(ctx(), TRIP_ID, kenny))[0]);

@@ -73,6 +73,15 @@ describe("the Ideas page", () => {
     expect(html).toContain('aria-expanded="false"');
   });
 
+  it("starts a dated idea's second line with its date and time, and lists it before the undated one", async () => {
+    if (!world.ctx) throw new Error("no test context");
+    await createIdea(world.ctx, TRIP_ID, kenny, { title: "Buy gold", where: "Shenzhen" });
+    await createIdea(world.ctx, TRIP_ID, kenny, { title: "Massage", where: "Tianyuan Foot Spa, Luohu, Shenzhen", date: "2026-12-07", time: "14:00" });
+    const html = await render();
+    expect(html).toContain("Mon Dec 7, 2:00pm · Tianyuan Foot Spa, Luohu, Shenzhen");
+    expect(html.indexOf("Massage")).toBeLessThan(html.indexOf("Buy gold"));
+  });
+
   it("folds finished ideas under Done with the day and the person", async () => {
     if (!world.ctx) throw new Error("no test context");
     const idea = await createIdea(world.ctx, TRIP_ID, kenny, { title: "Buy gold", where: "Shenzhen" });
