@@ -81,6 +81,15 @@ Each screen answers one question. What follows is what answers it, in order, wha
 ### Review inbox (`/trips/[id]/inbox`)
 - **Question:** is this imported stuff right?
 - **Reached** from the alert or from the nav entry, which shows the count only while entries wait. With nothing waiting, the page says "Nothing to review. Items from calendars and assistants arrive here first." at body size, not in small muted text.
+- **Each entry says what it thinks should happen, and makes that one tap (rule 7: only one button is filled).** Under the title, type, time and "From {source}" comes the case's sentence and buttons:
+  - **A change** (a strong match that differs): "This looks like a change to {title}, already on the trip." A list of `field  old → new` lines, each with a checked checkbox ("Use 9:00am"), then the filled "Update {title}" and quiet "Add as a new item", "Edit first", "Discard". With every box unchecked the filled button reads "Keep {title} as it is" and discards the import without touching the item. After an update the status line says "Updated {title}." with Undo.
+  - **A repeat** (a strong match with nothing different): "Already on the trip as {title}. Nothing is different." The filled button is "Discard"; "Add as a new item" and "Edit first" are quiet. Repeats count as clean for "Add all without conflicts" and are dropped, not added ("1 repeat removed.").
+  - **A possible match:** "Is this {title}, already on the trip?" with the filled "Yes, update it" (which shows the change view) and quiet "No, add it as new", "Edit first", "Discard".
+  - **No match:** the filled "Add", quiet "Edit first" and "Discard".
+- **Records that disagree** keep their radio choice under "The records disagree on {field}. Which is right?" and are not preselected yet, because the importers do not carry an updated time to pick the newest record by.
+- **Problems on an entry** ("Which airport does this flight leave from?", "Could not read: ...") end with a quiet "Fix" that opens Edit first at that field.
+- **Edit first** opens in place under the entry: the item form, prefilled from the proposal, with "This is a:" Flight, Stay, Plan, Transfer at the top. Its buttons are "Add" (or "Update {title}" when matched) and "Cancel". Focus goes to the type choice, or to the field a Fix named. Entries are typed in local time at the place, parsed as in quick add. The raw record stays sealed.
+- **After a decision,** focus goes to the status line. There are no confirm dialogs; Undo covers it.
 
 ### Share (`/trips/[id]/share`, owner only)
 - **Question:** who can see this trip, and how do I add someone?

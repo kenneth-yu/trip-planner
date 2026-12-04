@@ -19,7 +19,6 @@ const ROUTE_ALLOWLIST: Record<string, string> = {
 const ACTION_ALLOWLIST: Record<string, string> = {
   "src/app/sign-out/actions.ts#signOutAction": "Spends nothing by design (docs/SECURITY.md rule 8): it only clears the caller's own session.",
   "src/app/trips/new/actions.ts#createTripAction": "Signed in, creates only the caller's own empty trip; SECURITY.md lists no per person limit for it.",
-  "src/app/trips/[tripId]/actions.ts#decideEntry": "Signed in and permission checked in the service; SECURITY.md lists no per person limit for it.",
   "src/app/trips/[tripId]/actions.ts#addAllClean": "Signed in and permission checked in the service; SECURITY.md lists no per person limit for it.",
   "src/app/trips/[tripId]/actions.ts#revokeAssistant": "Signed in; revokeAssistantToken checks the token is the caller's own, and revoking twice is harmless.",
   "src/app/account/actions.ts#deleteAccountAction": "Signed in, deletes only the caller's own account after a typed confirmation. A blocked, Google or failed outcome can be resubmitted and repeats only the caller's own Google calendar teardown, bounded by their own calendars.",

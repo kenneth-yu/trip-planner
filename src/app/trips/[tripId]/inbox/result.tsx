@@ -1,7 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, useTransition, type ReactNode } from "react";
 import styles from "../../../ui/page.module.css";
+import { undoAction } from "../activity/actions";
+import { noUndo } from "../activity/undo-state";
 import type { Outcome } from "./messages";
 
 interface Shown {
@@ -14,6 +16,25 @@ export function useResults(): Shown {
   const shown = useContext(Results);
   if (!shown) throw new Error("Inbox forms must be inside InboxResults.");
   return shown;
+}
+
+function UndoForm({ undo, show }: { undo: NonNullable<Outcome["undo"]>; show: Shown["show"] }) {
+  const [pending, start] = useTransition();
+  function submit(form: FormData) {
+    start(async () => {
+      const state = await undoAction(noUndo, form);
+      show({ text: state.parts.map((p) => p.text).join(""), role: "status" });
+    });
+  }
+  return (
+    <form action={submit} className={styles.resultLine}>
+      <input type="hidden" name="tripId" value={undo.tripId} />
+      <input type="hidden" name="activityId" value={undo.activityId} />
+      <button className="quiet" disabled={pending}>
+        {pending ? "Undoing" : "Undo"}
+      </button>
+    </form>
+  );
 }
 
 export function InboxResults({ children, initial = null }: { children: ReactNode; initial?: Outcome | null }) {
@@ -29,6 +50,7 @@ export function InboxResults({ children, initial = null }: { children: ReactNode
       <p ref={status} role="status" tabIndex={-1} className={styles.resultLine}>
         {outcome?.role === "status" ? outcome.text : ""}
       </p>
+      {outcome?.undo && <UndoForm undo={outcome.undo} show={show} />}
       <p ref={alert} role="alert" tabIndex={-1} className={`${styles.resultLine} ${styles.warning}`}>
         {outcome?.role === "alert" ? outcome.text : ""}
       </p>

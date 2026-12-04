@@ -229,7 +229,7 @@ describe("an entry that names a removed traveler", () => {
     const [entry] = await listInbox(ctx, TRIP_ID, kenny);
     expect(entry.namesRemovedTraveler).toBe(true);
     expect(entry.clean).toBe(false);
-    expect(await approveAllClean(ctx, TRIP_ID, kenny)).toEqual({ added: 0, alreadyDecided: 0, alreadyByYou: 0, needYou: 0, withoutRemovedTraveler: 0 });
+    expect(await approveAllClean(ctx, TRIP_ID, kenny)).toEqual({ added: 0, repeatsRemoved: 0, alreadyDecided: 0, alreadyByYou: 0, needYou: 0, withoutRemovedTraveler: 0 });
   });
 
   it("Add saves it without the removed traveler and says so", async () => {
