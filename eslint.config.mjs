@@ -120,6 +120,13 @@ export default defineConfig([
     },
   },
   {
+    // The root not-found boundary is its own client entry. Importing next/link there gave it a chunk holding only next/link,
+    // which every route that also loads the trip layout shipped twice (3,302 B gzip). Leaving a 404 with a full page load is fine.
+    // See docs/PERFORMANCE.md, "One copy of next/link".
+    files: ["src/app/not-found.tsx"],
+    rules: { "@next/next/no-html-link-for-pages": "off" },
+  },
+  {
     files: ["eslint.config.mjs"],
     rules: { "principles/no-comments": "off" },
   },

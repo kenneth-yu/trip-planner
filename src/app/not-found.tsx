@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import pageStyles from "./ui/page.module.css";
 import styles from "./sign-in/sign-in.module.css";
 
@@ -11,9 +10,9 @@ export default function NotFound() {
       <h1 className={pageStyles.title}>This page isn&apos;t here.</h1>
       <p>Check the link, or start from your trips.</p>
       <div className={styles.stack}>
-        <Link href="/" className={styles.primary}>
+        <a href="/" className={styles.primary}>
           Go to your trips
-        </Link>
+        </a>
       </div>
     </main>
   );
