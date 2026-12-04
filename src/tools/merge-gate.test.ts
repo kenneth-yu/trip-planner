@@ -201,13 +201,58 @@ describe("merge gate", () => {
       expect(text).toMatch(/"postgres" is not green \(in_progress\)/);
     });
 
-    it("counts a skipped check as passing and anything else that is not a success as failing", () => {
-      const skipped = greenRuns.map((r) => (r.name === "static" || r.name === "prod-build" ? { ...r, conclusion: "skipped" } : r));
-      expect(evaluate(pull({ checkRuns: skipped })).ok).toBe(true);
+    it("counts anything that is not a success or a chosen skip as failing", () => {
       for (const conclusion of ["cancelled", "timed_out", "neutral", "action_required", "stale"]) {
         const bad = greenRuns.map((r) => (r.name === "static" ? { ...r, conclusion } : r));
         expect(evaluate(pull({ checkRuns: bad })).reasons).toEqual([`Required check "static" is not green (${conclusion}).`]);
       }
+    });
+
+    describe("a skipped check", () => {
+      const heavy = ["static", "test", "postgres", "prod-build"];
+      const skippedHeavy = greenRuns.map((r) => (heavy.includes(r.name) ? { ...r, conclusion: "skipped" } : r));
+      const changes = (conclusion: string | null, status = "completed") => ({ id: 90, name: "changes", status, conclusion, appSlug: "github-actions" });
+      const docsFiles = [{ filename: "docs/PRODUCT.md" }, { filename: "README.md" }];
+      const notRun = heavy.map((name) => `CI did not run ${name} on aaaaaaa; push or re-run CI.`);
+
+      it("passes when the changes job on the head succeeded and the change needs no code checks", () => {
+        const verdict = evaluate(pull({ files: docsFiles, changedFiles: docsFiles.length, checkRuns: [...skippedHeavy, changes("success")] }));
+        expect(verdict.reasons).toEqual([]);
+        expect(verdict.ok).toBe(true);
+      });
+
+      it("blocks when the changes job reported that code changed, as on a run started while the pull request was a draft", () => {
+        expect(evaluate(pull({ checkRuns: [...skippedHeavy, changes("success")] })).reasons).toEqual(notRun);
+      });
+
+      it("blocks one skipped check among others that ran", () => {
+        const one = greenRuns.map((r) => (r.name === "postgres" ? { ...r, conclusion: "skipped" } : r));
+        expect(evaluate(pull({ checkRuns: [...one, changes("success")] })).reasons).toEqual(["CI did not run postgres on aaaaaaa; push or re-run CI."]);
+      });
+
+      it.each([
+        ["missing", []],
+        ["skipped", [changes("skipped")]],
+        ["failed", [changes("failure")]],
+        ["still running", [changes(null, "in_progress")]],
+        ["from another app", [{ ...changes("success"), appSlug: "some-app" }]],
+      ])("blocks every skipped check when the changes job is %s, even for documentation", (_, extra) => {
+        expect(evaluate(pull({ files: docsFiles, changedFiles: docsFiles.length, checkRuns: [...skippedHeavy, ...extra] })).reasons).toEqual(notRun);
+      });
+
+      it("uses the newest changes run on the head", () => {
+        const rerun = [changes("success"), { ...changes("failure"), id: 95 }];
+        expect(evaluate(pull({ files: docsFiles, changedFiles: docsFiles.length, checkRuns: [...skippedHeavy, ...rerun] })).reasons).toEqual(notRun);
+      });
+
+      it("never lets a skipped gitleaks pass, because the changes job does not decide it", () => {
+        const runs = [...greenRuns.map((r) => (r.name === "gitleaks" ? { ...r, conclusion: "skipped" } : r)), changes("success")];
+        expect(evaluate(pull({ files: docsFiles, changedFiles: docsFiles.length, checkRuns: runs })).reasons).toEqual(["CI did not run gitleaks on aaaaaaa; push or re-run CI."]);
+      });
+
+      it("blocks when the file listing is incomplete, as the changes job then runs everything", () => {
+        expect(evaluate(pull({ files: docsFiles, changedFiles: 5000, checkRuns: [...skippedHeavy, changes("success")] })).reasons).toEqual(expect.arrayContaining(notRun));
+      });
     });
 
     it("uses the newest run of a name, whatever its position in the list", () => {

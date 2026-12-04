@@ -79,7 +79,7 @@ stateDiagram-v2
 - An engineer keeps the pull request a draft only while still building. CI does not run on a draft (gitleaks does), so work in progress pushes cost nothing.
 - The engineer marks it ready for review at the moment it asks for reviews, so CI runs alongside the reviews and the reviewers have results before they finish. Reviewers never review without CI.
 - Each review-fix push reruns CI, and the concurrency group cancels the superseded run. Do not re-run a workflow run created while the pull request was a draft: it keeps the draft state and stays skipped. Push a commit or mark the pull request ready instead.
-- Pull requests that change only Markdown files or `.pipeline/` skip the heavy jobs: a small `changes` job decides, and the jobs it skips report "skipped", which counts as passing for required checks (a workflow level path filter would leave them pending forever). Performance (`measure`) runs on pushes to main, nightly, and on pull requests only when they change `src/app`, `src/server`, `src/components`, `perf/`, `next.config.*`, the package files or the perf workflow and its config, or carry the `perf` label.
+- Pull requests that change only Markdown files or `.pipeline/` skip the heavy jobs: a small `changes` job decides, and the jobs it skips report "skipped" (a workflow level path filter would leave them pending forever). The merge gate counts such a skip as passing only when the `changes` job succeeded on the same head and the change is documentation only; see the merge gate below. Performance (`measure`) runs on pushes to main, nightly, and on pull requests only when they change `src/app`, `src/server`, `src/components`, `perf/`, `next.config.*`, the package files or the perf workflow and its config, or carry the `perf` label.
 - CI on a pull request is five jobs: `static` (lint, typecheck, statecharts, audit, migrations), `test`, `postgres`, `prod-build` (one production build used for the end to end tests and the production guard checks) and `gitleaks`.
 
 ### Merging under the branch ruleset
@@ -90,7 +90,7 @@ Main has a ruleset with no bypass: every change goes through a pull request (no 
 2. Wait for the required checks on the new head.
 3. Merge: `gh pr merge <n> --merge --delete-branch --match-head-commit <sha>`.
 
-A job that its `if` skips (a draft, or a documentation-only change) reports "skipped", which counts as passing for a required check.
+A job that its `if` skips (a draft, or a documentation-only change) reports "skipped". GitHub's ruleset counts that as passing, so the merge gate checks why it was skipped (below).
 
 ### The merge gate
 
@@ -98,7 +98,7 @@ Agents never merge by hand. They post verdicts and push; the `merge-gate` workfl
 
 A pull request merges when all of this holds (the logic is `tools/merge-gate-lib.mjs`, tested in `src/tools/merge-gate.test.ts`; the reviewer mapping is data in `tools/merge-gate-config.json`):
 
-- The checks `static`, `test`, `postgres`, `prod-build` and `gitleaks` are green on the head. A check that was skipped counts as passing.
+- The checks `static`, `test`, `postgres`, `prod-build` and `gitleaks` are green on the head. A skipped `static`, `test`, `postgres` or `prod-build` counts as passing only when the `changes` check run on the same head succeeded and the change needs no code checks: the gate decides that with `codeChanged` from `tools/ci/changed-paths-lib.mjs`, the function the `changes` job runs, over the same file listing (a job's outputs cannot be read through the API, and the gate's token has no Actions permission to read its log). Any other skip, including one with the `changes` job missing, skipped or failed, blocks with "CI did not run <check> on <short sha>; push or re-run CI." A skipped `gitleaks` never counts. This stops a run started while the pull request was still a draft, whose jobs all skip, from passing for a head that changed code.
 - Every reviewer the changed paths call for has a fresh, positive verdict. QA on every code pull request; Security when it touches `src/server/**`, `src/proxy.ts`, `src/instrumentation.ts`, `src/app/api/**`, `src/app/**/actions.ts`, `drizzle/**`, the package files or the migrate and seed scripts; Product for `src/app/**`, services, MCP and domain; the UX lead for tsx, CSS, public files and the manifest; the Architect on the integration owned list. Test files do not call for Security, Product or UX. Documentation only pull requests need no review.
 - Verdicts come only from the repository owner's account (every agent posts as it), under the standard heading, with the first body line `Verdict: <word> at <sha>`: approve, approve with changes or send back for QA, Product, UX lead and Architect; clear, clear with fixes or blocked for Security. The sha is the commit reviewed. "With changes" and "with fixes" count once a reply naming the reviewer (`QA: Applied 1 and 2, Declined 3.`) follows the last code push. A verdict on an earlier commit is stale unless only verified merges of main follow it.
 - A pull request that changes the app has exactly one `Semver: major`, `Semver: minor` or `Semver: patch` line in its body (breaking is major, a feature is minor, a fix is patch).
