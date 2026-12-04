@@ -57,15 +57,6 @@ test("tapping a day keeps the chosen day just under the strip, with its rows in 
   await expect(panel.locator("a").first()).toBeInViewport();
 });
 
-async function chosenDay(page: Page): Promise<string> {
-  const href = await stripOf(page).locator("[aria-current=date]").getAttribute("href");
-  return new URLSearchParams(href?.slice(href.indexOf("?")) ?? "").get("day") ?? "";
-}
-
-async function dayOtherThanChosen(page: Page, preferred: string, fallback: string): Promise<string> {
-  return (await chosenDay(page)) === preferred ? fallback : preferred;
-}
-
 function newYorkDate(daysFromToday: number): string {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
   const ms = Date.parse(`${today}T00:00:00Z`) + daysFromToday * 86_400_000;
@@ -104,22 +95,28 @@ async function backAndForwardReturnToTheirPlaces(page: Page, day: string): Promi
 }
 
 test("the strip stays visible while a day is read, and back and forward each return to their own place", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
+  const page = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-05`);
   await expect(stripOf(page)).toBeVisible();
-  const day = await dayOtherThanChosen(page, "2026-12-05", "2026-12-13");
-  await backAndForwardReturnToTheirPlaces(page, day);
+  await backAndForwardReturnToTheirPlaces(page, "2026-12-13");
 });
 
-test("tapping the day the page opened on (today, during the trip) still lets back and forward each return to their own place", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
+test("Forward to a day whose page is taller than the one left still returns to its place", async ({ pageSignedInAs }) => {
+  const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
   await expect(stripOf(page)).toBeVisible();
-  await backAndForwardReturnToTheirPlaces(page, await chosenDay(page));
+  await backAndForwardReturnToTheirPlaces(page, "2027-03-10");
 });
 
-test("during a trip the strip opens on today, and tapping another day then Back comes back to today", async ({ page, signIn }) => {
-  await signIn("kenny", "/");
+async function deleteTrip(page: Page, trip: { url: string; name: string }): Promise<void> {
+  await page.goto(`${trip.url}/settings/delete`);
+  await page.getByLabel("Type the trip name to confirm").fill(trip.name);
+  await page.getByRole("button", { name: "Delete trip" }).click();
+  await expect(page).not.toHaveURL(new RegExp(trip.url));
+}
+
+async function bostonTripUnderWay(page: Page, plansToday = 0): Promise<{ url: string; name: string }> {
+  const name = `Boston today ${Date.now().toString(36)}`;
   await page.goto("/trips/new");
-  await page.getByLabel("Trip name").fill(`Boston today ${Date.now().toString(36)}`);
+  await page.getByLabel("Trip name").fill(name);
   await page.getByRole("button", { name: "Create trip" }).click();
   await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}/);
   const tripUrl = new URL(page.url()).pathname;
@@ -137,16 +134,92 @@ test("during a trip the strip opens on today, and tapping another day then Back 
     await page.getByRole("button", { name: "Add flight" }).click();
     await expect(page).toHaveURL(/added=/);
   }
-  await page.goto(tripUrl);
-  const today = newYorkDate(0);
-  await expect(chipFor(page, newYorkDate(-1))).toBeVisible();
-  await expect(chipFor(page, today)).toHaveAttribute("aria-current", "date");
-  await chipFor(page, newYorkDate(1)).click();
-  await expect(page).toHaveURL(new RegExp(`day=${newYorkDate(1)}`));
-  await expect(chipFor(page, newYorkDate(1))).toHaveAttribute("aria-current", "date");
+  for (let n = 0; n < plansToday; n++) {
+    await page.goto(`${tripUrl}/add`);
+    await page.getByLabel("Plan").check();
+    await page.locator("[name=title]").fill(`Boston stop ${n + 1}`);
+    await page.locator("[name=place]").fill("Boston");
+    await page.locator("[name=date]").fill(newYorkDate(0));
+    await page.locator("[name=starts]").fill(`${String(8 + n).padStart(2, "0")}:00`);
+    await page.locator("[name=ends]").fill(`${String(8 + n).padStart(2, "0")}:45`);
+    await page.getByRole("button", { name: "Add plan" }).click();
+    await expect(page).toHaveURL(/added=/);
+  }
+  return { url: tripUrl, name };
+}
+
+async function forwardOntoAPageThatGrowsLate(page: Page): Promise<{ target: number; growUp: () => Promise<void> }> {
+  await expect(stripOf(page)).toBeVisible();
+  await chipFor(page, "2027-03-10").click();
+  await expect(page).toHaveURL(/day=2027-03-10/);
+  await settledScroll(page);
+  await page.mouse.wheel(0, 500);
+  const target = await settledScroll(page);
+  expect(target).toBeGreaterThan(100);
   await page.goBack();
-  await expect(page).not.toHaveURL(/day=/);
-  await expect(chipFor(page, today)).toHaveAttribute("aria-current", "date");
+  await expect(page).toHaveURL(/day=2027-03-07/);
+  await page.evaluate(() => {
+    const held = document.createElement("style");
+    held.id = "e2e-held-back";
+    held.textContent = "#day-panel { display: none; }";
+    document.head.append(held);
+  });
+  await page.goForward();
+  await expect(page).toHaveURL(/day=2027-03-10/);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThan(target);
+  return { target, growUp: () => page.evaluate(() => document.getElementById("e2e-held-back")?.remove()) };
+}
+
+test("Forward onto a page that grows only after it is shown still returns to its place once it is tall enough", async ({ pageSignedInAs }) => {
+  const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
+  const { target, growUp } = await forwardOntoAPageThatGrowsLate(page);
+  await growUp();
+  await expect(stripOf(page)).toHaveAttribute("data-scroll-restored", /day=2027-03-10/);
+  expect(Math.abs((await settledScroll(page)) - target)).toBeLessThanOrEqual(2);
+});
+
+test("a scroll by the person while Forward waits for the page to grow, even with no wheel, touch or key, cancels the restore", async ({ pageSignedInAs }) => {
+  const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
+  const { target, growUp } = await forwardOntoAPageThatGrowsLate(page);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "auto" }));
+  await growUp();
+  await page.waitForTimeout(500);
+  const left = await settledScroll(page);
+  expect(left, "the page stays where the person scrolled").toBeLessThanOrEqual(20);
+  expect(target - left).toBeGreaterThan(100);
+  await expect(stripOf(page)).not.toHaveAttribute("data-scroll-restored", /\|/);
+});
+
+test("tapping the day the page opened on (today, during the trip) still lets back and forward each return to their own place", async ({ page, signIn }) => {
+  await signIn("kenny", "/");
+  const trip = await bostonTripUnderWay(page, 8);
+  try {
+    await page.goto(trip.url);
+    await expect(chipFor(page, newYorkDate(0))).toHaveAttribute("aria-current", "date");
+    await backAndForwardReturnToTheirPlaces(page, newYorkDate(0));
+  } finally {
+    await deleteTrip(page, trip);
+  }
+});
+
+test("during a trip the strip opens on today, and tapping another day then Back comes back to today", async ({ page, signIn }) => {
+  await signIn("kenny", "/");
+  const trip = await bostonTripUnderWay(page);
+  const tripUrl = trip.url;
+  try {
+    await page.goto(tripUrl);
+    const today = newYorkDate(0);
+    await expect(chipFor(page, newYorkDate(-1))).toBeVisible();
+    await expect(chipFor(page, today)).toHaveAttribute("aria-current", "date");
+    await chipFor(page, newYorkDate(1)).click();
+    await expect(page).toHaveURL(new RegExp(`day=${newYorkDate(1)}`));
+    await expect(chipFor(page, newYorkDate(1))).toHaveAttribute("aria-current", "date");
+    await page.goBack();
+    await expect(page).not.toHaveURL(/day=/);
+    await expect(chipFor(page, today)).toHaveAttribute("aria-current", "date");
+  } finally {
+    await deleteTrip(page, trip);
+  }
 });
 
 test("back from an item's details returns to the earlier place on the trip page", async ({ pageSignedInAs }) => {
