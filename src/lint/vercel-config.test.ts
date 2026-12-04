@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -19,6 +20,26 @@ describe("deploys happen only when the owner asks", () => {
     expect(triggers.match(/^ {2}\S+:/gm)).toEqual(["  workflow_dispatch:"]);
     expect(workflow).toContain("inputs.confirm == 'deploy production' && github.ref == 'refs/heads/main'");
     expect(workflow).toContain(':refs/heads/production"');
+  });
+
+  it("deploy-on-merge deploys only main, waits so merges batch, and skips merges that do not change the app", () => {
+    const workflow = readFileSync(path.join(root, ".github", "workflows", "deploy-on-merge.yml"), "utf8");
+    const triggers = workflow.slice(workflow.indexOf("\non:\n") + 5, workflow.indexOf("\npermissions:"));
+    expect(triggers.trim()).toBe("push:\n    branches: [main]");
+    expect(workflow).toContain("cancel-in-progress: true");
+    expect(workflow).toMatch(/sleep 900/);
+    expect(workflow).toContain("node tools/ci/deploy-needed.mjs");
+    expect(workflow).toContain('"${head}:refs/heads/production"');
+  });
+
+  it.each([
+    [["src/app/page.tsx"], "yes"],
+    [["docs/UX.md", "e2e/38-nav.spec.ts", "src/app/trips/[tripId]/nav.test.ts"], "no"],
+    [[".github/workflows/ci.yml", "tools/dashboard.mjs"], "no"],
+    [[], "no"],
+  ])("deploy-needed answers for %j", (paths, answer) => {
+    const out = execFileSync("node", [path.join(root, "tools", "ci", "deploy-needed.mjs")], { input: paths.join("\n"), encoding: "utf8" });
+    expect(out.trim()).toBe(answer);
   });
 
   it("no other workflow deploys", () => {
