@@ -8,6 +8,7 @@ import { loadTripPage } from "@/server/web";
 import { buildTripGrid, spanText, tripSpan } from "@/domain/timeline/trip-grid";
 import { TripNav } from "./nav";
 import { JoinedNotice } from "@/app/invite/joined-notice";
+import { BackMark } from "@/app/ui/brand/brand";
 
 function listOf(names: string[]): string {
   return names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -31,6 +32,7 @@ export default async function TripLayout({ children, params }: LayoutProps<"/tri
   return (
     <main className={styles.trip}>
       <Link href="/" className={styles.back}>
+        <BackMark />
         Your trips
       </Link>
       <h1 className={styles.hello}>{view.trip.name}</h1>

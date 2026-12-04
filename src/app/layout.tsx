@@ -7,6 +7,7 @@ import { ConnectionProvider } from "./ui/connection/connection";
 import { APP_NAME } from "@/domain/site";
 
 const sans = IBM_Plex_Sans({ variable: "--font-sans", subsets: ["latin"], weight: ["400", "700"] });
+const brand = IBM_Plex_Sans({ variable: "--font-brand", subsets: ["latin"], weight: "600", preload: false });
 
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
@@ -34,7 +35,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
   return (
-    <html lang="en" className={sans.variable}>
+    <html lang="en" className={`${sans.variable} ${brand.variable}`}>
       <body>
         <ConnectionProvider>{children}</ConnectionProvider>
         <RegisterServiceWorker />

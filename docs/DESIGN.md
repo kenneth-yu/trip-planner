@@ -53,8 +53,10 @@ Every element must have a reason to exist. When writing a component, be able to 
 
 ### Name and wordmark
 * The app is called Seecha, from 時差 (Cantonese for the time difference, jet lag). The name is international; the meaning is a small shoutout, not branding.
-* The wordmark is live text, "Seecha", in the app's sans serif at the large size, bold. It is never an image and never contains Chinese.
-* It appears on the sign in screen, above "Sign in". The last line of that screen, small and in the secondary text color, says where the name comes from, with 時差 marked `lang="yue-Hant"`. That line is the only Chinese in the app (`site.test.ts` fails on any other).
+* The wordmark is live text, lowercase "seecha", in IBM Plex Sans SemiBold (its own 600 face, loaded only where the word shows), in the text color. It is never an image and never contains Chinese.
+* The lockup is the mark tile with the wordmark beside it. Sign in: a 44 px tile above "Sign in". Your trips: a 32 px tile above the heading. Trip pages: a 24 px tile at the start of the "Your trips" back link, with the word beside it only at 1000 px and wider; there it is decorative and hidden from assistive tech, so the link is still named "Your trips".
+* The tile is a static image with its width and height set, light from `icon.svg`, dark from `mark-dark.svg` (the plum night tile, as the favicon) through a `<picture>` source, so it needs no script.
+* The last line of the sign in screen, small and in the secondary text color, says where the name comes from, with 時差 marked `lang="yue-Hant"`. That line is the only Chinese in the app (`site.test.ts` fails on any other).
 * Tab titles: "{trip name} · Seecha" on a trip's pages, "{page} · Seecha" on pages with their own title, "Seecha" otherwise. The installed app's name and short name are both "Seecha".
 * The icon is the Seecha mark (see App icon below).
 
@@ -69,7 +71,7 @@ Every element must have a reason to exist. When writing a component, be able to 
 ### App icon
 * The Seecha mark: a yellow sun wearing a white sleep mask, drawn with a plum marker outline, on a periwinkle rounded square.
 * Files in `public/`: `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (opaque, mark inside the 80% safe zone), `apple-touch-icon.png` (180, opaque), `favicon.svg` (the 16 px cut, plum ground in dark mode) and `favicon-32.png` as its fallback.
-* The brand colors (periwinkle, sun yellow, plum) appear only in the icon, never in the UI.
+* The brand colors (periwinkle, sun yellow, plum) appear only in the icon and the lockup's tile, never in the UI.
 
 ## Components
 

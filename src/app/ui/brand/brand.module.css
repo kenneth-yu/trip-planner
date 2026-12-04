@@ -1,0 +1,50 @@
+.lockup {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  line-height: 1;
+}
+
+.large {
+  gap: 12px;
+  margin-bottom: 28px;
+  font-size: 1.875rem;
+}
+
+.small {
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 1.375rem;
+}
+
+.mark,
+.mark img {
+  display: block;
+  flex: none;
+}
+
+.word {
+  font-family: var(--font-brand), var(--font-sans), system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.back {
+  order: -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+  font-size: var(--size-body);
+}
+
+.wideWord {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .wideWord {
+    display: inline;
+  }
+}
