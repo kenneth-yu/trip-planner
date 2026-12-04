@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({ waiting: 0 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => `/trips/${TRIP_ID}` }));
 vi.mock("@/app/invite/joined-notice", () => ({ JoinedNotice: () => null }));
-vi.mock("@/server/services/inbox-service", () => ({ listInbox: async () => Array.from({ length: state.waiting }, (_, i) => i) }));
+vi.mock("@/server/services/inbox-service", () => ({ countWaiting: async () => state.waiting }));
 vi.mock("@/server/web", async () => {
   const { projectTrip: project } = await import("@/domain/visibility/project");
   const { buildFixtureTrip: build, USERS: users } = await import("@/fixtures/december-trip");

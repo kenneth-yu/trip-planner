@@ -14,12 +14,12 @@ interface NavProps {
 export function TripNav({ tripId, canEdit, canManageSharing, inboxCount }: NavProps) {
   const path = usePathname();
   const base = `/trips/${tripId}`;
+  const inbox = canEdit && inboxCount > 0 ? { href: `${base}/inbox`, label: `Inbox (${inboxCount})` } : null;
   const primary = [
     { href: base, label: "Trip" },
     { href: `${base}/ideas`, label: "Ideas" },
     ...(canEdit ? [{ href: `${base}/add`, label: "Add" }] : []),
     { href: `${base}/deadlines`, label: "Deadlines" },
-    ...(canEdit && inboxCount > 0 ? [{ href: `${base}/inbox`, label: `Inbox (${inboxCount})` }] : []),
   ];
   const more = [
     { href: `${base}/activity`, label: "Activity" },
@@ -34,9 +34,21 @@ export function TripNav({ tripId, canEdit, canManageSharing, inboxCount }: NavPr
           {l.label}
         </Link>
       ))}
+      {inbox && (
+        <Link href={inbox.href} className={styles.inboxRow} aria-current={path === inbox.href ? "page" : undefined}>
+          {inbox.label}
+        </Link>
+      )}
       <details key={path} className={styles.more}>
-        <summary aria-current={inMore ? "page" : undefined}>More</summary>
+        <summary aria-current={inMore ? "page" : undefined} data-inbox-here={inbox && path === inbox.href ? "" : undefined}>
+          More
+        </summary>
         <div className={styles.morePanel}>
+          {inbox && (
+            <Link href={inbox.href} className={styles.inboxMore} aria-current={path === inbox.href ? "page" : undefined}>
+              {inbox.label}
+            </Link>
+          )}
           {more.map((l) => (
             <Link key={l.href} href={l.href} aria-current={path === l.href ? "page" : undefined}>
               {l.label}

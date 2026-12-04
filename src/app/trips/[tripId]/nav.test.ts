@@ -45,7 +45,9 @@ describe("trip nav", () => {
   });
 
   it("shows Inbox with its count only for editors, and only while entries wait", () => {
-    expect(render({ canEdit: true, inboxCount: 3 })).toContain(`<a href="/trips/${TRIP_ID}/inbox">Inbox (3)</a>`);
+    const withEntries = render({ canEdit: true, inboxCount: 3 });
+    const primary = withEntries.slice(0, withEntries.indexOf("<details"));
+    expect(labels(primary)).toEqual(["Trip", "Ideas", "Add", "Deadlines", "Inbox (3)"]);
     expect(render({ canEdit: true, inboxCount: 0 })).not.toContain("Inbox");
     expect(render({ canEdit: true, inboxCount: 0 })).not.toContain("(0)");
     expect(render({ canEdit: true, inboxCount: 3 })).not.toContain("Review inbox");
@@ -57,6 +59,14 @@ describe("trip nav", () => {
     expect(labels(more)).toEqual(["Activity", "Connect"]);
     const owner = render({ canEdit: true, canManageSharing: true });
     expect(labels(owner.slice(owner.indexOf("<details")))).toEqual(["Activity", "Connect", "Share"]);
+  });
+
+  it("repeats Inbox first in More, for phones too narrow to hold it in the row", () => {
+    const html = render({ canEdit: true, inboxCount: 3 });
+    expect(labels(html.slice(html.indexOf("<details")))).toEqual(["Inbox (3)", "Activity", "Connect"]);
+    expect(labels(html.slice(html.indexOf("<details")))).not.toContain("Inbox (0)");
+    const none = render({ canEdit: true });
+    expect(labels(none.slice(none.indexOf("<details")))).toEqual(["Activity", "Connect"]);
   });
 
   it("marks the active link current", () => {

@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Link from "next/link";
-import { listInbox } from "@/server/services/inbox-service";
+import { countWaiting } from "@/server/services/inbox-service";
 import styles from "../../ui/page.module.css";
 import { loadTripPage } from "@/server/web";
 import { buildTripGrid, spanText, tripSpan } from "@/domain/timeline/trip-grid";
@@ -14,7 +14,7 @@ function listOf(names: string[]): string {
 export default async function TripLayout({ children, params }: LayoutProps<"/trips/[tripId]">) {
   const { tripId } = await params;
   const { view, ctx, user, requester } = await loadTripPage(tripId);
-  const inboxCount = view.permissions.canEdit ? (await listInbox(ctx, tripId, requester)).length : 0;
+  const inboxCount = view.permissions.canEdit ? await countWaiting(ctx, tripId, requester) : 0;
   const nowMs = ctx.now().getTime();
   const span = tripSpan(view, nowMs);
   const route = buildTripGrid(view, nowMs)?.route ?? [];

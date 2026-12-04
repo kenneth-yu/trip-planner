@@ -68,6 +68,18 @@ test("Inbox shows its count only while entries wait", async ({ pageSignedInAs })
   await file.getByRole("button", { name: "Import" }).click();
   await expect(kenny).toHaveURL(new RegExp(`/trips/${TOKYO_TRIP}/inbox`));
   await expect(nav.getByRole("link", { name: "Inbox (1)" })).toBeVisible();
+  for (const width of WIDTHS) {
+    await kenny.setViewportSize({ width, height: 800 });
+    expect((await nav.boundingBox())?.height).toBeLessThan(88);
+    expect(await kenny.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await undersizedTargets(kenny)).toEqual([]);
+  }
+  await kenny.setViewportSize({ width: 320, height: 800 });
+  await nav.getByText("More", { exact: true }).click();
+  await expect(nav.getByRole("link", { name: "Inbox (1)" })).toHaveCount(1);
+  await expect(nav.getByRole("link", { name: "Inbox (1)" })).toBeVisible();
+  await nav.getByText("More", { exact: true }).click();
+  await kenny.setViewportSize({ width: 390, height: 800 });
   await kenny.getByRole("button", { name: "Discard" }).click();
   await expect(nav.getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
   const lisbon = await pageSignedInAs("kenny", `/trips/${LISBON_TRIP}`);
