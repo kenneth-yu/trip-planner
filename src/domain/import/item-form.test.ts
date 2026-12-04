@@ -3,7 +3,7 @@ import { buildFixtureTrip, byFlight, byTitle, fixtureItem, TRAVELERS, USERS } fr
 import { inputToProposal } from "./quick-add";
 import { arrivalAfter, dayNote, sameDayClockRoll } from "./arrival";
 import { airlineFor } from "./airlines";
-import { editPatch, entriesOfValues, FORM_ERROR, hasCodeField, itemToFormValues, MESSAGES, parseClock, parseEditForm, parseItemForm, parseTripId, type FormEntries } from "./item-form";
+import { editPatch, entriesOfValues, FORM_ERROR, hasCodeField, itemToFormValues, MESSAGES, parseClock, parseEditForm, parseItemForm, parseTripId, PICK_SOMEONE, whoFrom, type FormEntries } from "./item-form";
 import { carryWhen } from "./carry-when";
 import { keptCodes, projectTrip, type VisibleItem } from "../visibility/project";
 import { present } from "@/testing/present";
@@ -559,5 +559,14 @@ describe("WP-69: whether the edit form has a code field to fill", () => {
     expect(hasCodeField({ travelers: [], shared: false }, ["t1"])).toBe(true);
     expect(hasCodeField({ travelers: [{ id: "t1", linked: true }], shared: false }, ["t1", "t2"])).toBe(true);
     expect(hasCodeField({ travelers: [{ id: "t1", linked: true }, { id: "t2", linked: true }], shared: false }, ["t1", "t2"])).toBe(false);
+  });
+});
+
+describe("who's on this, from the form", () => {
+  it("reads the ticked travelers, ignores strangers, and asks for one when none is ticked", () => {
+    expect(whoFrom([["who", "a"], ["who", "zz"], ["who", "b"]], ["a", "b", "c"])).toEqual(["a", "b"]);
+    expect(whoFrom([], ["a", "b"])).toEqual([]);
+    expect(whoFrom([["who", "a"]], ["a"])).toBeNull();
+    expect(PICK_SOMEONE).toBe("Pick at least one person.");
   });
 });

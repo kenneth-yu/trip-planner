@@ -55,6 +55,8 @@ People on the trip, who may or may not have accounts (a child, a friend who neve
 * `name`
 * `userId` (nullable, link when they join)
 
+**Time on the trip is derived, never stored (WP-68).** A traveler's range runs from their first tagged flight's landing to their last tagged flight's departure. A traveler with no tagged flights is on the whole trip. With only one tagged flight, it is the way in if it leaves in the first half of the trip and the way out otherwise. The range is worked out after `projectTrip`, from the flights the reader can see, so a hidden flight never sets anyone's range. There is no joins or leaves field and no settings step.
+
 ## Item
 * `id`
 * `tripId`
@@ -64,7 +66,11 @@ People on the trip, who may or may not have accounts (a child, a friend who neve
 * `end`: `{ at: UTC instant, zone: IANA }`
 * `startIsEstimated`, `endIsEstimated` (booleans, for defaulted stay times)
 * `location` (name, address, optional coordinates). Flights use `fromAirport` and `toAirport` instead.
-* `travelerIds` (list of Traveler)
+* `travelerIds` (list of Traveler). Who is on it, never who can see it.
+  * An empty list means the group. Stays and plans saved with every traveler ticked are stored empty, so they stay the group's when someone joins later. Flights and transfers store the exact list.
+  * A stay or plan is also the group's when it lists every traveler present at its start. While anyone has tagged flights, a traveler with no flights does not count for this.
+  * A flight or transfer is the group's only when the list is empty.
+  * A member's own view (WP-68) is the items they are on plus the group's. Everything else they can see is a line, not a card. This is a view, not a permission (`src/domain/people/personal.ts`).
 * `visibility`: `everyone` | `only_me` | `specific`
 * `visibleToUserIds` (list, used when `specific`)
 * `showAsBusy` (boolean, default false; when hidden, others see a "Busy" block)

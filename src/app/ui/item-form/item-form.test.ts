@@ -128,3 +128,43 @@ describe("flash cookie", () => {
     expect(FLASH_TEXT.deleted).toBe("Item deleted.");
   });
 });
+
+describe("who's on this", () => {
+  const three = [...view.travelers, { id: "traveler-lwin", name: "Lwin Demo" }];
+  const picked = { flight: ["traveler-lwin"], stay: three.map((t) => t.id), plan: three.map((t) => t.id), transfer: ["traveler-lwin"] };
+  function addForm(type: "flight" | "stay" | "plan" | "transfer", who = { travelers: three, picked }, errors: Record<string, string> = {}): string {
+    return renderToStaticMarkup(
+      createElement(ItemForm, {
+        tripId: view.trip.id,
+        travelers: who.travelers,
+        members: [],
+        initial: { type, fields: {}, seats: [], visibility: "everyone", visibleToUserIds: [], showAsBusy: false },
+        action: async () => ({ errors, message: null, values: [] }),
+        hint: async () => ({ status: "empty" as const }),
+        canChangeSharing: true,
+        backHref: `/trips/${view.trip.id}`,
+        who,
+      }),
+    );
+  }
+  const checked = (html: string) => [...html.matchAll(/<input type="checkbox" name="who" checked="" value="([^"]+)"/g)].map((m) => m[1]);
+
+  it("names the question by type and ticks the person adding a flight, and everyone for a stay or plan", () => {
+    expect(addForm("flight")).toContain("<legend>Who&#x27;s flying</legend>");
+    expect(addForm("stay")).toContain("<legend>Who&#x27;s staying</legend>");
+    expect(addForm("plan")).toContain("<legend>Who&#x27;s going</legend>");
+    expect(addForm("transfer")).toContain("<legend>Who&#x27;s going</legend>");
+    expect(checked(addForm("flight"))).toEqual(["traveler-lwin"]);
+    expect(checked(addForm("stay"))).toEqual(three.map((t) => t.id));
+  });
+
+  it("is one real checkbox per traveler, by first name", () => {
+    const html = addForm("flight");
+    expect([...html.matchAll(/name="who"/g)]).toHaveLength(3);
+    expect(html).toContain("<span>Lwin</span>");
+  });
+
+  it("is not shown on a trip with one traveler", () => {
+    expect(addForm("flight", { travelers: three.slice(0, 1), picked })).not.toContain('name="who"');
+  });
+});

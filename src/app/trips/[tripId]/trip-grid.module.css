@@ -149,7 +149,6 @@
 
 .block span {
   display: block;
-  opacity: 0.9;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -222,4 +221,14 @@
 
 .draft {
   border: 1px dashed currentColor;
+}
+
+.other {
+  background: none;
+  border: 1px solid var(--rule);
+  color: var(--muted);
+}
+
+.other b {
+  color: var(--text);
 }

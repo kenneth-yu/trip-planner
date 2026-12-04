@@ -134,7 +134,7 @@ const deadlinesSeen = (page: Page) => page.getByRole("navigation", { name: "Trip
 
 test("a fix for a check that changed since changes nothing and says so", async ({ pageSignedInAs }) => {
   const first = await pageSignedInAs("kenny", DEADLINES);
-  const second = await pageSignedInAs("jacob", DEADLINES);
+  const second = await pageSignedInAs("kenny", DEADLINES);
   await expect(deadlinesSeen(first)).toBeVisible();
   await expect(deadlinesSeen(second)).toBeVisible();
   const overlapOn = (page: Page) => row(page, /^Two stays overlap Dec 10 to 13/);

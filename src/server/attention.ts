@@ -7,7 +7,9 @@ import { byImportance } from "@/domain/checks/checks";
 import { itemCity } from "@/domain/time/days";
 import { instantMs } from "@/domain/time/format";
 import type { TravelEntry, TripGrid } from "@/domain/timeline/trip-grid";
-import type { TripView } from "@/domain/visibility/project";
+import type { TripView, VisibleItem } from "@/domain/visibility/project";
+import { itemPerspective } from "@/domain/people/personal";
+import { personalOf } from "./personal";
 import type { Requester } from "@/domain/types";
 
 const STAY_KINDS: ReadonlySet<string> = new Set(["overlapping_stays", "likely_duplicate_stay", "stay_after_leaving"]);
@@ -24,7 +26,7 @@ export interface Attention {
   tripStartMs: number | null;
 }
 
-export async function loadAttention(ctx: ServiceContext, view: TripView, requester: Requester): Promise<Attention> {
+export async function loadAttention(ctx: ServiceContext, view: TripView, requester: Requester, about?: VisibleItem): Promise<Attention> {
   const inbox = view.permissions.canEdit ? await listInbox(ctx, view.trip.id, requester) : [];
   const pendingFrom = [...new Set(inbox.map((e) => e.label).filter(Boolean))];
   const firstStart = view.items.map((i) => i.start.at).sort()[0];
@@ -37,7 +39,8 @@ export async function loadAttention(ctx: ServiceContext, view: TripView, request
     tripStartMs: firstStart ? instantMs(firstStart) : null,
   };
   if (!view.permissions.canSeeDeadlines) return { ...base, deadlines: [], findings: [], dismissed: [], everyFinding: [] };
-  const [checks, deadlines] = await Promise.all([loadChecks(ctx, view, requester), listDeadlines(ctx, view)]);
+  const scoped = about ? itemPerspective(view, about) : personalOf(view).mine;
+  const [checks, deadlines] = await Promise.all([loadChecks(ctx, scoped, requester), listDeadlines(ctx, scoped)]);
   return {
     ...base,
     deadlines,

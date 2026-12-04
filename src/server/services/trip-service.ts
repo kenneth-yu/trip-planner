@@ -14,6 +14,7 @@ import type { ProposedItem } from "@/domain/import/proposal";
 import type { PlaceContext } from "@/domain/time/resolve-place";
 import type { Item, Requester, TripAggregate, Visibility } from "@/domain/types";
 import { orderTrips, type TripListing } from "@/domain/timeline/trip-order";
+import { defaultTravelers, storedTravelers } from "@/domain/people/personal";
 
 type MemberRequester = Extract<Requester, { kind: "member" }>;
 
@@ -115,6 +116,19 @@ export function idempotentItemId(userId: string, tripId: string, key: string): s
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
+function namesTravelers(input: unknown): boolean {
+  if (typeof input !== "object" || input === null || !("travelers" in input)) return false;
+  return Array.isArray(input.travelers) && input.travelers.length > 0;
+}
+
+export function withTravelers(p: ProposedItem, agg: Pick<TripAggregate, "travelers">, actorId: string, named: boolean): ProposedItem {
+  const all = agg.travelers.map((x) => x.id);
+  const me = agg.travelers.find((x) => x.userId === actorId)?.id ?? null;
+  const travelerIds = storedTravelers(p.type, named ? p.travelerIds : defaultTravelers(p.type, me, all), all);
+  const onItem = (id: string | null) => id !== null && (travelerIds.length ? travelerIds.includes(id) : all.includes(id));
+  return { ...p, travelerIds, private: p.private.map((row) => (onItem(row.travelerId) ? row : { ...row, travelerId: null })) };
+}
+
 export interface QuickAddOptions {
   idempotencyKey?: string;
   endEstimated?: boolean;
@@ -141,7 +155,8 @@ export async function quickAddItem(
     assertCanEditTrip(agg, requester);
     const existing = fixedId ? agg.items.find((i) => i.id === fixedId) : undefined;
     if (existing) return { item: existing, added: false };
-    const built = proposalToItem(ctx, tripId, actorId, inputToProposal(input, agg.travelers, places, { draft: sharing.booked === false, endEstimated: options.endEstimated }), sharing);
+    const proposal = withTravelers(inputToProposal(input, agg.travelers, places, { draft: sharing.booked === false, endEstimated: options.endEstimated }), agg, actorId, namesTravelers(input));
+    const built = proposalToItem(ctx, tripId, actorId, proposal, sharing);
     const proposed = built.booked ? built : withoutBookedOnly(built);
     const created = fixedId ? { ...proposed, id: fixedId } : proposed;
     await saveItem(tx, created);
@@ -186,8 +201,10 @@ export async function changeItem(ctx: ServiceContext, tripId: string, itemId: st
     }
     const knownTravelers = new Set(agg.travelers.map((x) => x.id));
     if (patch.travelerIds?.some((id) => !knownTravelers.has(id))) throw new UnknownTraveler();
+    if (patch.travelerIds) patch.travelerIds = storedTravelers(before.type, patch.travelerIds, [...knownTravelers]);
     const travelerIds = patch.travelerIds ?? before.travelerIds;
-    if (patch.private?.some((row) => row.travelerId !== null && !travelerIds.includes(row.travelerId))) throw new InputProblem("That change is not valid.");
+    const onItem = (id: string) => (travelerIds.length ? travelerIds.includes(id) : knownTravelers.has(id));
+    if (patch.private?.some((row) => row.travelerId !== null && !onItem(row.travelerId))) throw new InputProblem("That change is not valid.");
     if (patch.private) patch.private = keepHiddenCodes(before, patch.private, travelerIds, agg, requester);
     const reviewed = patch.status === "confirmed" || patch.location !== undefined || patch.start !== undefined || patch.end !== undefined;
     const merged: Item = {

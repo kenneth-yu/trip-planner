@@ -1,7 +1,7 @@
 import { localDateKey } from "../../time/format";
 import type { VisibleItem } from "../../visibility/project";
 import type { MapContext } from "../calendar-event";
-import { planProposals, zoneOnDateFrom } from "../pipeline";
+import { forTheGroup, planProposals, zoneOnDateFrom } from "../pipeline";
 import { parseReservations } from "./reservations";
 import { extractFromTextWithin } from "./text";
 import type { TripSpan } from "./text-dates";
@@ -26,6 +26,7 @@ export const planEmailImport: EmailImportPlanner = (input, existing, ctx) => {
     geocode: ctx.geocode,
   };
   const result = pickResult(parseReservations(input, mapCtx), () => extractFromTextWithin(input, mapCtx, spanOf(existing)));
-  const entries = planProposals(result.proposals, existing, result.proposals);
+  const proposals = result.proposals.map((p) => forTheGroup(p, ctx));
+  const entries = planProposals(proposals, existing, proposals);
   return entries.map((entry, i) => (i === 0 ? { ...entry, unparsed: [...new Set([...entry.unparsed, ...result.unparsed])] } : entry));
 };

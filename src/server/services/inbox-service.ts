@@ -3,7 +3,7 @@ import * as t from "../db/schema";
 import { saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
 import { placeContextFor } from "./place-service";
-import { NotFound, proposalToItem, requireAggregate } from "./trip-service";
+import { NotFound, proposalToItem, requireAggregate, withTravelers } from "./trip-service";
 import { openJson, SealError, sealJson } from "../crypto/sealed";
 import { importPayloadSchema } from "../crypto/schemas";
 import { insertActivity } from "../repo/activity-repo";
@@ -84,6 +84,7 @@ export async function importCalendarEvents(
   const drafts = planCalendarImport(events, view.items, {
     calendarTravelers: opts.calendarTravelers ?? {},
     defaultTravelerIds: opts.travelerIds ?? (me ? [me.id] : agg.travelers.map((x) => x.id)),
+    groupTravelerIds: opts.travelerIds ? undefined : agg.travelers.map((x) => x.id),
     homeZone: requester.homeZone,
     geocode: places.geocode,
   });
@@ -254,7 +255,9 @@ async function approveOnce(ctx: ServiceContext, tripId: string, entryId: string,
     const edited = decision.edits
       ? { ...row.proposed, ...decision.edits, status: "confirmed" as const, problems: [] }
       : resolveImportDifferences(row.proposed, row.differences, decision.choices ?? {});
-    const { record: proposal, dropped } = onlyKnownTravelers(edited, new Set(agg.travelers.map((x) => x.id)));
+    const { record: known, dropped } = onlyKnownTravelers(edited, new Set(agg.travelers.map((x) => x.id)));
+    const everyone = !dropped && (known.travelerIds.length === 0 || agg.travelers.every((x) => known.travelerIds.includes(x.id)));
+    const proposal = withTravelers(known, agg, requester.userId, !everyone);
     const item = proposalToItem(ctx, tripId, requester.userId, proposal, { booked: decision.booked });
     await claimEntry(tx, entryId, "add", { resultItemId: item.id, decidedBy: requester.userId, decidedAt: ctx.now() });
     await saveItem(tx, item);

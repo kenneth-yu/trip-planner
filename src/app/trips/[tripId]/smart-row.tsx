@@ -1,7 +1,7 @@
 import Link from "@/app/ui/link";
 import styles from "./smart-line.module.css";
 import { FlashStatus } from "@/app/ui/item-form/flash-status";
-import { TIP_HIDDEN_FLASH } from "@/app/ui/item-form/flash";
+import { FLASH_MESSAGE, TIP_HIDDEN_FLASH } from "@/app/ui/item-form/flash";
 import { TIP_KINDS } from "@/domain/smarts/kinds";
 import { SmartLine } from "./smart-line";
 import { TipButtons } from "./smart-buttons";
@@ -24,9 +24,9 @@ export function TipsIntro() {
 export function SmartFlashes({ tripId }: { tripId: string }) {
   return (
     <>
-      <FlashStatus kind="fixed" tripId={tripId} />
+      <FlashStatus kind="fixed" tripId={tripId} message={FLASH_MESSAGE.fixed} />
       {TIP_KINDS.map((kind) => (
-        <FlashStatus key={kind} kind={TIP_HIDDEN_FLASH[kind]} tripId={tripId} />
+        <FlashStatus key={kind} kind={TIP_HIDDEN_FLASH[kind]} tripId={tripId} message={FLASH_MESSAGE[TIP_HIDDEN_FLASH[kind]]} />
       ))}
     </>
   );

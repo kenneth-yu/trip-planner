@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { ServiceContext } from "./context";
-import { CheckAnchor, CheckGone, loadChecks } from "./check-service";
+import { CheckAnchor, CheckGone, openFromAnyView } from "./check-service";
 import { loadTipPreferences, markTipsIntroSeen } from "./preference-service";
 import { changeItem, NotFound, removeItem, updateItem } from "./trip-service";
 import { smartTips, type SmartTip } from "@/domain/smarts/tips";
@@ -47,8 +47,7 @@ export async function applyCheckFix(ctx: ServiceContext, view: TripView, request
   if (requester.kind !== "member" || !view.permissions.canEdit) throw new AccessDenied();
   const parsed = CheckAnchor.safeParse(anchor);
   if (!parsed.success) throw new CheckGone();
-  const state = await loadChecks(ctx, view, requester);
-  const fix = state.open.find((f) => f.anchor === parsed.data)?.actions.fixes[index];
+  const fix = (await openFromAnyView(ctx, view, requester)).find((f) => f.anchor === parsed.data)?.actions.fixes[index];
   if (!fix || fix.kind !== "apply") throw new CheckGone();
   const tripId = view.trip.id;
   const op = fix.op;
@@ -57,6 +56,17 @@ export async function applyCheckFix(ctx: ServiceContext, view: TripView, request
       const undoActivityId =
         op.type === "delete" ? await removeItem(ctx, tripId, op.itemId, requester) : (await changeItem(ctx, tripId, op.itemId, requester, { end: op.end, endIsEstimated: true })).activityId;
       return { done: fix.done, undoActivityId };
+    } catch (e) {
+      if (e instanceof NotFound) throw new CheckGone();
+      throw e;
+    }
+  }
+  if (op.type === "joinStay") {
+    const stay = view.items.find((i) => i.id === op.itemId);
+    if (!stay) throw new CheckGone();
+    try {
+      const { activityId } = await changeItem(ctx, tripId, op.itemId, requester, { travelerIds: [...stay.travelerIds, op.travelerId] });
+      return { done: fix.done, undoActivityId: activityId };
     } catch (e) {
       if (e instanceof NotFound) throw new CheckGone();
       throw e;

@@ -221,6 +221,17 @@ export function nightStatuses(view: Pick<TripView, "items" | "homeZone">): Night
   return out;
 }
 
+function joinable(view: TripView, n: NightStatus): { stay: VisibleItem; travelerId: string } | undefined {
+  const travelerId = view.viewerTravelerId;
+  if (travelerId === null) return undefined;
+  const there = (s: VisibleItem) => {
+    const city = itemCity(s);
+    return city === null ? s.start.zone === n.zone : city === n.city;
+  };
+  const stay = (view.notYours ?? []).find((s) => s.type === "stay" && there(s) && nights(s).includes(n.night));
+  return stay ? { stay, travelerId } : undefined;
+}
+
 export function nowhereToSleep(view: TripView): Finding[] {
   const flights = of(view, "flight");
   if (!flights.length) return [];
@@ -233,7 +244,7 @@ export function nowhereToSleep(view: TripView): Finding[] {
       kind: "nowhere_to_sleep" as const,
       sentence: `Nowhere booked for the night of ${formatShortDate(DateTime.fromISO(n.night))}${n.city ? ` in ${n.city}` : ""}.`,
       itemIds: [],
-      actions: sleepActions(view.permissions.canEdit, view.trip.id, n.city, n.night, DateTime.fromISO(n.night).plus({ days: 1 }).toISODate() ?? n.night),
+      actions: sleepActions(view.permissions.canEdit, view.trip.id, n.city, n.night, DateTime.fromISO(n.night).plus({ days: 1 }).toISODate() ?? n.night, joinable(view, n)),
     }));
 }
 

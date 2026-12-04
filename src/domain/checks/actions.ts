@@ -5,7 +5,8 @@ import { completeness } from "../import/matching";
 export type CheckOp =
   | { type: "delete"; itemId: string }
   | { type: "retime"; itemId: string; start: ZonedTime; end: ZonedTime }
-  | { type: "checkOut"; itemId: string; end: ZonedTime };
+  | { type: "checkOut"; itemId: string; end: ZonedTime }
+  | { type: "joinStay"; itemId: string; travelerId: string };
 
 export type CheckFix = { kind: "apply"; label: string; done: string; op: CheckOp } | { kind: "link"; label: string; href: string };
 
@@ -120,9 +121,13 @@ export function stayAfterLeavingActions(canEdit: boolean, stay: VisibleItem, day
   });
 }
 
-export function sleepActions(canEdit: boolean, tripId: string, city: string | null, night: string, nextDay: string): CheckActions {
+export function sleepActions(canEdit: boolean, tripId: string, city: string | null, night: string, nextDay: string, join?: { stay: VisibleItem; travelerId: string }): CheckActions {
+  const add: CheckFix = { kind: "link", label: "Add a stay", href: addHref(tripId, { type: "stay", city: city ?? undefined, checkIn: night, checkOut: nextDay }) };
+  const joining: CheckFix[] = join
+    ? [{ kind: "apply", label: `I'm staying here: ${shortTitle(join.stay.title)}`, done: `You're on ${join.stay.title} now.`, op: { type: "joinStay", itemId: join.stay.id, travelerId: join.travelerId } }]
+    : [];
   return editOnly(canEdit, {
-    fixes: [{ kind: "link", label: "Add a stay", href: addHref(tripId, { type: "stay", city: city ?? undefined, checkIn: night, checkOut: nextDay }) }],
+    fixes: [...joining, add],
     dismissLabel: "I have somewhere",
   });
 }
