@@ -34,3 +34,4 @@ The first real user is a two person trip: New York, Tokyo, Hong Kong, Shenzhen a
 ## The checks
 
 Rules that can be checked are checks, not prose. `npm run check` (types, lint, tests) enforces code style, layer boundaries, UI copy (sentence case, no emoji, no filler words) and that every route handler and server action is rate limited or has a reasoned exemption. `npm run e2e` enforces accessibility on every page of the demo trips (axe, 44 px tap targets, 3:1 form borders). CI also fails a branch that lacks commits main's tooling needs. Each failure says what to do instead; do that rather than working around it. `docs/ENGINEERING.md` lists every check and the rule behind it, and holds the stack defaults and how to work.
+
