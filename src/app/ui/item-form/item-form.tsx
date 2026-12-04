@@ -7,7 +7,8 @@ import { emptyFormState, type FormState, type HintKind, type PlaceHint } from ".
 import { airlineFor } from "@/domain/import/airlines";
 import { arrivalAfter, dayNote, sameDayClockRoll } from "@/domain/import/arrival";
 import { offsetAt } from "@/domain/time/format";
-import { carryWhen, type ItemFormValues } from "@/domain/import/item-form";
+import { carryWhen } from "@/domain/import/carry-when";
+import type { ItemFormValues } from "@/domain/import/item-form";
 import type { ItemType } from "@/domain/types";
 
 export type { FormState } from "./form-state";
