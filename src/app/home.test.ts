@@ -67,7 +67,7 @@ describe("sign in screen", () => {
 
   it("uses the exact copy: the lockup with the word seecha as live text, title Sign in, no tagline, no extras", () => {
     const html = render({ NODE_ENV: "production", ...google });
-    expect(html).toMatch(/<p class="[^"]*"><picture aria-hidden="true"[^>]*>.*?<\/picture><span class="[^"]*">seecha<\/span><\/p><h1/);
+    expect(html).toMatch(/<p class="[^"]*"><picture[^>]*>.*?<\/picture><span class="[^"]*">seecha<\/span><\/p><h1/);
     expect(html).toContain(">Sign in</h1>");
     expect(html.match(/<img/g)).toHaveLength(1);
     expect(html).not.toContain("<svg");

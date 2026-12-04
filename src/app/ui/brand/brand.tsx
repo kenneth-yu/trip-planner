@@ -5,7 +5,7 @@ const WORD = APP_NAME.toLowerCase();
 
 function Mark({ size }: { size: number }) {
   return (
-    <picture aria-hidden="true" className={styles.mark}>
+    <picture className={styles.mark}>
       <source srcSet="/mark-dark.svg" media="(prefers-color-scheme: dark)" />
       <img src="/icon.svg" alt="" width={size} height={size} />
     </picture>

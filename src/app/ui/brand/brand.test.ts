@@ -9,9 +9,9 @@ describe("the Seecha lockup", () => {
   it.each([
     ["large", 44],
     ["small", 32],
-  ] as const)("at %s size shows the %i px mark, hidden from assistive tech, beside the live text seecha", (size, px) => {
+  ] as const)("at %s size shows the %i px mark, decorative with an empty alt, beside the live text seecha", (size, px) => {
     const html = renderToStaticMarkup(createElement(Lockup, { size }));
-    expect(html).toMatch(/^<p class="[^"]*"><picture aria-hidden="true" class="[^"]*">/);
+    expect(html).toMatch(/^<p class="[^"]*"><picture class="[^"]*">/);
     expect(html).toContain(`<img src="/icon.svg" alt="" width="${px}" height="${px}"/>`);
     expect(html).toMatch(/<span class="[^"]*">seecha<\/span><\/p>$/);
   });
@@ -29,6 +29,6 @@ describe("the Seecha lockup", () => {
   });
 
   it("hides the whole back link mark, word included, so the link is still named by its own text", () => {
-    expect(renderToStaticMarkup(createElement(BackMark))).toMatch(/^<span aria-hidden="true" class="[^"]*"><picture aria-hidden="true"[^>]*>.*width="24" height="24".*<\/picture><span class="[^"]*">seecha<\/span><\/span>$/);
+    expect(renderToStaticMarkup(createElement(BackMark))).toMatch(/^<span aria-hidden="true" class="[^"]*"><picture[^>]*>.*width="24" height="24".*<\/picture><span class="[^"]*">seecha<\/span><\/span>$/);
   });
 });

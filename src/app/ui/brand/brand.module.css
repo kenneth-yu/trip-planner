@@ -24,8 +24,7 @@
 }
 
 .word {
-  font-family: var(--font-brand), var(--font-sans), system-ui, sans-serif;
-  font-weight: 600;
+    font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--text);
 }

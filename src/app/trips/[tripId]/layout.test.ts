@@ -47,7 +47,7 @@ describe("trip layout", () => {
   it("starts the back link with the 24 px mark and the word seecha, both hidden from its accessible name", async () => {
     const html = await render(0);
     const link = /<a [^>]*href="\/"[^>]*>(.*?)<\/a>/.exec(html)?.[1] ?? "";
-    expect(link).toMatch(/^<span aria-hidden="true" class="[^"]*"><picture aria-hidden="true"[^>]*><source srcSet="\/mark-dark.svg" media="\(prefers-color-scheme: dark\)"\/><img src="\/icon.svg" alt="" width="24" height="24"\/><\/picture><span class="[^"]*">seecha<\/span><\/span>Your trips$/);
+    expect(link).toMatch(/^<span aria-hidden="true" class="[^"]*"><picture[^>]*><source srcSet="\/mark-dark.svg" media="\(prefers-color-scheme: dark\)"\/><img src="\/icon.svg" alt="" width="24" height="24"\/><\/picture><span class="[^"]*">seecha<\/span><\/span>Your trips$/);
   });
 
   it("shows the inbox count in the nav only while entries wait", async () => {
