@@ -64,7 +64,8 @@ Each component lists what it shows and why.
 
 ### Day header
 * Date ("Sat Dec 5") and where you are ("Tokyo to Hong Kong" on travel days, "Tokyo" otherwise).
-* Why: you navigate by date, and the place tells you which local time applies.
+* On a day a flight leaves or lands, one line per flight under them, led by a plane icon: "NH159 to Tokyo · leaves 12:55am", or "· lands 5:25am" on the day it only lands. Two lines at most, then "and 1 more flight".
+* Why: you navigate by date, the place tells you which local time applies, and the flight line says at a glance that this is a travel day.
 
 ### Event row
 * Time on the left (local, large enough to scan), title, and place underneath in secondary text.
@@ -74,7 +75,8 @@ Each component lists what it shows and why.
 * Why: the time is what people scan for; everything else is on demand.
 
 ### Flight card
-* Line 1, small: flight number and airline.
+* A framed card (ground color on the day panel, 1.5px form border, rounded) so it outweighs the plan rows around it.
+* Line 1, text color, semibold, led by the plane icon: flight number and airline.
 * Line 2: departure time big, city and airport small. Duration in the middle ("14h 30m"). Arrival time big, city and airport small.
 * A tag on the arrival only when it is a different local date ("Wed"), or a "Same day" tag when the arrival clock time is earlier than the departure.
 * One line underneath in plain words about the clock: "Lands the next day. Clocks go forward 14 hours." or "Clocks go back 1 hour."
