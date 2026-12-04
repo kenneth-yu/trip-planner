@@ -8,7 +8,7 @@ import { entriesOfValues } from "@/domain/import/item-form";
 import * as t from "@/server/db/schema";
 import { jacob, kenny, testContext } from "@/server/testing";
 import type { ServiceContext } from "@/server/services/context";
-import { importCalendarEvents, listInbox, type InboxEntry } from "@/server/services/inbox-service";
+import { approveEntry, importCalendarEvents, listInbox, type InboxEntry } from "@/server/services/inbox-service";
 import { listActivityLines, undoActivity } from "@/server/services/activity-service";
 import { getTripView } from "@/server/services/trip-service";
 import { decideEntry } from "../actions";
@@ -204,10 +204,13 @@ describe("a viewer and a removed member cannot decide entries", () => {
 
 describe("a repeat", () => {
   it("is removed by Add all without conflicts and the line says so", async () => {
-    const env = await testContext();
+    const env = await testContext({ withItems: false });
     page.ctx = env.ctx;
     page.requester = kenny;
-    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[5]], { source: "google_calendar", label: "Jacob's calendar" });
+    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[6]], { source: "google_calendar", label: "Jacob's calendar" });
+    const [first] = await listInbox(env.ctx, TRIP_ID, kenny);
+    await approveEntry(env.ctx, TRIP_ID, first.id, kenny);
+    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[6]], { source: "google_calendar", label: "Jacob's calendar" });
     const [entry] = await listInbox(env.ctx, TRIP_ID, kenny);
     expect(caseOf(entry)).toBe("repeat");
     expect(entry.clean).toBe(true);

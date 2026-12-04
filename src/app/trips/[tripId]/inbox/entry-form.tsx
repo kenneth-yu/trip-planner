@@ -87,9 +87,9 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
     <form action={submit}>
       <input type="hidden" name="tripId" value={tripId} />
       <input type="hidden" name="entryId" value={entry.id} />
-      {shape === "change" && <p>This looks like a change to {title}, already on the trip.</p>}
+      {shape === "change" && (lines.length > 0 ? <p>This looks like a change to {title}, already on the trip.</p> : <p>Already on the trip as {title}. This adds details to it.</p>)}
       {shape === "possible" && !confirmedSame && <p>Is this {title}, already on the trip?</p>}
-      {shape === "possible" && confirmedSame && <p>This looks like a change to {title}, already on the trip.</p>}
+      {shape === "possible" && confirmedSame && (lines.length > 0 ? <p>This looks like a change to {title}, already on the trip.</p> : <p>Already on the trip as {title}. This adds details to it.</p>)}
       {shape === "repeat" && <p>Already on the trip as {title}. Nothing is different.</p>}
       {problems.map((problem) => (
         <div key={problem.text} className={styles.row}>

@@ -13,7 +13,7 @@ import { parseEditForm, placeQueryFor, type FormEntries, type ZoneOf } from "@/d
 import { resolvePlace, type PlaceQuery } from "@/domain/time/resolve-place";
 import { assertCanEditItem, assertCanEditTrip, canSeeItem, permissionsFor, projectTrip } from "@/domain/visibility/project";
 import { isClean, planCalendarImport, planProposals, type InboxEntryDraft } from "@/domain/import/pipeline";
-import { applyDifference, mergeRecords, sharedDifferences, type Choices } from "@/domain/import/matching";
+import { applyDifference, mergeRecords, sharedDifferences, type Choices, type Mergeable } from "@/domain/import/matching";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
 import type { Difference, ImportSource, ProposedItem } from "@/domain/import/proposal";
 import type { Finding } from "@/domain/checks/checks";
@@ -126,6 +126,12 @@ export async function countWaiting(ctx: ServiceContext, tripId: string, requeste
   return row?.waiting ?? 0;
 }
 
+function addsNothingNew(existing: Mergeable, incoming: Mergeable): boolean {
+  const merged = mergeRecords(existing, incoming, [], {});
+  const seen = (m: Mergeable) => JSON.stringify([m.start, m.end, m.travelerIds, m.private, m.deadlines.map((d) => [d.kind, d.at]), m.notes, m.location]);
+  return seen(merged) === seen(existing);
+}
+
 export async function listInbox(ctx: ServiceContext, tripId: string, requester: Requester): Promise<InboxEntry[]> {
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
@@ -154,7 +160,7 @@ export async function listInbox(ctx: ServiceContext, tripId: string, requester: 
     };
     const namesRemovedTraveler =
       opened.proposed.travelerIds.some((id) => !travelerIds.has(id)) || opened.proposed.private.some((p) => p.travelerId !== null && !travelerIds.has(p.travelerId));
-    const repeat = entry.match?.strength === "strong" && matchDifferences.length === 0 && !e.differences.length && !opened.proposed.problems.length;
+    const repeat = visibleMatch?.strength === "strong" && matchDifferences.length === 0 && !e.differences.length && addsNothingNew(visibleMatch.item, opened.proposed);
     return { ...entry, repeat, namesRemovedTraveler, clean: (isClean(entry) || repeat) && !namesRemovedTraveler };
   });
 }
