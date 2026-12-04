@@ -1,7 +1,11 @@
 import type { VisibleItem } from "../visibility/project";
 import type { ZonedTime } from "../types";
+import { completeness } from "../import/matching";
 
-export type CheckOp = { type: "delete"; itemId: string } | { type: "retime"; itemId: string; start: ZonedTime; end: ZonedTime };
+export type CheckOp =
+  | { type: "delete"; itemId: string }
+  | { type: "retime"; itemId: string; start: ZonedTime; end: ZonedTime }
+  | { type: "checkOut"; itemId: string; end: ZonedTime };
 
 export type CheckFix = { kind: "apply"; label: string; done: string; op: CheckOp } | { kind: "link"; label: string; href: string };
 
@@ -91,6 +95,28 @@ export function overlapActions(canEdit: boolean, a: VisibleItem, b: VisibleItem)
       op: { type: "delete" as const, itemId: stay.id },
     })),
     dismissLabel: "Both are right",
+  });
+}
+
+export function sameBookingKeep(a: VisibleItem, b: VisibleItem): { keep: VisibleItem; drop: VisibleItem } {
+  if (a.booked !== b.booked) return a.booked ? { keep: a, drop: b } : { keep: b, drop: a };
+  const fuller = completeness(a) - completeness(b);
+  if (fuller !== 0) return fuller > 0 ? { keep: a, drop: b } : { keep: b, drop: a };
+  const [drop] = duplicateCandidates(a, b);
+  return { keep: drop === a ? b : a, drop };
+}
+
+export function sameBookingActions(canEdit: boolean, keep: VisibleItem, drop: VisibleItem): CheckActions {
+  return editOnly(canEdit, {
+    fixes: [{ kind: "apply", label: `Keep ${shortTitle(stayLabel(keep))}`, done: `Deleted ${stayLabel(drop)}.`, op: { type: "delete", itemId: drop.id } }],
+    dismissLabel: "They're different",
+  });
+}
+
+export function stayAfterLeavingActions(canEdit: boolean, stay: VisibleItem, day: string, end: ZonedTime | null): CheckActions {
+  return editOnly(canEdit, {
+    fixes: end ? [{ kind: "apply", label: `End it on ${day}`, done: `${stayLabel(stay)} now ends ${day}.`, op: { type: "checkOut", itemId: stay.id, end } }] : [],
+    dismissLabel: "That's right",
   });
 }
 

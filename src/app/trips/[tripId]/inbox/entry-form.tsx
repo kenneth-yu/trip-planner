@@ -33,9 +33,11 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
   const [pending, start] = useTransition();
   const [doing, setDoing] = useState<string | null>(null);
   const lines = entry.match ? changeLines(entry.proposed.type, entry.match.differences) : [];
-  const [used, setUsed] = useState<Record<string, boolean>>(() => Object.fromEntries(lines.map((l) => [l.field, true])));
+  const [used, setUsed] = useState<Record<string, boolean>>(() => Object.fromEntries(lines.map((l) => [l.field, l.used])));
   const shape: Case = caseOf(entry);
-  const asChange = shape === "change" || (shape === "possible" && confirmedSame);
+  const sameBooking = shape === "same_booking";
+  const asChange = shape === "change" || sameBooking || (shape === "possible" && confirmedSame);
+  const keepFirst = sameBooking && (entry.match?.keepIsFuller ?? false);
   const title = entry.match?.title ?? entry.proposed.title;
   const nothingUsed = lines.length > 0 && lines.every((l) => !used[l.field]);
 
@@ -90,6 +92,7 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
     <form action={submit}>
       <input type="hidden" name="tripId" value={tripId} />
       <input type="hidden" name="entryId" value={entry.id} />
+      {sameBooking && <p>Looks like {title}, which you already have.</p>}
       {shape === "change" && (lines.length > 0 ? <p>This looks like a change to {title}, already on the trip.</p> : <p>Already on the trip as {title}. This adds details to it.</p>)}
       {shape === "possible" && !confirmedSame && <p>Is this {title}, already on the trip?</p>}
       {shape === "possible" && confirmedSame && (lines.length > 0 ? <p>This looks like a change to {title}, already on the trip.</p> : <p>Already on the trip as {title}. This adds details to it.</p>)}
@@ -109,7 +112,7 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
           <legend className={styles.muted}>{disagreementLegend(entry.proposed.type, d.field)}</legend>
           {d.values.map((v, i) => (
             <label key={i} style={{ ...row, marginRight: 16 }}>
-              <input type="radio" name={`choice:${d.field}`} value={i} required /> {v}
+              <input type="radio" name={`choice:${d.field}`} value={i} defaultChecked={d.preferred === i} required /> {v}
             </label>
           ))}
         </fieldset>
@@ -123,7 +126,7 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
                   type="checkbox"
                   name={`use:${line.field}`}
                   value="1"
-                  checked={used[line.field] ?? true}
+                  checked={used[line.field] ?? line.used}
                   aria-label={`Use ${line.now}`}
                   onChange={(e) => {
                     const checked = e.currentTarget.checked;
@@ -139,8 +142,13 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
         </ul>
       )}
       <div className={styles.row}>
-        {asChange && (
-          <button name="action" value={nothingUsed ? "keep" : "update"} disabled={pending} formNoValidate={nothingUsed}>
+        {keepFirst && (
+          <button name="action" value="keep" disabled={pending} formNoValidate>
+            {label("keep", "Same booking, keep the one I have", "Keeping")}
+          </button>
+        )}
+        {asChange && !(keepFirst && nothingUsed) && (
+          <button name="action" value={nothingUsed ? "keep" : "update"} className={keepFirst ? "quiet" : undefined} disabled={pending} formNoValidate={nothingUsed}>
             {nothingUsed ? label("keep", `Keep ${title} as it is`, "Keeping") : label("update", `Update ${title}`, "Updating")}
           </button>
         )}
@@ -167,7 +175,12 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
         <button type="button" className="quiet" disabled={pending} onClick={() => edit(null)}>
           Edit first
         </button>
-        {shape !== "repeat" && (
+        {sameBooking && !keepFirst && !nothingUsed && (
+          <button name="action" value="keep" className="quiet" disabled={pending} formNoValidate>
+            {label("keep", "Same booking, keep the one I have", "Keeping")}
+          </button>
+        )}
+        {shape !== "repeat" && !sameBooking && (
           <button name="action" value="discard" className="quiet" disabled={pending} formNoValidate>
             {label("discard", "Discard", "Discarding")}
           </button>

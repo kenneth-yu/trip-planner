@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ServiceContext } from "./context";
 import { CheckAnchor, CheckGone, loadChecks } from "./check-service";
 import { loadTipPreferences, markTipsIntroSeen } from "./preference-service";
-import { NotFound, removeItem, updateItem } from "./trip-service";
+import { changeItem, NotFound, removeItem, updateItem } from "./trip-service";
 import { smartTips, type SmartTip } from "@/domain/smarts/tips";
 import type { Requester } from "@/domain/types";
 import { AccessDenied, type TripView } from "@/domain/visibility/project";
@@ -51,14 +51,17 @@ export async function applyCheckFix(ctx: ServiceContext, view: TripView, request
   const fix = state.open.find((f) => f.anchor === parsed.data)?.actions.fixes[index];
   if (!fix || fix.kind !== "apply") throw new CheckGone();
   const tripId = view.trip.id;
-  if (fix.op.type === "delete") {
+  const op = fix.op;
+  if (op.type === "delete" || op.type === "checkOut") {
     try {
-      return { done: fix.done, undoActivityId: await removeItem(ctx, tripId, fix.op.itemId, requester) };
+      const undoActivityId =
+        op.type === "delete" ? await removeItem(ctx, tripId, op.itemId, requester) : (await changeItem(ctx, tripId, op.itemId, requester, { end: op.end, endIsEstimated: true })).activityId;
+      return { done: fix.done, undoActivityId };
     } catch (e) {
       if (e instanceof NotFound) throw new CheckGone();
       throw e;
     }
   }
-  await updateItem(ctx, tripId, fix.op.itemId, requester, { start: fix.op.start, end: fix.op.end });
+  await updateItem(ctx, tripId, op.itemId, requester, { start: op.start, end: op.end });
   return { done: fix.done, undoActivityId: null };
 }

@@ -1,8 +1,10 @@
 import { DateTime } from "../time/luxon";
 import type { TripView, VisibleItem } from "../visibility/project";
-import { itemCity, whereAt } from "../time/days";
+import { cityAfter, cityBefore, itemCity, whereAt } from "../time/days";
 import { flightCities } from "../time/flight-card";
-import { formatClock, formatShortDate, instantMs, localDateKey, toLocal } from "../time/format";
+import { formatClock, formatDayHeader, formatShortDate, fromLocal, instantMs, localDateKey, toLocal } from "../time/format";
+import { sameBookingSignal } from "../import/matching";
+import { USUAL_CHECK_OUT } from "../timeline/travel-times";
 import { airportByCode, airportShortName } from "../time/places";
 import { smartChecks } from "../smarts";
 import {
@@ -13,6 +15,9 @@ import {
   outsidePlacesActions,
   overlapActions,
   riskyConnectionActions,
+  sameBookingActions,
+  sameBookingKeep,
+  stayAfterLeavingActions,
   sleepActions,
   stayLabel,
   tightConnectionActions,
@@ -24,6 +29,8 @@ import type { Zone } from "../types";
 
 export type CheckKind =
   | "overlapping_stays"
+  | "likely_duplicate_stay"
+  | "stay_after_leaving"
   | "nowhere_to_sleep"
   | "airport_switch"
   | "city_change_no_transport"
@@ -44,6 +51,7 @@ export interface Finding {
   why?: string;
   question?: string;
   actions: CheckActions;
+  coveredBy?: string;
 }
 
 const HOUR = 3600_000;
@@ -82,15 +90,90 @@ function nights(stay: VisibleItem): string[] {
   return out;
 }
 
-export function overlappingStays(view: TripView): Finding[] {
+const sharedNights = (a: VisibleItem, b: VisibleItem) => {
+  const other = nights(b);
+  return nights(a).filter((n) => other.includes(n));
+};
+
+function isSameBooking(a: VisibleItem, b: VisibleItem): boolean {
+  const city = itemCity(a);
+  return city !== null && city === itemCity(b) && shareTraveler(a, b) && sharedNights(a, b).length > 0 && sameBookingSignal(a, b);
+}
+
+interface StayPastLeaving {
+  stay: VisibleItem;
+  leave: VisibleItem;
+  leaveDay: string;
+  key: string;
+}
+
+function staysPastLeaving(view: TripView): StayPastLeaving[] {
+  const moves = view.items.filter((i) => i.type === "flight" || i.type === "transfer").sort(byStart);
+  const out: StayPastLeaving[] = [];
+  for (const stay of of(view, "stay")) {
+    const city = itemCity(stay);
+    if (!city) continue;
+    const [inMs, outMs] = [instantMs(stay.start), instantMs(stay.end)];
+    const leave = moves.find((m) => {
+      const to = cityAfter(m);
+      return shareTraveler(stay, m) && instantMs(m.start) > inMs && instantMs(m.start) < outMs && cityBefore(m) === city && to !== null && to !== city;
+    });
+    if (!leave) continue;
+    const leaveDay = toLocal({ at: leave.start.at, zone: stay.end.zone }).toISODate() ?? "";
+    if (leaveDay >= localDateKey(stay.end)) continue;
+    const back = moves.some((m) => shareTraveler(stay, m) && instantMs(m.start) >= instantMs(leave.end) && instantMs(m.end) <= outMs && cityAfter(m) === city);
+    if (back) continue;
+    out.push({ stay, leave, leaveDay, key: findingKey("stay_after_leaving", [stay, leave]) });
+  }
+  return out;
+}
+
+export function stayAfterLeaving(view: TripView): Finding[] {
+  return staysPastLeaving(view).map(({ stay, leave, leaveDay, key }) => {
+    const leaving = toLocal({ at: leave.start.at, zone: stay.end.zone });
+    const end = fromLocal(`${leaveDay}T${String(USUAL_CHECK_OUT.hour).padStart(2, "0")}:00`, stay.end.zone);
+    const fixable = instantMs(end) > instantMs(stay.start);
+    return {
+      key,
+      kind: "stay_after_leaving" as const,
+      sentence: `${label(stay)} runs to ${formatDayHeader(toLocal(stay.end))}, but you ${leave.type === "flight" ? "fly" : "go"} to ${cityAfter(leave)} on ${formatDayHeader(leaving)}.`,
+      itemIds: [stay.id, leave.id],
+      actions: stayAfterLeavingActions(view.permissions.canEdit, stay, formatShortDate(leaving), fixable ? end : null),
+    };
+  });
+}
+
+export function likelyDuplicateStays(view: TripView): Finding[] {
   const stays = of(view, "stay");
   const out: Finding[] = [];
   for (let i = 0; i < stays.length; i++) {
     for (let j = i + 1; j < stays.length; j++) {
       const [a, b] = [stays[i], stays[j]];
-      if (!shareTraveler(a, b)) continue;
-      const shared = nights(a).filter((n) => nights(b).includes(n));
+      if (!isSameBooking(a, b)) continue;
+      const { keep, drop } = sameBookingKeep(a, b);
+      out.push({
+        key: findingKey("likely_duplicate_stay", [a, b]),
+        kind: "likely_duplicate_stay",
+        sentence: `These look like the same booking: ${label(keep)}.`,
+        itemIds: [a.id, b.id],
+        actions: sameBookingActions(view.permissions.canEdit, keep, drop),
+      });
+    }
+  }
+  return out;
+}
+
+export function overlappingStays(view: TripView): Finding[] {
+  const stays = of(view, "stay");
+  const past = staysPastLeaving(view);
+  const out: Finding[] = [];
+  for (let i = 0; i < stays.length; i++) {
+    for (let j = i + 1; j < stays.length; j++) {
+      const [a, b] = [stays[i], stays[j]];
+      if (!shareTraveler(a, b) || isSameBooking(a, b)) continue;
+      const shared = sharedNights(a, b);
       if (!shared.length) continue;
+      const cover = past.find((p) => (p.stay.id === a.id || p.stay.id === b.id) && shared.every((n) => n >= p.leaveDay));
       const from = formatShortDate(DateTime.fromISO(shared[0]));
       const to = DateTime.fromISO(shared[shared.length - 1]).plus({ days: 1 }).day;
       out.push({
@@ -100,6 +183,7 @@ export function overlappingStays(view: TripView): Finding[] {
         ...(view.permissions.canEdit ? { question: "Is one a duplicate?" } : {}),
         itemIds: [a.id, b.id],
         actions: overlapActions(view.permissions.canEdit, a, b),
+        ...(cover ? { coveredBy: cover.key } : {}),
       });
     }
   }
@@ -303,6 +387,8 @@ export function smartFindings(view: TripView): Finding[] {
 }
 
 export const CHECKS: ((view: TripView) => Finding[])[] = [
+  likelyDuplicateStays,
+  stayAfterLeaving,
   overlappingStays,
   nowhereToSleep,
   airportSwitch,
@@ -318,6 +404,8 @@ export const CHECKS: ((view: TripView) => Finding[])[] = [
 const PRIORITY: CheckKind[] = [
   "records_disagree",
   "unsure_place",
+  "likely_duplicate_stay",
+  "stay_after_leaving",
   "overlapping_stays",
   "city_change_no_transport",
   "nowhere_to_sleep",
@@ -334,8 +422,18 @@ export function byImportance<T extends Pick<Finding, "kind">>(findings: T[]): T[
   return [...findings].sort((a, b) => PRIORITY.indexOf(a.kind) - PRIORITY.indexOf(b.kind));
 }
 
-export function runChecks(view: TripView, opts: { dismissedKeys?: Set<string>; extra?: Finding[] } = {}): Finding[] {
+export interface CheckOptions {
+  dismissedKeys?: Set<string>;
+  extra?: Finding[];
+}
+
+export function allFindings(view: TripView, opts: CheckOptions = {}): Finding[] {
   if (!view.permissions.canSeeDeadlines) return [];
   const all = [...CHECKS.flatMap((c) => c(view)), ...(opts.extra ?? [])];
-  return all.filter((f) => !opts.dismissedKeys?.has(f.key));
+  const open = new Set(all.filter((f) => !opts.dismissedKeys?.has(f.key)).map((f) => f.key));
+  return all.filter((f) => f.coveredBy === undefined || !open.has(f.coveredBy));
+}
+
+export function runChecks(view: TripView, opts: CheckOptions = {}): Finding[] {
+  return allFindings(view, opts).filter((f) => !opts.dismissedKeys?.has(f.key));
 }

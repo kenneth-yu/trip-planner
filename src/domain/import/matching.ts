@@ -64,7 +64,51 @@ export function similarNames(a: string, b: string, memo: Memo = new Memo()): boo
   return shared / Math.min(x.length, y.length) >= 0.6;
 }
 
-function nightsOverlap(a: Mergeable, b: Mergeable, memo: Memo): boolean {
+const STREET_WORDS: Record<string, string> = { rd: "road", st: "street", ave: "avenue", av: "avenue", blvd: "boulevard", dr: "drive", ln: "lane", hwy: "highway", sq: "square", ct: "court", pl: "place" };
+
+export function streetOf(address: string | undefined): string | null {
+  if (!address) return null;
+  const part = address.split(",").find((segment) => /\d/.test(segment));
+  if (!part) return null;
+  const words = part
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => STREET_WORDS[w] ?? w);
+  return words.length >= 2 ? words.join(" ") : null;
+}
+
+function bookingCodes(record: Pick<Mergeable, "private">): string[] {
+  return record.private.flatMap((p) => [p.confirmationCode, p.bookingReference]).filter((c): c is string => Boolean(c?.trim())).map((c) => c.trim().toUpperCase());
+}
+
+function propertyName(record: Pick<Mergeable, "title" | "stay">, memo: Memo): string {
+  return memo.words(record.stay?.propertyName ?? record.title).join(" ");
+}
+
+export function sameBookingSignal(a: Mergeable, b: Mergeable, memo: Memo = new Memo()): boolean {
+  const street = streetOf(a.location?.address);
+  if (street !== null && street === streetOf(b.location?.address)) return true;
+  const codes = bookingCodes(b);
+  if (bookingCodes(a).some((c) => codes.includes(c))) return true;
+  const name = propertyName(a, memo);
+  return name !== "" && name === propertyName(b, memo);
+}
+
+export const TRUST_DETAILS = 3;
+export const TRUST_EVENT = 2;
+
+export function recordTrust(record: Pick<Mergeable, "endIsEstimated">, known?: number): number {
+  if (!record.endIsEstimated) return TRUST_DETAILS;
+  return known ?? TRUST_EVENT;
+}
+
+export function completeness(record: Pick<Mergeable, "startIsEstimated" | "endIsEstimated" | "location" | "private">): number {
+  return [!record.startIsEstimated, !record.endIsEstimated, Boolean(record.location?.address), bookingCodes(record).length > 0].filter(Boolean).length;
+}
+
+export function nightsOverlap(a: Mergeable, b: Mergeable, memo: Memo = new Memo()): boolean {
   const [as, ae, bs, be] = [memo.day(a.start), memo.day(a.end), memo.day(b.start), memo.day(b.end)];
   return as < be && bs < ae;
 }
@@ -79,8 +123,9 @@ export function sharedDifferences(existing: Mergeable, incoming: Mergeable): Dif
   const out: Difference[] = [];
   const timeField = (field: "start" | "end", estA: boolean, estB: boolean) => {
     const [a, b] = [existing[field], incoming[field]];
-    if (a.at === b.at || estA || estB) return;
+    if (a.at === b.at) return;
     const sameDay = localDateKey(a) === localDateKey(b);
+    if ((estA || estB) && (sameDay || existing.type !== "stay")) return;
     const fmt = (t: typeof a) => (sameDay ? showTime(t) : `${toLocal(t).toFormat("LLL d")} ${showTime(t)}`);
     out.push({ field, values: [fmt(a), fmt(b)], options: [a, b] });
   };
@@ -109,7 +154,8 @@ export function matchRecords(existing: Mergeable, incoming: Mergeable, memo: Mem
       if (!nightsOverlap(existing, incoming, memo)) return null;
       const nameMatch =
         similarNames(existing.title, incoming.title, memo) ||
-        Boolean(existing.location?.address && incoming.location?.address && similarNames(existing.location.address, incoming.location.address, memo));
+        Boolean(existing.location?.address && incoming.location?.address && similarNames(existing.location.address, incoming.location.address, memo)) ||
+        sameBookingSignal(existing, incoming, memo);
       if (nameMatch) return { strength: "strong", differences: sharedDifferences(existing, incoming) };
       if (!incoming.location?.address && !incoming.location?.city && existing.start.zone === incoming.start.zone) {
         return { strength: "possible", differences: [] };
@@ -182,11 +228,14 @@ export function mergeDifference(known: Difference, more: Difference): void {
 export function mergeRecords<T extends Mergeable>(existing: T, incoming: Mergeable, differences: Difference[], choices: Choices): T {
   const merged: T = structuredClone(existing);
   for (const d of differences) applyDifference(merged, d, choices[d.field] ?? 0);
-  if (merged.startIsEstimated && !incoming.startIsEstimated) {
+  const decided = new Set(differences.map((d) => d.field));
+  if (decided.has("start") && merged.start.at === incoming.start.at) merged.startIsEstimated = incoming.startIsEstimated;
+  if (decided.has("end") && merged.end.at === incoming.end.at) merged.endIsEstimated = incoming.endIsEstimated;
+  if (!decided.has("start") && merged.startIsEstimated && !incoming.startIsEstimated) {
     merged.start = incoming.start;
     merged.startIsEstimated = false;
   }
-  if (merged.endIsEstimated && !incoming.endIsEstimated) {
+  if (!decided.has("end") && merged.endIsEstimated && !incoming.endIsEstimated) {
     merged.end = incoming.end;
     merged.endIsEstimated = false;
   }
@@ -211,16 +260,34 @@ export interface Cluster {
   differences: Difference[];
 }
 
+export function preferredOf(d: Difference, trustOf: (optionIndex: number) => number): Difference {
+  const ranks = d.options.map((_, i) => trustOf(i));
+  const best = Math.max(...ranks);
+  const winners = ranks.filter((r) => r === best).length;
+  const rest = { ...d };
+  delete rest.preferred;
+  return winners === 1 ? { ...rest, preferred: ranks.indexOf(best) } : rest;
+}
+
 function bucketKey(p: ProposedItem, memo: Memo): string {
   if (p.type === "stay") return "stay";
   const day = memo.day(p.start);
   return p.type === "flight" ? `flight|${p.flight?.flightNumber ?? ""}|${day}` : `${p.type}|${day}`;
 }
 
-export function consolidate(records: ProposedItem[]): Cluster[] {
+const optionKey = (o: unknown) => JSON.stringify(o);
+
+export function consolidate(records: ProposedItem[], trust: number[] = []): Cluster[] {
   const clusters: Cluster[] = [];
   const buckets = new Map<string, Cluster[]>();
   const memo = new Memo();
+  const ranked = new Map<Cluster, Map<string, number>>();
+  const rank = (cluster: Cluster, field: string, option: unknown, value: number) => {
+    const known = ranked.get(cluster) ?? new Map<string, number>();
+    const key = `${field}|${optionKey(option)}`;
+    known.set(key, Math.max(known.get(key) ?? 0, value));
+    ranked.set(cluster, known);
+  };
   records.forEach((rec, i) => {
     const key = bucketKey(rec, memo);
     const bucket = buckets.get(key) ?? [];
@@ -233,7 +300,12 @@ export function consolidate(records: ProposedItem[]): Cluster[] {
       return;
     }
     const diffs = sharedDifferences(target.proposed, rec);
+    const [first] = target.sources;
     for (const d of diffs) {
+      if (d.field === "start" || d.field === "end") {
+        rank(target, d.field, d.options[0], trust[first] ?? 0);
+        rank(target, d.field, d.options[1], trust[i] ?? 0);
+      }
       const known = target.differences.find((x) => x.field === d.field);
       if (known) mergeDifference(known, d);
       else target.differences.push(d);
@@ -245,6 +317,11 @@ export function consolidate(records: ProposedItem[]): Cluster[] {
     target.proposed = merged;
     target.sources.push(i);
   });
+  for (const cluster of clusters) {
+    const known = ranked.get(cluster);
+    if (!known) continue;
+    cluster.differences = cluster.differences.map((d) => preferredOf(d, (j) => known.get(`${d.field}|${optionKey(d.options[j])}`) ?? 0));
+  }
   return clusters;
 }
 

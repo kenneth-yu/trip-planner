@@ -104,7 +104,7 @@ test("on a wide screen the trip page panel has the buttons, not only links", asy
 test("a fix for a check that changed since changes nothing and says so", async ({ pageSignedInAs }) => {
   const first = await pageSignedInAs("kenny", DEADLINES);
   const second = await pageSignedInAs("jacob", DEADLINES);
-  const overlapOn = (page: Page) => row(page, /^Two stays overlap Dec 13 to 14/);
+  const overlapOn = (page: Page) => row(page, /^Two stays overlap Dec 10 to 13/);
   await expect(overlapOn(first)).toBeVisible();
   await expect(overlapOn(second)).toBeVisible();
   await overlapOn(first).getByRole("button", { name: /^Both are right/ }).click();
@@ -112,5 +112,6 @@ test("a fix for a check that changed since changes nothing and says so", async (
   await overlapOn(second).getByRole("button", { name: /^Delete / }).first().click();
   await expect(second.getByRole("alert").filter({ hasText: "That changed since. Nothing was done." })).toBeVisible();
   await second.goto(`/trips/${DECEMBER_TRIP}?day=all`);
-  await expect(second.getByText("Hotel Resol Ueno").filter({ visible: true }).first()).toBeVisible();
+  await expect(second.getByText(/Stay at Total/).filter({ visible: true }).first()).toBeVisible();
+  await expect(second.getByText(/Airbnb, 528 Nathan Road/).filter({ visible: true }).first()).toBeVisible();
 });

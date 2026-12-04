@@ -1,6 +1,6 @@
 import { DateTime } from "../time/luxon";
 import type { TripView, VisibleItem } from "../visibility/project";
-import { buildDays, itemCity, whereAt } from "../time/days";
+import { buildDays, cityAfter, cityBefore, itemCity, whereAt } from "../time/days";
 import { flightCities } from "../time/flight-card";
 import { sleepPlan, type SleepPlan } from "./sleep-plan";
 import { formatClock, formatTimeUntil, instantMs, localDateKey, offsetAt, toLocal } from "../time/format";
@@ -107,18 +107,6 @@ function sleepSpans(stays: VisibleItem[], keys: string[], cities: string[]): Sle
     spans.push({ key: `sleep:${keys[i]}`, from: i, to: i + 1, city, cityIndex: cities.indexOf(city), nights: 1, stays: [name], draft: !stay.booked });
   });
   return spans;
-}
-
-function cityAfter(item: VisibleItem): string | null {
-  if (item.type === "flight") return flightCities(item).to;
-  if (item.type === "transfer") return item.transfer?.toPlace?.city ?? itemCity(item);
-  return itemCity(item);
-}
-
-function cityBefore(item: VisibleItem): string | null {
-  if (item.type === "flight") return flightCities(item).from;
-  if (item.type === "transfer") return item.transfer?.fromPlace?.city ?? itemCity(item);
-  return itemCity(item);
 }
 
 export function missingTransfers(items: VisibleItem[]): { dayKey: string; from: string; to: string }[] {
@@ -357,13 +345,14 @@ export interface PhoneCheck {
 }
 
 const NOT_ON_A_DAY: ReadonlySet<string> = new Set(["city_change_no_transport", "nowhere_to_sleep"]);
+const LAST_DAY: ReadonlySet<string> = new Set(["overlapping_stays", "likely_duplicate_stay", "stay_after_leaving"]);
 
 export function phoneChecks(view: Pick<TripView, "items">, findings: { anchor: string; kind: string; sentence: string; itemIds: string[] }[]): PhoneCheck[] {
   const out: PhoneCheck[] = [];
   for (const f of findings) {
     if (NOT_ON_A_DAY.has(f.kind)) continue;
     const days = f.itemIds.flatMap((id) => view.items.filter((i) => i.id === id).map((i) => localDateKey(i.start))).sort();
-    const dayKey = f.kind === "overlapping_stays" ? days.at(-1) : days[0];
+    const dayKey = LAST_DAY.has(f.kind) ? days.at(-1) : days[0];
     if (dayKey) out.push({ anchor: f.anchor, sentence: f.sentence, dayKey });
   }
   return out;

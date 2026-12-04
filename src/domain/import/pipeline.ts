@@ -2,8 +2,8 @@ import { DateTime } from "../time/luxon";
 import type { Item, Zone } from "../types";
 import { whereAt } from "../time/days";
 import type { VisibleItem } from "../visibility/project";
-import { mapCalendarEvent, type CalendarEvent } from "./calendar-event";
-import { consolidate, matchRecords, Memo, type Match } from "./matching";
+import { DATE_TRUST, mapCalendarEvent, type CalendarEvent } from "./calendar-event";
+import { consolidate, matchRecords, Memo, preferredOf, recordTrust, type Match, type Mergeable } from "./matching";
 import type { Difference, ProposedItem } from "./proposal";
 import type { PlaceContext } from "../time/resolve-place";
 import { InputProblem } from "./problem";
@@ -61,15 +61,31 @@ export function planCalendarImport(events: CalendarEvent[], existing: VisibleIte
   return planProposals(
     mapped.map((m) => m.proposed),
     existing,
-    events,
+    events.map(withoutEventType),
     mapped.map((m) => m.unparsed),
+    mapped.map((m) => recordTrust(m.proposed, DATE_TRUST[m.dates])),
   );
 }
 
-export function planProposals(proposals: ProposedItem[], existing: (VisibleItem | Item)[], raw: unknown[] = proposals, unparsed: string[][] = []): InboxEntryDraft[] {
+function withoutEventType(ev: CalendarEvent): CalendarEvent {
+  const kept = { ...ev };
+  delete kept.eventType;
+  return kept;
+}
+
+export function withPreferred(match: Match, existing: Mergeable, incomingTrust: number): Match {
+  const trust = [recordTrust(existing), incomingTrust];
+  return { ...match, differences: match.differences.map((d) => (d.field === "start" || d.field === "end" ? preferredOf(d, (i) => trust[i] ?? 0) : d)) };
+}
+
+export function planProposals(proposals: ProposedItem[], existing: (VisibleItem | Item)[], raw: unknown[] = proposals, unparsed: string[][] = [], trust: number[] = []): InboxEntryDraft[] {
   const memo = new Memo();
-  return consolidate(proposals).map((cluster) => {
-    const match = matchAgainst(cluster.proposed, existing, memo);
+  return consolidate(proposals, trust).map((cluster) => {
+    const found = matchAgainst(cluster.proposed, existing, memo);
+    const target = found ? existing.find((i) => i.id === found.itemId) : undefined;
+    const known = cluster.sources.flatMap((i) => (trust[i] === undefined ? [] : [trust[i]]));
+    const incomingTrust = known.length ? Math.max(...known) : recordTrust(cluster.proposed);
+    const match = found && target ? { ...withPreferred(found, target, incomingTrust), itemId: found.itemId } : found;
     return {
       proposed: cluster.proposed,
       raw: cluster.sources.map((i) => raw[i]),
