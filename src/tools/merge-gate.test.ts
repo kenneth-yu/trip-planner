@@ -214,8 +214,8 @@ describe("merge gate", () => {
       expect(REQUIRED_CHECKS).toEqual(["test", "postgres", "prod-build", "gitleaks"]);
     });
 
-    it("does not count a check that a draft run reports under its draft name, so a draft run never stands in for the full checks", () => {
-      const draftNamed = greenRuns.map((r) => (r.name === "prod-build" || r.name === "postgres" ? { ...r, name: `${r.name} (draft: runs when ready)`, conclusion: "skipped" } : r));
+    it("does not count a check that a draft run skipped, which GitHub reports under the unevaluated name expression, so a draft run never stands in for the full checks", () => {
+      const draftNamed = greenRuns.map((r) => (r.name === "prod-build" || r.name === "postgres" ? { ...r, name: `github.event.pull_request.draft && '${r.name} (draft, runs when ready)' || '${r.name}'`, conclusion: "skipped" } : r));
       const text = evaluate(pull({ checkRuns: draftNamed })).reasons.join("\n");
       expect(text).toMatch(/"postgres" has not reported/);
       expect(text).toMatch(/"prod-build" has not reported/);

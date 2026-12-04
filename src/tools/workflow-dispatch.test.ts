@@ -80,9 +80,20 @@ describe("CI spends runner time only where it can change a merge", () => {
     for (const step of ["npm run lint", "npm run typecheck", "npm run docs:statecharts:check", "npm audit --omit=dev --audit-level=high", "npx drizzle-kit check", "branch-current.sh", "npm run test:coverage"]) expect(test, step).toContain(step);
   });
 
-  it("postgres skips only when the decision script says nothing that can reach the database changed", () => {
-    expect(read("ci.yml")).toContain("node tools/ci/changed-paths.mjs postgres");
-    expect(read("ci.yml")).toContain("needs.changes.outputs.postgres == 'false'");
+  it("postgres and prod-build skip their work, not the job, when nothing they cover changed, so they still report passed under their own names", () => {
+    const text = read("ci.yml");
+    expect(text).toContain("node tools/ci/changed-paths.mjs postgres");
+    for (const job of ["postgres", "prod-build"]) {
+      const start = text.indexOf(`\n  ${job}:\n`);
+      const end = text.indexOf("\n\n  ", start + 1);
+      const block = text.slice(start, end < 0 ? undefined : end);
+      const condition = block.match(/^ {4}if: (.*)$/m)?.[1] ?? "";
+      expect(condition, job).not.toContain("needs.changes.outputs");
+      expect(block, job).toMatch(/Report passed without running/);
+      const steps = block.slice(block.indexOf("    steps:\n")).split(/\n {6}- /).slice(2);
+      for (const step of steps) expect(step, `${job}: ${step.split("\n")[0]}`).toMatch(/if: (env\.RUN == 'true'|failure\(\)|\$\{\{ !cancelled\(\) && steps\.build\.outcome == 'success' \}\})/);
+    }
+    expect(text).toContain("needs.changes.outputs.postgres != 'false'");
   });
 
   it("perf starts only for pull requests that touch client, server or bundle code, by a path filter that costs no runner, and test files other than perf tests do not count", () => {
