@@ -205,6 +205,17 @@ export const checkDismissals = pgTable(
   (t) => [primaryKey({ columns: [t.tripId, t.checkKey] })],
 );
 
+export const attentionSeen = pgTable(
+  "attention_seen",
+  {
+    tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    seenKey: text("seen_key").notNull(),
+    seenAt: created(),
+  },
+  (t) => [primaryKey({ columns: [t.tripId, t.userId, t.seenKey] })],
+);
+
 export const activity = pgTable(
   "activity",
   {

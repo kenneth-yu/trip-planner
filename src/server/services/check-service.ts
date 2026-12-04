@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { cache } from "react";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import * as t from "../db/schema";
@@ -49,7 +50,7 @@ async function findingsFor(ctx: ServiceContext, view: TripView, requester: Reque
   return withAnchors(view.trip.id, runChecks(view, { extra: await disagreementFindings(ctx, view.trip.id, requester) }));
 }
 
-export async function loadChecks(ctx: ServiceContext, view: TripView, requester: Requester): Promise<CheckState> {
+async function readChecks(ctx: ServiceContext, view: TripView, requester: Requester): Promise<CheckState> {
   const everyFinding = await findingsFor(ctx, view, requester);
   if (!everyFinding.length) return { open: [], dismissed: [], everyFinding };
   const rows = await ctx.db
@@ -82,6 +83,8 @@ export async function loadChecks(ctx: ServiceContext, view: TripView, requester:
   }
   return { open, dismissed, everyFinding };
 }
+
+export const loadChecks = cache(readChecks);
 
 export async function visibleFindings(ctx: ServiceContext, view: TripView, requester: Requester): Promise<Finding[]> {
   return (await loadChecks(ctx, view, requester)).open;

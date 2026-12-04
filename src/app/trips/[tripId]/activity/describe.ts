@@ -61,6 +61,10 @@ function sentenceFor(line: ActivityLine): Sentence {
       return { lead: `${line.by} deleted `, title, tail: "." };
     case "idea_reopened":
       return { lead: `${line.by} brought back `, title, tail: "." };
+    case "deadline_done":
+      return { lead: `${line.by} marked a deadline for `, title, tail: " as done." };
+    case "deadline_reopened":
+      return { lead: `${line.by} brought back a deadline for `, title, tail: "." };
     case "imported":
       return { lead: `${line.by} brought in ${line.count === 1 ? "1 item" : `${line.count} items`} from ${line.source}.`, title: null, tail: "" };
   }

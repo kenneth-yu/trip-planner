@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { countWaiting } from "@/server/services/inbox-service";
+import { loadAttentionCounts } from "@/server/services/attention-service";
 import styles from "../../ui/page.module.css";
 import { loadTripPage } from "@/server/web";
 import { buildTripGrid, spanText, tripSpan } from "@/domain/timeline/trip-grid";
@@ -22,6 +23,7 @@ export default async function TripLayout({ children, params }: LayoutProps<"/tri
   const { tripId } = await params;
   const { view, ctx, user, requester } = await loadTripPage(tripId);
   const inboxCount = view.permissions.canEdit ? await countWaiting(ctx, tripId, requester) : 0;
+  const counts = await loadAttentionCounts(ctx, view, requester);
   const nowMs = ctx.now().getTime();
   const span = tripSpan(view, nowMs);
   const route = buildTripGrid(view, nowMs)?.route ?? [];
@@ -52,7 +54,7 @@ export default async function TripLayout({ children, params }: LayoutProps<"/tri
         </p>
       )}
       <JoinedNotice tripId={tripId} />
-      <TripNav tripId={tripId} canEdit={view.permissions.canEdit} canManageSharing={view.permissions.canManageSharing} inboxCount={inboxCount} />
+      <TripNav tripId={tripId} canEdit={view.permissions.canEdit} canManageSharing={view.permissions.canManageSharing} inboxCount={inboxCount} fresh={counts?.fresh ?? 0} freshIsUrgent={counts?.freshIsUrgent ?? false} />
       {children}
     </main>
   );

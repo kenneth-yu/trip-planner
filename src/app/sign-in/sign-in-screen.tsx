@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import pageStyles from "../ui/page.module.css";
 import styles from "./sign-in.module.css";
 import { isInvitePath } from "@/domain/auth/next-path";
+import { APP_NAME } from "@/domain/site";
 import { continueWithProvider, sendEmailLink, type EmailLinkState } from "./actions";
 import type { SignInModel } from "./model";
 
@@ -28,7 +29,7 @@ function ProviderButton({ provider, next, label, primary }: { provider: "google"
 }
 
 function Wordmark() {
-  return <p className={styles.wordmark}>Seecha</p>;
+  return <p className={styles.wordmark}>{APP_NAME}</p>;
 }
 
 export function SignInScreen({ providers, next, problem, demoAccounts }: SignInModel) {

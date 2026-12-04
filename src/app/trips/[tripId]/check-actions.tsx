@@ -53,7 +53,10 @@ export function CheckActions({ tripId, anchor, sentence, question = null, action
     if (!result.ok) {
       setProblem(result.stale ? STALE : FAILED);
       setPhase("open");
-      if (result.stale) router.refresh();
+      if (result.stale) {
+        onHold?.(true);
+        router.refresh();
+      }
       return;
     }
     if (result.undoActivityId === null) {
@@ -94,6 +97,10 @@ export function CheckActions({ tripId, anchor, sentence, question = null, action
     moved.current = result.ok;
     if (!result.ok) setProblem(FAILED);
     setPhase(result.ok ? "fine" : "open");
+    if (result.ok) {
+      onHold?.(true);
+      router.refresh();
+    }
   }
 
   async function restore() {
@@ -103,6 +110,10 @@ export function CheckActions({ tripId, anchor, sentence, question = null, action
     moved.current = result.ok;
     if (!result.ok) setProblem(FAILED);
     setPhase(result.ok ? "open" : "fine");
+    if (result.ok) {
+      onHold?.(false);
+      router.refresh();
+    }
   }
 
   const status = phase === "fine" ? "Marked as fine." : applied ? applied.done : message;

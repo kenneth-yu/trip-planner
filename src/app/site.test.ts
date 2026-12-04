@@ -1,12 +1,17 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { IncomingMessage } from "node:http";
+import { Socket } from "node:net";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PRODUCTION_ORIGIN as SMOKE_ORIGIN } from "../../tools/ci/prod-smoke-lib.mjs";
 import nextConfig from "../../next.config";
+import { matchHas } from "next/dist/shared/lib/router/utils/prepare-destination";
 import { APP_NAME, PRODUCTION_ORIGIN, retiredHostRedirects } from "@/domain/site";
 
-function hostMatches(pattern: string, host: string): boolean {
-  return new RegExp(`^${pattern}$`).test(host);
+function nextJsRedirects(host: string): boolean {
+  const request = new IncomingMessage(new Socket());
+  request.headers = { host };
+  return retiredHostRedirects().some((rule) => matchHas(request, {}, rule.has) !== false);
 }
 
 describe("the site", () => {
@@ -20,14 +25,18 @@ describe("the site", () => {
     const redirects = await nextConfig.redirects?.();
     expect(redirects).toEqual(retiredHostRedirects());
     expect(redirects).toEqual([
-      { source: "/:path*", has: [{ type: "host", value: "trip-planner-lilac-six.vercel.app" }], destination: "https://seecha.grimdots.com/:path*", permanent: true },
+      { source: "/:path*", has: [{ type: "host", value: "^trip-planner-lilac-six\\.vercel\\.app$" }], destination: "https://seecha.grimdots.com/:path*", permanent: true },
     ]);
   });
 
-  it.each(["seecha.grimdots.com", "localhost", "127.0.0.1", "trip-planner-git-wp-61-seecha-kenneth-yu.vercel.app", "trip-planner-abc123-kenneth-yu.vercel.app", "trip-planner-lilac-six.vercel.app.evil.com", "a-trip-planner-lilac-six.vercel.app"])(
-    "leaves %s alone",
+  it.each(["trip-planner-lilac-six.vercel.app", "Trip-Planner-Lilac-Six.vercel.app:443"])("redirects %s, run through the regex match Next.js applies to a host value", (host) => {
+    expect(nextJsRedirects(host)).toBe(true);
+  });
+
+  it.each(["trip-planner-lilac-sixXvercelXapp", "trip-planner-lilac-six-vercel-app", "seecha.grimdots.com", "localhost", "127.0.0.1", "trip-planner-git-wp-61-seecha-kenneth-yu.vercel.app", "trip-planner-abc123-kenneth-yu.vercel.app", "trip-planner-lilac-six.vercel.app.evil.com", "a-trip-planner-lilac-six.vercel.app"])(
+    "leaves %s alone, since the host value is an escaped, anchored regex",
     (host) => {
-      for (const rule of retiredHostRedirects()) expect(rule.has.some((h) => hostMatches(h.value, host))).toBe(false);
+      expect(nextJsRedirects(host)).toBe(false);
     },
   );
 });

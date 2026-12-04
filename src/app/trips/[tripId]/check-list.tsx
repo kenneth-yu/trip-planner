@@ -3,17 +3,28 @@
 import { useState } from "react";
 import pageStyles from "../../ui/page.module.css";
 import { CheckActions } from "./check-actions";
+import { keepHeldBy } from "./held-list";
 import type { ListedCheck } from "@/domain/checks/actions";
 
 export function keepHeld(shown: ListedCheck[], next: ListedCheck[], held: Set<string>): ListedCheck[] {
-  const out = [...next];
-  shown.forEach((check, at) => {
-    if (held.has(check.anchor) && !out.some((c) => c.anchor === check.anchor)) out.splice(Math.min(at, out.length), 0, check);
-  });
-  return out;
+  return keepHeldBy(shown, next, held, (c) => c.anchor);
 }
 
-export function CheckList({ tripId, canEdit, checks, anchored }: { tripId: string; canEdit: boolean; checks: ListedCheck[]; anchored: boolean }) {
+export function SectionTitle({ title, count }: { title: string; count: number }) {
+  return (
+    <h2 className={pageStyles.sectionTitle}>
+      {title}
+      {count > 0 && (
+        <>
+          {" "}
+          <span className={pageStyles.count}>{count}</span>
+        </>
+      )}
+    </h2>
+  );
+}
+
+export function CheckList({ tripId, canEdit, checks, anchored, title }: { tripId: string; canEdit: boolean; checks: ListedCheck[]; anchored: boolean; title?: string }) {
   const [given, setGiven] = useState(checks);
   const [shown, setShown] = useState(checks);
   const [held, setHeld] = useState<Set<string>>(new Set());
@@ -29,7 +40,8 @@ export function CheckList({ tripId, canEdit, checks, anchored }: { tripId: strin
       return next;
     });
   }
-  return (
+  if (title !== undefined && shown.length === 0) return null;
+  const list = (
     <ul className={pageStyles.list}>
       {shown.map((c) => (
         <li key={c.anchor} id={anchored ? `check-${c.anchor}` : undefined} className={anchored ? pageStyles.checkLine : undefined}>
@@ -37,5 +49,12 @@ export function CheckList({ tripId, canEdit, checks, anchored }: { tripId: strin
         </li>
       ))}
     </ul>
+  );
+  if (title === undefined) return list;
+  return (
+    <section className={pageStyles.section}>
+      <SectionTitle title={title} count={shown.filter((c) => !held.has(c.anchor)).length} />
+      {list}
+    </section>
   );
 }

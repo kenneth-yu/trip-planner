@@ -261,6 +261,7 @@ export async function removeMember(ctx: ServiceContext, tripId: string, requeste
         .where(eq(t.items.id, item.id));
     }
     await tx.update(t.travelers).set({ userId: null }).where(and(eq(t.travelers.tripId, tripId), eq(t.travelers.userId, userId)));
+    await tx.delete(t.attentionSeen).where(and(eq(t.attentionSeen.tripId, tripId), eq(t.attentionSeen.userId, userId)));
     await tx.delete(t.memberships).where(and(eq(t.memberships.tripId, tripId), eq(t.memberships.userId, userId)));
     return hiddenIds.length;
   });

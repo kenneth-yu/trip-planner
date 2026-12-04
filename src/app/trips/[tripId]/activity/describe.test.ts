@@ -20,3 +20,13 @@ describe("the lines about ideas", () => {
     expect(row?.canUndo).toBe(false);
   });
 });
+
+describe("the lines about deadlines", () => {
+  it.each([
+    ["deadline_done", "Kenneth marked a deadline for Buy gold as done."],
+    ["deadline_reopened", "Kenneth brought back a deadline for Buy gold."],
+  ] as const)("%s reads %j, and cannot be undone from the log", (kind, text) => {
+    expect(sentence(kind, "Kenneth")).toBe(text);
+    expect(groupLines([line(kind, "Kenneth")], 0, "UTC")[0]?.rows[0]?.canUndo).toBe(false);
+  });
+});

@@ -1,7 +1,8 @@
 import type { ServiceContext } from "./services/context";
 import { listInbox } from "./services/inbox-service";
 import { loadChecks, type DismissedCheck, type OpenCheck } from "./services/check-service";
-import { buildDeadlineLines, type DeadlineLine } from "@/domain/deadlines/deadlines";
+import { listDeadlines } from "./services/deadline-service";
+import type { ListedDeadline } from "@/domain/deadlines/deadlines";
 import { byImportance } from "@/domain/checks/checks";
 import { itemCity } from "@/domain/time/days";
 import { instantMs } from "@/domain/time/format";
@@ -10,7 +11,7 @@ import type { TripView } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
 
 export interface Attention {
-  deadlines: DeadlineLine[];
+  deadlines: ListedDeadline[];
   findings: OpenCheck[];
   dismissed: DismissedCheck[];
   everyFinding: OpenCheck[];
@@ -34,10 +35,10 @@ export async function loadAttention(ctx: ServiceContext, view: TripView, request
     tripStartMs: firstStart ? instantMs(firstStart) : null,
   };
   if (!view.permissions.canSeeDeadlines) return { ...base, deadlines: [], findings: [], dismissed: [], everyFinding: [] };
-  const checks = await loadChecks(ctx, view, requester);
+  const [checks, deadlines] = await Promise.all([loadChecks(ctx, view, requester), listDeadlines(ctx, view)]);
   return {
     ...base,
-    deadlines: buildDeadlineLines(view, ctx.now().getTime()),
+    deadlines,
     findings: byImportance(checks.open),
     dismissed: checks.dismissed,
     everyFinding: checks.everyFinding,
@@ -108,7 +109,7 @@ export interface PhoneAlert {
 }
 
 export function phoneAlert(a: Pick<Attention, "deadlines" | "pending">, checks: OpenCheck[]): PhoneAlert | null {
-  const soon = a.deadlines.filter((d) => !d.passed && d.warning);
+  const soon = a.deadlines.filter((d) => !d.passed && !d.done && d.warning);
   const inbox = a.pending > 0 ? 1 : 0;
   if (soon.length) {
     const others = soon.length - 1 + checks.length;
