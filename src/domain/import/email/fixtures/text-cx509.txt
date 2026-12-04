@@ -1,0 +1,7 @@
+Your booking is confirmed
+From: Example Air <bookings@example.test>
+
+Flight CX509 from NRT to HKG, departs 8:50am Sat Dec 5, 2026 and lands 1:25pm.
+Booking reference: PLACEHOLDER_C
+
+Thank you for flying with Example Air.

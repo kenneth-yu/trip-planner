@@ -1,0 +1,7 @@
+Your reservation
+
+Hotel: Stanford Hotel
+Address: 118 Soy Street, Mong Kok, Kowloon, Hong Kong
+Check-in: Sat Dec 5, 2026
+Check-out: Sun Dec 6, 2026
+Confirmation number: PLACEHOLDER_H
