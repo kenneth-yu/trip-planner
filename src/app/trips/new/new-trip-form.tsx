@@ -22,7 +22,7 @@ export function NewTripForm() {
         <button type="submit" disabled={pending}>
           Create trip
         </button>
-        <Link href="/" className={styles.back}>
+        <Link href="/" className={`${styles.back} ${styles.backTo}`}>
           Back to trips
         </Link>
       </div>
