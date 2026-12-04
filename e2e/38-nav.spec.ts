@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { DEMO_TRIPS } from "./a11y-pages";
-import { DECEMBER_TRIP, LISBON_TRIP } from "./trips";
+import { DECEMBER_TRIP, LISBON_TRIP, STANFORD_HOTEL } from "./trips";
 
 const WIDTHS = [320, 390];
 
@@ -105,3 +105,21 @@ test("Activity, Connect and Share are under More, which shows as current on Conn
   await expect(nav.locator("summary")).toHaveAttribute("aria-current", "page");
   await expect(nav.locator("details")).not.toHaveAttribute("open", "");
 });
+
+const BACK_LINKS = [
+  { screen: "Account", path: "/account", name: "Your trips", chevron: true, weight: "600" },
+  { screen: "New trip", path: "/trips/new", name: "Back to trips", chevron: true, weight: "400" },
+  { screen: "Delete trip", path: `/trips/${DECEMBER_TRIP}/settings/delete`, name: "Back to the trip", chevron: true, weight: "400" },
+  { screen: "Add", path: `/trips/${DECEMBER_TRIP}/add`, name: "Back to trip", chevron: true, weight: "400" },
+  { screen: "Item", path: `/trips/${DECEMBER_TRIP}/items/${STANFORD_HOTEL}`, name: /^Back to /, chevron: true, weight: "400" },
+  { screen: "Edit item, Cancel", path: `/trips/${DECEMBER_TRIP}/items/${STANFORD_HOTEL}/edit`, name: "Cancel", chevron: false, weight: "400" },
+];
+
+for (const link of BACK_LINKS) {
+  test(`${link.screen}: ${link.chevron ? "the back link has a chevron" : "Cancel has no chevron"}`, async ({ pageSignedInAs }) => {
+    const page = await pageSignedInAs("kenny", link.path);
+    const back = page.getByRole("link", { name: link.name, exact: typeof link.name === "string" });
+    const look = await back.evaluate((el) => ({ chevron: getComputedStyle(el, "::before").borderLeftStyle, weight: getComputedStyle(el).fontWeight }));
+    expect(look).toEqual({ chevron: link.chevron ? "solid" : "none", weight: link.weight });
+  });
+}

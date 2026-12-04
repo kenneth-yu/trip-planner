@@ -21,7 +21,7 @@ export default async function AccountPage() {
   return (
     <main className={pageStyles.page}>
       <p>
-        <Link href="/" className={styles.back}>
+        <Link href="/" className={pageStyles.back}>
           Your trips
         </Link>
       </p>

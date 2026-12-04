@@ -588,7 +588,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
             {props.backLabel ?? "Cancel"}
           </button>
         ) : (
-          <Link href={backHref} className={styles.back}>
+          <Link href={backHref} className={props.backLabel ? styles.back : `${styles.back} ${styles.backTo}`}>
             {props.backLabel ?? "Back to trip"}
           </Link>
         )}

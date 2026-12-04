@@ -216,7 +216,7 @@
   font-size: var(--size-small);
 }
 
-a.back::before {
+a.backTo::before {
   content: "";
   flex: none;
   width: 7px;
