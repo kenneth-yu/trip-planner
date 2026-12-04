@@ -3,10 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { signInModel } from "./sign-in/model";
 import { SignInScreen } from "./sign-in/sign-in-screen";
+import type { Role } from "@/domain/types";
 import { TripList } from "./sign-in/trip-list";
 import { NotOnYourAccount } from "./not-on-your-account/not-on-your-account";
 
 vi.mock("./sign-in/actions", () => ({ continueWithProvider: vi.fn(), sendEmailLink: vi.fn() }));
+
+const entry = (name: string, role: Role) => ({ id: "t1", name, role, phase: "upcoming" as const, detail: "Dec 1 to 15 · In 4 days" });
 
 const google = { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" };
 
@@ -124,14 +127,14 @@ describe("home page content for a signed in person", () => {
   const signOut = vi.fn();
 
   it("shows No trips yet with one New trip link to /trips/new", () => {
-    const html = renderToStaticMarkup(createElement(TripList, { trips: [], signOut }));
+    const html = renderToStaticMarkup(createElement(TripList, { listing: { trips: [], past: [] }, signOut }));
     expect(html).toContain("No trips yet");
     expect(html).toContain('href="/trips/new"');
     expect(html).toContain(">New trip<");
   });
 
   it("lists trips and always ends with a Sign out button", () => {
-    const html = renderToStaticMarkup(createElement(TripList, { trips: [{ id: "t1", name: "Japan and Hong Kong", role: "owner" as const }], signOut }));
+    const html = renderToStaticMarkup(createElement(TripList, { listing: { trips: [entry("Japan and Hong Kong", "owner")], past: [] }, signOut }));
     expect(html).toContain("Japan and Hong Kong");
     expect(html).toContain('href="/trips/t1"');
     expect(html.indexOf("Japan and Hong Kong")).toBeLessThan(html.indexOf("Sign out"));
@@ -139,15 +142,34 @@ describe("home page content for a signed in person", () => {
   });
 
   it.each([["owner", true], ["editor", true], ["viewer", false]] as const)("shows a Settings link to a %s: %s", (role, shown) => {
-    const html = renderToStaticMarkup(createElement(TripList, { trips: [{ id: "t1", name: "Japan and Hong Kong", role }], signOut }));
+    const html = renderToStaticMarkup(createElement(TripList, { listing: { trips: [entry("Japan and Hong Kong", role)], past: [] }, signOut }));
     expect(html.includes('href="/trips/t1/settings"')).toBe(shown);
     expect(html.includes('aria-label="Settings for Japan and Hong Kong"')).toBe(shown);
     expect(html).toContain('href="/trips/t1"');
   });
 
   it("offers New trip under a list of trips too", () => {
-    const html = renderToStaticMarkup(createElement(TripList, { trips: [{ id: "t1", name: "Japan and Hong Kong", role: "owner" as const }], signOut }));
+    const html = renderToStaticMarkup(createElement(TripList, { listing: { trips: [entry("Japan and Hong Kong", "owner")], past: [] }, signOut }));
     expect(html).toContain('href="/trips/new"');
     expect(html.indexOf("Japan and Hong Kong")).toBeLessThan(html.indexOf(">New trip<"));
+  });
+
+  it("puts each trip's dates under its name, outside the link, and past trips under a Past trips heading", () => {
+    const past = { id: "t2", name: "Chicago weekend", role: "owner" as const, phase: "past" as const, detail: "Apr 16 to 18" };
+    const html = renderToStaticMarkup(createElement(TripList, { listing: { trips: [entry("Japan and Hong Kong", "owner")], past: [past] }, signOut }));
+    expect(html).toContain(">Japan and Hong Kong</a>");
+    expect(html).toContain(">Dec 1 to 15 · In 4 days<");
+    expect(html).toContain("<h2");
+    expect(html.indexOf("Japan and Hong Kong")).toBeLessThan(html.indexOf("Past trips"));
+    expect(html.indexOf("Past trips")).toBeLessThan(html.indexOf("Chicago weekend"));
+    expect(html).toContain(">Apr 16 to 18<");
+  });
+
+  it("shows only past trips under Your trips without the No trips yet heading", () => {
+    const past = { id: "t2", name: "Chicago weekend", role: "owner" as const, phase: "past" as const, detail: "Apr 16 to 18" };
+    const html = renderToStaticMarkup(createElement(TripList, { listing: { trips: [], past: [past] }, signOut }));
+    expect(html).toContain("Your trips");
+    expect(html).not.toContain("No trips yet");
+    expect(html).toContain("Past trips");
   });
 });

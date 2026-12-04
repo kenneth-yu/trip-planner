@@ -109,12 +109,14 @@ flowchart LR
   VIEW --> MIRROR[Google mirror events]
   VIEW --> MCPOUT[Assistant get_trip]
   VIEW --> MATCH[Import matching]
+  VIEW --> HOME[Your trips list]
 ```
 
 - Roles are always read from the stored membership. The requester never carries a role, so a caller cannot claim one.
 - Hidden items are absent from the view, not flagged. Items shown as busy become `BusyBlock`s with a start and an end and nothing else: no id, no title.
 - Sensitive fields are absent unless the role is owner or editor. The Google mirror also leaves them out by default, because a Google calendar can be shared beyond the app's control.
-- Checks, deadlines, the mirror, assistant reads and import matching all take a `TripView`, so they cannot see more than the person they act for.
+- Checks, deadlines, the mirror, assistant reads, import matching and the Your trips list all take a `TripView`, so they cannot see more than the person they act for.
+- Your trips is the first caller to give `projectTrip` a partial aggregate. `tripOutlinesForUser` builds an outline per trip with only the requester's own membership and only the item columns that visibility and dates need (no titles, places, notes or details). It has no travelers, private rows, deadlines or share link. That is safe because `projectTrip` reads only the requester's membership to set permissions, and the list reads only booked items' start and end from the view. If `projectTrip` ever reads other members, travelers or item content, the outline would quietly give different answers, so such a change must update `tripOutlinesForUser` too.
 
 ## Getting data in: one pipeline, many sources
 
