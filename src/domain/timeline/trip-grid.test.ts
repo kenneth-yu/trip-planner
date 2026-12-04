@@ -4,6 +4,8 @@ import { present } from "@/testing/present";
 import { projectTrip } from "../visibility/project";
 import { DateTime } from "../time/luxon";
 import { fromLocal, localDateKey } from "../time/format";
+import { mapCalendarEvent, type CalendarEvent } from "../import/calendar-event";
+import type { Item } from "../types";
 import { buildTripGrid, dayStrip, drawnOnOverview, firstClause, phoneChecks, phoneOverview, pickDay, spanText, tripSpan, upNext } from "./trip-grid";
 
 const NY = "America/New_York";
@@ -64,7 +66,7 @@ describe("trip grid on the fixture trip", () => {
   });
 
   it("keeps the unclear stay apart, over its nights", () => {
-    expect(grid.unsure.map((u) => [u.title, grid.days[u.from].day, u.to - u.from])).toEqual([["Stay at Total (USD) $1,183.22", "10", 4]]);
+    expect(grid.unsure.map((u) => [u.title, grid.days[u.from].day, u.to - u.from])).toEqual([["Stay at Total (USD) $1,183.22", "10", 3]]);
   });
 
   it("shows a hidden item only as Busy", () => {
@@ -182,7 +184,7 @@ describe("day strip for phones", () => {
 
   it("marks days with something on them and days that need attention", () => {
     expect(strip.filter((d) => d.busy).map((d) => d.day)).toEqual(["1", "2", "5", "13", "15"]);
-    expect(strip.filter((d) => d.needsAttention).map((d) => d.day)).toEqual(["6", "10", "11", "12", "13"]);
+    expect(strip.filter((d) => d.needsAttention).map((d) => d.day)).toEqual(["6", "10", "11", "12"]);
   });
 });
 
@@ -307,5 +309,32 @@ describe("the phone overview", () => {
   it("carries no codes, seats or prices", () => {
     const text = JSON.stringify(overview);
     expect(text).not.toMatch(/confirmation|seat|price|\$\d/i);
+  });
+});
+
+describe("Sleeping in, with a Gmail stay in place of the Airbnb (the owner's shape)", () => {
+  const gmailStay: CalendarEvent = { summary: "Stay at Two bedroom flat beside MTR (Hong Kong)", eventType: "fromGmail", start: { date: "2026-12-10" }, end: { date: "2026-12-14" } };
+  const sleepWith = (event: CalendarEvent) => {
+    const agg = buildFixtureTrip();
+    const airbnb = present(agg.items.find((i) => i.title.startsWith("Airbnb")));
+    const { proposed } = mapCalendarEvent(event, { travelerIds: airbnb.travelerIds, homeZone: NY });
+    const stay: Item = { ...airbnb, title: proposed.title, start: proposed.start, end: proposed.end, startIsEstimated: true, endIsEstimated: true, location: proposed.location, stay: proposed.stay, status: "confirmed" };
+    agg.items = agg.items.filter((i) => !i.title.startsWith("Stay at Total")).map((i) => (i.id === airbnb.id ? stay : i));
+    const built = present(buildTripGrid(projectTrip(agg, kenny), now));
+    return built.sleep.filter((s) => Number(built.days[s.from].day) >= 10).map((s) => [s.city, built.days[s.from].day, s.nights]);
+  };
+
+  it("reads Hong Kong 3 nights and Tokyo 2 nights once the Gmail end date is read as exclusive of check-out", () => {
+    expect(sleepWith(gmailStay)).toEqual([
+      ["Hong Kong", "10", 3],
+      ["Tokyo", "13", 2],
+    ]);
+  });
+
+  it("would read Hong Kong 4 nights and Tokyo 1 night with the end date taken as check-out, as before", () => {
+    expect(sleepWith({ ...gmailStay, eventType: "default" })).toEqual([
+      ["Hong Kong", "10", 4],
+      ["Tokyo", "14", 1],
+    ]);
   });
 });

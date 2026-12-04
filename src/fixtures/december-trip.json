@@ -46,6 +46,7 @@
     },
     {
       "calendar": "kenny primary (from Gmail)",
+      "eventType": "fromGmail",
       "summary": "Flight to Hong Kong (CX 509)",
       "start": { "dateTime": "2026-12-05T09:00:00+09:00", "timeZone": "America/New_York" },
       "end": { "dateTime": "2026-12-05T13:25:00+08:00", "timeZone": "America/New_York" },
@@ -102,6 +103,7 @@
     },
     {
       "calendar": "kenny primary (from Gmail)",
+      "eventType": "fromGmail",
       "summary": "Stay at Queen beds, 4Rms beside MTR grand 14ppls 2 bathrm",
       "start": { "date": "2026-12-10" },
       "end": { "date": "2026-12-14" },
@@ -110,6 +112,7 @@
     },
     {
       "calendar": "kenny primary (from Gmail)",
+      "eventType": "fromGmail",
       "summary": "Stay at Total (USD) $1,183.22",
       "start": { "date": "2026-12-10" },
       "end": { "date": "2026-12-14" },
@@ -200,10 +203,10 @@
 
       { "type": "stay", "title": "Stay at Total (USD) $1,183.22", "city": null,
         "start": { "local": "2026-12-10T15:00", "zone": "Asia/Hong_Kong", "estimated": true },
-        "end": { "local": "2026-12-14T11:00", "zone": "Asia/Hong_Kong", "estimated": true },
+        "end": { "local": "2026-12-13T11:00", "zone": "Asia/Hong_Kong", "estimated": true },
         "travelers": ["kenny"],
         "status": "needs_review",
-        "note": "Unknown property. Must stay in the review inbox or be flagged by the overlapping stays check. Do not auto merge it into the Airbnb." },
+        "note": "Unknown property. Must stay in the review inbox or be flagged by the overlapping stays check. Do not auto merge it into the Airbnb. Gmail's all-day event ends Dec 14 (exclusive, through the check-out day), so check-out is Dec 13." },
 
       { "type": "flight", "flightNumber": "CX520", "airline": "Cathay Pacific", "from": "HKG", "to": "NRT",
         "start": { "local": "2026-12-13T10:30", "zone": "Asia/Hong_Kong" },

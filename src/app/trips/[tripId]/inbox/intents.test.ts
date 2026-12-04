@@ -243,3 +243,29 @@ describe("a repeat", () => {
     expect(await listInbox(env.ctx, TRIP_ID, kenny)).toEqual([]);
   });
 });
+
+describe("the same stay booking from another calendar", () => {
+  beforeEach(() => {
+    page.ctx = null;
+    page.requester = null;
+  });
+
+  const copy: CalendarEvent = { calendar: "kenny primary", summary: "Airbnb, 528 Nathan Road (Hong Kong)", eventType: "default", start: { date: "2026-12-10" }, end: { date: "2026-12-14" }, location: "", description: "" };
+
+  it("reads as the same booking, offers to keep the fuller one already on the trip, and leaves the check-out unticked", async () => {
+    const env = await testContext();
+    page.ctx = env.ctx;
+    page.requester = kenny;
+    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [copy], { source: "google_calendar", label: "Kenneth's calendar" });
+    const [entry] = await listInbox(env.ctx, TRIP_ID, kenny);
+    expect(caseOf(present(entry))).toBe("same_booking");
+    expect(present(entry).match?.keepIsFuller).toBe(true);
+    const lines = changeLines("stay", present(present(entry).match).differences);
+    expect(lines.map((l) => [l.label, l.was, l.now, l.used])).toEqual([["Check out", "Dec 13 11:00am", "Dec 14 11:00am", false]]);
+    const before = present((await getTripView(env.ctx, TRIP_ID, kenny)).items.find((i) => i.title.startsWith("Airbnb")));
+    const result = await decideEntry(form(present(entry).id, "keep"));
+    expect(result).toEqual({ kind: "done", outcome: { text: `Kept ${before.title} as it is.`, role: "status" } });
+    expect(present((await getTripView(env.ctx, TRIP_ID, kenny)).items.find((i) => i.id === before.id))).toEqual(before);
+    expect(await listInbox(env.ctx, TRIP_ID, kenny)).toEqual([]);
+  });
+});

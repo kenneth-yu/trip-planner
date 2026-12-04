@@ -164,6 +164,10 @@ async function lockItem(tx: DbOrTx, tripId: string, itemId: string): Promise<voi
 }
 
 export async function updateItem(ctx: ServiceContext, tripId: string, itemId: string, requester: Requester, rawPatch: ItemPatch): Promise<Item> {
+  return (await changeItem(ctx, tripId, itemId, requester, rawPatch)).item;
+}
+
+export async function changeItem(ctx: ServiceContext, tripId: string, itemId: string, requester: Requester, rawPatch: ItemPatch): Promise<{ item: Item; activityId: string }> {
   const actorId = memberId(requester);
   const parsed = itemPatchSchema.safeParse(rawPatch);
   if (!parsed.success) throw new InputProblem("That change is not valid.");
@@ -197,8 +201,8 @@ export async function updateItem(ctx: ServiceContext, tripId: string, itemId: st
     if (after.end.at < after.start.at) throw new InputProblem("The end is before the start.");
     await saveItem(tx, after);
     await touchTrip(tx, tripId);
-    await insertActivity(tx, { tripId, actorId, action: "updated", itemId, before, after });
-    return after;
+    const activityId = await insertActivity(tx, { tripId, actorId, action: "updated", itemId, before, after });
+    return { item: after, activityId };
   });
   await ctx.onTripChanged(tripId);
   return updated;

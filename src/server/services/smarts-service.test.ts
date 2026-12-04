@@ -5,9 +5,10 @@ import { smartTips } from "@/domain/smarts/tips";
 import { fromLocal } from "@/domain/time/format";
 import type { Requester } from "@/domain/types";
 import { present } from "@/testing/present";
+import { tick } from "@/testing/clock";
 import * as t from "../db/schema";
 import { jacob, kenny, testContext } from "../testing";
-import { CheckGone, loadChecks } from "./check-service";
+import { CheckGone, dismissCheck, loadChecks } from "./check-service";
 import { saveTipPreferences } from "./preference-service";
 import { acknowledgeTipsIntro, applyCheckFix, loadTipsForPage, tipAnchor } from "./smarts-service";
 import { undoActivity } from "./activity-service";
@@ -186,5 +187,45 @@ describe("what a viewer and a hidden item see in the checks", () => {
     await world.db.update(t.items).set({ visibility: "only_me", createdBy: USERS.jacob.id }).where(eq(t.items.id, airbnb.id));
     const view = await getTripView(world.ctx, TRIP_ID, kenny);
     expect(JSON.stringify((await loadChecks(world.ctx, view, kenny)).open)).not.toContain("Airbnb");
+  });
+});
+
+describe("ending a stay that outlasts its city", () => {
+  async function phantomNight(world: Awaited<ReturnType<typeof setup>>) {
+    const before = await getTripView(world.ctx, TRIP_ID, kenny);
+    const airbnb = present(before.items.find((i) => i.title.startsWith("Airbnb")));
+    await updateItem(world.ctx, TRIP_ID, airbnb.id, kenny, { end: fromLocal("2026-12-14T11:00", "Asia/Hong_Kong"), endIsEstimated: true });
+    tick();
+    const view = await getTripView(world.ctx, TRIP_ID, kenny);
+    const found = present((await loadChecks(world.ctx, view, kenny)).open.find((f) => f.kind === "stay_after_leaving"));
+    return { view, found, airbnbId: airbnb.id };
+  }
+
+  it("End it on Dec 13 sets the check-out to 11:00 that day, estimated, clears the check and can be undone", async () => {
+    const world = await setup();
+    const { view, found, airbnbId } = await phantomNight(world);
+    expect(found.actions.fixes.map((f) => f.label)).toEqual(["End it on Dec 13"]);
+    const applied = await applyCheckFix(world.ctx, view, kenny, found.anchor, 0);
+    expect(applied.done).toBe("Airbnb, 528 Nathan Road now ends Dec 13.");
+    const after = await getTripView(world.ctx, TRIP_ID, kenny);
+    const stay = present(after.items.find((i) => i.id === airbnbId));
+    expect(stay.end).toEqual(fromLocal("2026-12-13T11:00", "Asia/Hong_Kong"));
+    expect(stay.endIsEstimated).toBe(true);
+    expect((await loadChecks(world.ctx, after, kenny)).open.filter((f) => f.kind === "stay_after_leaving")).toEqual([]);
+    const rows = await world.db.select().from(t.activity);
+    expect(applied.undoActivityId).toBe(rows.find((r) => r.action === "updated" && r.itemId === airbnbId && r.id === applied.undoActivityId)?.id);
+    await undoActivity(world.ctx, TRIP_ID, kenny, present(applied.undoActivityId));
+    const undone = present((await getTripView(world.ctx, TRIP_ID, kenny)).items.find((i) => i.id === airbnbId));
+    expect(undone.end).toEqual(fromLocal("2026-12-14T11:00", "Asia/Hong_Kong"));
+  });
+
+  it("hides the overlap with the Tokyo hotel while it shows, and brings it back when marked right", async () => {
+    const world = await setup();
+    const { found } = await phantomNight(world);
+    const overlapsWithResol = async () =>
+      (await loadChecks(world.ctx, await getTripView(world.ctx, TRIP_ID, kenny), kenny)).open.filter((f) => f.kind === "overlapping_stays" && f.sentence.includes("Hotel Resol"));
+    expect(await overlapsWithResol()).toEqual([]);
+    await dismissCheck(world.ctx, TRIP_ID, kenny, found.anchor);
+    expect(await overlapsWithResol()).toHaveLength(1);
   });
 });

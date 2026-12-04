@@ -20,6 +20,18 @@ export function itemCity(item: VisibleItem): string | null {
   return r.status === "unknown" ? null : r.city;
 }
 
+export function cityAfter(item: VisibleItem): string | null {
+  if (item.type === "flight") return flightCities(item).to;
+  if (item.type === "transfer") return item.transfer?.toPlace?.city ?? itemCity(item);
+  return itemCity(item);
+}
+
+export function cityBefore(item: VisibleItem): string | null {
+  if (item.type === "flight") return flightCities(item).from;
+  if (item.type === "transfer") return item.transfer?.fromPlace?.city ?? itemCity(item);
+  return itemCity(item);
+}
+
 function arrivals(items: VisibleItem[]) {
   return items
     .filter((i) => i.type === "flight" || i.type === "transfer")

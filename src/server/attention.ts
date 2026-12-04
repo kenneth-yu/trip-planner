@@ -10,6 +10,8 @@ import type { TravelEntry, TripGrid } from "@/domain/timeline/trip-grid";
 import type { TripView } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
 
+const STAY_KINDS: ReadonlySet<string> = new Set(["overlapping_stays", "likely_duplicate_stay", "stay_after_leaving"]);
+
 export interface Attention {
   deadlines: ListedDeadline[];
   findings: OpenCheck[];
@@ -87,7 +89,7 @@ export function gridChecks(view: Pick<TripView, "items">, grid: TripGrid | null,
     }
   }
   for (const span of grid.unsure) {
-    const finding = everyFinding.find((f) => f.kind === "overlapping_stays" && f.itemIds.includes(span.itemId));
+    const finding = everyFinding.find((f) => STAY_KINDS.has(f.kind) && f.itemIds.includes(span.itemId));
     if (!finding || !openAnchors.has(finding.anchor)) continue;
     links[span.key] = finding.anchor;
     drawn.add(finding.anchor);

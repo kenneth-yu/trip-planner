@@ -4,6 +4,7 @@ import { toIcs } from "@/testing/ics-fixture";
 import type { CalendarEvent, CalendarEventTime } from "./calendar-event";
 import { IcsProblem, MAX_ICS_BYTES, MAX_ICS_EVENTS, parseIcs } from "./ics";
 import { planCalendarImport } from "./pipeline";
+import { toLocal } from "../time/format";
 
 const events: CalendarEvent[] = fixture.calendarEvents;
 
@@ -26,9 +27,23 @@ describe("the fixture calendars exported as .ics give the same inbox as the Goog
     expect(summarised(viaIcs)).toEqual(summarised(google));
   });
 
-  it("plans the same entries: same proposals, same differences, same matches", () => {
+  it("plans the same entries as Google events without an event type: same proposals, same differences, same matches", () => {
     const strip = (entries: ReturnType<typeof planCalendarImport>) => entries.map((entry) => ({ ...entry, raw: [] }));
-    expect(strip(planCalendarImport(viaIcs, [], ctx))).toEqual(strip(planCalendarImport(google, [], ctx)));
+    const untyped = google.map((ev) => {
+      const copy = { ...ev };
+      delete copy.eventType;
+      return copy;
+    });
+    expect(strip(planCalendarImport(viaIcs, [], ctx))).toEqual(strip(planCalendarImport(untyped, [], ctx)));
+  });
+
+  it("an .ics file carries no Gmail event type, so only the Google path moves a Gmail stay's check-out back a day", () => {
+    const stay = (entries: ReturnType<typeof planCalendarImport>) => {
+      const end = entries.find((e) => e.proposed.title.startsWith("Stay at Total"))?.proposed.end;
+      return end ? toLocal(end).toISODate() : null;
+    };
+    expect(stay(planCalendarImport(google, [], ctx))).toBe("2026-12-13");
+    expect(stay(planCalendarImport(viaIcs, [], ctx))).toBe("2026-12-14");
   });
 
   it("keeps the whole description and location text, commas and line breaks included", () => {

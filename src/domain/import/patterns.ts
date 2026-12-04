@@ -9,7 +9,7 @@ const TIME_RE = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(noon|midnight)\b/i;
 
 export function sentences(text: string): string[] {
   return text
-    .split(/(?<=[.!?])\s+(?=[A-Z])/)
+    .split(/(?<=[.!?])\s+(?=[A-Z])|\s*[\r\n]+\s*/)
     .map((s) => s.trim())
     .filter(Boolean);
 }
@@ -108,14 +108,25 @@ export function extractDeadlines(
   return { deadlines, unparsed };
 }
 
-export function extractStayTimes(text: string): { checkIn: string | null; checkOut: string | null } {
+export interface StayTimes {
+  checkIn: string | null;
+  checkOut: string | null;
+  checkOutDay: { month: number; day: number } | null;
+}
+
+const CHECK_OUT_LABEL = /check[- ]?out\s*:/i;
+
+export function extractStayTimes(text: string): StayTimes {
   let checkIn: string | null = null;
   let checkOut: string | null = null;
+  let checkOutDay: StayTimes["checkOutDay"] = null;
   for (const s of sentences(text)) {
     if (/check[- ]?in\b/i.test(s) && !checkIn) checkIn = readClock(s);
     if (/check[- ]?out\b/i.test(s) && !checkOut) checkOut = readClock(s);
+    const labelled = CHECK_OUT_LABEL.exec(s);
+    if (labelled && !checkOutDay) checkOutDay = readMonthDay(s.slice(labelled.index + labelled[0].length));
   }
-  return { checkIn, checkOut };
+  return { checkIn, checkOut, checkOutDay };
 }
 
 export function extractLateArrivalCutoff(text: string): string | null {

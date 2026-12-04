@@ -43,6 +43,7 @@ export async function applyFixAction(raw: unknown): Promise<FixResult> {
     throw e;
   }
   if (applied.undoActivityId === null) await finish(input.tripId, "fixed");
+  else revalidatePath(`/trips/${input.tripId}`, "layout");
   return { ok: true, done: applied.done, undoActivityId: applied.undoActivityId };
 }
 
@@ -51,7 +52,8 @@ export async function undoFixAction(raw: unknown): Promise<UndoFixResult> {
   const { ctx, requester } = await loadTripPage(input.tripId);
   try {
     const done = await undoActivity(ctx, input.tripId, requester, input.activityId);
-    return { ok: true, text: `${done.title} is back.` };
+    revalidatePath(`/trips/${input.tripId}`, "layout");
+    return { ok: true, text: done.kind === "deleted" ? `${done.title} is back.` : `${done.title} is back to how it was.` };
   } catch (e) {
     if (e instanceof UndoRefused) return { ok: false, text: e.reason === "changed" ? "That changed since. Nothing was undone." : e.message };
     if (e instanceof AccessDenied) return { ok: false, text: "You can no longer change this item." };
