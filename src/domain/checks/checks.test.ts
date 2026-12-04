@@ -184,3 +184,58 @@ describe("the same booking, two records", () => {
     expect(found.map((f) => f.sentence)).toContain("Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Queen beds, 4Rms beside MTR'.");
   });
 });
+
+describe("a shared street is not the same booking on its own", () => {
+  const twoStays = (stayTitle: string, city: string, addresses: [string, string], otherTitle: string) => {
+    const agg = buildFixtureTrip();
+    const stay = fixtureItem(agg, byTitle(stayTitle));
+    stay.location = { name: stay.title, city, address: addresses[0] };
+    agg.items.push({
+      ...stay,
+      id: "other-stay",
+      title: otherTitle,
+      stay: { propertyName: otherTitle, kind: "hotel" },
+      location: { name: otherTitle, city, address: addresses[1] },
+      private: [],
+      deadlines: [],
+      createdAt: "2026-12-01T00:00:00.000Z",
+    });
+    return { agg, stay };
+  };
+  const kinds = ({ agg, stay }: ReturnType<typeof twoStays>) =>
+    runChecks(projectTrip(agg, kenny))
+      .filter((f) => f.itemIds.includes("other-stay") && f.itemIds.includes(stay.id))
+      .map((f) => f.kind);
+
+  it("two Tokyo hotels that share only 'Tokyo 110-0005' are an overlap, not one booking", () => {
+    const pair = twoStays("Hotel Resol Ueno", "Tokyo", ["Hotel Resol Ueno, Taito-ku, Tokyo 110-0005, Japan", "Mitsui Garden Ueno, Taito-ku, Tokyo 110-0005, Japan"], "Mitsui Garden Ueno");
+    expect(kinds(pair)).toEqual(["overlapping_stays"]);
+  });
+
+  it.each([
+    ["Shop 3, 12 Nathan Rd, Kowloon", "Shop 3, 500 Nathan Road, Kowloon"],
+    ["Floor 2, 12 Nathan Rd, Kowloon", "Floor 2, 500 Nathan Road, Kowloon"],
+    ["528 Nathan Road, Kowloon", "380 Nathan Road, Kowloon"],
+  ])("%s and %s are an overlap, not one booking", (a, b) => {
+    expect(kinds(twoStays("Airbnb", "Hong Kong", [a, b], "Eaton HK"))).toEqual(["overlapping_stays"]);
+  });
+
+  it("the same house number and street is", () => {
+    expect(kinds(twoStays("Airbnb", "Hong Kong", ["Shop 3, 528 Nathan Road, Kowloon", "Floor 2, 528 Nathan Rd., Kowloon"], "Eaton HK"))).toEqual(["likely_duplicate_stay"]);
+  });
+});
+
+describe("They're different", () => {
+  it("brings back the overlap once the same-booking line is dismissed", () => {
+    const agg = buildFixtureTrip();
+    const airbnb = fixtureItem(agg, byTitle("Airbnb"));
+    agg.items.push({ ...airbnb, id: "gmail-copy", title: "Flat 528", stay: { propertyName: "Flat 528", kind: "rental" }, location: { name: "Flat 528", city: "Hong Kong", address: "528 Nathan Road, Kowloon" }, createdAt: "2026-12-01T00:00:00.000Z" });
+    airbnb.location = { name: airbnb.title, city: "Hong Kong", address: "Onward Building, 528 Nathan Rd, Kowloon" };
+    const view = projectTrip(agg, kenny);
+    const pair = (f: { itemIds: string[] }) => f.itemIds.includes(airbnb.id) && f.itemIds.includes("gmail-copy");
+    const open = runChecks(view).filter(pair);
+    expect(open.map((f) => f.kind)).toEqual(["likely_duplicate_stay"]);
+    const different = new Set(open.map((f) => f.key));
+    expect(runChecks(view, { dismissedKeys: different }).filter(pair).map((f) => f.kind)).toEqual(["overlapping_stays"]);
+  });
+});

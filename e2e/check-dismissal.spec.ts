@@ -37,7 +37,8 @@ test("Both are right hides a check for the whole trip, can be undone, and is lis
   await expect(jacob.getByText(sentence, { exact: true }).filter({ visible: true })).toHaveCount(0);
   await jacob.getByText(/^Marked as fine \(\d+\)$/).click();
   await expect(jacob.getByText(/^Kenneth, [A-Z][a-z]{2} \d{1,2}$/).first()).toBeVisible();
-  await jacob.getByRole("button", { name: "Show again" }).first().click();
+  const ours = jacob.getByRole("listitem").filter({ has: jacob.getByText(sentence, { exact: true }) });
+  await ours.getByRole("button", { name: "Show again" }).click();
   await expect(jacob.getByRole("status").filter({ hasText: "Showing again." })).toBeVisible();
   await jacob.goto(DEADLINES);
   await expect(jacob.getByText(sentence, { exact: true }).filter({ visible: true }).first()).toBeVisible();

@@ -75,3 +75,102 @@ test("a stay that runs past the flight out shows in Worth a look, End it on the 
   await expect(page.getByRole("status").filter({ hasText: "Sample Flat Kowloon is back to how it was." })).toBeVisible();
   await expect(sleepingIn(page, "Tokyo")).toContainText("1 night,");
 });
+
+async function newTrip(page: Page, signIn: (who: "kenny", path: string) => Promise<unknown>, name: string): Promise<string> {
+  await signIn("kenny", "/trips/new");
+  await page.getByLabel("Trip name").fill(name);
+  await page.getByRole("button", { name: "Create trip" }).click();
+  await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}/);
+  return new URL(page.url()).pathname;
+}
+
+test("Delete on two overlapping stays updates Sleeping in and the line at once, and Undo restores both", async ({ page, signIn }) => {
+  const [checkIn, secondIn, firstOut, secondOut] = [dayOffset(5), dayOffset(7), dayOffset(8), dayOffset(10)];
+  const tripUrl = await newTrip(page, signIn, "Two flats in Hong Kong");
+  await addStay(page, tripUrl, { name: "Sample Flat Kowloon", place: "Hong Kong", checkIn, checkOut: firstOut });
+  await addStay(page, tripUrl, { name: "Sample Hostel Jordan", place: "Hong Kong", checkIn: secondIn, checkOut: secondOut });
+
+  await page.goto(`${tripUrl}?day=${secondIn}`);
+  const overlap = page.getByText(/^Two stays overlap/).filter({ visible: true });
+  await expect(overlap).toHaveCount(1);
+  await expect(sleepingIn(page, "Hong Kong")).toContainText("5 nights,");
+
+  await page.getByRole("button", { name: /^Delete Sample Hostel Jordan/ }).filter({ visible: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Deleted Sample Hostel Jordan." })).toBeVisible();
+  const undo = page.getByRole("button", { name: "Undo" }).filter({ visible: true });
+  await expect(undo).toBeFocused();
+  await expect(sleepingIn(page, "Hong Kong")).toContainText("3 nights,");
+  await expect(overlap).toHaveCount(0);
+
+  await undo.click();
+  await expect(page.getByRole("status").filter({ hasText: "Sample Hostel Jordan is back." })).toBeVisible();
+  await expect(sleepingIn(page, "Hong Kong")).toContainText("5 nights,");
+  await expect(overlap).toHaveCount(1);
+});
+
+test("Keep on the same booking twice deletes the other, updates Sleeping in at once, and Undo restores it", async ({ page, signIn }) => {
+  const [checkIn, firstOut, secondOut] = [dayOffset(5), dayOffset(8), dayOffset(10)];
+  const tripUrl = await newTrip(page, signIn, "One flat, two records");
+  await addStay(page, tripUrl, { name: "Sample Flat Kowloon", place: "Hong Kong", checkIn, checkOut: firstOut });
+  await addStay(page, tripUrl, { name: "Sample Flat Kowloon", place: "Hong Kong", checkIn, checkOut: secondOut });
+
+  await page.goto(`${tripUrl}?day=${checkIn}`);
+  const same = page.getByText("These look like the same booking: Sample Flat Kowloon.").filter({ visible: true });
+  await expect(same).toBeVisible();
+  await expect(page.getByText(/^Two stays overlap/).filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^They're different/ }).filter({ visible: true })).toBeVisible();
+  await expect(sleepingIn(page, "Hong Kong")).toContainText("5 nights,");
+
+  const keep = page.getByRole("button", { name: /^Keep Sample Flat Kowloon/ }).filter({ visible: true });
+  expect((await keep.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await keep.click();
+  await expect(page.getByRole("status").filter({ hasText: "Deleted Sample Flat Kowloon." })).toBeVisible();
+  const undo = page.getByRole("button", { name: "Undo" }).filter({ visible: true });
+  await expect(undo).toBeFocused();
+  await expect(sleepingIn(page, "Hong Kong")).toContainText("3 nights,");
+  await expect(same).toHaveCount(0);
+
+  await undo.click();
+  await expect(page.getByRole("status").filter({ hasText: "Sample Flat Kowloon is back." })).toBeVisible();
+  await expect(sleepingIn(page, "Hong Kong")).toContainText("5 nights,");
+  await expect(same).toBeVisible();
+});
+
+test("an imported stay that is already on the trip reads as the same booking and Same booking, keep the one I have adds nothing", async ({ page, signIn }) => {
+  const [checkIn, checkOut] = [dayOffset(5), dayOffset(8)];
+  const tripUrl = await newTrip(page, signIn, "Flat booked twice");
+  await addStay(page, tripUrl, { name: "Sample Flat Kowloon", place: "Hong Kong", checkIn, checkOut });
+
+  const compact = (iso: string) => iso.replaceAll("-", "");
+  const calendar = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//e2e//EN",
+    "BEGIN:VEVENT",
+    "UID:e2e-57-same-booking@example.test",
+    `DTSTART;VALUE=DATE:${compact(checkIn)}`,
+    `DTEND;VALUE=DATE:${compact(checkOut)}`,
+    "SUMMARY:Sample Flat Kowloon (Hong Kong)",
+    "DESCRIPTION:Check-in: after 4:00pm",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  await page.goto(`${tripUrl}/import`);
+  const file = page.getByRole("form", { name: "Calendar file import" });
+  await file.getByLabel("Calendar file").setInputFiles({ name: "flat.ics", mimeType: "text/calendar", buffer: Buffer.from(calendar) });
+  await file.getByRole("button", { name: "Import" }).click();
+  await expect(page).toHaveURL(/\/inbox\?imported=1/);
+
+  await expect(page.getByText("Looks like Sample Flat Kowloon, which you already have.").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Update Sample Flat Kowloon" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Discard" })).toHaveCount(0);
+  const results = await new AxeBuilder({ page }).include("main").analyze();
+  expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+
+  await page.getByRole("button", { name: "Same booking, keep the one I have" }).first().click();
+  await expect(page.locator("p[role=status]").filter({ hasText: /^Kept / })).toBeVisible();
+
+  await page.goto(`${tripUrl}?day=${checkIn}`);
+  await expect(sleepingIn(page, "Hong Kong")).toContainText("3 nights,");
+  await expect(page.getByText(/^These look like the same booking|^Two stays overlap/).filter({ visible: true })).toHaveCount(0);
+});

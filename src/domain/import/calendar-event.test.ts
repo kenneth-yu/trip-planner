@@ -88,6 +88,31 @@ describe("the check-out date in the details", () => {
     expect(mapped({ ...sharedHotel, end: { date: "2026-12-16" } }).proposed.problems).toEqual([]);
   });
 
+  describe("a details date on or before check-in, on a Dec 10 to 12 event", () => {
+    const dec10to12 = { ...sharedHotel, start: { date: "2026-12-10" }, end: { date: "2026-12-12" } };
+
+    it.each(["Check-out: Thu Dec 10", "Check-out: Dec 9"])("%s keeps the calendar's Dec 12, not a year-long stay, with the problem said", (description) => {
+      const { proposed, dates } = mapped({ ...dec10to12, description });
+      expect(proposed.type).toBe("stay");
+      expect(local(proposed.start)).toBe("2026-12-10T15:00");
+      expect(local(proposed.end)).toBe("2026-12-12T11:00");
+      expect(proposed.problems).toContain(DATES_DISAGREE);
+      expect(dates).toBe("event");
+    });
+
+    it("on a Gmail event it keeps the Gmail check-out day instead", () => {
+      const { proposed } = mapped({ ...gmailStay, start: { date: "2026-12-10" }, end: { date: "2026-12-13" }, description: "Check-out: Thu Dec 10" });
+      expect(local(proposed.end)).toBe("2026-12-12T11:00");
+      expect(proposed.problems).toContain(DATES_DISAGREE);
+    });
+
+    it("a details date weeks away from the calendar's is not used either", () => {
+      const { proposed } = mapped({ ...dec10to12, description: "Check-out: Dec 30" });
+      expect(local(proposed.end)).toBe("2026-12-12T11:00");
+      expect(proposed.problems).toContain(DATES_DISAGREE);
+    });
+  });
+
   it("takes the next year when the check-out month comes after the turn of the year", () => {
     const { proposed } = mapped({ ...sharedHotel, start: { date: "2026-12-30" }, end: { date: "2027-01-02" }, description: "Check-out: Sat Jan 2" });
     expect(local(proposed.end)).toBe("2027-01-02T11:00");
@@ -150,6 +175,25 @@ describe("the same booking from another source", () => {
     expect(streetOf("528 Nathan Rd., Kowloon")).toBe("528 nathan road");
     const [entry] = planCalendarImport([{ ...gmailStay, location: "528 Nathan Rd, Kowloon, Hong Kong" }], [existing("Onward Building, 528 Nathan Road, Kowloon, Hong Kong")], { calendarTravelers: {}, defaultTravelerIds: ["traveler-a"], homeZone: "America/New_York" });
     expect(present(entry).match).toMatchObject({ itemId: "flat", strength: "strong" });
+  });
+
+  it.each([
+    ["Hotel Resol Ueno, Taito-ku, Tokyo 110-0005, Japan", "Mitsui Garden Ueno, Taito-ku, Tokyo 110-0005, Japan"],
+    ["Shop 3, 12 Nathan Rd, Kowloon", "Shop 3, 500 Nathan Road, Kowloon"],
+    ["Floor 2, 12 Nathan Rd, Kowloon", "Floor 2, 500 Nathan Road, Kowloon"],
+    ["528 Nathan Road, Kowloon", "380 Nathan Road, Kowloon"],
+  ])("%s and %s are not the same booking", (have, incoming) => {
+    const [entry] = planCalendarImport([{ ...gmailStay, location: incoming }], [existing(have)], { calendarTravelers: {}, defaultTravelerIds: ["traveler-a"], homeZone: "America/New_York" });
+    expect(present(entry).match).toBeNull();
+  });
+
+  it("reads only a house number plus a street as a street", () => {
+    expect(streetOf("Hotel Resol Ueno, Taito-ku, Tokyo 110-0005, Japan")).toBeNull();
+    expect(streetOf("Shop 3")).toBeNull();
+    expect(streetOf("Floor 2, 12 Nathan Rd")).toBe("12 nathan road");
+    expect(streetOf("2/F, 380 Nathan Road")).toBe("380 nathan road");
+    expect(streetOf("New York, NY 10001")).toBeNull();
+    expect(streetOf("Hauptstraße 5, 10115 Berlin")).toBe("5 hauptstraße");
   });
 
   it("a different street is not the same booking", () => {

@@ -64,19 +64,32 @@ export function similarNames(a: string, b: string, memo: Memo = new Memo()): boo
   return shared / Math.min(x.length, y.length) >= 0.6;
 }
 
-const STREET_WORDS: Record<string, string> = { rd: "road", st: "street", ave: "avenue", av: "avenue", blvd: "boulevard", dr: "drive", ln: "lane", hwy: "highway", sq: "square", ct: "court", pl: "place" };
+const STREET_ABBREVIATIONS: Record<string, string> = { rd: "road", st: "street", str: "street", ave: "avenue", av: "avenue", blvd: "boulevard", dr: "drive", ln: "lane", hwy: "highway", sq: "square", ct: "court", pl: "place", tce: "terrace", cres: "crescent", pde: "parade" };
+const STREET_TYPES = new Set(["road", "street", "avenue", "boulevard", "drive", "lane", "highway", "square", "court", "place", "way", "terrace", "crescent", "close", "parade", "row", "walk", "quay", "path", "rue", "via", "calle", "avenida", "strada", "straat", "gade", "gata", "dori"]);
+const STREET_SUFFIXES = /(strasse|straße|gasse|weg|allee|straat|gatan|vej|dori|dōri)$/u;
+const UNIT_PREFIX = /^(?:(?:shop|unit|flat|floor|fl|level|lvl|suite|ste|room|rm|apt|apartment|block|blk|tower|lot|stall|kiosk)\.?\s*[\p{L}\p{N}-]+|#\s*[\p{L}\p{N}-]+|[\p{N}g]+\s*\/\s*f)\b\s*/iu;
+const HOUSE_NUMBER = /^\d{1,5}[a-z]?(?:[-/]\d{1,4}[a-z]?)?$/;
+
+function isStreetName(words: string[]): boolean {
+  return words.length > 0 && words.every((w) => /^\p{L}[\p{L}'-]*$/u.test(w)) && words.some((w) => STREET_TYPES.has(w) || STREET_SUFFIXES.test(w));
+}
 
 export function streetOf(address: string | undefined): string | null {
   if (!address) return null;
-  const part = address.split(",").find((segment) => /\d/.test(segment));
-  if (!part) return null;
-  const words = part
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((w) => STREET_WORDS[w] ?? w);
-  return words.length >= 2 ? words.join(" ") : null;
+  for (const raw of address.split(/[,\n;]/)) {
+    let segment = raw.trim().toLowerCase();
+    for (let unit = UNIT_PREFIX.exec(segment); unit; unit = UNIT_PREFIX.exec(segment)) segment = segment.slice(unit[0].length);
+    const words = segment
+      .replace(/[.,]/g, " ")
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => STREET_ABBREVIATIONS[w] ?? w);
+    if (words.length < 2) continue;
+    const [first, last] = [words[0], words[words.length - 1]];
+    if (HOUSE_NUMBER.test(first) && isStreetName(words.slice(1))) return words.join(" ");
+    if (HOUSE_NUMBER.test(last) && isStreetName(words.slice(0, -1))) return [last, ...words.slice(0, -1)].join(" ");
+  }
+  return null;
 }
 
 function bookingCodes(record: Pick<Mergeable, "private">): string[] {
@@ -152,10 +165,7 @@ export function matchRecords(existing: Mergeable, incoming: Mergeable, memo: Mem
     }
     case "stay": {
       if (!nightsOverlap(existing, incoming, memo)) return null;
-      const nameMatch =
-        similarNames(existing.title, incoming.title, memo) ||
-        Boolean(existing.location?.address && incoming.location?.address && similarNames(existing.location.address, incoming.location.address, memo)) ||
-        sameBookingSignal(existing, incoming, memo);
+      const nameMatch = similarNames(existing.title, incoming.title, memo) || sameBookingSignal(existing, incoming, memo);
       if (nameMatch) return { strength: "strong", differences: sharedDifferences(existing, incoming) };
       if (!incoming.location?.address && !incoming.location?.city && existing.start.zone === incoming.start.zone) {
         return { strength: "possible", differences: [] };

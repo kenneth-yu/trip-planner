@@ -5,7 +5,7 @@ Importing should take minutes and never make a mess. Everything imported lands i
 ## 1. Quick add (phase 0)
 The fallback for everything, and the way to fix imports.
 * **Flight:** airline, flight number, date, from and to airports, local departure and arrival times. Duration is computed. Travelers and seats per traveler.
-* **Stay:** property name, address or city, check in date and time, check out date and time (defaults 3pm and 11am, marked estimated), travelers.
+* **Stay:** property name, address or city, check in date and time, check out date and time (defaults 3pm and 11am, marked estimated), travelers. A check-out date in the details is used only when it falls after check-in and within 3 days of the calendar's check-out; otherwise the calendar's date stays and the entry says "The calendar dates and the check-out date in the details disagree."
 * **Plan:** title, place, start and end local times.
 * **Transfer:** from, to, start and end (train, ferry, border crossing, car).
 * Optional, collapsed: confirmation code, phone, price, notes, deadlines.
@@ -53,7 +53,7 @@ Bulk actions: "Add all without conflicts".
 ## Matching and duplicates
 An imported item matches an existing item when:
 * **Flights:** same flight number and same local departure date. Times within 2 hours count as the same flight with a time difference to resolve.
-* **Stays:** overlapping nights and a similar property name or address (normalize case, punctuation, common words like "hotel"), or a strong signal that it is the same booking: the same street address after normalising ("528 Nathan Rd" is "528 Nathan Road"; building names and districts dropped), the same confirmation code or booking reference, or the same property name (`sameBookingSignal` in `matching.ts`, also used by the "Same booking, two records" check).
+* **Stays:** overlapping nights and a similar property name (normalize case, punctuation, common words like "hotel"), or a strong signal that it is the same booking: the same full street address (house number plus street name, after normalising: "528 Nathan Rd" is "528 Nathan Road"; building names, districts, postcodes and unit, floor or shop prefixes are never part of it, so "Tokyo 110-0005", "Shop 3" or "Floor 2" never match and "528 Nathan Road" is not "380 Nathan Road"), the same confirmation code or booking reference, or the same normalised property name (`sameBookingSignal` and `streetOf` in `matching.ts`, also used by the "Same booking, two records" check). A similar address on its own is not a match.
 * **The same stay booking:** a stay that strongly matches one already on the trip reads "Looks like {stay}, which you already have." with "Same booking, keep the one I have" (discards the newcomer, logged as kept). Anything extra it brings (a check-in time, a code, a different date) is offered as "Update {stay}" with the changes listed. The record with fuller details (exact times, address, code) is the one offered first: when the newcomer is fuller, Update leads.
 * **Plans:** same local date, overlapping times and similar title.
 

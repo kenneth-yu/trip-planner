@@ -161,13 +161,14 @@ function mapFlight(ev: TimedEvent, flightNumber: string, ctx: MapContext): Mappe
 
 const FROM_GMAIL = "fromGmail";
 
-function checkOutFromDetails(day: { month: number; day: number }, startDay: DateTime): DateTime | null {
-  for (const year of [startDay.year, startDay.year + 1]) {
-    if (day.day > DateTime.fromObject({ year, month: day.month }, { zone: "utc" }).daysInMonth) continue;
-    const date = DateTime.fromObject({ year, month: day.month, day: day.day }, { zone: "utc" });
-    if (date > startDay) return date;
-  }
-  return null;
+export const DETAILS_CHECK_OUT_SLACK_DAYS = 3;
+
+function checkOutFromDetails(day: { month: number; day: number }, startDay: DateTime, calendarDay: DateTime): DateTime | null {
+  const near = [startDay.year, startDay.year + 1]
+    .filter((year) => day.day <= (DateTime.fromObject({ year, month: day.month }, { zone: "utc" }).daysInMonth ?? 0))
+    .map((year) => DateTime.fromObject({ year, month: day.month, day: day.day }, { zone: "utc" }))
+    .filter((date) => date > startDay && Math.abs(date.diff(calendarDay, "days").days) <= DETAILS_CHECK_OUT_SLACK_DAYS);
+  return near[0] ?? null;
 }
 
 function calendarCheckOut(ev: AllDayEvent, startDay: DateTime, endDay: DateTime): { day: DateTime; dates: DateSource } {
@@ -185,9 +186,10 @@ function mapAllDay(ev: AllDayEvent, ctx: MapContext): MappedEvent {
   const endDay = readDate(ev.end.date, "end");
   const times = extractStayTimes(desc);
   const fromCalendar = calendarCheckOut(ev, startDay, endDay);
-  const fromDetails = times.checkOutDay ? checkOutFromDetails(times.checkOutDay, startDay) : null;
+  const fromDetails = times.checkOutDay ? checkOutFromDetails(times.checkOutDay, startDay, fromCalendar.day) : null;
   const checkOutDay = fromDetails ?? fromCalendar.day;
-  if (fromDetails && Math.abs(fromDetails.diff(fromCalendar.day, "days").days) > 1) problems.push(DATES_DISAGREE);
+  const disagree = times.checkOutDay && (!fromDetails || Math.abs(fromDetails.diff(fromCalendar.day, "days").days) > 1);
+  if (disagree) problems.push(DATES_DISAGREE);
   const placed = placeZone({ city: titleCity ?? undefined, address: ev.location || undefined }, startDay.toISODate(), ctx);
   if (placed.problem) problems.push(placed.problem);
   const zone = placed.zone;

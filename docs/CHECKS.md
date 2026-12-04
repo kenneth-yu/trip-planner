@@ -11,8 +11,8 @@ Two stays for the same traveler overlap by at least one night.
 "Two stays overlap Dec 10 to 13: Airbnb 528 Nathan Road and 'Stay at Total (USD) $1,183.22'." Then the question: "Is one a duplicate?"
 
 **Same booking, two records** (`likely_duplicate_stay`)
-Two stays in the same city whose nights overlap and that share a strong signal (the same street address after normalising, the same confirmation code, or the same property name) are one booking, not two.
-"These look like the same booking: Airbnb, 528 Nathan Road." The overlap line is not shown for that pair. The record offered to keep is the one with fuller details (booked first, then exact times, address and code).
+Two stays in the same city whose nights overlap and that share a strong signal (the same full street address, house number plus street name, after normalising; the same confirmation code; or the same normalised property name) are one booking, not two. A shared street, postcode, district, unit or floor on its own is not a signal.
+"These look like the same booking: Airbnb, 528 Nathan Road." The overlap line is not shown for that pair while this line is open; after "They're different" the overlap comes back. The record offered to keep is the one with fuller details (booked first, then exact times, address and code).
 
 **A stay that outlasts its city** (`stay_after_leaving`)
 A stay continues past the start of a flight or transfer that leaves its city, on an earlier day than its check-out, and nothing brings the traveler back before the stay ends. Usually a calendar end date read one day late.

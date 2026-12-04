@@ -51,7 +51,7 @@ export interface Finding {
   why?: string;
   question?: string;
   actions: CheckActions;
-  coveredBy?: string;
+  coveredBy?: string[];
 }
 
 const HOUR = 3600_000;
@@ -170,10 +170,11 @@ export function overlappingStays(view: TripView): Finding[] {
   for (let i = 0; i < stays.length; i++) {
     for (let j = i + 1; j < stays.length; j++) {
       const [a, b] = [stays[i], stays[j]];
-      if (!shareTraveler(a, b) || isSameBooking(a, b)) continue;
+      if (!shareTraveler(a, b)) continue;
       const shared = sharedNights(a, b);
       if (!shared.length) continue;
-      const cover = past.find((p) => (p.stay.id === a.id || p.stay.id === b.id) && shared.every((n) => n >= p.leaveDay));
+      const covers = past.filter((p) => (p.stay.id === a.id || p.stay.id === b.id) && shared.every((n) => n >= p.leaveDay)).map((p) => p.key);
+      if (isSameBooking(a, b)) covers.push(findingKey("likely_duplicate_stay", [a, b]));
       const from = formatShortDate(DateTime.fromISO(shared[0]));
       const to = DateTime.fromISO(shared[shared.length - 1]).plus({ days: 1 }).day;
       out.push({
@@ -183,7 +184,7 @@ export function overlappingStays(view: TripView): Finding[] {
         ...(view.permissions.canEdit ? { question: "Is one a duplicate?" } : {}),
         itemIds: [a.id, b.id],
         actions: overlapActions(view.permissions.canEdit, a, b),
-        ...(cover ? { coveredBy: cover.key } : {}),
+        ...(covers.length ? { coveredBy: covers } : {}),
       });
     }
   }
@@ -431,7 +432,7 @@ export function allFindings(view: TripView, opts: CheckOptions = {}): Finding[] 
   if (!view.permissions.canSeeDeadlines) return [];
   const all = [...CHECKS.flatMap((c) => c(view)), ...(opts.extra ?? [])];
   const open = new Set(all.filter((f) => !opts.dismissedKeys?.has(f.key)).map((f) => f.key));
-  return all.filter((f) => f.coveredBy === undefined || !open.has(f.coveredBy));
+  return all.filter((f) => !f.coveredBy?.some((key) => open.has(key)));
 }
 
 export function runChecks(view: TripView, opts: CheckOptions = {}): Finding[] {
