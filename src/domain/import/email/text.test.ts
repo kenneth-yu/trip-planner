@@ -359,6 +359,22 @@ describe("what could not be read", () => {
     expect(result.proposals).toHaveLength(1);
   });
 
+  it("never reads an airport, a time or a seat out of a passenger line", () => {
+    const named = textEmail("Flight CX509 departs 8:50am Dec 5, 2026 and lands 1:25pm.\nPassenger: KIM/ADA MS, seat 12A, arrives 3pm");
+    const flight = only(extractFromText(named, ctx));
+    expect(flight.flight).toMatchObject({ fromAirport: "", toAirport: "" });
+    expect(flight.problems).toEqual(["Which airport does this flight leave from?", "Which airport does this flight land at?"]);
+    expect(flight.end).toEqual(fromLocal("2026-12-05T13:25", "America/New_York"));
+    expect(flight.private).toEqual([]);
+  });
+
+  it("reads thousands of stays in a single paragraph and keeps 50", () => {
+    const stays = "Check-in: Dec 1, 2026\nCheck-out: Dec 2, 2026\n".repeat(10000);
+    const result = extractFromText(textEmail(stays), ctx);
+    expect(result.proposals).toHaveLength(50);
+    expect(result.unparsed.length).toBeLessThanOrEqual(MAX_UNPARSED_LINES);
+  });
+
   it("reads at most 50 proposals and says so", () => {
     const text = Array.from({ length: 80 }, (_, i) => `Flight CX${100 + i} NRT to HKG departs 8:50am Dec 5, 2026.`).join("\n\n");
     const result = extractFromText(textEmail(text), ctx);

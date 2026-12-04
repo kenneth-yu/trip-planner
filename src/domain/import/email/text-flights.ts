@@ -8,7 +8,7 @@ import type { ProposedItem } from "../proposal";
 import { findDates, type DateMention, type YearlessDates } from "./text-dates";
 import { looksLikeDeadline } from "./text-deadlines";
 import { privateRows } from "./text-private";
-import { labelBefore, type Unit } from "./text-units";
+import { isPersonal, labelBefore, type Unit } from "./text-units";
 
 export const MAX_SEGMENT_UNITS = 6;
 
@@ -127,7 +127,7 @@ function readDates(units: Unit[], yearless: YearlessDates): { dep: DateMention |
 }
 
 export function readLeg(units: Unit[], yearless: YearlessDates): LegFacts {
-  const facts = units.filter((u, i) => i === 0 || !looksLikeDeadline(u.text));
+  const facts = units.filter((u, i) => !isPersonal(u.text) && (i === 0 || !looksLikeDeadline(u.text)));
   const dates = readDates(facts, yearless);
   const times = readTimes(facts);
   const route = readRoute(facts);
@@ -140,7 +140,7 @@ export function readLeg(units: Unit[], yearless: YearlessDates): LegFacts {
     arrTime: times.arr,
     from: route.from,
     to: route.to,
-    text: units.map((u) => u.text).join("\n"),
+    text: units.filter((u) => !isPersonal(u.text)).map((u) => u.text).join("\n"),
     range: [units[0].index, units[units.length - 1].index],
   };
 }

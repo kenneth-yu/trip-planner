@@ -5,7 +5,7 @@ import { extractStayTimes } from "../patterns";
 import type { ProposedItem } from "../proposal";
 import { findDates, type YearlessDates } from "./text-dates";
 import { privateRows } from "./text-private";
-import { mentionsLinkOrAddress, type Unit } from "./text-units";
+import { isPersonal, mentionsLinkOrAddress, type Unit } from "./text-units";
 
 const CHECK_IN = /^\s*[-*•]?\s*check[- ]?in\b/i;
 const CHECK_OUT = /^\s*[-*•]?\s*check[- ]?out\b/i;
@@ -70,6 +70,17 @@ export function readStays(units: Unit[], yearless: YearlessDates, ctx: MapContex
   const built: BuiltStay[] = [];
   const unread: Unit[] = [];
   let cur: Pending | null = null;
+  const shared = new Map<Unit[], { private: ProposedItem["private"]; range: [number, number] }>();
+
+  const sharedFor = (paragraphUnits: Unit[]) => {
+    const known = shared.get(paragraphUnits);
+    if (known !== undefined) return known;
+    const indexes = paragraphUnits.map((u) => u.index);
+    const range: [number, number] = [indexes.reduce((a, b) => Math.min(a, b)), indexes.reduce((a, b) => Math.max(a, b))];
+    const made = { private: privateRows(paragraphUnits.filter((u) => !isPersonal(u.text)).map((u) => u.text).join("\n"), ctx.travelerIds), range };
+    shared.set(paragraphUnits, made);
+    return made;
+  };
 
   const flush = () => {
     const stay = cur;
@@ -95,7 +106,7 @@ export function readStays(units: Unit[], yearless: YearlessDates, ctx: MapContex
     if (stay.name === null) problems.push("What is this stay called?");
     const title = stay.name ?? "Stay";
     const paragraphUnits = paragraphs.get(stay.para) ?? all;
-    const indexes = paragraphUnits.map((u) => u.index);
+    const paragraph = sharedFor(paragraphUnits);
     built.push({
       proposal: {
         type: "stay",
@@ -107,13 +118,13 @@ export function readStays(units: Unit[], yearless: YearlessDates, ctx: MapContex
         location: { ...(stay.name === null ? {} : { name: stay.name }), ...(stay.address === null ? {} : { address: stay.address }), ...(placed.city ? { city: placed.city } : {}) },
         stay: { propertyName: title, kind: stay.kind },
         travelerIds: [...ctx.travelerIds],
-        private: privateRows(paragraphUnits.map((u) => u.text).join("\n"), ctx.travelerIds),
+        private: structuredClone(paragraph.private),
         deadlines: [],
         notes: "",
         status: "needs_review",
         problems,
       },
-      range: [Math.min(...indexes), Math.max(...indexes)],
+      range: paragraph.range,
       unread: [],
     });
   };
