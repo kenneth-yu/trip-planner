@@ -24,7 +24,7 @@ function importedSpecifiers(text: string): string[] {
     if (!onlyTypes) found.push(match[3]);
   }
   for (const match of text.matchAll(/^\s*import\s+(["'])([^"']+)\1/gm)) found.push(match[2]);
-  for (const match of text.matchAll(/\bimport\s*\(\s*(["'])([^"']+)\1\s*\)/g)) found.push(match[2]);
+  for (const match of text.matchAll(/(?<![.\w])(?<!typeof\s)import\s*\(\s*(["'])([^"']+)\1\s*\)/g)) found.push(match[2]);
   return found;
 }
 
@@ -94,9 +94,11 @@ describe("the import parser the guard relies on", () => {
     "  i,",
     "  j,",
     '} from "multi-line";',
+    'type Loaded = typeof import("type-query");',
+    'const viaMember = loader.import("member-call");',
   ].join("\n");
 
-  it("follows static, side effect, re-export and dynamic imports in either quote style, and skips type only ones", () => {
+  it("follows static, side effect, re-export and dynamic imports in either quote style, and skips type only ones, type queries and member calls", () => {
     expect(importedSpecifiers(fixture).sort()).toEqual([
       "double-default",
       "dynamic-double",
