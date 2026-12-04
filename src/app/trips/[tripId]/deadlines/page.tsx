@@ -2,7 +2,7 @@ import styles from "../../../ui/page.module.css";
 import { loadTripPage } from "@/server/web";
 import { loadAttention } from "@/server/attention";
 import { loadAttentionCounts } from "@/server/services/attention-service";
-import { AttentionPage } from "../attention";
+import { AttentionPage } from "./attention-page";
 import { MarkSeen } from "../mark-seen";
 
 export default async function DeadlinesPage({ params }: PageProps<"/trips/[tripId]/deadlines">) {

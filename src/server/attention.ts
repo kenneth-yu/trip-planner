@@ -1,8 +1,8 @@
 import type { ServiceContext } from "./services/context";
 import { listInbox } from "./services/inbox-service";
 import { loadChecks, type DismissedCheck, type OpenCheck } from "./services/check-service";
-import { loadDoneDeadlineIds } from "./services/deadline-service";
-import { buildDeadlineLines, withDone, type ListedDeadline } from "@/domain/deadlines/deadlines";
+import { listDeadlines } from "./services/deadline-service";
+import type { ListedDeadline } from "@/domain/deadlines/deadlines";
 import { byImportance } from "@/domain/checks/checks";
 import { itemCity } from "@/domain/time/days";
 import { instantMs } from "@/domain/time/format";
@@ -35,10 +35,10 @@ export async function loadAttention(ctx: ServiceContext, view: TripView, request
     tripStartMs: firstStart ? instantMs(firstStart) : null,
   };
   if (!view.permissions.canSeeDeadlines) return { ...base, deadlines: [], findings: [], dismissed: [], everyFinding: [] };
-  const [checks, done] = await Promise.all([loadChecks(ctx, view, requester), loadDoneDeadlineIds(ctx.db, view.trip.id)]);
+  const [checks, deadlines] = await Promise.all([loadChecks(ctx, view, requester), listDeadlines(ctx, view)]);
   return {
     ...base,
-    deadlines: withDone(buildDeadlineLines(view, ctx.now().getTime()), done),
+    deadlines,
     findings: byImportance(checks.open),
     dismissed: checks.dismissed,
     everyFinding: checks.everyFinding,

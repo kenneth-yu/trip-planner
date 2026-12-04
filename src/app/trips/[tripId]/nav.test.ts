@@ -66,13 +66,14 @@ describe("trip nav", () => {
     expect(none).not.toContain(">0<");
   });
 
-  it("says the same number in the name as on the pill, and 99+ beyond that", () => {
-    const html = render({ fresh: 14 });
-    expect(html).toContain('aria-label="Deadlines, 14 new"');
-    expect(html).toContain(">14</span>");
-    const many = render({ fresh: 250 });
-    expect(many).toContain('aria-label="Deadlines, 99+ new"');
-    expect(many).toContain(">99+</span>");
+  it("says the same number in the name as on the pill, and 9+ beyond that", () => {
+    const html = render({ fresh: 9 });
+    expect(html).toContain('aria-label="Deadlines, 9 new"');
+    expect(html).toContain(">9</span>");
+    const many = render({ fresh: 14 });
+    expect(many).toContain('aria-label="Deadlines, 9+ new"');
+    expect(many).toContain(">9+</span>");
+    expect(render({ fresh: 250 })).toContain('aria-label="Deadlines, 9+ new"');
   });
 
   it("uses the warning tint on the count only when a new thing is due within 3 days", () => {

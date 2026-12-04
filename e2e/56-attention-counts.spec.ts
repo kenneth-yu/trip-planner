@@ -24,7 +24,7 @@ async function addStay(page: Page, stay: { name: string; checkIn: string; checkO
 }
 
 const navOf = (page: Page) => page.getByRole("navigation", { name: "Trip", exact: true });
-const newLink = (page: Page) => navOf(page).getByRole("link", { name: /^Deadlines, \d+ new$/ });
+const newLink = (page: Page) => navOf(page).getByRole("link", { name: /^Deadlines, (\d|9\+) new$/ });
 const plainLink = (page: Page) => navOf(page).getByRole("link", { name: "Deadlines", exact: true });
 
 async function sectionCount(page: Page, title: string): Promise<number> {
@@ -61,7 +61,7 @@ test("the Deadlines nav item counts what is new to each person and clears once t
   await addStay(kenny, { name: "Hotel Panorama Kowloon", checkIn: "2026-12-14", checkOut: "2026-12-15", cancelBy: dayOffset(2) });
   await kenny.goto(TRIP);
   await expect(newLink(kenny)).toBeVisible();
-  await expect(newLink(kenny).locator("span[aria-hidden]")).toHaveText(/^(\d{1,2}|99\+)$/);
+  await expect(newLink(kenny).locator("span[aria-hidden]")).toHaveText(/^([1-9]|9\+)$/);
 
   for (const width of [320, 390]) {
     await kenny.setViewportSize({ width, height: 800 });

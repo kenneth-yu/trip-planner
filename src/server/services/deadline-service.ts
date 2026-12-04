@@ -5,8 +5,8 @@ import { insertActivity } from "../repo/activity-repo";
 import type { DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
 import { requireAggregate } from "./trip-service";
-import { buildDeadlineLines } from "@/domain/deadlines/deadlines";
-import { AccessDenied, assertCanEditTrip, projectTrip } from "@/domain/visibility/project";
+import { buildDeadlineLines, withDone, type ListedDeadline } from "@/domain/deadlines/deadlines";
+import { AccessDenied, assertCanEditTrip, projectTrip, type TripView } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
 
 export const DeadlineId = z.string().uuid();
@@ -24,12 +24,18 @@ export function deadlineDoneKey(deadlineId: string): string {
   return `${KEY_PREFIX}${deadlineId}`;
 }
 
-export async function loadDoneDeadlineIds(db: DbOrTx, tripId: string): Promise<Set<string>> {
+async function loadDoneDeadlineIds(db: DbOrTx, tripId: string): Promise<Set<string>> {
   const rows = await db
     .select({ key: t.checkDismissals.checkKey })
     .from(t.checkDismissals)
     .where(and(eq(t.checkDismissals.tripId, tripId), like(t.checkDismissals.checkKey, `${KEY_PREFIX}%`)));
   return new Set(rows.map((r) => r.key.slice(KEY_PREFIX.length)));
+}
+
+export async function listDeadlines(ctx: ServiceContext, view: TripView): Promise<ListedDeadline[]> {
+  const lines = buildDeadlineLines(view, ctx.now().getTime());
+  if (lines.length === 0) return [];
+  return withDone(lines, await loadDoneDeadlineIds(ctx.db, view.trip.id));
 }
 
 async function change(ctx: ServiceContext, tripId: string, requester: Requester, deadlineId: string, mode: "done" | "back"): Promise<void> {

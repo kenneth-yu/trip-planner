@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { currentUser } from "./auth/session";
@@ -24,7 +25,7 @@ export async function requireUser(next = "/") {
   return user;
 }
 
-export async function loadTripPage(tripId: string, next = `/trips/${tripId}`) {
+async function readTripPage(tripId: string, next = `/trips/${tripId}`) {
   const user = await requireUser(next);
   const ctx = await requestContext();
   const requester: Requester = { kind: "member", userId: user.id, homeZone: user.homeZone };
@@ -36,6 +37,8 @@ export async function loadTripPage(tripId: string, next = `/trips/${tripId}`) {
     throw e;
   }
 }
+
+export const loadTripPage = cache(readTripPage);
 
 export async function loadLinkPage(token: string, zoneHint: string | null) {
   const ctx = await requestContext();

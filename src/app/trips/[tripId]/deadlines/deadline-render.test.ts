@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Attention } from "@/server/attention";
 import type { ListedDeadline } from "@/domain/deadlines/deadlines";
-import { AttentionPage } from "../attention";
+import { AttentionPage } from "./attention-page";
 import { keepHeldDeadlines } from "../deadline-list";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));

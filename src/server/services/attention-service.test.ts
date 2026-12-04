@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { present } from "@/testing/present";
 import { buildDeadlineLines } from "@/domain/deadlines/deadlines";
+import { openDeadlines } from "@/domain/attention/counts";
 import { TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { AccessDenied } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
@@ -9,7 +10,8 @@ import * as t from "../db/schema";
 import { jacob, kenny, testContext } from "../testing";
 import { loadAttentionCounts, markAttentionSeen } from "./attention-service";
 import { dismissCheck, loadChecks } from "./check-service";
-import { DeadlineGone, markDeadlineDone, restoreDeadline } from "./deadline-service";
+import { DeadlineGone, listDeadlines, markDeadlineDone, restoreDeadline } from "./deadline-service";
+import { enableViewLink, loadViewLinkTrip, setLinkShowsDeadlines } from "./view-link-service";
 import { listActivityLines } from "./activity-service";
 import { deleteAccount, deleteTrip } from "./deletion-service";
 import { removeMember } from "./sharing-service";
@@ -225,6 +227,40 @@ describe("marking a deadline done", () => {
     await markDeadlineDone(env.ctx, TRIP_ID, kenny, line.id);
     await makeViewer(env, false);
     expect((await listActivityLines(env.ctx, TRIP_ID, jacob)).lines.map((l) => l.kind)).not.toContain("deadline_done");
+  });
+});
+
+describe("a deadline marked done is not shown as open anywhere else", () => {
+  async function linkView(env: Env) {
+    await env.db.delete(t.shareLinks).where(eq(t.shareLinks.tripId, TRIP_ID));
+    const { url } = await enableViewLink(env.ctx, TRIP_ID, kenny);
+    await setLinkShowsDeadlines(env.ctx, TRIP_ID, kenny, true);
+    const token = present(url.split("/v/")[1]);
+    return async () => present(await loadViewLinkTrip(env.ctx, token, "UTC"));
+  }
+
+  it("drops from the share link's Decisions once marked, and comes back on Undo", async () => {
+    const env = await testContext();
+    const line = await openDeadline(env);
+    const view = await linkView(env);
+    const decisionIds = async () => openDeadlines(await listDeadlines(env.ctx, await view())).map((d) => d.id);
+    expect(await decisionIds()).toContain(line.id);
+    await markDeadlineDone(env.ctx, TRIP_ID, kenny, line.id);
+    expect(await decisionIds()).not.toContain(line.id);
+    expect((await decisionIds()).length).toBeGreaterThan(0);
+    await restoreDeadline(env.ctx, TRIP_ID, kenny, line.id);
+    expect(await decisionIds()).toContain(line.id);
+  });
+
+  it("lists every deadline the person may see with its done state, and none for someone who may not see deadlines", async () => {
+    const env = await testContext();
+    const line = await openDeadline(env);
+    await markDeadlineDone(env.ctx, TRIP_ID, kenny, line.id);
+    const listed = await listDeadlines(env.ctx, await getTripView(env.ctx, TRIP_ID, jacob));
+    expect(listed.filter((d) => d.done).map((d) => d.id)).toEqual([line.id]);
+    expect(listed.length).toBe(buildDeadlineLines(await getTripView(env.ctx, TRIP_ID, jacob), env.ctx.now().getTime()).length);
+    await makeViewer(env, false);
+    expect(await listDeadlines(env.ctx, await getTripView(env.ctx, TRIP_ID, jacob))).toEqual([]);
   });
 });
 

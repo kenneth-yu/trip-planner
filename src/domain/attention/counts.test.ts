@@ -76,8 +76,9 @@ describe("attention counts", () => {
   });
 
   it("keeps the nav pill short and names the same number the pill shows", () => {
-    expect([1, 9, 10, 99, 100, 250].map(freshDisplay)).toEqual(["1", "9", "10", "99", "99+", "99+"]);
-    expect(freshLabel(14)).toBe("Deadlines, 14 new");
-    expect(freshLabel(250)).toBe("Deadlines, 99+ new");
+    expect([1, 8, 9, 10, 99, 250].map(freshDisplay)).toEqual(["1", "8", "9", "9+", "9+", "9+"]);
+    expect(freshLabel(7)).toBe("Deadlines, 7 new");
+    expect(freshLabel(14)).toBe("Deadlines, 9+ new");
+    expect(freshLabel(250)).toBe("Deadlines, 9+ new");
   });
 });

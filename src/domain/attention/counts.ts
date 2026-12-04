@@ -34,7 +34,7 @@ export function attentionCounts(input: AttentionInput): AttentionCounts {
   };
 }
 
-const COUNT_CAP = 99;
+const COUNT_CAP = 9;
 
 export function freshDisplay(count: number): string {
   return count > COUNT_CAP ? `${COUNT_CAP}+` : String(count);

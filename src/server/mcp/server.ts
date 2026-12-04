@@ -10,7 +10,7 @@ import { listIdeas } from "../services/idea-service";
 import { describeIdeas, describeInbox, describeTrip } from "./describe";
 import { ItemInput, inputToProposal, InputProblem, placeQueries } from "@/domain/import/quick-add";
 import { placeContextFor } from "../services/place-service";
-import { buildDeadlineLines } from "@/domain/deadlines/deadlines";
+import { listDeadlines } from "../services/deadline-service";
 import { AccessDenied, projectTrip } from "@/domain/visibility/project";
 import type { ProposedItem } from "@/domain/import/proposal";
 import type { Requester } from "@/domain/types";
@@ -81,7 +81,7 @@ export function createMcpServer(ctx: ServiceContext, who: AssistantIdentity): Mc
         allowedTrip(trip_id);
         const view = await getTripView(ctx, trip_id, requester);
         const findings = await visibleFindings(ctx, view, requester);
-        const deadlines = buildDeadlineLines(view, ctx.now().getTime());
+        const deadlines = await listDeadlines(ctx, view);
         return text(describeTrip(view, deadlines, findings) + describeIdeas(await listIdeas(ctx, trip_id, requester)));
       }),
   );

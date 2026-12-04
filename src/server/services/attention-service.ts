@@ -2,10 +2,9 @@ import { and, eq } from "drizzle-orm";
 import * as t from "../db/schema";
 import type { ServiceContext } from "./context";
 import { loadChecks, type OpenCheck } from "./check-service";
-import { loadDoneDeadlineIds } from "./deadline-service";
+import { listDeadlines } from "./deadline-service";
 import { getTripView } from "./trip-service";
 import { attentionCounts, unseenKeys, type AttentionCounts, type AttentionInput } from "@/domain/attention/counts";
-import { buildDeadlineLines, withDone } from "@/domain/deadlines/deadlines";
 import { AccessDenied, type TripView } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
 
@@ -24,8 +23,8 @@ async function loadSeen(ctx: ServiceContext, tripId: string, userId: string): Pr
 export async function loadOpenAttention(ctx: ServiceContext, view: TripView, requester: Requester): Promise<OpenAttention | null> {
   if (requester.kind !== "member" || !view.permissions.canSeeDeadlines) return null;
   const tripId = view.trip.id;
-  const [done, state, seen] = await Promise.all([loadDoneDeadlineIds(ctx.db, tripId), loadChecks(ctx, view, requester), loadSeen(ctx, tripId, requester.userId)]);
-  return { deadlines: withDone(buildDeadlineLines(view, ctx.now().getTime()), done), checks: state.open, seen };
+  const [deadlines, state, seen] = await Promise.all([listDeadlines(ctx, view), loadChecks(ctx, view, requester), loadSeen(ctx, tripId, requester.userId)]);
+  return { deadlines, checks: state.open, seen };
 }
 
 export async function loadAttentionCounts(ctx: ServiceContext, view: TripView, requester: Requester): Promise<AttentionCounts | null> {

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Attention } from "@/server/attention";
-import { AttentionPage } from "../attention";
+import { AttentionPage } from "./attention-page";
 import { startOf } from "./check-controls";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
