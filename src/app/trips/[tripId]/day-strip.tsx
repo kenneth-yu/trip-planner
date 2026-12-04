@@ -44,11 +44,13 @@ const RESTORE_WAIT_MS = 2000;
 const USER_SCROLLS = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
 
 function restoreOnceTallEnough(url: string, top: number, strip: HTMLElement | null): void {
-  const reached = () => Math.abs(window.scrollY - top) <= 1;
+  const near = (y: number) => Math.abs(window.scrollY - y) <= 1;
+  let ownPlace = window.scrollY;
   const attempt = () => {
     if (here() !== url) return true;
     window.scrollTo({ top, behavior: "auto" });
-    if (!reached()) return false;
+    ownPlace = window.scrollY;
+    if (!near(top)) return false;
     strip?.setAttribute("data-scroll-restored", `${url}|${Math.round(window.scrollY)}`);
     return true;
   };
@@ -57,12 +59,17 @@ function restoreOnceTallEnough(url: string, top: number, strip: HTMLElement | nu
     if (attempt()) stop();
   });
   const timer = window.setTimeout(() => stop(), RESTORE_WAIT_MS);
+  const scrolledByPerson = () => {
+    if (!near(ownPlace) && !near(top)) stop();
+  };
   function stop(): void {
     observer.disconnect();
     window.clearTimeout(timer);
+    window.removeEventListener("scroll", scrolledByPerson);
     for (const kind of USER_SCROLLS) window.removeEventListener(kind, stop, true);
   }
   observer.observe(document.body);
+  window.addEventListener("scroll", scrolledByPerson, { passive: true });
   for (const kind of USER_SCROLLS) window.addEventListener(kind, stop, { capture: true, passive: true });
 }
 
