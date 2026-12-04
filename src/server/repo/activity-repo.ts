@@ -25,7 +25,7 @@ export interface StoredActivity extends ActivityPayload {
   via: string;
 }
 
-export async function insertActivity(db: DbOrTx, entry: ActivityEntry): Promise<void> {
+export async function insertActivity(db: DbOrTx, entry: ActivityEntry): Promise<string> {
   const id = randomUUID();
   await db.insert(t.activity).values({
     id,
@@ -36,6 +36,7 @@ export async function insertActivity(db: DbOrTx, entry: ActivityEntry): Promise<
     via: entry.via ?? "app",
     sealed: sealJson({ before: entry.before ?? null, after: entry.after ?? null }, "activity", id),
   });
+  return id;
 }
 
 export async function listActivity(db: DbOrTx, tripId: string): Promise<StoredActivity[]> {

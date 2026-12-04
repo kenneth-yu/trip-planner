@@ -31,14 +31,14 @@ export default async function InboxPage({ params, searchParams }: PageProps<"/tr
         {clean.length > 0 && <AddAllForm tripId={tripId} entryIds={clean} />}
         {!entries.length && (
           <p className={styles.muted}>
-            Nothing to review. Items from calendars and assistants arrive here first. <Link href={`/trips/${tripId}/import`}>Import bookings</Link>
+            Nothing to review. Items from calendars and assistants arrive here first.
           </p>
         )}
-        {entries.length > 0 && (
-          <p>
-            <Link href={`/trips/${tripId}/import`}>Import bookings</Link>
-          </p>
-        )}
+        <p>
+          <Link href={`/trips/${tripId}/import`} className={styles.tapLink}>
+            Import bookings
+          </Link>
+        </p>
       <ul className={styles.list}>
         {entries.map((e) => {
           const p = e.proposed;

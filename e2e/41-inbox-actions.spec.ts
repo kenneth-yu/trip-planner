@@ -36,6 +36,7 @@ test("a changed flight leads with Update, shows what moved, and is axe clean", a
   const results = await new AxeBuilder({ page: kenny }).analyze();
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
   await kenny.getByRole("button", { name: "Discard" }).click();
+  await expect(kenny.locator("p[role=status]").filter({ hasText: /^Discarded / })).toBeVisible();
 });
 
 test("unchecking the change turns the button into Keep as it is", async ({ pageSignedInAs }) => {
@@ -80,4 +81,62 @@ test("switching the type in Edit first keeps the date and times", async ({ pageS
   await kenny.getByRole("button", { name: "Cancel" }).click();
   await kenny.getByRole("button", { name: "Discard" }).click();
   await expect(kenny.locator("p[role=status]").filter({ hasText: /^Discarded / })).toBeVisible();
+});
+
+test("the Import bookings link is a 44px tap target, with entries waiting and with none", async ({ pageSignedInAs }) => {
+  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/inbox`);
+  const link = kenny.getByRole("link", { name: "Import bookings", exact: true });
+  const waitingEntries = kenny.getByRole("button", { name: "Discard" });
+  for (let left = await waitingEntries.count(); left > 0; left--) {
+    await waitingEntries.first().click();
+    await expect(waitingEntries).toHaveCount(left - 1);
+  }
+  await expect(kenny.getByText("Nothing to review.")).toBeVisible();
+  const empty = await link.boundingBox();
+  expect(empty?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(empty?.width ?? 0).toBeGreaterThanOrEqual(44);
+  await importChange(kenny);
+  const waiting = await link.boundingBox();
+  expect(waiting?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(waiting?.width ?? 0).toBeGreaterThanOrEqual(44);
+  await kenny.getByRole("button", { name: "Discard" }).click();
+  await expect(kenny.locator("p[role=status]").filter({ hasText: /^Discarded / })).toBeVisible();
+});
+
+test.describe("after a decision keyboard focus is on the status line, not the top of the page", () => {
+  test("Update", async ({ pageSignedInAs }) => {
+    const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/inbox`);
+    await importChange(kenny);
+    await kenny.getByRole("button", { name: /^Update / }).click();
+    const status = kenny.locator("p[role=status]").filter({ hasText: /^Updated / });
+    await expect(status).toBeFocused();
+    await kenny.getByRole("button", { name: "Undo" }).click();
+    await expect(kenny.locator("p[role=status]").filter({ hasText: "back to how it was" })).toBeFocused();
+  });
+
+  test("Keep", async ({ pageSignedInAs }) => {
+    const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/inbox`);
+    await importChange(kenny);
+    await kenny.getByLabel("Use 9:00am").uncheck();
+    await kenny.getByRole("button", { name: /^Keep .* as it is$/ }).click();
+    await expect(kenny.locator("p[role=status]").filter({ hasText: /^Kept / })).toBeFocused();
+  });
+
+  test("Discard", async ({ pageSignedInAs }) => {
+    const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/inbox`);
+    await importChange(kenny);
+    await kenny.getByRole("button", { name: "Discard" }).click();
+    await expect(kenny.locator("p[role=status]").filter({ hasText: /^Discarded / })).toBeFocused();
+  });
+
+  test("Add, from the buttons and from Edit first", async ({ pageSignedInAs }) => {
+    const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/inbox`);
+    await importChange(kenny);
+    await kenny.getByRole("button", { name: "Add as a new item" }).click();
+    await expect(kenny.locator("p[role=status]").filter({ hasText: /^Added / })).toBeFocused();
+    await importChange(kenny);
+    await kenny.getByRole("button", { name: "Edit first" }).click();
+    await kenny.getByRole("button", { name: /^Update / }).click();
+    await expect(kenny.locator("p[role=status]").filter({ hasText: /^Updated / })).toBeFocused();
+  });
 });
