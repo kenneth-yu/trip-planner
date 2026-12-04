@@ -116,7 +116,7 @@ Each component lists what it shows and why.
 
 ### Check line
 * One sentence describing the problem and what to do: "Two stays overlap Dec 10 to 13. Check whether the $1,183.22 booking is a second reservation."
-* A way to dismiss it ("This is fine") so it stops showing.
+* A fix that is one tap or opens the right form ready to go, and a dismiss worded as the true answer ("Both are right", "I told them") so it stops showing. Never a generic "This is fine".
 
 ## Copy
 

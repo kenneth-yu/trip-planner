@@ -7,6 +7,10 @@ const src = path.join(root, "src");
 
 const HEAVY_PACKAGES = ["@nwpr/airport-codes", "city-timezones", "@photostructure/tz-lookup", "countries-and-timezones"];
 
+const EMAIL_PACKAGES = ["postal-mime"];
+
+const EMAIL_MODULE = path.join(src, "domain", "import", "email");
+
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = path.join(dir, name);
@@ -47,7 +51,12 @@ function isServerAction(file: string): boolean {
   return /^\s*["']use server["']/.test(readFileSync(file, "utf8"));
 }
 
-function heavyPath(entry: string): string[] | null {
+interface Forbidden {
+  packages: string[];
+  dirs: string[];
+}
+
+function forbiddenPath(entry: string, forbidden: Forbidden): string[] | null {
   const seen = new Set<string>();
   const stack: { file: string; trail: string[] }[] = [{ file: entry, trail: [path.relative(root, entry)] }];
   while (stack.length > 0) {
@@ -55,8 +64,9 @@ function heavyPath(entry: string): string[] | null {
     if (!next || seen.has(next.file)) continue;
     seen.add(next.file);
     for (const spec of valueImports(next.file)) {
-      if (HEAVY_PACKAGES.some((pkg) => spec === pkg || spec.startsWith(`${pkg}/`))) return [...next.trail, spec];
+      if (forbidden.packages.some((pkg) => spec === pkg || spec.startsWith(`${pkg}/`))) return [...next.trail, spec];
       const target = resolve(next.file, spec);
+      if (target && forbidden.dirs.some((dir) => target.startsWith(`${dir}${path.sep}`))) return [...next.trail, path.relative(root, target)];
       if (target && isServerAction(target)) continue;
       if (target) stack.push({ file: target, trail: [...next.trail, path.relative(root, target)] });
     }
@@ -72,8 +82,18 @@ describe("client components stay light", () => {
   });
 
   it.each(clientFiles.map((file) => [path.relative(root, file), file]))("%s never reaches the airport or time zone datasets", (_name, file) => {
-    const trail = heavyPath(file);
+    const trail = forbiddenPath(file, { packages: HEAVY_PACKAGES, dirs: [] });
     expect(trail, trail ? `This client file ships a large dataset to every phone: ${trail.join(" -> ")}. Move the function it needs into a small module with no dataset imports (see src/domain/import/carry-when.ts), or do the work on the server.` : "").toBeNull();
+  });
+
+  it.each(clientFiles.map((file) => [path.relative(root, file), file]))("%s never reaches the email parsers", (_name, file) => {
+    const trail = forbiddenPath(file, { packages: EMAIL_PACKAGES, dirs: [EMAIL_MODULE] });
+    expect(trail, trail ? `This client file ships the email parsers to every phone: ${trail.join(" -> ")}. Emails are read on the server only (docs/IMPORT.md, emails): post the email to the server and render what it returns.` : "").toBeNull();
+  });
+
+  it("follows imports into a forbidden folder", () => {
+    const probe = path.join(src, "app", "ui", "item-form", "item-form.tsx");
+    expect(forbiddenPath(probe, { packages: EMAIL_PACKAGES, dirs: [path.join(src, "domain", "import")] })).not.toBeNull();
   });
 });
 

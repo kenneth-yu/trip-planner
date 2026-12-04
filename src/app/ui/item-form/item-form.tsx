@@ -40,6 +40,7 @@ export interface ItemFormProps {
   typeLegend?: string;
   focusType?: boolean;
   focusField?: string;
+  resolveRoute?: boolean;
 }
 
 const TYPES: { type: ItemType; label: string }[] = [
@@ -138,7 +139,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
   const remembered = useSyncExternalStore(subscribeNever, readLastType, () => null);
   const type: ItemType = isItemType(live.type) ? live.type : (!initial && state.values.length === 0 && remembered) || "flight";
   const visibility = live.visibility ?? "everyone";
-  const hasDetails = DETAIL_FIELDS.some((f) => live[f] || errors[f]) || visibility !== "everyone" || Object.keys(live).some((k) => (k.startsWith("seat:") || k.startsWith("code:")) && live[k]) || Boolean(focusField);
+  const hasDetails = DETAIL_FIELDS.some((f) => live[f] || errors[f]) || visibility !== "everyone" || Object.keys(live).some((k) => (k.startsWith("seat:") || k.startsWith("code:")) && live[k]) || (focusField !== null && (DETAIL_FIELDS.includes(focusField) || /^(seat|code):/.test(focusField)));
   const [detailsOpen, setDetailsOpen] = useState(hasDetails);
   const summaryRef = useRef<HTMLParagraphElement>(null);
   const errorCount = Object.keys(errors).filter((k) => k !== "form").length;
@@ -164,6 +165,19 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
     prefillHandled.current = true;
     document.getElementById(`${id}-name`)?.focus();
     void resolve("place", "place", prefilledPlace);
+  });
+
+  const prefilledRoute = props.resolveRoute && !editing && !focusType && (initial?.type === "flight" || initial?.type === "transfer") ? initial : null;
+  const routeHandled = useRef(false);
+
+  useEffect(() => {
+    if (!prefilledRoute || routeHandled.current) return;
+    routeHandled.current = true;
+    const kind: HintKind = prefilledRoute.type === "flight" ? "airport" : "place";
+    for (const name of ["from", "to"]) {
+      const text = prefilledRoute.fields[name];
+      if (text) void resolve(name, kind, text);
+    }
   });
 
   useEffect(() => {

@@ -3,7 +3,9 @@ import styles from "../../ui/page.module.css";
 import { TRIP_PAGE_LIMIT, type Attention as AttentionData } from "@/server/attention";
 import type { OpenCheck } from "@/server/services/check-service";
 import type { DeadlineLine } from "@/domain/deadlines/deadlines";
-import { CheckLine, ShowAgain } from "./deadlines/check-controls";
+import { toListed } from "@/domain/checks/actions";
+import { ShowAgain } from "./deadlines/check-controls";
+import { CheckList } from "./check-list";
 
 function Deadlines({ title, lines }: { title: string; lines: DeadlineLine[] }) {
   if (!lines.length) return null;
@@ -71,15 +73,7 @@ export function AttentionPanel({ data, tripId, checks, ideasOpen = 0 }: { data: 
           {shownChecks.length > 0 && (
             <>
               <h2 className={styles.sectionTitle}>Worth a look</h2>
-              <ul className={styles.list}>
-                {shownChecks.map((f) => (
-                  <li key={f.anchor}>
-                    <Link className={styles.panelLink} href={`/trips/${tripId}/deadlines#check-${f.anchor}`}>
-                      {f.sentence}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <CheckList tripId={tripId} canEdit={data.canEdit} checks={shownChecks.map(toListed)} anchored={false} />
             </>
           )}
           {more > 0 && (
@@ -106,13 +100,7 @@ export function AttentionPage({ data, tripId }: { data: AttentionData; tripId: s
       {data.findings.length > 0 && (
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Worth a look</h2>
-          <ul className={styles.list}>
-            {data.findings.map((f) => (
-              <li key={f.anchor} id={`check-${f.anchor}`} className={styles.checkLine}>
-                <CheckLine tripId={tripId} anchor={f.anchor} sentence={f.sentence} canEdit={data.canEdit} />
-              </li>
-            ))}
-          </ul>
+          <CheckList tripId={tripId} canEdit={data.canEdit} checks={data.findings.map(toListed)} anchored />
         </section>
       )}
       {passed.length > 0 && (

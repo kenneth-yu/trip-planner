@@ -3,9 +3,9 @@ import { z } from "zod";
 import type { ServiceContext } from "./context";
 import { CheckAnchor, CheckGone, loadChecks } from "./check-service";
 import { loadTipPreferences, markTipsIntroSeen } from "./preference-service";
-import { updateItem } from "./trip-service";
+import { NotFound, removeItem, updateItem } from "./trip-service";
 import { smartTips, type SmartTip } from "@/domain/smarts/tips";
-import type { Item, Requester } from "@/domain/types";
+import type { Requester } from "@/domain/types";
 import { AccessDenied, type TripView } from "@/domain/visibility/project";
 
 export interface ShownTip extends SmartTip {
@@ -38,14 +38,27 @@ export async function acknowledgeTipsIntro(ctx: ServiceContext, requester: Reque
   await markTipsIntroSeen(ctx, requester.userId);
 }
 
-export async function applySmartFix(ctx: ServiceContext, view: TripView, requester: Requester, anchor: string): Promise<Item> {
-  if (requester.kind !== "member") throw new AccessDenied();
+export interface AppliedFix {
+  done: string;
+  undoActivityId: string | null;
+}
+
+export async function applyCheckFix(ctx: ServiceContext, view: TripView, requester: Requester, anchor: string, index: number): Promise<AppliedFix> {
+  if (requester.kind !== "member" || !view.permissions.canEdit) throw new AccessDenied();
   const parsed = CheckAnchor.safeParse(anchor);
   if (!parsed.success) throw new CheckGone();
   const state = await loadChecks(ctx, view, requester);
-  const target = state.everyFinding.find((f) => f.anchor === parsed.data);
-  const fix = target?.fix;
-  const itemId = target?.itemIds[0];
-  if (!fix || !itemId) throw new CheckGone();
-  return updateItem(ctx, view.trip.id, itemId, requester, { start: fix.start, end: fix.end });
+  const fix = state.open.find((f) => f.anchor === parsed.data)?.actions.fixes[index];
+  if (!fix || fix.kind !== "apply") throw new CheckGone();
+  const tripId = view.trip.id;
+  if (fix.op.type === "delete") {
+    try {
+      return { done: fix.done, undoActivityId: await removeItem(ctx, tripId, fix.op.itemId, requester) };
+    } catch (e) {
+      if (e instanceof NotFound) throw new CheckGone();
+      throw e;
+    }
+  }
+  await updateItem(ctx, tripId, fix.op.itemId, requester, { start: fix.op.start, end: fix.op.end });
+  return { done: fix.done, undoActivityId: null };
 }

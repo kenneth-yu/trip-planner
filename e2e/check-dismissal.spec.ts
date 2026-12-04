@@ -10,14 +10,14 @@ async function expectNoSeriousViolations(page: Page): Promise<void> {
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 }
 
-test("This is fine hides a check for the whole trip, can be undone, and is listed for the other editor", async ({ pageSignedInAs }) => {
+test("Both are right hides a check for the whole trip, can be undone, and is listed for the other editor", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", DEADLINES);
   await expect(kenny.getByRole("heading", { name: "Deadlines and checks" })).toBeVisible();
   await expect(kenny.getByRole("heading", { name: "Worth a look" })).toBeVisible();
 
   const overlap = kenny.getByRole("listitem").filter({ hasText: "Two stays overlap" }).first();
-  const sentence = (await overlap.locator("div").first().innerText()).trim();
-  const fine = overlap.getByRole("button", { name: /^This is fine: Two stays overlap/ });
+  const sentence = (await overlap.getByText(/^Two stays overlap/).first().innerText()).trim();
+  const fine = overlap.getByRole("button", { name: /^Both are right: Two stays overlap/ });
   await expect(fine).toBeVisible();
   expect((await fine.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await fine.click();
@@ -43,7 +43,7 @@ test("This is fine hides a check for the whole trip, can be undone, and is liste
   await expect(jacob.getByText(sentence, { exact: true }).filter({ visible: true }).first()).toBeVisible();
 });
 
-test("a check on the trip page links to its line on the deadlines page", async ({ pageSignedInAs }) => {
+test("a check shown on the trip page links to its line on the deadlines page", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
   const links = kenny.locator(`a[href*="/deadlines#check-"]`);
   const href = await links.first().getAttribute("href");

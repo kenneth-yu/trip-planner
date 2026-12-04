@@ -46,13 +46,13 @@ test("a dinner set for the morning gets a line with Why? and a one tap fix, and 
   await expect(visible(kenny, "6:30pm")).toBeVisible();
 });
 
-test("the same line is in Worth a look and This is fine hides it", async ({ pageSignedInAs }) => {
+test("the same line is in Worth a look and That's right hides it", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
   await addPlan(kenny, DECEMBER_TRIP, { title: "Dinner at Ramen Street", date: "2026-12-04", starts: "05:45", ends: "07:00" });
   await kenny.goto(`/trips/${DECEMBER_TRIP}/deadlines`);
   const row = kenny.getByRole("listitem").filter({ hasText: "Dinner at 5:45am? Did you mean 5:45pm?" }).first();
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: /^This is fine/ }).click();
+  await row.getByRole("button", { name: /^That's right/ }).click();
   await expect(kenny.getByRole("status").filter({ hasText: "Marked as fine." })).toBeVisible();
 });
 
@@ -108,7 +108,7 @@ test("a view link visitor sees no tips and no travel smart buttons", async ({ pa
   const guest = await visitor.newPage();
   await guest.goto(new URL(link).pathname);
   await expect(guest.getByRole("heading", { name: "Asia, December 2026" })).toBeVisible();
-  for (const text of ["Be at the airport by", "Store your bags?", "Hide tips like this", "Change to ", "This is fine", "Tips like this are optional."]) {
+  for (const text of ["Be at the airport by", "Store your bags?", "Hide tips like this", "Change to ", "That's right", "Tips like this are optional."]) {
     await expect(guest.getByText(text)).toHaveCount(0);
   }
   await visitor.close();

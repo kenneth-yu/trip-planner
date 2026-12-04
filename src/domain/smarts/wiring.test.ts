@@ -25,10 +25,11 @@ describe("smart checks in Worth a look", () => {
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ sentence: "Dinner at 6:30am? Did you mean 6:30pm?", itemIds: [moved.id] });
     expect(found[0]?.why).toContain("Dinner at Gonpachi is set for 6:30am Tokyo time");
-    expect(found[0]?.fix?.label).toBe("Change to 6:30pm");
+    expect(found[0]?.actions.fixes.map((f) => f.label)).toEqual(["Change to 6:30pm"]);
+    expect(found[0]?.actions.dismissLabel).toBe("That's right");
   });
 
-  it("can be dismissed with This is fine like any check, by key", () => {
+  it("can be dismissed like any check, by key", () => {
     const { packed, moved } = slipped();
     const view = projectTrip({ ...packed, items: packed.items.map((i) => (i.id === moved.id ? moved : i)) }, owner);
     const key = present(runChecks(view).find((f) => f.kind === "wrong_time")).key;
