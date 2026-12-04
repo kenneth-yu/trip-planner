@@ -145,6 +145,24 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  static:
+    name: static
+    runs-on: ubuntu-latest
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Pass only when test, which runs the static checks, passed
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          if [ "$TEST_RESULT" != "success" ]; then
+            echo "::error::test ended with $TEST_RESULT. It runs lint, typecheck, the statecharts check, audit and the migration checks, so static passes only when test passed."
+            exit 1
+          fi
+          echo "test passed, and it ran lint, typecheck, the statecharts check, audit and the migration checks."
+
   postgres:
     name: ${{ github.event.pull_request.draft && 'postgres (draft, runs when ready)' || 'postgres' }}
     runs-on: ubuntu-latest

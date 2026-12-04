@@ -28,6 +28,6 @@ export interface ProposedItem {
 
 export type ImportSource = "google_calendar" | "ics" | "email" | "manual" | "assistant";
 
-export type TimeDifference = { field: "start" | "end"; values: string[]; options: ZonedTime[] };
-export type AirportDifference = { field: "fromAirport" | "toAirport"; values: string[]; options: string[] };
+export type TimeDifference = { field: "start" | "end"; values: string[]; options: ZonedTime[]; preferred?: number };
+export type AirportDifference = { field: "fromAirport" | "toAirport"; values: string[]; options: string[]; preferred?: number };
 export type Difference = TimeDifference | AirportDifference;

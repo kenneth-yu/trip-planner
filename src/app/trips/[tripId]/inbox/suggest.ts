@@ -2,12 +2,13 @@ import type { Difference } from "@/domain/import/proposal";
 import type { ItemType } from "@/domain/types";
 import type { InboxEntry } from "@/server/services/inbox-service";
 
-export type Case = "change" | "repeat" | "possible" | "new";
+export type Case = "change" | "same_booking" | "repeat" | "possible" | "new";
 
-export function caseOf(entry: Pick<InboxEntry, "match" | "repeat">): Case {
+export function caseOf(entry: Pick<InboxEntry, "match" | "repeat"> & { proposed?: { type: ItemType } }): Case {
   if (!entry.match) return "new";
   if (entry.match.strength === "possible") return "possible";
-  return entry.repeat ? "repeat" : "change";
+  if (entry.repeat) return "repeat";
+  return entry.proposed?.type === "stay" ? "same_booking" : "change";
 }
 
 const START_LABEL: Record<ItemType, string> = { flight: "Departure", transfer: "Departure", stay: "Check in", plan: "Starts" };
@@ -25,6 +26,7 @@ export interface ChangeLine {
   was: string;
   now: string;
   aria: string;
+  used: boolean;
 }
 
 export function changeLines(type: ItemType, differences: Difference[]): ChangeLine[] {
@@ -32,7 +34,7 @@ export function changeLines(type: ItemType, differences: Difference[]): ChangeLi
     const label = fieldLabel(type, d.field);
     const was = d.values[0];
     const now = d.values[1];
-    return { field: d.field, label, was, now, aria: `${label}, ${was} to ${now}` };
+    return { field: d.field, label, was, now, aria: `${label}, ${was} to ${now}`, used: d.preferred !== 0 };
   });
 }
 

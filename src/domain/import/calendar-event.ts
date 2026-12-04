@@ -27,6 +27,7 @@ export interface CalendarEvent {
   description?: string;
   location?: string;
   htmlLink?: string;
+  eventType?: string;
   start: CalendarEventTime;
   end: CalendarEventTime;
 }
@@ -35,10 +36,17 @@ export interface MapContext extends PlaceContext {
   travelerIds: string[];
 }
 
+export type DateSource = "details" | "event" | "gmail";
+
+export const DATE_TRUST: Record<DateSource, number> = { details: 3, event: 2, gmail: 1 };
+
 export interface MappedEvent {
   proposed: ProposedItem;
   unparsed: string[];
+  dates: DateSource;
 }
+
+export const DATES_DISAGREE = "The calendar dates and the check-out date in the details disagree.";
 
 export const DEFAULT_CHECK_IN = "15:00";
 export const DEFAULT_CHECK_OUT = "11:00";
@@ -147,7 +155,26 @@ function mapFlight(ev: TimedEvent, flightNumber: string, ctx: MapContext): Mappe
       problems,
     },
     unparsed,
+    dates: "event",
   };
+}
+
+const FROM_GMAIL = "fromGmail";
+
+export const DETAILS_CHECK_OUT_SLACK_DAYS = 3;
+
+function checkOutFromDetails(day: { month: number; day: number }, startDay: DateTime, calendarDay: DateTime): DateTime | null {
+  const near = [startDay.year, startDay.year + 1]
+    .filter((year) => day.day <= (DateTime.fromObject({ year, month: day.month }, { zone: "utc" }).daysInMonth ?? 0))
+    .map((year) => DateTime.fromObject({ year, month: day.month, day: day.day }, { zone: "utc" }))
+    .filter((date) => date > startDay && Math.abs(date.diff(calendarDay, "days").days) <= DETAILS_CHECK_OUT_SLACK_DAYS);
+  return near[0] ?? null;
+}
+
+function calendarCheckOut(ev: AllDayEvent, startDay: DateTime, endDay: DateTime): { day: DateTime; dates: DateSource } {
+  const spansTwoDates = endDay.diff(startDay, "days").days >= 2;
+  if (ev.eventType === FROM_GMAIL) return { day: spansTwoDates ? endDay.minus({ days: 1 }) : startDay, dates: "gmail" };
+  return { day: endDay, dates: "event" };
 }
 
 function mapAllDay(ev: AllDayEvent, ctx: MapContext): MappedEvent {
@@ -157,15 +184,19 @@ function mapAllDay(ev: AllDayEvent, ctx: MapContext): MappedEvent {
   const problems: string[] = [];
   const startDay = readDate(ev.start.date, "start");
   const endDay = readDate(ev.end.date, "end");
+  const times = extractStayTimes(desc);
+  const fromCalendar = calendarCheckOut(ev, startDay, endDay);
+  const fromDetails = times.checkOutDay ? checkOutFromDetails(times.checkOutDay, startDay, fromCalendar.day) : null;
+  const checkOutDay = fromDetails ?? fromCalendar.day;
+  const disagree = times.checkOutDay && (!fromDetails || Math.abs(fromDetails.diff(fromCalendar.day, "days").days) > 1);
+  if (disagree) problems.push(DATES_DISAGREE);
   const placed = placeZone({ city: titleCity ?? undefined, address: ev.location || undefined }, startDay.toISODate(), ctx);
   if (placed.problem) problems.push(placed.problem);
   const zone = placed.zone;
   const city = placed.city ?? null;
-  const nights = endDay.diff(startDay, "days").days;
-  const isStay = nights >= 1;
-  const times = extractStayTimes(desc);
+  const isStay = checkOutDay > startDay;
   const start = fromLocal(`${ev.start.date}T${times.checkIn ?? DEFAULT_CHECK_IN}`, zone);
-  const end = fromLocal(`${ev.end.date}T${times.checkOut ?? DEFAULT_CHECK_OUT}`, zone);
+  const end = fromLocal(`${isStay ? checkOutDay.toISODate() : ev.end.date}T${times.checkOut ?? DEFAULT_CHECK_OUT}`, zone);
   endsBeforeStart(start, end, problems);
   const { deadlines, unparsed } = extractDeadlines(desc, zone, DateTime.fromISO(start.at).setZone(zone));
   const kind = /airbnb|vrbo|apartment/i.test(summary) ? "rental" : /hotel|inn|hostel|resort|ryokan/i.test(summary) ? "hotel" : "other";
@@ -187,6 +218,7 @@ function mapAllDay(ev: AllDayEvent, ctx: MapContext): MappedEvent {
       problems,
     },
     unparsed,
+    dates: fromDetails ? "details" : fromCalendar.dates,
   };
 }
 
@@ -237,6 +269,7 @@ function mapTimed(ev: TimedEvent, ctx: MapContext): MappedEvent {
       problems,
     },
     unparsed,
+    dates: "event",
   };
 }
 

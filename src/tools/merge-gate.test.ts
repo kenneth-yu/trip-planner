@@ -213,8 +213,8 @@ describe("merge gate", () => {
       }
     });
 
-    it("requires test, postgres, prod-build and gitleaks; static now runs inside test", () => {
-      expect(REQUIRED_CHECKS).toEqual(["test", "postgres", "prod-build", "gitleaks"]);
+    it("requires exactly the checks the main ruleset requires: static, test, postgres, prod-build and gitleaks", () => {
+      expect(REQUIRED_CHECKS).toEqual(["static", "test", "postgres", "prod-build", "gitleaks"]);
     });
 
     it("does not count a check that a draft run skipped, which GitHub reports under the unevaluated name expression, so a draft run never stands in for the full checks", () => {
@@ -822,7 +822,7 @@ describe("risk tiers", () => {
 
   it("writes the tier comment line agents read", () => {
     const tier = riskTier(["src/app/trips/day.module.css"]);
-    expect(tierLine(tier, ["qa", "ux"], ["src/app/trips/day.module.css"])).toMatch(/^Risk: low\. Required: QA, UX\. Checks: test \(with lint and types\), gitleaks, and prod-build with the e2e smoke set/);
+    expect(tierLine(tier, ["qa", "ux"], ["src/app/trips/day.module.css"])).toMatch(/^Risk: low\. Required: QA, UX\. Checks: test and static \(lint and types\), gitleaks, and prod-build with the e2e smoke set/);
     expect(tierLine(riskTier(["docs/UX.md"]), [], ["docs/UX.md"])).toMatch(/^Risk: docs\. Required: none\. Checks: gitleaks;/);
   });
 

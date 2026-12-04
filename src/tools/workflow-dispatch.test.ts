@@ -54,7 +54,7 @@ describe("the checks that can be started by hand on a branch", () => {
     expect(text).toContain("workflows: [ci]");
     expect(text).not.toContain("pull_request_target");
     expect(text).toContain('- cron: "41 * * * *"');
-    expect(text).toContain("github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'");
+    expect(text).toContain("github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped'");
     expect(text).toContain("github.event.comment.user.type != 'Bot' && github.event.comment.user.login == github.repository_owner");
   });
 });
@@ -71,12 +71,22 @@ describe("CI spends runner time only where it can change a merge", () => {
     const text = read("ci.yml");
     expect(text).toContain("name: ${{ github.event.pull_request.draft && 'postgres (draft, runs when ready)' || 'postgres' }}");
     expect(text).toContain("name: ${{ github.event.pull_request.draft && 'prod-build (draft, runs when ready)' || 'prod-build' }}");
-    expect(text).not.toMatch(/^ {2}static:/m);
+  });
+
+  it("keeps a check named static, which the main ruleset requires, and it can only pass when test passed", () => {
+    const text = read("ci.yml");
+    const job = text.slice(text.indexOf("\n  static:\n"), text.indexOf("\n  postgres:\n"));
+    expect(job).toContain("    name: static\n");
+    expect(job).toContain("    needs: test\n");
+    expect(job).toContain("if: ${{ !cancelled() && needs.test.result != 'skipped' }}");
+    expect(job).toContain("TEST_RESULT: ${{ needs.test.result }}");
+    expect(job).toMatch(/if \[ "\$TEST_RESULT" != "success" \]; then\n[^\n]*\n\s+exit 1/);
+    expect(job).not.toContain("continue-on-error");
   });
 
   it("the test job runs the static checks too, so a required check covers them", () => {
     const text = read("ci.yml");
-    const test = text.slice(text.indexOf("\n  test:\n"), text.indexOf("\n  postgres:\n"));
+    const test = text.slice(text.indexOf("\n  test:\n"), text.indexOf("\n  static:\n"));
     for (const step of ["npm run lint", "npm run typecheck", "npm run docs:statecharts:check", "npm audit --omit=dev --audit-level=high", "npx drizzle-kit check", "branch-current.sh", "npm run test:coverage"]) expect(test, step).toContain(step);
   });
 

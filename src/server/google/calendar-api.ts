@@ -156,6 +156,7 @@ const EventResource = z.object({
   description: capped(DESCRIPTION_MAX),
   location: capped(LOCATION_MAX),
   htmlLink: z.string().optional(),
+  eventType: z.string().max(40).optional(),
   start: EventTime,
   end: EventTime,
 });
@@ -209,7 +210,7 @@ export function googleCalendarReader(getAccessToken: () => Promise<string>, fetc
         for (const raw of parsed.items) {
           const event = EventResource.parse(raw);
           if (event.status === "cancelled") continue;
-          events.push({ id: event.id, summary: event.summary, description: event.description, location: event.location, htmlLink: event.htmlLink, start: zonedBy(event.start, calendarZone), end: zonedBy(event.end, calendarZone) });
+          events.push({ id: event.id, summary: event.summary, description: event.description, location: event.location, htmlLink: event.htmlLink, eventType: event.eventType, start: zonedBy(event.start, calendarZone), end: zonedBy(event.end, calendarZone) });
           if (events.length > limit) throw new EventLimitExceeded(limit);
         }
         pageToken = parsed.nextPageToken;

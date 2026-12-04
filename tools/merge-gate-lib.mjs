@@ -106,14 +106,14 @@ export function requiredReviewers(paths, context = {}) {
 }
 
 export function checksFor(tier, paths = []) {
-  if (tier === "docs") return "gitleaks; test, postgres and prod-build pass without running";
+  if (tier === "docs") return "gitleaks; test and static are skipped, and postgres and prod-build pass without running";
   if (tier === "low") {
     return paths.some((path) => path.startsWith("e2e/"))
-      ? "test (with lint and types), gitleaks, and the full prod-build with every e2e spec, because e2e/ changed; postgres passes without running"
-      : `test (with lint and types), gitleaks, and prod-build with the e2e smoke set (${SMOKE_SPECS.map((s) => s.replace(/^e2e\//, "")).join(", ")}); postgres passes without running`;
+      ? "test and static (lint and types), gitleaks, and the full prod-build with every e2e spec, because e2e/ changed; postgres passes without running"
+      : `test and static (lint and types), gitleaks, and prod-build with the e2e smoke set (${SMOKE_SPECS.map((s) => s.replace(/^e2e\//, "")).join(", ")}); postgres passes without running`;
   }
-  if (tier === "normal") return "test (with lint and types), postgres when something that can reach the database changed, prod-build with every e2e spec, gitleaks, and perf when client or bundle code changed";
-  return "everything, with no path skips: test (with lint and types), postgres, prod-build with every e2e spec, gitleaks, and perf for any client or bundle change";
+  if (tier === "normal") return "test and static (lint and types), postgres when something that can reach the database changed, prod-build with every e2e spec, gitleaks, and perf when client or bundle code changed";
+  return "everything, with no path skips: test and static (lint and types), postgres, prod-build with every e2e spec, gitleaks, and perf for any client or bundle change";
 }
 
 const ROLE_LABELS = { qa: "QA", security: "Security", product: "Product", ux: "UX", architect: "Architect" };

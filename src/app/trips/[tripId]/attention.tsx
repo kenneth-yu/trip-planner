@@ -26,6 +26,7 @@ export function AttentionPanel({ data, tripId, checks, ideasOpen = 0 }: { data: 
   const later = upcoming.filter((l) => !l.warning);
   const shownChecks = checks.slice(0, Math.max(0, TRIP_PAGE_LIMIT - soon.length));
   const more = later.length + checks.length - shownChecks.length + Math.max(0, soon.length - TRIP_PAGE_LIMIT);
+  const somethingListedAboveMore = soon.length > 0 || shownChecks.length > 0;
   return (
     <>
       <InboxNotice data={data} tripId={tripId} />
@@ -36,7 +37,7 @@ export function AttentionPanel({ data, tripId, checks, ideasOpen = 0 }: { data: 
           </Link>
         </p>
       )}
-      {(soon.length > 0 || shownChecks.length > 0) && (
+      {(somethingListedAboveMore || data.canEdit) && (
         <section className={styles.panel}>
           {soon.length > 0 && (
             <ul className={styles.list}>
@@ -48,13 +49,8 @@ export function AttentionPanel({ data, tripId, checks, ideasOpen = 0 }: { data: 
               ))}
             </ul>
           )}
-          {shownChecks.length > 0 && (
-            <>
-              <h2 className={styles.sectionTitle}>Worth a look</h2>
-              <CheckList tripId={tripId} canEdit={data.canEdit} checks={shownChecks.map(toListed)} anchored={false} />
-            </>
-          )}
-          {more > 0 && (
+          <CheckList tripId={tripId} canEdit={data.canEdit} checks={shownChecks.map(toListed)} anchored={false} title="Worth a look" plainTitle />
+          {somethingListedAboveMore && more > 0 && (
             <p className={styles.muted}>
               <Link href={`/trips/${tripId}/deadlines`}>See {more} more</Link>
             </p>

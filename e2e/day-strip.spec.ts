@@ -3,6 +3,7 @@ import { expect, test } from "./fixtures";
 import { DECEMBER_TRIP } from "./trips";
 
 const PACKED_TRIP = "00000000-0000-4000-8300-000000000103";
+const PACKED_FIRST_DAY = `/trips/${PACKED_TRIP}?day=2027-03-07`;
 
 const stripOf = (page: Page) => page.getByRole("navigation", { name: "Days of the trip" });
 const chipFor = (page: Page, day: string) => stripOf(page).locator(`a[href$="day=${day}"]`);
@@ -37,7 +38,7 @@ function atPageEnd(page: Page): Promise<boolean> {
 }
 
 test("tapping a day keeps the chosen day just under the strip, with its rows in view", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${PACKED_TRIP}`);
+  const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
   const strip = stripOf(page);
   await expect(strip).toBeVisible();
   await chipFor(page, "2027-03-10").click();
@@ -56,35 +57,100 @@ test("tapping a day keeps the chosen day just under the strip, with its rows in 
   await expect(panel.locator("a").first()).toBeInViewport();
 });
 
-test("the strip stays visible while a day is read, and back and forward each return to their own place", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
+async function chosenDay(page: Page): Promise<string> {
+  const href = await stripOf(page).locator("[aria-current=date]").getAttribute("href");
+  return new URLSearchParams(href?.slice(href.indexOf("?")) ?? "").get("day") ?? "";
+}
+
+async function dayOtherThanChosen(page: Page, preferred: string, fallback: string): Promise<string> {
+  return (await chosenDay(page)) === preferred ? fallback : preferred;
+}
+
+function newYorkDate(daysFromToday: number): string {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const ms = Date.parse(`${today}T00:00:00Z`) + daysFromToday * 86_400_000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+async function backAndForwardReturnToTheirPlaces(page: Page, day: string): Promise<void> {
   const strip = stripOf(page);
   const first = await strip.locator("[aria-current=date]").getAttribute("aria-label");
+  const startUrl = page.url();
   const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
-  await chipFor(page, "2026-12-05").scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 120);
-  await expect.poll(scrollY).toBeGreaterThan(60);
-  const earlier = await scrollY();
-  await chipFor(page, "2026-12-05").click();
-  await expect(page).toHaveURL(/day=2026-12-05/);
+  await chipFor(page, day).scrollIntoViewIfNeeded();
+  const before = await settledScroll(page);
+  const room = (await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)) - before;
+  expect(room, "the page can scroll on past the strip").toBeGreaterThan(60);
+  const step = Math.min(120, Math.floor(room / 3));
+  await page.mouse.wheel(0, step);
+  await expect.poll(scrollY).toBeGreaterThan(before + step / 2);
+  const earlier = await settledScroll(page);
+  await chipFor(page, day).click();
+  await expect(page).toHaveURL(new RegExp(`day=${day}`));
   await page.mouse.wheel(0, 400);
   await expect(strip).toBeInViewport();
-  await expect.poll(scrollY).toBeGreaterThan(earlier + 40);
+  await expect.poll(scrollY).toBeGreaterThan(earlier + step / 2);
   const later = await settledScroll(page);
   await page.goBack();
-  await expect(page).not.toHaveURL(/day=2026-12-05/);
+  await expect(page).toHaveURL(startUrl);
   await expect(strip.locator("[aria-current=date]")).toHaveAttribute("aria-label", first ?? "");
   await expect(strip).toHaveAttribute("data-scroll-restored", /\|/);
   expect(Math.abs((await settledScroll(page)) - earlier), "back returns to the place before the tap").toBeLessThanOrEqual(2);
   await page.goForward();
-  await expect(page).toHaveURL(/day=2026-12-05/);
-  await expect(chipFor(page, "2026-12-05")).toHaveAttribute("aria-current", "date");
-  await expect(strip).toHaveAttribute("data-scroll-restored", /day=2026-12-05/);
+  await expect(page).toHaveURL(new RegExp(`day=${day}`));
+  await expect(chipFor(page, day)).toHaveAttribute("aria-current", "date");
+  await expect(strip).toHaveAttribute("data-scroll-restored", new RegExp(`day=${day}`));
   expect(Math.abs((await settledScroll(page)) - later), "forward returns to the place it was left").toBeLessThanOrEqual(2);
+}
+
+test("the strip stays visible while a day is read, and back and forward each return to their own place", async ({ pageSignedInAs }) => {
+  const page = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
+  await expect(stripOf(page)).toBeVisible();
+  const day = await dayOtherThanChosen(page, "2026-12-05", "2026-12-13");
+  await backAndForwardReturnToTheirPlaces(page, day);
+});
+
+test("tapping the day the page opened on (today, during the trip) still lets back and forward each return to their own place", async ({ pageSignedInAs }) => {
+  const page = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
+  await expect(stripOf(page)).toBeVisible();
+  await backAndForwardReturnToTheirPlaces(page, await chosenDay(page));
+});
+
+test("during a trip the strip opens on today, and tapping another day then Back comes back to today", async ({ page, signIn }) => {
+  await signIn("kenny", "/");
+  await page.goto("/trips/new");
+  await page.getByLabel("Trip name").fill(`Boston today ${Date.now().toString(36)}`);
+  await page.getByRole("button", { name: "Create trip" }).click();
+  await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}/);
+  const tripUrl = new URL(page.url()).pathname;
+  for (const flight of [
+    { number: "B6415", date: newYorkDate(-1), from: "JFK", to: "BOS", departs: "09:00", arrives: "10:20" },
+    { number: "B6416", date: newYorkDate(2), from: "BOS", to: "JFK", departs: "18:00", arrives: "19:25" },
+  ]) {
+    await page.goto(`${tripUrl}/add`);
+    await page.locator("[name=flightNumber]").fill(flight.number);
+    await page.locator("[name=date]").fill(flight.date);
+    await page.locator("[name=from]").fill(flight.from);
+    await page.locator("[name=to]").fill(flight.to);
+    await page.locator("[name=departs]").fill(flight.departs);
+    await page.locator("[name=arrives]").fill(flight.arrives);
+    await page.getByRole("button", { name: "Add flight" }).click();
+    await expect(page).toHaveURL(/added=/);
+  }
+  await page.goto(tripUrl);
+  const today = newYorkDate(0);
+  await expect(chipFor(page, newYorkDate(-1))).toBeVisible();
+  await expect(chipFor(page, today)).toHaveAttribute("aria-current", "date");
+  await chipFor(page, newYorkDate(1)).click();
+  await expect(page).toHaveURL(new RegExp(`day=${newYorkDate(1)}`));
+  await expect(chipFor(page, newYorkDate(1))).toHaveAttribute("aria-current", "date");
+  await page.goBack();
+  await expect(page).not.toHaveURL(/day=/);
+  await expect(chipFor(page, today)).toHaveAttribute("aria-current", "date");
 });
 
 test("back from an item's details returns to the earlier place on the trip page", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${PACKED_TRIP}`);
+  const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
   await chipFor(page, "2027-03-09").click();
   await expect(page).toHaveURL(/day=2027-03-09/);
   await page.mouse.wheel(0, 500);
@@ -102,7 +168,7 @@ test("back from an item's details returns to the earlier place on the trip page"
 });
 
 test("going Forward into the details and Back again returns to the same place", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${PACKED_TRIP}`);
+  const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
   await chipFor(page, "2027-03-09").click();
   await expect(page).toHaveURL(/day=2027-03-09/);
   await page.mouse.wheel(0, 500);
@@ -123,7 +189,7 @@ test("going Forward into the details and Back again returns to the same place", 
 });
 
 test("a reload keeps the place, because the browser restores it again once the page is going away", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${PACKED_TRIP}`);
+  const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
   await chipFor(page, "2027-03-09").click();
   await expect(page).toHaveURL(/day=2027-03-09/);
   await page.mouse.wheel(0, 500);
@@ -135,7 +201,7 @@ test("a reload keeps the place, because the browser restores it again once the p
 });
 
 test("a Back that leaves the strip mounted does not make a later fresh mount restore an old place", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${PACKED_TRIP}`);
+  const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
   const router = () => page.evaluate(() => typeof Reflect.get(Reflect.get(window, "next") ?? {}, "router")?.push === "function");
   await chipFor(page, "2027-03-09").click();
   await expect(page).toHaveURL(/day=2027-03-09/);
@@ -156,7 +222,7 @@ test("a Back that leaves the strip mounted does not make a later fresh mount res
 });
 
 test("while a long day scrolls, its date stays pinned just under the strip", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${PACKED_TRIP}`);
+  const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
   const strip = stripOf(page);
   await chipFor(page, "2027-03-09").click();
   await expect(page).toHaveURL(/day=2027-03-09/);
@@ -173,7 +239,7 @@ for (const [reduced, behavior] of [
   ["no-preference", "smooth"],
 ] as const) {
   test(`the scroll after a tap is ${behavior} with reduced motion set to ${reduced}`, async ({ pageSignedInAs }) => {
-    const page = await pageSignedInAs("kenny", `/trips/${PACKED_TRIP}`);
+    const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
     await page.emulateMedia({ reducedMotion: reduced });
     await page.evaluate(() => {
       const original = window.scrollTo.bind(window);
@@ -191,7 +257,7 @@ for (const [reduced, behavior] of [
 }
 
 test("on a very short viewport the strip scrolls away so rows keep the room", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${PACKED_TRIP}`);
+  const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
   await page.setViewportSize({ width: 390, height: 422 });
   const strip = stripOf(page);
   await expect(strip).toBeVisible();

@@ -1,6 +1,7 @@
 import { DateTime } from "../time/luxon";
 import type { TripView, VisibleItem } from "../visibility/project";
-import { buildDays, itemCity, whereAt } from "../time/days";
+import type { ZonedTime } from "../types";
+import { buildDays, cityAfter, cityBefore, itemCity, whereAt } from "../time/days";
 import { flightCities } from "../time/flight-card";
 import { sleepPlan, type SleepPlan } from "./sleep-plan";
 import { formatClock, formatTimeUntil, instantMs, localDateKey, offsetAt, toLocal } from "../time/format";
@@ -107,18 +108,6 @@ function sleepSpans(stays: VisibleItem[], keys: string[], cities: string[]): Sle
     spans.push({ key: `sleep:${keys[i]}`, from: i, to: i + 1, city, cityIndex: cities.indexOf(city), nights: 1, stays: [name], draft: !stay.booked });
   });
   return spans;
-}
-
-function cityAfter(item: VisibleItem): string | null {
-  if (item.type === "flight") return flightCities(item).to;
-  if (item.type === "transfer") return item.transfer?.toPlace?.city ?? itemCity(item);
-  return itemCity(item);
-}
-
-function cityBefore(item: VisibleItem): string | null {
-  if (item.type === "flight") return flightCities(item).from;
-  if (item.type === "transfer") return item.transfer?.fromPlace?.city ?? itemCity(item);
-  return itemCity(item);
 }
 
 export function missingTransfers(items: VisibleItem[]): { dayKey: string; from: string; to: string }[] {
@@ -265,16 +254,32 @@ export function spanText(span: TripSpan): string {
   return span.countdown ? `${span.dates} · ${span.countdown}` : span.dates;
 }
 
+export interface TripBounds {
+  start: ZonedTime;
+  end: ZonedTime;
+}
+
+export function tripBounds(items: VisibleItem[]): TripBounds | null {
+  if (!items.length) return null;
+  const first = items.reduce((a, b) => (instantMs(b.start) < instantMs(a.start) ? b : a));
+  const last = items.reduce((a, b) => (instantMs(b.end) > instantMs(a.end) ? b : a));
+  return { start: first.start, end: last.end };
+}
+
+export function formatTripDates(bounds: TripBounds): string {
+  const first = toLocal(bounds.start);
+  const last = toLocal(bounds.end);
+  return first.month === last.month ? `${first.toFormat("LLL d")} to ${last.day}` : `${first.toFormat("LLL d")} to ${last.toFormat("LLL d")}`;
+}
+
 export function tripSpan(view: TripView, nowMs: number): TripSpan | null {
   const items = [...view.items].sort(byStart);
-  if (!items.length) return null;
-  const first = toLocal(items[0].start);
-  const lastItem = items.reduce((a, b) => (instantMs(b.end) > instantMs(a.end) ? b : a));
-  const last = toLocal(lastItem.end);
-  const dates = first.month === last.month ? `${first.toFormat("LLL d")} to ${last.day}` : `${first.toFormat("LLL d")} to ${last.toFormat("LLL d")}`;
+  const bounds = tripBounds(items);
+  if (!bounds) return null;
+  const dates = formatTripDates(bounds);
   if (items.every((item) => !item.booked)) return { dates, countdown: null, planning: true };
-  const startMs = instantMs(items[0].start);
-  const endMs = instantMs(lastItem.end);
+  const startMs = instantMs(bounds.start);
+  const endMs = instantMs(bounds.end);
   if (nowMs < startMs) {
     const days = Math.ceil((startMs - nowMs) / 86400_000);
     return { dates, countdown: days === 1 ? "You leave tomorrow" : `You leave in ${days} days`, planning: false };
@@ -357,13 +362,14 @@ export interface PhoneCheck {
 }
 
 const NOT_ON_A_DAY: ReadonlySet<string> = new Set(["city_change_no_transport", "nowhere_to_sleep"]);
+const LAST_DAY: ReadonlySet<string> = new Set(["overlapping_stays", "likely_duplicate_stay", "stay_after_leaving"]);
 
 export function phoneChecks(view: Pick<TripView, "items">, findings: { anchor: string; kind: string; sentence: string; itemIds: string[] }[]): PhoneCheck[] {
   const out: PhoneCheck[] = [];
   for (const f of findings) {
     if (NOT_ON_A_DAY.has(f.kind)) continue;
     const days = f.itemIds.flatMap((id) => view.items.filter((i) => i.id === id).map((i) => localDateKey(i.start))).sort();
-    const dayKey = f.kind === "overlapping_stays" ? days.at(-1) : days[0];
+    const dayKey = LAST_DAY.has(f.kind) ? days.at(-1) : days[0];
     if (dayKey) out.push({ anchor: f.anchor, sentence: f.sentence, dayKey });
   }
   return out;

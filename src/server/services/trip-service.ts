@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import * as t from "../db/schema";
-import { deleteItem, loadTripAggregate, lockItemRow, saveItem, touchTrip, tripsForUser, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
+import { deleteItem, loadTripAggregate, lockItemRow, saveItem, touchTrip, tripOutlinesForUser, tripsForUser, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import { insertActivity } from "../repo/activity-repo";
 import type { ServiceContext } from "./context";
 import { AccessDenied, assertCanEditItem, assertCanEditTrip, canSeeItem, projectTrip, type TripView } from "@/domain/visibility/project";
@@ -13,6 +13,9 @@ import { placeContextFor } from "./place-service";
 import type { ProposedItem } from "@/domain/import/proposal";
 import type { PlaceContext } from "@/domain/time/resolve-place";
 import type { Item, Requester, TripAggregate, Visibility } from "@/domain/types";
+import { orderTrips, type TripListing } from "@/domain/timeline/trip-order";
+
+type MemberRequester = Extract<Requester, { kind: "member" }>;
 
 export class NotFound extends Error {
   constructor(message = "That trip or item does not exist, or you cannot see it.") {
@@ -33,6 +36,12 @@ export async function getTripView(ctx: ServiceContext, tripId: string, requester
 
 export async function listTrips(ctx: ServiceContext, userId: string) {
   return tripsForUser(ctx.db, userId);
+}
+
+export async function listYourTrips(ctx: ServiceContext, requester: MemberRequester): Promise<TripListing> {
+  const outlines = await tripOutlinesForUser(ctx.db, requester.userId);
+  const trips = outlines.map(({ outline, role }) => ({ view: projectTrip(outline, requester), role, createdAt: outline.trip.createdAt }));
+  return orderTrips(trips, ctx.now().getTime());
 }
 
 export async function createTrip(ctx: ServiceContext, owner: { id: string; name: string }, name: string): Promise<string> {
@@ -155,6 +164,10 @@ async function lockItem(tx: DbOrTx, tripId: string, itemId: string): Promise<voi
 }
 
 export async function updateItem(ctx: ServiceContext, tripId: string, itemId: string, requester: Requester, rawPatch: ItemPatch): Promise<Item> {
+  return (await changeItem(ctx, tripId, itemId, requester, rawPatch)).item;
+}
+
+export async function changeItem(ctx: ServiceContext, tripId: string, itemId: string, requester: Requester, rawPatch: ItemPatch): Promise<{ item: Item; activityId: string }> {
   const actorId = memberId(requester);
   const parsed = itemPatchSchema.safeParse(rawPatch);
   if (!parsed.success) throw new InputProblem("That change is not valid.");
@@ -188,8 +201,8 @@ export async function updateItem(ctx: ServiceContext, tripId: string, itemId: st
     if (after.end.at < after.start.at) throw new InputProblem("The end is before the start.");
     await saveItem(tx, after);
     await touchTrip(tx, tripId);
-    await insertActivity(tx, { tripId, actorId, action: "updated", itemId, before, after });
-    return after;
+    const activityId = await insertActivity(tx, { tripId, actorId, action: "updated", itemId, before, after });
+    return { item: after, activityId };
   });
   await ctx.onTripChanged(tripId);
   return updated;

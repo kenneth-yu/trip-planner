@@ -10,7 +10,7 @@ const tool = path.join(process.cwd(), "tools", "merge-gate.mjs");
 const lines = (items: unknown[]) => items.map((item) => JSON.stringify(item)).join("\n") + (items.length > 0 ? "\n" : "");
 const headOf = (number: number) => String(number).repeat(40).slice(0, 40).replace(/./g, (_c, i) => "abcdef"[(i + number) % 6]);
 const actions = { GATE_OWNER: "kenneth-yu", GITHUB_ACTIONS: "true", GH_TOKEN: DEFAULT_TOKEN, GATE_TOKEN };
-const REQUIRED = ["test", "postgres", "prod-build", "gitleaks"];
+const REQUIRED = ["static", "test", "postgres", "prod-build", "gitleaks"];
 
 interface Options {
   number: number;
@@ -38,8 +38,8 @@ function routesFor(options: Options): Route[] {
   const checks = REQUIRED.map((name, index) => ({
     id: index + 1,
     name,
-    status: index === 0 && options.runningCheck ? "in_progress" : "completed",
-    conclusion: index === 0 && options.runningCheck ? null : index === 0 && options.failingCheck ? "failure" : "success",
+    status: name === "test" && options.runningCheck ? "in_progress" : "completed",
+    conclusion: name === "test" && options.runningCheck ? null : name === "test" && options.failingCheck ? "failure" : "success",
     started_at: "2026-11-27T10:00:00Z",
     app: { slug: "github-actions" },
   }));
@@ -583,12 +583,20 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
     return execFileSync("git", ["-c", "user.email=t@example.invalid", "-c", "user.name=T", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8", stdio: "pipe", env: { ...process.env, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when } }).trim();
   };
 
-  type Kind = "plain" | "conflict" | "foreign" | "conflict-plus-code" | "plain-plus-code" | "identical" | "code" | "nearby";
+  type Kind = "plain" | "conflict" | "foreign" | "conflict-plus-code" | "plain-plus-code" | "identical" | "code" | "nearby" | "relocate";
 
   function build(kind: Kind) {
     const harness = makeHarness({ pullRefs: [7] });
     const cwd = harness.cwd;
     const shared = (lines: Record<number, string>) => ["a", "b", "c", "d", "e", "f", "g"].map((line, index) => lines[index] ?? line).join("\n") + "\n";
+    const auth = (read: boolean, remove: boolean) =>
+      ["export function readTrip(trip, user) {", ...(read ? ["  assertOwner(trip, user);"] : []), "  return trip;", "}", "", "export function deleteTrip(trip, user) {", ...(remove ? ["  assertOwner(trip, user);"] : []), "  return drop(trip);", "}", ""].join("\n");
+    if (kind === "relocate") {
+      writeFileSync(path.join(cwd, "auth.ts"), auth(true, true));
+      git(cwd, "add", "-A");
+      git(cwd, "commit", "-qm", "auth");
+      git(cwd, "push", "-q", "origin", "HEAD:main");
+    }
     if (kind === "nearby") {
       writeFileSync(path.join(cwd, "shared.txt"), shared({}));
       git(cwd, "add", "-A");
@@ -599,6 +607,7 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
     git(cwd, "checkout", "-q", "-b", "pr");
     const conflicting = kind === "conflict" || kind === "conflict-plus-code";
     if (kind === "nearby") writeFileSync(path.join(cwd, "shared.txt"), shared({ 1: "b from the pull request" }));
+    else if (kind === "relocate") writeFileSync(path.join(cwd, "auth.ts"), auth(false, true));
     else writeFileSync(path.join(cwd, conflicting ? "README.md" : "feature.txt"), kind === "identical" ? "same on both sides\n" : "from the pull request\n");
     git(cwd, "add", "-A");
     git(cwd, "commit", "-qm", "code");
@@ -628,6 +637,11 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
       if (kind === "conflict-plus-code") writeFileSync(path.join(cwd, "smuggled.ts"), "export const unrelated = true;\n");
       git(cwd, "add", "-A");
       git(cwd, "commit", "-qm", "merge main");
+    } else if (kind === "relocate") {
+      git(cwd, "merge", "-q", "--no-commit", "--no-ff", "main");
+      writeFileSync(path.join(cwd, "auth.ts"), auth(true, false));
+      git(cwd, "add", "-A");
+      git(cwd, "commit", "-qm", "Merge main into pr");
     } else if (kind === "plain-plus-code") {
       git(cwd, "merge", "-q", "--no-commit", "--no-ff", "main");
       writeFileSync(path.join(cwd, "smuggled.ts"), "export const unrelated = true;\n");
@@ -700,6 +714,13 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
     const result = run("plain-plus-code", threeReviews);
     expect(result.stdout).toContain("#7: blocked");
     expect(result.stdout).toContain("The QA verdict is older than the head");
+  });
+
+  it("does not carry any verdict over a merge that moves a removed check to another function, even though the added and removed lines are the same", () => {
+    const result = run("relocate", threeReviews);
+    expect(result.stdout).toContain("#7: blocked");
+    expect(result.stdout).toContain("The QA verdict is older than the head");
+    expect(result.stdout).toContain("The Security verdict is older than the head");
   });
 
   it("does not carry verdicts over a merge of something other than main", () => {

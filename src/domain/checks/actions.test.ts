@@ -69,9 +69,9 @@ describe("overlapping stays: which one to delete", () => {
     expect(duplicateCandidates(idea, booked).map((s) => s.id)).toEqual(["idea"]);
   });
 
-  it("on the December trip each overlap gets two deletes by stay name and Both are right", () => {
+  it("on the December trip the overlap gets two deletes by stay name and Both are right", () => {
     const found = findingsFor().filter((f) => f.kind === "overlapping_stays");
-    expect(found).toHaveLength(2);
+    expect(found).toHaveLength(1);
     for (const f of found) {
       expect(f.question).toBe("Is one a duplicate?");
       expect(f.actions.dismissLabel).toBe("Both are right");
