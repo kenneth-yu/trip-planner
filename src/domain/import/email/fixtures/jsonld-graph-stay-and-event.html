@@ -1,0 +1,54 @@
+<html>
+<body>
+<SCRIPT TYPE='application/ld+json; charset=utf-8'>
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": ["Reservation", "https://schema.org/LodgingReservation"],
+      "reservationNumber": "PLACEHOLDER_H",
+      "reservationStatus": "https://schema.org/ReservationConfirmed",
+      "checkinTime": "2026-12-02",
+      "checkoutTime": "2026-12-05",
+      "modifyReservationUrl": "https://example.test/hotel/manage?token=PLACEHOLDER_TOKEN",
+      "underName": { "@type": "Person", "name": "PLACEHOLDER PASSENGER" },
+      "totalPrice": 66000,
+      "priceCurrency": "JPY",
+      "reservationFor": {
+        "@type": "LodgingBusiness",
+        "name": "Hotel Resol Ueno",
+        "telephone": "+81-555-0100",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "7-2-9 Ueno, Taito-ku",
+          "addressLocality": "Tokyo",
+          "postalCode": "110-0005",
+          "addressCountry": "JP"
+        }
+      }
+    },
+    {
+      "@type": "schema:EventReservation",
+      "reservationNumber": "PLACEHOLDER_E",
+      "reservationFor": {
+        "@type": "Event",
+        "name": "Head spa",
+        "startDate": "2026-12-02T18:30:00+09:00",
+        "endDate": "2026-12-02T21:00:00+09:00",
+        "location": {
+          "@type": "Place",
+          "name": "Belle Cheveu Hiroo",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "4-5-47 Minami-Azabu, Minato-ku",
+            "addressLocality": "Tokyo",
+            "addressCountry": "Japan"
+          }
+        }
+      }
+    }
+  ]
+}
+</SCRIPT>
+</body>
+</html>

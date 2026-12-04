@@ -1,0 +1,38 @@
+<html>
+<body>
+<script type="application/ld+json">
+{
+  "@context": "http://schema.org",
+  "@type": "FlightReservation",
+  "reservationNumber": "PLACEHOLDER_A",
+  "reservationStatus": "http://schema.org/Confirmed",
+  "reservationFor": {
+    "@type": "Flight",
+    "flightNumber": "NH159",
+    "airline": { "@type": "Airline", "iataCode": "NH" },
+    "departureAirport": { "@type": "Airport", "iataCode": "JFK" },
+    "departureTime": "2026-12-01T00:55:00-05:00",
+    "arrivalAirport": { "@type": "Airport", "iataCode": "HND" },
+    "arrivalTime": "2026-12-02T05:25:00+09:00"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "http://schema.org",
+  "@type": "FlightReservation",
+  "reservationNumber": "PLACEHOLDER_C",
+  "reservationStatus": "http://schema.org/ReservationCancelled",
+  "reservationFor": {
+    "@type": "Flight",
+    "flightNumber": "CX509",
+    "airline": { "@type": "Airline", "iataCode": "CX" },
+    "departureAirport": { "@type": "Airport", "iataCode": "NRT" },
+    "departureTime": "2026-12-05T09:00:00+09:00",
+    "arrivalAirport": { "@type": "Airport", "iataCode": "HKG" },
+    "arrivalTime": "2026-12-05T13:25:00+08:00"
+  }
+}
+</script>
+</body>
+</html>

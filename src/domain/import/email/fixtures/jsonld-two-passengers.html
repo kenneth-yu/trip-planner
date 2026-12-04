@@ -1,0 +1,39 @@
+<html>
+<body>
+<p>Two travelers on one booking.</p>
+<script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "FlightReservation",
+    "reservationNumber": "PLACEHOLDER_A",
+    "reservedTicket": { "@type": "Ticket", "ticketedSeat": { "@type": "Seat", "seatNumber": "30K" } },
+    "reservationFor": {
+      "@type": "Flight",
+      "flightNumber": "NH159",
+      "airline": { "@type": "Airline", "iataCode": "NH" },
+      "departureAirport": { "@type": "Airport", "iataCode": "JFK" },
+      "departureTime": "2026-12-01T00:55:00-05:00",
+      "arrivalAirport": { "@type": "Airport", "iataCode": "HND" },
+      "arrivalTime": "2026-12-02T05:25:00+09:00"
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FlightReservation",
+    "reservationNumber": "PLACEHOLDER_B",
+    "reservedTicket": { "@type": "Ticket", "ticketedSeat": { "@type": "Seat", "seatNumber": "30C" } },
+    "reservationFor": {
+      "@type": "Flight",
+      "flightNumber": "NH159",
+      "airline": { "@type": "Airline", "iataCode": "NH" },
+      "departureAirport": { "@type": "Airport", "iataCode": "JFK" },
+      "departureTime": "2026-12-01T00:55:00-05:00",
+      "arrivalAirport": { "@type": "Airport", "iataCode": "HND" },
+      "arrivalTime": "2026-12-02T05:25:00+09:00"
+    }
+  }
+]
+</script>
+</body>
+</html>
