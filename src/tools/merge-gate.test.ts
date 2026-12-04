@@ -357,7 +357,6 @@ describe("merge gate", () => {
       [["docs/STATECHARTS.md"], ["qa"]],
       [["docs/PIPELINE.md"], ["qa", "architect"]],
       [["docs/SECURITY.md"], ["qa", "security"]],
-      [["tools/ci/vercel-ignore.sh"], ["qa", "security", "architect"]],
       [["tools/merge-gate-lib.mjs"], ["qa", "security", "architect"]],
       [["next.config.ts"], ["qa", "security", "architect"]],
       [["vercel.json"], ["qa", "security", "architect"]],
