@@ -16,7 +16,6 @@ jobs:
     name: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: production
     steps:
       - name: Wait 15 minutes so a burst of merges becomes one deploy (a newer merge cancels this run)
         run: sleep 900
@@ -36,4 +35,4 @@ jobs:
           needed="$(printf '%s\n' "$changed" | node tools/ci/deploy-needed.mjs)"
           if [ "$needed" != "yes" ]; then echo "Nothing since the last deploy changes the app (docs, tests, tooling or CI only). No deploy."; exit 0; fi
           git push --force origin "${head}:refs/heads/production"
-          echo "Vercel deploys production from ${head}. prod-smoke runs when that deployment succeeds."
+          echo "Vercel deploys production from ${head}. prod-smoke runs when Vercel reports that deployment succeeded."
