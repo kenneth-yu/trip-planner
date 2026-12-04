@@ -21,6 +21,10 @@ on:
       - ".github/workflows/perf.yml"
       - "!**/*.test.ts"
       - "!**/*.test.tsx"
+      - "!**/*.css"
+      - "!**/*.ico"
+      - "!**/*.png"
+      - "!**/*.svg"
       - "perf/**"
       - "**/*.perf.test.ts"
   schedule:

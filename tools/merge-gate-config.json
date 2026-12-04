@@ -31,8 +31,8 @@
       "exclude": ["\\.test\\.tsx?$"]
     },
     "product": {
-      "paths": ["^src/app/", "^src/server/services/", "^src/server/mcp/", "^src/domain/"],
-      "exclude": ["\\.test\\.tsx?$", "^e2e/", "\\.css$"]
+      "paths": ["^src/app/.+\\.tsx$", "^src/domain/checks/", "^src/domain/import/"],
+      "exclude": ["\\.test\\.tsx?$"]
     },
     "ux": {
       "paths": ["^src/app/.+\\.tsx$", "\\.css$", "^public/", "^src/app/manifest\\.ts$"],
@@ -72,7 +72,70 @@
         "^\\.claude/",
         "^docs/PIPELINE\\.md$"
       ],
-      "exclude": []
+      "exclude": [],
+      "smallChangeExempt": { "^src/app/layout\\.tsx$": 10 }
     }
+  },
+  "riskLabel": "risk:high",
+  "tiers": {
+    "low": ["\\.test\\.tsx?$", "^e2e/", "^public/.+\\.(ico|png|svg|jpe?g|webp|gif)$", "\\.css$", "^src/app/.+\\.(ico|png|svg|jpe?g|webp)$"],
+    "lowNeedsUx": ["^public/", "\\.css$", "^src/app/.+\\.(ico|png|svg|jpe?g|webp)$"],
+    "high": [
+      "^src/server/security/",
+      "^src/server/auth/",
+      "^src/server/db/",
+      "^src/server/repo/",
+      "^src/server/import/",
+      "^src/server/services/(deletion|export)-service",
+      "^src/domain/visibility/",
+      "^src/domain/state/item-visibility\\.",
+      "^src/domain/auth/",
+      "^drizzle/",
+      "^\\.github/",
+      "^\\.claude/",
+      "^CLAUDE\\.md$",
+      "^tools/ci/",
+      "^tools/merge-gate",
+      "^docs/SECURITY\\.md$",
+      "^src/domain/(.+/)?(projection|sharing)",
+      "^src/tools/(merge-gate|changed-paths|workflow-dispatch)",
+      "^src/lint/vercel-config"
+    ],
+    "knownTopLevel": [
+      ".claude",
+      ".env.example",
+      ".github",
+      ".gitignore",
+      ".gitleaks.toml",
+      ".gitleaksignore",
+      ".pipeline",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "CONTRIBUTING.md",
+      "README.md",
+      "docs",
+      "drizzle.config.ts",
+      "drizzle",
+      "e2e",
+      "eslint.config.mjs",
+      "lighthouserc.json",
+      "next.config.ts",
+      "package-lock.json",
+      "package.json",
+      "perf",
+      "playwright.config.ts",
+      "public",
+      "scripts",
+      "src",
+      "stryker.config.json",
+      "tools",
+      "tsconfig.json",
+      "vercel.json",
+      "vitest.config.mts",
+      "vitest.mutation.config.mts",
+      "vitest.perf.config.mts"
+    ],
+    "sizeForArchitect": 400,
+    "smoke": ["e2e/a11y.spec.ts", "e2e/pwa.spec.ts", "e2e/sign-in.spec.ts"]
   }
 }

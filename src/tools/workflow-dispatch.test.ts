@@ -111,3 +111,33 @@ describe("CI spends runner time only where it can change a merge", () => {
     expect(read("mutation.yml")).toContain('- cron: "47 4 * * 0"');
   });
 });
+
+describe("risk tiers in ci", () => {
+  const text = read("ci.yml");
+  const job = (name: string, next: string) => text.slice(text.indexOf(`\n  ${name}:\n`), next ? text.indexOf(`\n  ${next}:\n`) : undefined);
+
+  it("the changes job decides the tier with the base branch's script, raises it for good once risk:high was added, and runs everything when it cannot tell", () => {
+    const changes = job("changes", "test");
+    expect(changes).toContain("ref: ${{ github.event.pull_request.base.sha || github.sha }}");
+    expect(changes).toContain("node tools/ci/changed-paths.mjs decide");
+    expect(changes).toContain('select(.event == "labeled" and .label.name == "risk:high")');
+    expect(changes).toMatch(/else\n\s+raised=true\n/);
+    expect(changes).toContain('case "$tier" in docs|low|normal|high) ;; *) tier=high ;; esac');
+    expect(changes).toContain('if [ "$tier" = "high" ]; then code=true; postgres=true; fi');
+    for (const output of ["tier", "e2e", "specs"]) expect(changes).toContain(`${output}: \${{ steps.decide.outputs.${output} }}`);
+  });
+
+  it("high tier skips nothing by path, and only low tier runs the e2e smoke set, under the same check names", () => {
+    expect(job("postgres", "prod-build")).toContain("needs.changes.outputs.tier == 'high' ||");
+    const prodBuild = job("prod-build", "");
+    expect(prodBuild).toContain("needs.changes.outputs.tier == 'high' || needs.changes.outputs.code != 'false'");
+    expect(prodBuild).toContain("SMOKE: ${{ github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.tier == 'low' && needs.changes.outputs.e2e == 'smoke' }}");
+    expect(prodBuild).toMatch(/if \[ "\$SMOKE" = "true" \] && \[ -n "\$SPECS" \]; then[\s\S]*npx playwright test --project=phone \$SPECS\n\s+else\n\s+npx playwright test --project=phone\n/);
+  });
+
+  it("perf ignores stylesheets and images, after the paths it watches", () => {
+    const perf = read("perf.yml");
+    const paths = perf.slice(perf.indexOf("    paths:\n"), perf.indexOf("  schedule:")).split("\n").map((line) => line.trim().replace(/^- "|"$/g, ""));
+    for (const negation of ["!**/*.css", "!**/*.ico", "!**/*.png", "!**/*.svg"]) expect(paths.indexOf(negation), negation).toBeGreaterThan(paths.indexOf("src/app/**"));
+  });
+});

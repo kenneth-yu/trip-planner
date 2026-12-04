@@ -40,9 +40,97 @@ export function isDocsOnly(paths) {
   return paths.length > 0 && paths.every((path) => DOCS_ONLY.some((pattern) => pattern.test(path)));
 }
 
-export function requiredReviewers(paths) {
-  if (isDocsOnly(paths)) return [];
-  return Object.keys(MAPPING).filter((key) => paths.some((path) => MAPPING[key].paths.some((p) => p.test(path)) && !MAPPING[key].exclude.some((p) => p.test(path))));
+const TIERS = {
+  low: compile(CONFIG.tiers.low),
+  lowNeedsUx: compile(CONFIG.tiers.lowNeedsUx),
+  high: compile(CONFIG.tiers.high),
+  knownTopLevel: new Set(CONFIG.tiers.knownTopLevel),
+};
+const SMALL_CHANGE_EXEMPT = Object.entries(CONFIG.reviewers.architect.smallChangeExempt ?? {}).map(([pattern, most]) => ({ pattern: new RegExp(pattern), most }));
+export const RISK_LABEL = CONFIG.riskLabel;
+export const TIER_ORDER = ["docs", "low", "normal", "high"];
+export const SMOKE_SPECS = CONFIG.tiers.smoke;
+
+const matchesAny = (patterns, path) => patterns.some((pattern) => pattern.test(path));
+const mappedTo = (key, path) => matchesAny(MAPPING[key].paths, path) && !matchesAny(MAPPING[key].exclude, path);
+
+function tierOfPath(path) {
+  const top = path.split("/")[0];
+  if (!TIERS.knownTopLevel.has(top)) return { tier: "high", why: `${path} is under a new top-level path that is not mapped yet` };
+  if (matchesAny(TIERS.high, path)) return { tier: "high", why: `${path} is a high-risk path` };
+  if (mappedTo("security", path)) return { tier: "high", why: `${path} is a path Security reviews` };
+  if (DOCS_ONLY.some((pattern) => pattern.test(path))) return { tier: "docs", why: "" };
+  if (matchesAny(TIERS.low, path) && !matchesAny(MAPPING.security.paths, path)) return { tier: "low", why: "" };
+  return { tier: "normal", why: `${path} is app or tooling code` };
+}
+
+const NO_LABELS = CONFIG.holdLabels.filter(() => false);
+
+export function riskTier(paths, { labels = NO_LABELS, raised = false } = {}) {
+  if (!Array.isArray(paths) || paths.length === 0) return { tier: "high", why: "the changed paths are not known" };
+  let result = { tier: "docs", why: "only documentation changed" };
+  for (const path of paths) {
+    const next = tierOfPath(path);
+    if (TIER_ORDER.indexOf(next.tier) > TIER_ORDER.indexOf(result.tier)) result = next;
+  }
+  if (result.tier === "low") result = { tier: "low", why: "only tests, end to end specs, assets or CSS changed" };
+  if (result.tier !== "high" && (raised || labels.includes(RISK_LABEL))) result = { tier: "high", why: `the ${RISK_LABEL} label raised it` };
+  return result;
+}
+
+function exemptSmallChange(path, files) {
+  const rule = SMALL_CHANGE_EXEMPT.find((r) => r.pattern.test(path));
+  if (!rule) return false;
+  const file = (files ?? []).find((f) => f.filename === path);
+  if (!file || !Number.isInteger(file.additions) || !Number.isInteger(file.deletions)) return false;
+  return file.additions + file.deletions <= rule.most && file.previousFilename === undefined;
+}
+
+export function requiredReviewers(paths, context = {}) {
+  const tier = context.tier ?? riskTier(paths, context).tier;
+  if (tier === "docs") return [];
+  const byPath = (key) => paths.some((path) => mappedTo(key, path));
+  if (tier === "low") return ["qa", ...(paths.some((path) => matchesAny(TIERS.lowNeedsUx, path)) ? ["ux"] : [])];
+  const roles = new Set(["qa"]);
+  if (byPath("product")) roles.add("product");
+  if (byPath("ux")) roles.add("ux");
+  if (tier === "high") {
+    roles.add("security");
+    roles.add("architect");
+  } else {
+    if (byPath("security")) roles.add("security");
+    if (paths.some((path) => mappedTo("architect", path) && !exemptSmallChange(path, context.files))) roles.add("architect");
+    const lines = context.lines;
+    if (!Number.isInteger(lines) || lines >= CONFIG.tiers.sizeForArchitect) roles.add("architect");
+  }
+  return Object.keys(MAPPING).filter((key) => roles.has(key));
+}
+
+export function checksFor(tier, paths = []) {
+  if (tier === "docs") return "gitleaks; test, postgres and prod-build pass without running";
+  if (tier === "low") {
+    return paths.some((path) => path.startsWith("e2e/"))
+      ? "test (with lint and types), gitleaks, and the full prod-build with every e2e spec, because e2e/ changed; postgres passes without running"
+      : `test (with lint and types), gitleaks, and prod-build with the e2e smoke set (${SMOKE_SPECS.map((s) => s.replace(/^e2e\//, "")).join(", ")}); postgres passes without running`;
+  }
+  if (tier === "normal") return "test (with lint and types), postgres when something that can reach the database changed, prod-build with every e2e spec, gitleaks, and perf when client or bundle code changed";
+  return "everything, with no path skips: test (with lint and types), postgres, prod-build with every e2e spec, gitleaks, and perf for any client or bundle change";
+}
+
+const ROLE_LABELS = { qa: "QA", security: "Security", product: "Product", ux: "UX", architect: "Architect" };
+
+export function tierLine(tier, reviewers, paths) {
+  const required = reviewers.length > 0 ? reviewers.map((key) => ROLE_LABELS[key]).join(", ") : "none";
+  return `Risk: ${tier.tier}. Required: ${required}. Checks: ${checksFor(tier.tier, paths)}.`;
+}
+
+export function reviewDepth(tier) {
+  return {
+    docs: "No review needed.",
+    low: "Light review: read the diff, check CI, and run locally only what the change touches, such as the changed e2e spec once. No full local suite.",
+    normal: "Standard review: as before, with the local e2e for the changed area plus a11y.",
+    high: "Deep review: as before, plus an explicit attack pass (hidden-item leaks, a stranger's access) written in the Security verdict.",
+  }[tier.tier];
 }
 
 export function touchesWorkflowFiles(paths) {
@@ -163,8 +251,8 @@ function carriedState(input, after) {
   return after.every((c) => isVerifiedMerge(c, input.verifiedMerges)) ? "same" : "stale";
 }
 
-function reasonsForVerdicts(input, paths) {
-  const needed = new Set(requiredReviewers(paths));
+function reasonsForVerdicts(input, reviewers) {
+  const needed = new Set(reviewers);
   const required = REVIEWERS.filter((r) => needed.has(r.key));
   const trusted = input.comments
     .filter((c) => c.author === input.reviewerLogin && c.authorType !== "Bot")
@@ -227,14 +315,22 @@ export function evaluate(input) {
   const checkReasons = reasonsForChecks(input.checkRuns);
   reasons.push(...checkReasons);
   if (input.files.length !== input.changedFiles) reasons.push(`Only ${input.files.length} of ${input.changedFiles} changed files could be read, so the reviewers it needs cannot be worked out.`);
-  reasons.push(...reasonsForVerdicts(input, paths));
+  const raisedAt = input.riskRaisedAt ?? [];
+  const tier = riskTier(paths, { labels, raised: raisedAt.length > 0 });
+  const reviewers = requiredReviewers(paths, { tier: tier.tier, files: input.files, lines: input.lines });
+  if (raisedAt.length > 0 || labels.includes(RISK_LABEL)) {
+    const ciStarts = input.checkRuns.filter((r) => r.appSlug === "github-actions" && r.name === "changes").map((r) => Date.parse(r.startedAt ?? ""));
+    const ciStart = ciStarts.length > 0 ? Math.max(...ciStarts) : Number.NaN;
+    if (!Number.isFinite(ciStart) || Math.max(...raisedAt) > ciStart) reasons.push(`The ${RISK_LABEL} label was added after CI last decided what to run on the head. Re-run the ci workflow so it runs everything, with no path skips.`);
+  }
+  reasons.push(...reasonsForVerdicts(input, reviewers));
   if (changesApp(paths)) {
     const semver = semverOf(input.body);
     if (semver.problem) reasons.push(`The pull request body ${semver.problem}. A pull request that changes the app needs exactly one line "Semver: major", "Semver: minor" or "Semver: patch".`);
   }
   const behindKnown = Number.isInteger(input.behindBy);
   if (!behindKnown) reasons.push("Could not tell whether the branch is behind main.");
-  return { ok: reasons.length === 0, approved: reasons.every((reason) => checkReasons.includes(reason)), reasons, behind: behindKnown && input.behindBy > 0, needsOwner: ownerOnly || workflowFiles, held: held.length > 0 };
+  return { ok: reasons.length === 0, approved: reasons.every((reason) => checkReasons.includes(reason)), reasons, behind: behindKnown && input.behindBy > 0, tier, reviewers, needsOwner: ownerOnly || workflowFiles, held: held.length > 0 };
 }
 
 function need(condition, message) {
@@ -244,7 +340,7 @@ function need(condition, message) {
 export const HOLD_LABELS = CONFIG.holdLabels;
 
 export function buildInput(raw, reviewerLogin, repo) {
-  const { pr, files, comments, commits, checkRuns, checkRunsTotal, compare } = raw;
+  const { pr, files, comments, commits, checkRuns, checkRunsTotal, compare, riskRaisedAt } = raw;
   need(pr && typeof pr === "object", "The pull request could not be read.");
   need(typeof pr.head?.sha === "string" && /^[0-9a-f]{40}$/.test(pr.head.sha), "The head commit id is missing or malformed.");
   need(pr.state === "open" && pr.base?.ref === "main", "The pull request is not an open pull request against main.");
@@ -262,16 +358,19 @@ export function buildInput(raw, reviewerLogin, repo) {
   need(Array.isArray(comments) && comments.every((c) => typeof c.user?.login === "string" && typeof c.updated_at === "string" && typeof c.body === "string"), "The comments could not be read.");
   need(Array.isArray(checkRuns) && Number.isInteger(checkRunsTotal) && checkRuns.length === checkRunsTotal, "The check runs could not all be read.");
   need(Number.isInteger(compare?.behind_by), "How far the branch is behind main could not be read.");
+  need(Array.isArray(riskRaisedAt) && riskRaisedAt.every((t) => typeof t === "string" && Number.isFinite(Date.parse(t))), `When the ${RISK_LABEL} label was added could not be read.`);
   need(typeof reviewerLogin === "string" && reviewerLogin.length > 0, "The trusted reviewer account is not known.");
   return {
     reviewerLogin,
     labels: pr.labels.map((l) => l.name),
     body: pr.body ?? "",
-    files: files.map((f) => ({ filename: f.filename, previousFilename: f.previous_filename })),
+    files: files.map((f) => ({ filename: f.filename, previousFilename: f.previous_filename, additions: f.additions, deletions: f.deletions })),
+    lines: Number.isInteger(pr.additions) && Number.isInteger(pr.deletions) ? pr.additions + pr.deletions : null,
+    riskRaisedAt: riskRaisedAt.map((t) => Date.parse(t)),
     changedFiles: pr.changed_files,
     comments: comments.map((c) => ({ author: c.user.login, authorType: c.user.type, body: c.body, updatedAt: c.updated_at })),
     commits: commits.map((c) => ({ sha: c.sha, parents: c.parents.map((p) => p.sha) })),
-    checkRuns: checkRuns.map((r) => ({ id: r.id, name: r.name, status: r.status, conclusion: r.conclusion, appSlug: r.app ? r.app.slug : "" })),
+    checkRuns: checkRuns.map((r) => ({ id: r.id, name: r.name, status: r.status, conclusion: r.conclusion, appSlug: r.app ? r.app.slug : "", startedAt: r.started_at })),
     behindBy: compare.behind_by,
     verifiedMerges: raw.verifiedMerges ?? new Set(),
     lastCodePushedAt: raw.lastCodePushedAt ?? null,

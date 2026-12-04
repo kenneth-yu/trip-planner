@@ -146,7 +146,9 @@ async function collectGithub() {
     const paths = (pr.files ?? []).map((f) => f.path);
     const checks = summarizeChecks(pr.statusCheckRollup);
     const labels = (pr.labels ?? []).map((l) => l.name);
-    const verdicts = summarizeVerdicts(pr.comments, pr.headRefOid, paths);
+    const files = (pr.files ?? []).map((f) => ({ filename: f.path, additions: f.additions, deletions: f.deletions }));
+    const lines = files.every((f) => Number.isInteger(f.additions) && Number.isInteger(f.deletions)) ? files.reduce((sum, f) => sum + f.additions + f.deletions, 0) : null;
+    const verdicts = summarizeVerdicts(pr.comments, pr.headRefOid, paths, { labels, files, lines });
     const base = { number: pr.number, title: pr.title, branch: pr.headRefName, isDraft: pr.isDraft, labels, url: pr.url, updatedAt: pr.updatedAt, head: pr.headRefOid.slice(0, 7) };
     return { ...base, checks, verdicts, gate: gateNote(pr.comments), stage: prStage({ isDraft: pr.isDraft, labels }, checks, verdicts), packageId: packageIdOf(pr.headRefName) };
   });
