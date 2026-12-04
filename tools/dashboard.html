@@ -55,6 +55,7 @@
   <section class="wide"><h2>Status log and blockers</h2><div id="status"></div></section>
 </main>
 <script>
+if (location.protocol === "file:") location.replace("http://localhost:8790/");
 const STAGE_CLASS = {
   working: "s-run", "pr open": "s-ok", idle: "s-idle",
   planned: "s-idle", later: "s-idle", building: "s-run", "ci running": "s-run", "in review": "s-warn",
