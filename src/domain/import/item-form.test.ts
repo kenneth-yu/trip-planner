@@ -3,7 +3,8 @@ import { buildFixtureTrip, byFlight, byTitle, fixtureItem, TRAVELERS, USERS } fr
 import { inputToProposal } from "./quick-add";
 import { arrivalAfter, dayNote, sameDayClockRoll } from "./arrival";
 import { airlineFor } from "./airlines";
-import { carryWhen, editPatch, entriesOfValues, FORM_ERROR, itemToFormValues, MESSAGES, parseClock, parseEditForm, parseItemForm, parseTripId, type FormEntries } from "./item-form";
+import { editPatch, entriesOfValues, FORM_ERROR, itemToFormValues, MESSAGES, parseClock, parseEditForm, parseItemForm, parseTripId, type FormEntries } from "./item-form";
+import { carryWhen } from "./carry-when";
 import { projectTrip, type VisibleItem } from "../visibility/project";
 import { present } from "@/testing/present";
 import type { ProposedItem } from "./proposal";
