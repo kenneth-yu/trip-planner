@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "@/app/ui/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import styles from "./phone.module.css";
 import { DAY_PANEL_ID } from "./day-panel";
@@ -44,20 +45,19 @@ const CITY = [styles.city1, styles.city2, styles.city3, styles.city4, styles.cit
 export function DayStrip({ days, selectedKey }: { days: StripDay[]; selectedKey: string | null }) {
   const chosen = useRef<HTMLAnchorElement>(null);
   const strip = useRef<HTMLElement>(null);
-  const tapped = useRef(false);
+  const search = useSearchParams().toString();
+  const tapped = useRef<"same" | "other" | null>(null);
   const pinnedHeight = () => {
     const el = strip.current;
     return el && getComputedStyle(el).position === "sticky" ? el.offsetHeight : 0;
   };
-  const lastUrl = useRef<string | null>(null);
-  const arrivedByTraversal = useRef(false);
+  const shownUrl = useRef<string | null>(null);
   useEffect(() => {
-    arrivedByTraversal.current = consumeTraversal();
     const native = window.history.scrollRestoration;
     window.history.scrollRestoration = "manual";
-    lastUrl.current = here();
     const leaving = () => {
-      if (lastUrl.current) remember(lastUrl.current, window.scrollY);
+      tapped.current = null;
+      if (shownUrl.current) remember(shownUrl.current, window.scrollY);
     };
     const scrolled = () => remember(here(), window.scrollY);
     const pagehide = () => {
@@ -79,26 +79,29 @@ export function DayStrip({ days, selectedKey }: { days: StripDay[]; selectedKey:
     };
   }, []);
   useEffect(() => {
-    consumeTraversal();
     const url = here();
-    const arrived = arrivedByTraversal.current;
-    arrivedByTraversal.current = false;
-    const restore = !tapped.current && (lastUrl.current !== url || arrived) ? places.get(url) : undefined;
-    lastUrl.current = url;
+    const arrived = consumeTraversal();
     const el = strip.current;
-    el?.removeAttribute("data-scroll-restored");
-    if (restore !== undefined) {
-      window.scrollTo({ top: restore, behavior: "auto" });
-      if (Math.abs(window.scrollY - restore) <= 1) el?.setAttribute("data-scroll-restored", `${url}|${Math.round(window.scrollY)}`);
+    let tap: typeof tapped.current = null;
+    if (shownUrl.current !== url) {
+      const changed = shownUrl.current !== null;
+      shownUrl.current = url;
+      tap = tapped.current;
+      tapped.current = null;
+      const restore = tap === null && (changed || arrived) ? places.get(url) : undefined;
+      el?.removeAttribute("data-scroll-restored");
+      if (restore !== undefined) {
+        window.scrollTo({ top: restore, behavior: "auto" });
+        if (Math.abs(window.scrollY - restore) <= 1) el?.setAttribute("data-scroll-restored", `${url}|${Math.round(window.scrollY)}`);
+      }
     }
     if (el && chosen.current) el.scrollLeft = chosen.current.offsetLeft - (el.clientWidth - chosen.current.offsetWidth) / 2;
     const panel = document.getElementById(DAY_PANEL_ID);
-    if (tapped.current && panel) {
-      tapped.current = false;
+    if (tap === "other" && panel) {
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       window.scrollTo({ top: panel.getBoundingClientRect().top + window.scrollY - pinnedHeight(), behavior: reduced ? "auto" : "smooth" });
     }
-  }, [selectedKey]);
+  }, [selectedKey, search]);
   useEffect(() => {
     const el = strip.current;
     if (!el) return;
@@ -131,7 +134,10 @@ export function DayStrip({ days, selectedKey }: { days: StripDay[]; selectedKey:
             scroll={false}
             onClick={(e) => {
               remember(here(), window.scrollY);
-              tapped.current = !isChosen && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+              const plain = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+              const lands = new URL(`?day=${d.key}`, window.location.href);
+              const moves = `${lands.pathname}${lands.search}` !== here();
+              tapped.current = !plain ? null : !isChosen ? "other" : moves ? "same" : null;
             }}
             className={`${styles.chip} ${isChosen ? styles.chosen : ""} ${d.cityIndex !== null ? CITY[d.cityIndex % CITY.length] : ""}`}
             aria-current={isChosen ? "date" : undefined}
