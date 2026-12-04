@@ -1,5 +1,6 @@
 .group {
   margin: 0 0 24px;
+  scroll-margin-top: 16px;
 }
 
 .list {
@@ -12,16 +13,37 @@
   border-bottom: 1px solid var(--rule);
 }
 
-.rowButton {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  text-align: left;
+.line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+}
+
+.iconButton {
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
   background: transparent;
   color: var(--text);
   border: 0;
-  padding: 8px 0;
-  font-weight: 400;
+}
+
+.box {
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 2px solid var(--text);
+  border-radius: 4px;
 }
 
 .second {
@@ -44,9 +66,26 @@
   min-height: 44px;
 }
 
-.drop {
-  margin-top: 16px;
-  color: var(--danger, var(--text));
+.actions .deleteForm {
+  margin-left: 4px;
+}
+
+.deleteButton {
+  color: var(--warning);
+}
+
+.doneRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 4px 0;
+}
+
+.doneActions {
+  display: flex;
+  gap: 12px;
 }
 
 .field {
