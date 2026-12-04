@@ -3,7 +3,7 @@ import { buildFixtureTrip, byFlight, byTitle, fixtureItem, TRAVELERS, USERS } fr
 import { inputToProposal } from "./quick-add";
 import { arrivalAfter, dayNote, sameDayClockRoll } from "./arrival";
 import { airlineFor } from "./airlines";
-import { editPatch, entriesOfValues, FORM_ERROR, itemToFormValues, MESSAGES, parseClock, parseEditForm, parseItemForm, parseTripId, type FormEntries } from "./item-form";
+import { carryWhen, editPatch, entriesOfValues, FORM_ERROR, itemToFormValues, MESSAGES, parseClock, parseEditForm, parseItemForm, parseTripId, type FormEntries } from "./item-form";
 import { projectTrip, type VisibleItem } from "../visibility/project";
 import { present } from "@/testing/present";
 import type { ProposedItem } from "./proposal";
@@ -514,5 +514,23 @@ describe("itemToFormValues round trip", () => {
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
     expect(parsed.private.find((r) => r.confirmationCode)?.confirmationCode).toBe("<SCRIPT>1</SCRIPT> É");
     expect(parsed.private.find((r) => r.price)?.price).toEqual({ amount: "1200.00", currency: "USD" });
+  });
+});
+
+describe("carrying the when across a type switch in the form", () => {
+  const plan = { date: "2026-12-06", starts: "12:00", ends: "13:30", title: "Lunch" };
+
+  it("a plan's date and times become a transfer's date, departs and arrives", () => {
+    expect(carryWhen(plan, "plan", "transfer")).toMatchObject({ date: "2026-12-06", departs: "12:00", arrives: "13:30", title: "Lunch" });
+  });
+
+  it("never overwrites what the person already typed for the new type", () => {
+    expect(carryWhen({ ...plan, departs: "09:00" }, "plan", "transfer")).toMatchObject({ departs: "09:00", arrives: "13:30" });
+  });
+
+  it("maps to and from a stay's check in and check out", () => {
+    const stay = carryWhen({ date: "2026-12-05", departs: "08:50", arrives: "10:00" }, "flight", "stay");
+    expect(stay).toMatchObject({ checkInDate: "2026-12-05", checkInTime: "08:50", checkOutTime: "10:00" });
+    expect(carryWhen({ checkInDate: "2026-12-05", checkInTime: "15:00" }, "stay", "plan")).toMatchObject({ date: "2026-12-05", starts: "15:00" });
   });
 });

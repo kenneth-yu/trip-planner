@@ -71,7 +71,7 @@ describe("labels", () => {
 });
 
 describe("the Add all result line", () => {
-  const r = (added: number, alreadyDecided: number, needYou: number, alreadyByYou = 0, withoutRemovedTraveler = 0) => ({ added, alreadyDecided, needYou, alreadyByYou, withoutRemovedTraveler });
+  const r = (added: number, alreadyDecided: number, needYou: number, alreadyByYou = 0, withoutRemovedTraveler = 0, repeatsRemoved = 0) => ({ added, repeatsRemoved, alreadyDecided, needYou, alreadyByYou, withoutRemovedTraveler });
   it.each([
     [r(4, 0, 0), "Added 4."],
     [r(4, 1, 0), "Added 4. 1 was already decided by someone else."],
@@ -84,6 +84,8 @@ describe("the Add all result line", () => {
     [r(2, 0, 0, 1), "Added 2. 1 was already decided."],
     [r(3, 0, 0, 0, 1), "Added 3. 1 was saved without a removed traveler."],
     [r(0, 0, 0), ""],
+    [r(0, 0, 0, 0, 0, 1), "1 repeat removed."],
+    [r(2, 0, 0, 0, 0, 2), "Added 2. 2 repeats removed."],
   ])("%j", (result, text) => {
     expect(addAllText(result)).toBe(text);
   });

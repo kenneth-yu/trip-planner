@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import * as t from "../db/schema";
 import { saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
@@ -7,9 +7,13 @@ import { NotFound, proposalToItem, requireAggregate } from "./trip-service";
 import { openJson, SealError, sealJson } from "../crypto/sealed";
 import { importPayloadSchema } from "../crypto/schemas";
 import { insertActivity } from "../repo/activity-repo";
+import { inputToProposal } from "@/domain/import/quick-add";
+import { InputProblem } from "@/domain/import/problem";
+import { parseEditForm, placeQueryFor, type FormEntries, type ZoneOf } from "@/domain/import/item-form";
+import { resolvePlace, type PlaceQuery } from "@/domain/time/resolve-place";
 import { assertCanEditItem, assertCanEditTrip, canSeeItem, permissionsFor, projectTrip } from "@/domain/visibility/project";
 import { isClean, planCalendarImport, planProposals, type InboxEntryDraft } from "@/domain/import/pipeline";
-import { applyDifference, mergeRecords, sharedDifferences, type Choices } from "@/domain/import/matching";
+import { applyDifference, mergeRecords, sharedDifferences, type Choices, type Mergeable } from "@/domain/import/matching";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
 import type { Difference, ImportSource, ProposedItem } from "@/domain/import/proposal";
 import type { Finding } from "@/domain/checks/checks";
@@ -106,6 +110,7 @@ export interface InboxEntry {
   match: { itemId: string; strength: "strong" | "possible"; title: string; differences: Difference[] } | null;
   differences: Difference[];
   unparsed: string[];
+  repeat: boolean;
   clean: boolean;
   namesRemovedTraveler: boolean;
   createdAt: string;
@@ -119,6 +124,12 @@ export async function countWaiting(ctx: ServiceContext, tripId: string, requeste
     .from(t.importedItems)
     .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending")));
   return row?.waiting ?? 0;
+}
+
+function addsNothingNew(existing: Mergeable, incoming: Mergeable): boolean {
+  const merged = mergeRecords(existing, incoming, [], {});
+  const seen = (m: Mergeable) => JSON.stringify([m.start, m.end, m.travelerIds, m.private, m.deadlines.map((d) => [d.kind, d.at]), m.notes, m.location]);
+  return seen(merged) === seen(existing);
 }
 
 export async function listInbox(ctx: ServiceContext, tripId: string, requester: Requester): Promise<InboxEntry[]> {
@@ -135,20 +146,22 @@ export async function listInbox(ctx: ServiceContext, tripId: string, requester: 
     const matched = e.matchItemId ? agg.items.find((i) => i.id === e.matchItemId) : undefined;
     const visibleMatch = matched && e.matchStrength && canSeeItem(matched, requester) ? { item: matched, strength: e.matchStrength } : undefined;
     const opened = openImport(e);
+    const matchDifferences = visibleMatch ? (e.differences.length ? e.matchDifferences : sharedDifferences(visibleMatch.item, opened.proposed)) : [];
     const entry = {
       id: e.id,
       batchId: b.id,
       source: b.source,
       label: b.label,
       proposed: opened.proposed,
-      match: visibleMatch ? { itemId: visibleMatch.item.id, strength: visibleMatch.strength, title: visibleMatch.item.title, differences: e.matchDifferences } : null,
+      match: visibleMatch ? { itemId: visibleMatch.item.id, strength: visibleMatch.strength, title: visibleMatch.item.title, differences: matchDifferences } : null,
       differences: e.differences,
       unparsed: opened.unparsed,
       createdAt: e.createdAt.toISOString(),
     };
     const namesRemovedTraveler =
       opened.proposed.travelerIds.some((id) => !travelerIds.has(id)) || opened.proposed.private.some((p) => p.travelerId !== null && !travelerIds.has(p.travelerId));
-    return { ...entry, namesRemovedTraveler, clean: isClean(entry) && !namesRemovedTraveler };
+    const repeat = visibleMatch?.strength === "strong" && matchDifferences.length === 0 && !e.differences.length && addsNothingNew(visibleMatch.item, opened.proposed);
+    return { ...entry, repeat, namesRemovedTraveler, clean: (isClean(entry) || repeat) && !namesRemovedTraveler };
   });
 }
 
@@ -195,6 +208,7 @@ export function resolveImportDifferences(proposed: ProposedItem, differences: Di
 export interface Decision {
   choices?: Choices;
   edits?: Partial<ProposedItem>;
+  booked?: boolean;
 }
 
 export interface Saved {
@@ -202,6 +216,7 @@ export interface Saved {
   withoutRemovedTraveler: boolean;
   proposed: ProposedItem;
   intoTitle: string | null;
+  activityId: string | null;
 }
 
 function onlyKnownTravelers<T extends { travelerIds: string[]; private: ItemPrivate[] }>(record: T, known: Set<string>): { record: T; dropped: boolean } {
@@ -218,26 +233,31 @@ async function approveOnce(ctx: ServiceContext, tripId: string, entryId: string,
     const agg = await requireAggregate(tx, tripId);
     assertCanEditTrip(agg, requester);
     const row = await loadEntry(tx, tripId, entryId, "add");
-    const resolved = resolveImportDifferences(row.proposed, row.differences, decision.choices ?? {});
-    const edited = decision.edits ? { ...resolved, ...decision.edits, status: "confirmed" as const, problems: [] } : resolved;
+    const edited = decision.edits
+      ? { ...row.proposed, ...decision.edits, status: "confirmed" as const, problems: [] }
+      : resolveImportDifferences(row.proposed, row.differences, decision.choices ?? {});
     const { record: proposal, dropped } = onlyKnownTravelers(edited, new Set(agg.travelers.map((x) => x.id)));
-    const item = proposalToItem(ctx, tripId, requester.userId, proposal);
+    const item = proposalToItem(ctx, tripId, requester.userId, proposal, { booked: decision.booked });
     await claimEntry(tx, entryId, "add", { resultItemId: item.id, decidedBy: requester.userId, decidedAt: ctx.now() });
     await saveItem(tx, item);
     await touchTrip(tx, tripId);
     await insertActivity(tx, { tripId, actorId: requester.userId, action: "created", itemId: item.id, via: `import:${row.batchId}`, after: item });
-    return { itemId: item.id, withoutRemovedTraveler: dropped, proposed: row.proposed, intoTitle: null };
+    return { itemId: item.id, withoutRemovedTraveler: dropped, proposed: row.proposed, intoTitle: null, activityId: null };
   });
   await ctx.onTripChanged(tripId);
   return saved;
 }
+
+type MergeDecision = Decision & { intoItemId?: string; keep?: Choices; activity?: "merged" | "updated" };
+
+const ALL_IMPORTED: Choices = { start: 1, end: 1, fromAirport: 1, toAirport: 1 };
 
 async function mergeOnce(
   ctx: ServiceContext,
   tripId: string,
   entryId: string,
   requester: Requester,
-  decision: Decision & { intoItemId?: string; keep?: Choices },
+  decision: MergeDecision,
 ): Promise<Saved> {
   if (requester.kind !== "member") throw new NotFound();
   const saved = await ctx.db.transaction(async (tx) => {
@@ -247,12 +267,29 @@ async function mergeOnce(
     const target = agg.items.find((i) => i.id === (decision.intoItemId ?? row.matchItemId));
     if (!target) throw new NotFound("There is nothing to merge this into.");
     assertCanEditItem(agg, requester, target);
-    const { record: incoming, dropped } = onlyKnownTravelers(resolveImportDifferences(row.proposed, row.differences, decision.choices ?? {}), new Set(agg.travelers.map((x) => x.id)));
+    const typed = decision.edits ? { ...row.proposed, ...decision.edits, status: "confirmed" as const, problems: [] } : null;
+    if (typed && typed.type !== target.type) throw new NeedsDecision("This is a different kind of item. Add it as a new item instead.");
+    const { record: incoming, dropped } = onlyKnownTravelers(typed ?? resolveImportDifferences(row.proposed, row.differences, decision.choices ?? {}), new Set(agg.travelers.map((x) => x.id)));
     const diffs = sharedDifferences(target, incoming);
+    const keep = typed ? ALL_IMPORTED : (decision.keep ?? {});
     for (const d of diffs) {
-      if (decision.keep?.[d.field] === undefined) throw new NeedsDecision(`Choose ${d.field}: ${d.values.join(" (current) or ")} (imported).`);
+      if (keep[d.field] === undefined) throw new NeedsDecision(`Choose ${d.field}: ${d.values.join(" (current) or ")} (imported).`);
     }
-    const merged = mergeRecords(target, incoming, diffs, decision.keep ?? {});
+    const combined = mergeRecords(target, incoming, diffs, keep);
+    const merged = typed
+      ? {
+          ...combined,
+          title: incoming.title,
+          start: incoming.start,
+          end: incoming.end,
+          startIsEstimated: incoming.startIsEstimated,
+          endIsEstimated: incoming.endIsEstimated,
+          location: incoming.location,
+          flight: incoming.flight ?? combined.flight,
+          stay: incoming.stay && { ...incoming.stay, lateArrivalCutoff: target.stay?.lateArrivalCutoff ?? incoming.stay.lateArrivalCutoff },
+          transfer: incoming.transfer ?? combined.transfer,
+        }
+      : combined;
     const known = new Set(target.deadlines.map((d) => d.id));
     const after = {
       ...merged,
@@ -267,8 +304,16 @@ async function mergeOnce(
     await claimEntry(tx, entryId, "merge", { resultItemId: target.id, decidedBy: requester.userId, decidedAt: ctx.now() });
     await saveItem(tx, after);
     await touchTrip(tx, tripId);
-    await insertActivity(tx, { tripId, actorId: requester.userId, action: "merged", itemId: target.id, via: `import:${row.batchId}`, before: target, after });
-    return { itemId: target.id, withoutRemovedTraveler: dropped, proposed: row.proposed, intoTitle: target.title };
+    const action = decision.activity ?? "merged";
+    const via = `import:${row.batchId}`;
+    await insertActivity(tx, { tripId, actorId: requester.userId, action, itemId: target.id, via, before: target, after });
+    const [logged] = await tx
+      .select({ id: t.activity.id })
+      .from(t.activity)
+      .where(and(eq(t.activity.tripId, tripId), eq(t.activity.itemId, target.id), eq(t.activity.action, action), eq(t.activity.via, via)))
+      .orderBy(desc(t.activity.at))
+      .limit(1);
+    return { itemId: target.id, withoutRemovedTraveler: dropped, proposed: row.proposed, intoTitle: target.title, activityId: logged?.id ?? null };
   });
   await ctx.onTripChanged(tripId);
   return saved;
@@ -297,6 +342,57 @@ export function mergeEntry(
   return retryingRemovedTraveler(() => mergeOnce(ctx, tripId, entryId, requester, decision));
 }
 
+function placeQueriesIn(entries: FormEntries): PlaceQuery[] {
+  const type = entries.find(([k]) => k === "type")?.[1];
+  if (type === "flight") return [];
+  const names = type === "transfer" ? ["from", "to"] : ["place"];
+  return entries.filter(([k, v]) => names.includes(k) && v.trim()).map(([, v]) => placeQueryFor(v));
+}
+
+export type EditedResult = { ok: true; saved: Saved } | { ok: false; errors: Record<string, string>; values: FormEntries };
+
+export async function decideEdited(ctx: ServiceContext, tripId: string, entryId: string, requester: Requester, intent: "add" | "update", entries: FormEntries): Promise<EditedResult> {
+  if (requester.kind !== "member") throw new NotFound();
+  const agg = await requireAggregate(ctx.db, tripId);
+  assertCanEditTrip(agg, requester);
+  const row = await loadEntry(ctx.db, tripId, entryId, intent === "add" ? "add" : "merge");
+  const view = projectTrip(agg, requester);
+  const known = new Set(agg.travelers.map((x) => x.id));
+  const travelerIds = row.proposed.travelerIds.filter((id) => known.has(id));
+  const places = await placeContextFor(ctx, view.items, requester.homeZone, placeQueriesIn(entries));
+  const zoneOf: ZoneOf = (query, isoDate) => {
+    const resolved = resolvePlace(query, { contextZone: places.zoneOnDate?.(isoDate) ?? null, geocoded: places.geocode?.(query) ?? null });
+    return resolved.status === "unknown" ? null : resolved.zone;
+  };
+  const parsed = parseEditForm(entries, { travelerIds, previous: row.proposed.private, wasBooked: true, zoneOf });
+  if (!parsed.ok) return { ok: false, errors: parsed.errors, values: entries };
+  let edits: ProposedItem;
+  try {
+    const proposal = inputToProposal({ ...parsed.input, travelers: travelerIds }, view.travelers, places, { draft: !parsed.booked, endEstimated: parsed.endEstimated });
+    edits = { ...proposal, travelerIds, private: parsed.private, notes: "", deadlines: row.proposed.deadlines };
+  } catch (e) {
+    if (e instanceof InputProblem) return { ok: false, errors: { form: e.message }, values: entries };
+    throw e;
+  }
+  const saved = intent === "add" ? await approveEntry(ctx, tripId, entryId, requester, { edits, booked: parsed.booked }) : await updateEntry(ctx, tripId, entryId, requester, { edits });
+  return { ok: true, saved };
+}
+
+export function updateEntry(ctx: ServiceContext, tripId: string, entryId: string, requester: Requester, decision: Decision & { keep?: Choices } = {}): Promise<Saved> {
+  return retryingRemovedTraveler(() => mergeOnce(ctx, tripId, entryId, requester, { ...decision, activity: "updated" }));
+}
+
+export async function keepEntry(ctx: ServiceContext, tripId: string, entryId: string, requester: Requester): Promise<{ proposed: ProposedItem; keptTitle: string }> {
+  if (requester.kind !== "member") throw new NotFound();
+  const agg = await requireAggregate(ctx.db, tripId);
+  assertCanEditTrip(agg, requester);
+  const row = await loadEntry(ctx.db, tripId, entryId, "discard");
+  const target = row.matchItemId ? agg.items.find((i) => i.id === row.matchItemId) : undefined;
+  if (!target || !canSeeItem(target, requester)) throw new NotFound("There is nothing to keep this against.");
+  await claimEntry(ctx.db, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
+  return { proposed: row.proposed, keptTitle: target.title };
+}
+
 export async function discardEntry(ctx: ServiceContext, tripId: string, entryId: string, requester: Requester): Promise<ProposedItem> {
   if (requester.kind !== "member") throw new NotFound();
   const agg = await requireAggregate(ctx.db, tripId);
@@ -308,6 +404,7 @@ export async function discardEntry(ctx: ServiceContext, tripId: string, entryId:
 
 export interface AddAllResult {
   added: number;
+  repeatsRemoved: number;
   alreadyDecided: number;
   alreadyByYou: number;
   needYou: number;
@@ -318,7 +415,7 @@ export async function approveAllClean(ctx: ServiceContext, tripId: string, reque
   const inbox = await listInbox(ctx, tripId, requester);
   const pending = new Map(inbox.map((e) => [e.id, e]));
   const ids = seen ?? inbox.filter((e) => e.clean).map((e) => e.id);
-  const result: AddAllResult = { added: 0, alreadyDecided: 0, alreadyByYou: 0, needYou: 0, withoutRemovedTraveler: 0 };
+  const result: AddAllResult = { added: 0, repeatsRemoved: 0, alreadyDecided: 0, alreadyByYou: 0, needYou: 0, withoutRemovedTraveler: 0 };
   const settled = async (id: string) => {
     const decided = await decidedEntry(ctx, tripId, id, requester);
     if (decided?.by === "You") result.alreadyByYou += 1;
@@ -331,6 +428,11 @@ export async function approveAllClean(ctx: ServiceContext, tripId: string, reque
       continue;
     }
     try {
+      if (pending.get(id)?.repeat) {
+        await discardEntry(ctx, tripId, id, requester);
+        result.repeatsRemoved += 1;
+        continue;
+      }
       const saved = await approveEntry(ctx, tripId, id, requester);
       result.added += 1;
       if (saved.withoutRemovedTraveler) result.withoutRemovedTraveler += 1;
