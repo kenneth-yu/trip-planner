@@ -87,7 +87,7 @@ describe("pull requests", () => {
     const approved = [{ role: "qa", required: true, fresh: true, outcome: "positive" }];
     expect(prStage({ isDraft: true, labels: [] }, green, approved)).toBe("building");
     expect(prStage({ isDraft: false, labels: [] }, { ...green, overall: "fail" }, approved)).toBe("ci failing");
-    expect(prStage({ isDraft: false, labels: ["needs-owner"] }, green, approved)).toBe("needs you");
+    expect(prStage({ isDraft: false, labels: ["needs-owner"] }, green, approved)).toBe("coordinator merges");
     expect(prStage({ isDraft: false, labels: [] }, green, [{ ...approved[0], fresh: false }])).toBe("in review");
     expect(prStage({ isDraft: false, labels: [] }, green, approved)).toBe("ready to merge");
     expect(prStage({ isDraft: false, labels: [] }, green, [{ ...approved[0], outcome: "negative" }])).toBe("sent back");

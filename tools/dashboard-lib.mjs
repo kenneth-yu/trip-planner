@@ -144,10 +144,10 @@ export function prStage(pr, checks, verdicts) {
   if (pr.isDraft) return "building";
   if (checks.overall === "fail") return "ci failing";
   if (verdicts.some((v) => v.required && v.fresh && v.outcome === "negative")) return "sent back";
-  if (pr.labels.includes("needs-owner")) return "needs you";
   const missing = verdicts.filter((v) => v.required && !(v.fresh && (v.outcome === "positive" || v.outcome === "conditional")));
   if (checks.overall === "running" || checks.overall === "waiting") return missing.length > 0 ? "in review" : "ci running";
-  return missing.length > 0 ? "in review" : "ready to merge";
+  if (missing.length > 0) return "in review";
+  return pr.labels.includes("needs-owner") ? "coordinator merges" : "ready to merge";
 }
 
 export function packageRows(plan, { prsByBranch, merged, branches }) {
