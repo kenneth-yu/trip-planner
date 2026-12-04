@@ -109,12 +109,14 @@ flowchart LR
   VIEW --> MIRROR[Google mirror events]
   VIEW --> MCPOUT[Assistant get_trip]
   VIEW --> MATCH[Import matching]
+  VIEW --> HOME[Your trips list]
 ```
 
 - Roles are always read from the stored membership. The requester never carries a role, so a caller cannot claim one.
 - Hidden items are absent from the view, not flagged. Items shown as busy become `BusyBlock`s with a start and an end and nothing else: no id, no title.
 - Sensitive fields are absent unless the role is owner or editor. The Google mirror also leaves them out by default, because a Google calendar can be shared beyond the app's control.
-- Checks, deadlines, the mirror, assistant reads and import matching all take a `TripView`, so they cannot see more than the person they act for.
+- Checks, deadlines, the mirror, assistant reads, import matching and the Your trips list all take a `TripView`, so they cannot see more than the person they act for.
+- Your trips is the first caller to give `projectTrip` a partial aggregate. `tripOutlinesForUser` builds an outline per trip with only the requester's own membership and only the item columns that visibility and dates need (no titles, places, notes or details). It has no travelers, private rows, deadlines or share link. That is safe because `projectTrip` reads only the requester's membership to set permissions, and the list reads only booked items' start and end from the view. If `projectTrip` ever reads other members, travelers or item content, the outline would quietly give different answers, so such a change must update `tripOutlinesForUser` too.
 
 ## Getting data in: one pipeline, many sources
 
@@ -248,7 +250,8 @@ flowchart TB
 - On a phone the page opens on what is next (PRODUCT.md, Now screen): alerts, then `upNext`, then the day strip (`dayStrip`), then one day. The strip replaces the grid on phones and is about 70px tall. Each chip shows the date, a bar in the color of the city you sleep in, a dot when something is planned and a red dot when something needs a look.
 - Every day sits in its own soft panel with a sticky date, so days never run together.
 - Each fact appears once on a screen. The grid is the overview, the chosen day is the detail, and the left column lists only what needs a decision soon plus the three most important things to check (`byImportance`). Everything else is one click away on the Deadlines tab.
-- The chosen day lives in the URL (`?day=2026-12-05`, or `?day=all` for every day), so it survives a reload and can be shared. Without one, the page opens on today during the trip and on the first day before it (`pickDay`).
+- The chosen day lives in the URL (`?day=2026-12-05`, or `?day=all` for every day), so it survives a reload and can be shared. Without one, the page opens on today during the trip and on the first day before it or after it (`pickDay`).
+- The day strip keeps scroll restoration itself (`day-strip.tsx`) and works per URL, not per day: tapping the day already chosen (today, when the page opened on it) still adds a history entry, so Back and Forward between the bare URL and `?day=` each return to their own place even though the day does not change. Its effect handles each URL once, so React's development remount of an effect cannot clear a place just restored.
 - Consecutive free days in the same place merge into one row in the day list ("Mon Dec 7 to Wed Dec 9, Free days").
 - Deliberately left out: a row of big-number tiles (DESIGN.md lists those as a pattern to avoid) and visa or entry advice (CHECKS.md says not to generate it).
 

@@ -91,19 +91,52 @@ test("Edit opens with the field that needs attention focused", async ({ pageSign
   await expect(kenny.locator("[name=checkInTime]")).toBeFocused();
 });
 
+const WIDE_SCREEN_TRIP = "Tokyo by two airports, panel check";
+const daysFromToday = (days: number) => new Date(Date.now() + days * 86400_000).toISOString().slice(0, 10);
+
+async function addFlight(page: Page, trip: string, flight: { number: string; date: string; from: string; to: string; departs: string; arrives: string }): Promise<void> {
+  await page.goto(`${trip}/add`);
+  await page.locator("[name=flightNumber]").fill(flight.number);
+  await page.locator("[name=date]").fill(flight.date);
+  await page.locator("[name=from]").fill(flight.from);
+  await page.locator("[name=to]").fill(flight.to);
+  await page.locator("[name=departs]").fill(flight.departs);
+  await page.locator("[name=arrives]").fill(flight.arrives);
+  await page.getByRole("button", { name: "Add flight" }).click();
+  await expect(page).toHaveURL(/added=/);
+}
+
 test("on a wide screen the trip page panel has the buttons, not only links", async ({ pageSignedInAs }) => {
-  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
-  await kenny.setViewportSize({ width: 1280, height: 900 });
-  const panel = kenny.locator("section").filter({ has: kenny.getByRole("heading", { name: "Worth a look" }) }).filter({ visible: true }).first();
-  await expect(panel).toBeVisible();
-  await expect(panel.getByRole("button", { name: /^Both are right|^Already sorted|^That's planned|^I told them|^I have somewhere|^That's right|^I'll make it/ }).first()).toBeVisible();
-  await expect(panel.getByRole("link", { name: /^Add |^Edit |^Delete |^Change |^Move |^Fix / }).first()).toBeVisible();
-  await expectNoSeriousViolations(kenny);
+  const kenny = await pageSignedInAs("kenny", "/trips/new");
+  await kenny.getByLabel("Trip name").fill(WIDE_SCREEN_TRIP);
+  await kenny.getByRole("button", { name: "Create trip" }).click();
+  await expect(kenny).toHaveURL(/\/trips\/[0-9a-f-]{36}/);
+  const trip = new URL(kenny.url()).pathname;
+  try {
+    await addFlight(kenny, trip, { number: "JL5", date: daysFromToday(3), from: "JFK", to: "HND", departs: "13:25", arrives: "16:55" });
+    await addFlight(kenny, trip, { number: "NH10", date: daysFromToday(7), from: "NRT", to: "JFK", departs: "11:05", arrives: "10:20" });
+    await kenny.goto(trip);
+    await kenny.setViewportSize({ width: 1280, height: 900 });
+    const panel = kenny.locator("section").filter({ has: kenny.getByRole("heading", { name: "Worth a look" }) }).filter({ visible: true }).first();
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole("button", { name: /^Both are right|^Already sorted|^That's planned|^I told them|^I have somewhere|^That's right|^I'll make it/ }).first()).toBeVisible();
+    await expect(panel.getByRole("link", { name: /^Add |^Edit |^Delete |^Change |^Move |^Fix / }).first()).toBeVisible();
+    await expectNoSeriousViolations(kenny);
+  } finally {
+    await kenny.goto(`${trip}/settings/delete`);
+    await kenny.getByLabel("Type the trip name to confirm").fill(WIDE_SCREEN_TRIP);
+    await kenny.getByRole("button", { name: "Delete trip" }).click();
+    await expect(kenny).not.toHaveURL(new RegExp(trip));
+  }
 });
+
+const deadlinesSeen = (page: Page) => page.getByRole("navigation", { name: "Trip", exact: true }).getByRole("link", { name: "Deadlines", exact: true });
 
 test("a fix for a check that changed since changes nothing and says so", async ({ pageSignedInAs }) => {
   const first = await pageSignedInAs("kenny", DEADLINES);
   const second = await pageSignedInAs("jacob", DEADLINES);
+  await expect(deadlinesSeen(first)).toBeVisible();
+  await expect(deadlinesSeen(second)).toBeVisible();
   const overlapOn = (page: Page) => row(page, /^Two stays overlap Dec 13 to 14/);
   await expect(overlapOn(first)).toBeVisible();
   await expect(overlapOn(second)).toBeVisible();
