@@ -31,6 +31,13 @@ describe("who sees the buttons under a line", () => {
   });
 });
 
+describe("tips and checks in a row", () => {
+  it("a tip row is a callout with the icon for its kind, and a check row is not", () => {
+    expect(render("f1", "flight", true)).toMatch(/role="note"[\s\S]*data-icon="airport"/);
+    expect(render("p1", "event", true)).not.toContain('role="note"');
+  });
+});
+
 describe("the first tip sentence", () => {
   it("links Turn off tips to the account section and has no button to dismiss it", () => {
     const html = renderToStaticMarkup(createElement(TipsIntro));

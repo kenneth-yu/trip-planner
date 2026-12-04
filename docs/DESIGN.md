@@ -48,6 +48,7 @@ Every element must have a reason to exist. When writing a component, be able to 
 * City colors: one per city on the trip, assigned automatically from a small fixed palette chosen to be distinct and readable in both modes. Used for stay bars and a thin marker beside stay rows. Nowhere else.
 * Flights: the text color. A flight is a neutral object, not a city.
 * Warning: one color, used only for things that need action soon.
+* Caution: a warm yellow (`--caution` for the bar and icon, `--caution-soft` for the background) used only for travel tip callouts. Yellow means "heads up"; red still means a problem. Text in a callout stays the text color, never yellow.
 * Gaps: a light hatch, never a solid fill.
 
 ### Layout
@@ -106,6 +107,10 @@ Each component lists what it shows and why.
 * One sentence: "Hotel Resol Ueno becomes non refundable in 2 days" with the exact time beneath: "Sat 11:59pm Tokyo (9:59am Sat New York)".
 * Warning color only within 3 days.
 * Why: people need to know what happens and how long they have.
+
+### Tip callout
+* A travel tip is a boxed note on `--caution-soft` with a 3px `--caution` bar, a small `--caution` icon (suitcase, clock, moon or lightbulb) and the first sentence in bold. Role note, named Tip. "Why?" and "Hide tips like this" sit inside it.
+* Why: a tip like "Store your bags?" must stop the eye without looking like a problem.
 
 ### Check line
 * One sentence describing the problem and what to do: "Two stays overlap Dec 10 to 13. Check whether the $1,183.22 booking is a second reservation."

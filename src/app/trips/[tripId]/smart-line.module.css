@@ -11,7 +11,40 @@
   color: var(--warning);
 }
 
+.tip {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 8px 0 4px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--caution) 35%, transparent);
+  border-left: 3px solid var(--caution);
+  border-radius: 8px;
+  background: var(--caution-soft);
+  color: var(--text);
+}
+
+.icon {
+  flex: none;
+  margin-top: 11px;
+  color: var(--caution);
+}
+
+.content {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
 .tip .line {
+  color: var(--text);
+}
+
+.lead {
+  font-weight: 600;
+}
+
+.tip .why {
   color: var(--muted);
 }
 
