@@ -250,7 +250,8 @@ flowchart TB
 - On a phone the page opens on what is next (PRODUCT.md, Now screen): alerts, then `upNext`, then the day strip (`dayStrip`), then one day. The strip replaces the grid on phones and is about 70px tall. Each chip shows the date, a bar in the color of the city you sleep in, a dot when something is planned and a red dot when something needs a look.
 - Every day sits in its own soft panel with a sticky date, so days never run together.
 - Each fact appears once on a screen. The grid is the overview, the chosen day is the detail, and the left column lists only what needs a decision soon plus the three most important things to check (`byImportance`). Everything else is one click away on the Deadlines tab.
-- The chosen day lives in the URL (`?day=2026-12-05`, or `?day=all` for every day), so it survives a reload and can be shared. Without one, the page opens on today during the trip and on the first day before it (`pickDay`).
+- The chosen day lives in the URL (`?day=2026-12-05`, or `?day=all` for every day), so it survives a reload and can be shared. Without one, the page opens on today during the trip and on the first day before it or after it (`pickDay`).
+- The day strip keeps scroll restoration itself (`day-strip.tsx`) and works per URL, not per day: tapping the day already chosen (today, when the page opened on it) still adds a history entry, so Back and Forward between the bare URL and `?day=` each return to their own place even though the day does not change. Its effect handles each URL once, so React's development remount of an effect cannot clear a place just restored.
 - Consecutive free days in the same place merge into one row in the day list ("Mon Dec 7 to Wed Dec 9, Free days").
 - Deliberately left out: a row of big-number tiles (DESIGN.md lists those as a pattern to avoid) and visa or entry advice (CHECKS.md says not to generate it).
 
