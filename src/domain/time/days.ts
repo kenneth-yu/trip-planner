@@ -1,7 +1,7 @@
 import { DateTime } from "./luxon";
 import type { BusyBlock, TripView, VisibleItem } from "../visibility/project";
 import type { Zone } from "../types";
-import { buildFlightCard, flightCities, type FlightCard } from "./flight-card";
+import { buildFlightCard, flightCities, flightLabel, type FlightCard } from "./flight-card";
 import { formatClock, formatDayHeader, homeReference, instantMs, localDateKey, toLocal } from "./format";
 import { resolvePlace } from "./resolve-place";
 
@@ -50,7 +50,7 @@ export function whereAt(atMs: number, items: VisibleItem[], homeZone: Zone): Whe
 
 export type DayEntry =
   | { kind: "flight"; at: string; itemId: string; card: FlightCard }
-  | { kind: "arrival"; at: string; itemId: string; time: string; text: string }
+  | { kind: "arrival"; at: string; itemId: string; time: string; text: string; label: string }
   | { kind: "in_air"; at: string; itemId: string; text: string }
   | { kind: "check_in" | "check_out"; at: string; itemId: string; time: string; text: string; place: string | null; home: string | null }
   | { kind: "event"; at: string; itemId: string; time: string; title: string; place: string | null; home: string | null; itemType: "plan" | "transfer" }
@@ -89,7 +89,7 @@ function entriesFor(item: VisibleItem, tripHomeZone: Zone, homeLabel?: string, w
       const from = flightCities(item).from;
       out.push({
         day: endDay,
-        entry: { kind: "arrival", at: item.end.at, itemId: item.id, time: endTime, text: from ? `Landed from ${from}` : "Landed" },
+        entry: { kind: "arrival", at: item.end.at, itemId: item.id, time: endTime, text: from ? `Landed from ${from}` : "Landed", label: flightLabel(item) },
       });
     }
     return out;
