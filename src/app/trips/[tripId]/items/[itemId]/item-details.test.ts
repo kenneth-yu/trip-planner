@@ -2,10 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { present } from "@/testing/present";
-import { buildFixtureTrip, byFlight, byTitle, fixtureItem, TRIP_ID, USERS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, byFlight, byTitle, fixtureItem, TRAVELERS, TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { fromLocal } from "@/domain/time/format";
 import { buildDays } from "@/domain/time/days";
-import { projectTrip } from "@/domain/visibility/project";
+import { keptCodes, projectTrip } from "@/domain/visibility/project";
 import type { Item, Requester, TripAggregate } from "@/domain/types";
 import { DayView } from "../../day-view";
 import { itemToFormValues } from "@/domain/import/item-form";
@@ -54,14 +54,24 @@ function render(agg: TripAggregate, requester: Requester, id: string): string {
 
 const nh159 = (agg: TripAggregate) => fixtureItem(agg, byFlight("NH159"));
 
+function withChildren(agg: TripAggregate, addedBy: string): Item {
+  agg.travelers.push({ id: "traveler-maya", tripId: TRIP_ID, name: "Maya Yu", userId: null }, { id: "traveler-theo", tripId: TRIP_ID, name: "Theo Yu", userId: null });
+  const flight = nh159(agg);
+  flight.travelerIds = [...flight.travelerIds, "traveler-maya", "traveler-theo"];
+  flight.private = [...flight.private, { travelerId: "traveler-maya", confirmationCode: "PLACEHOLDER_M", addedBy }, { travelerId: "traveler-theo", confirmationCode: "PLACEHOLDER_T", addedBy }];
+  return flight;
+}
+
 describe("item details", () => {
-  it("shows an owner each traveler's confirmation code and the seats on one line", () => {
+  it("shows the owner only his own confirmation code, with no sign of Jacob's, and the seats on one line", () => {
     const agg = trip();
     const page = render(agg, owner, nh159(agg).id);
     expect(page).toContain("PLACEHOLDER_A");
-    expect(page).toContain("PLACEHOLDER_B");
+    expect(page).not.toContain("PLACEHOLDER_B");
+    expect(page).not.toContain("Jacob's code");
+    expect(page).not.toContain("hidden");
     expect(page).toContain("Kenneth 30K, Jacob 30C");
-    expect(page.match(/>Copy</g)?.length).toBeGreaterThanOrEqual(2);
+    expect(page.match(/>Copy</g)?.length).toBeGreaterThanOrEqual(1);
   });
 
   it("shows an editor the same", () => {
@@ -154,11 +164,13 @@ describe("day view rows", () => {
     expect(page).toContain("/items/item-ring");
   });
 
-  it("puts your own code first", () => {
+  it("puts your own code first, before the codes you added for travelers with no account", () => {
     const agg = trip();
-    const page = render(agg, editor, nh159(agg).id);
-    expect(page.indexOf("Your confirmation code")).toBeLessThan(page.indexOf("Confirmation code, Kenneth"));
-    expect(page.indexOf("PLACEHOLDER_B")).toBeLessThan(page.indexOf("PLACEHOLDER_A"));
+    const flight = withChildren(agg, USERS.jacob.id);
+    const page = render(agg, editor, flight.id);
+    expect(page.indexOf("Your confirmation code")).toBeLessThan(page.indexOf("Confirmation code, Maya"));
+    expect(page.indexOf("PLACEHOLDER_B")).toBeLessThan(page.indexOf("PLACEHOLDER_M"));
+    expect(page).not.toContain("PLACEHOLDER_A");
   });
 });
 
@@ -168,7 +180,11 @@ describe("details wording", () => {
     const flight = nh159(agg);
     flight.private = [{ travelerId: flight.travelerIds[0], confirmationCode: "PLACEHOLDER_A" }];
     expect(render(agg, owner, flight.id)).toContain("Your confirmation code");
-    expect(render(agg, editor, flight.id)).toContain("Confirmation code, Kenneth");
+    expect(render(agg, editor, flight.id)).not.toContain("Confirmation code");
+    const other = trip();
+    const kid = withChildren(other, USERS.jacob.id);
+    kid.private = kid.private.filter((p) => p.travelerId === "traveler-maya");
+    expect(render(other, editor, kid.id)).toContain("Confirmation code, Maya");
   });
 
   it("the flight title says where it goes", () => {
@@ -188,15 +204,17 @@ describe("WP-10a follow-ups", () => {
     const agg = renamedAccounts();
     const page = render(agg, editor, nh159(agg).id);
     expect(page).toContain("Your confirmation code");
-    expect(page).toContain("Confirmation code, Kenny");
+    expect(page).not.toContain("Confirmation code, Kenny");
   });
 
   it("lists codes by first name, in the order on the item, when the viewer is linked to no traveler", () => {
     const agg = trip();
     agg.memberships.push({ tripId: TRIP_ID, userId: "user-editor", role: "editor" });
-    const page = render(agg, { kind: "member", userId: "user-editor", homeZone: NY }, nh159(agg).id);
+    const flight = withChildren(agg, "user-editor");
+    const page = render(agg, { kind: "member", userId: "user-editor", homeZone: NY }, flight.id);
     expect(page).not.toContain("Your confirmation code");
-    expect(page.indexOf("Confirmation code, Kenneth")).toBeLessThan(page.indexOf("Confirmation code, Jacob"));
+    expect(page).not.toContain("Confirmation code, Kenneth");
+    expect(page.indexOf("Confirmation code, Maya")).toBeLessThan(page.indexOf("Confirmation code, Theo"));
   });
 
   it("makes the back link at least 44px tall and the airline the only subtitle", () => {
@@ -238,11 +256,12 @@ describe("edit prompts", () => {
     expect(render(agg, owner, flight.id)).not.toContain("Add your seat");
   });
 
-  it("round trips the confirmation codes of a two traveler flight into one field each", () => {
+  it("gives the owner a field for his own code and names Jacob's code as kept", () => {
     const agg = trip();
     const view = projectTrip(agg, owner);
     const item = present(itemOf(view, nh159(agg).id));
-    const values = itemToFormValues(item, view.travelers);
-    expect(Object.keys(values.fields).filter((k) => k.startsWith("code:"))).toHaveLength(2);
+    const values = itemToFormValues(item, view.travelers, keptCodes(agg, owner, nh159(agg)));
+    expect(Object.keys(values.fields).filter((k) => k.startsWith("code:"))).toEqual([`code:${TRAVELERS.kenny}`]);
+    expect(values.kept?.lines).toEqual(["Jacob's code is kept. Only Jacob can see it."]);
   });
 });

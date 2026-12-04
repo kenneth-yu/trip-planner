@@ -28,6 +28,7 @@ export const itemSnapshotSchema: z.ZodType<Item> = z.object({
   private: z.array(
     z.object({
       travelerId: z.string().nullable(),
+      addedBy: z.string().nullable().optional(),
       confirmationCode: z.string().optional(),
       bookingReference: z.string().optional(),
       seat: z.string().optional(),

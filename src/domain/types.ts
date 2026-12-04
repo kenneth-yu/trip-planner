@@ -45,6 +45,7 @@ export interface Money {
 
 export interface ItemPrivate {
   travelerId: string | null;
+  addedBy?: string | null;
   confirmationCode?: string;
   bookingReference?: string;
   seat?: string;
@@ -63,6 +64,8 @@ export const SENSITIVE_FIELDS = [
   "bookingSite",
   "notes",
 ] as const satisfies readonly (keyof ItemPrivate)[];
+
+export const CODE_FIELDS = ["confirmationCode", "bookingReference"] as const satisfies readonly (keyof ItemPrivate)[];
 
 export type DeadlineKind = "free_cancellation" | "partial_refund" | "change" | "other";
 

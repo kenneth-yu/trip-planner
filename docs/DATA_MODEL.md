@@ -87,7 +87,9 @@ Stored per traveler where it differs between travelers:
 * `price` (amount and currency)
 * `bookingSite` (for example "Priceline trip 157 845 216 25")
 
-Suggested shape: `ItemPrivate { itemId, travelerId (nullable), confirmationCode, seat, ... }`. Two travelers on the same flight are one Item with two ItemPrivate rows.
+Suggested shape: `ItemPrivate { itemId, travelerId (nullable), addedBy (nullable User), confirmationCode, seat, ... }`. Two travelers on the same flight are one Item with two ItemPrivate rows.
+
+`confirmationCode` and `bookingReference` are personal (WP-69): a row's codes go only to the member linked to its traveler, a shared row's (null `travelerId`) to the members on the booking, and a row for a traveler with no account to `addedBy`, the member who saved it (the trip owner once that member is gone). `addedBy` is stored as a plain column (`item_private.added_by`, set null when the account is deleted) and is never sent to a client. A traveler can have more than one row: the codes kept for someone the last editor could not see sit in their own row.
 
 ## Deadline
 * `id`

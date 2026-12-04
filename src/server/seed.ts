@@ -27,7 +27,8 @@ export interface SeedResult {
 }
 
 async function insertTrip(tx: DbOrTx, agg: TripAggregate, opts: { withItems: boolean; viewLinkToken: string | null }) {
-  await tx.insert(t.users).values(Object.values(USERS).map((u) => ({ ...u }))).onConflictDoNothing();
+  const members = Object.values(USERS).filter((u) => agg.memberships.some((m) => m.userId === u.id));
+  if (members.length) await tx.insert(t.users).values(members.map((u) => ({ ...u }))).onConflictDoNothing();
   await tx.insert(t.trips).values({ id: agg.trip.id, name: agg.trip.name, ownerId: agg.trip.ownerId, viewersSeeDeadlines: agg.trip.viewersSeeDeadlines });
   await tx.insert(t.memberships).values(agg.memberships);
   if (agg.travelers.length) await tx.insert(t.travelers).values(agg.travelers);
@@ -81,6 +82,7 @@ export async function seedEverything(
   await assertOnlyDemoData(db, new Set(aggregates.map((agg) => agg.trip.id)), env, previewDatabase);
   const created: string[] = [];
   const skipped: string[] = [];
+  await db.insert(t.users).values(Object.values(USERS).map((u) => ({ ...u }))).onConflictDoNothing();
   for (const agg of aggregates) {
     const [exists] = await db.select({ id: t.trips.id }).from(t.trips).where(eq(t.trips.id, agg.trip.id));
     if (exists) {

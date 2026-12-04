@@ -75,7 +75,7 @@ function rowToItem(r: typeof t.items.$inferSelect, privates: (typeof t.itemPriva
     status: r.status,
     notes: r.notes,
     flags: r.flags,
-    private: privates.map((p): ItemPrivate => ({ travelerId: p.travelerId, ...openPrivate(p) })),
+    private: privates.map((p): ItemPrivate => ({ travelerId: p.travelerId, addedBy: p.addedBy, ...openPrivate(p) })),
     deadlines: dls.map(
       (d): Deadline => ({
         id: d.id,
@@ -112,6 +112,11 @@ async function holdTravelers(db: DbOrTx, item: Item): Promise<void> {
   if (held.length !== wanted.length) throw new UnknownTraveler();
 }
 
+async function tripMemberIds(db: DbOrTx, tripId: string): Promise<Set<string>> {
+  const rows = await db.select({ userId: t.memberships.userId }).from(t.memberships).where(eq(t.memberships.tripId, tripId));
+  return new Set(rows.map((r) => r.userId));
+}
+
 export async function saveItem(db: DbOrTx, item: Item): Promise<void> {
   await holdTravelers(db, item);
   const row = {
@@ -144,10 +149,12 @@ export async function saveItem(db: DbOrTx, item: Item): Promise<void> {
   await db.delete(t.itemPrivate).where(eq(t.itemPrivate.itemId, item.id));
   await db.delete(t.deadlines).where(eq(t.deadlines.itemId, item.id));
   if (item.private.length) {
+    const members = await tripMemberIds(db, item.tripId);
     await db.insert(t.itemPrivate).values(
-      item.private.map(({ travelerId, ...data }) => {
+      item.private.map(({ travelerId, addedBy, ...data }) => {
         const id = randomUUID();
-        return { id, itemId: item.id, travelerId, sealed: sealJson(data, "item_private", id) };
+        const adder = addedBy === undefined ? item.updatedBy : addedBy;
+        return { id, itemId: item.id, travelerId, addedBy: adder !== null && members.has(adder) ? adder : null, sealed: sealJson(data, "item_private", id) };
       }),
     );
   }

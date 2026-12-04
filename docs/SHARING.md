@@ -19,7 +19,7 @@ Sharing has to be the easiest part of the app. One tap to share, nothing to expl
 **Editor** (signed in)
 * Add, change, delete items they can see
 * Import from their own calendar or emails into the review inbox, and approve inbox items
-* See sensitive fields on items they can see
+* See sensitive fields on items they can see, except other people's confirmation codes and booking references: each person sees only their own (see below)
 * See deadlines and checks
 * Open Settings and manage travelers: add, rename, link a traveler to a member who has none, and remove a traveler who is on no item
 
@@ -49,6 +49,16 @@ Settings: the owner decided that editors can open Settings and manage travelers,
 * Its own "Show deadlines" switch, off by default.
 * Visitors see the trip in their device's time zone as the home reference, shown as "your time". The zone comes from a short lived cookie set by the page, parsed as an IANA zone, never stored; without it the page leaves "your time" out.
 * "Viewers see deadlines" is a separate switch for invited viewers; neither switch changes the other.
+
+## Confirmation codes are personal
+* A code stored for one traveler is seen only by the member linked to that traveler. Not the owner, not other editors.
+* A code shared by the whole booking (one Airbnb code for the group) is seen by the members who are travelers on that item; if the item is tagged to no one, by every member who is a traveler on the trip.
+* A traveler with no account (a child, a friend who never signs up): their code is seen by the member who added it, and passes to the owner if that member leaves or deletes their account.
+* Viewers and view link visitors never see codes, as before.
+* Someone who cannot see a code sees no code field and nothing that hints a code exists. The edit form is the exception: in place of the field it says "Lwin's code is kept. Only Lwin can see it.", and saving keeps the code as stored.
+* On an item with several travelers, a code typed into one person's field is that person's; the same code typed into every field is the booking's shared code.
+* In the review inbox an imported code is seen by the person who imported it and by the traveler it belongs to.
+* Seats, phone, price and booking site stay visible to all owners and editors.
 
 ## Hidden items
 Each item has a visibility:

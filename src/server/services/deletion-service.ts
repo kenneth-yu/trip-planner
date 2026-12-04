@@ -163,6 +163,10 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
 
     await tx.update(t.items).set({ createdBy: ownerOfTrip(t.items.tripId) }).where(eq(t.items.createdBy, userId));
     await tx.update(t.items).set({ updatedBy: ownerOfTrip(t.items.tripId) }).where(eq(t.items.updatedBy, userId));
+    await tx
+      .update(t.itemPrivate)
+      .set({ addedBy: sql`(select ${t.trips.ownerId} from ${t.items} join ${t.trips} on ${t.trips.id} = ${t.items.tripId} where ${t.items.id} = ${t.itemPrivate.itemId})` })
+      .where(eq(t.itemPrivate.addedBy, userId));
     await tx.update(t.importBatches).set({ userId: ownerOfTrip(t.importBatches.tripId) }).where(eq(t.importBatches.userId, userId));
     await tx.update(t.checkDismissals).set({ dismissedBy: ownerOfTrip(t.checkDismissals.tripId) }).where(eq(t.checkDismissals.dismissedBy, userId));
     await tx.update(t.activity).set({ actorId: ownerOfTrip(t.activity.tripId) }).where(eq(t.activity.actorId, userId));

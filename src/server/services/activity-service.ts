@@ -9,8 +9,8 @@ import { requireAggregate } from "./trip-service";
 import { canSeeIdea } from "@/domain/ideas/ideas";
 import { firstName } from "@/domain/people/first-name";
 import { localDateKey } from "@/domain/time/format";
-import { AccessDenied, assertCanEditItem, canSeeItem, permissionsFor } from "@/domain/visibility/project";
-import type { Item, Requester, TripAggregate } from "@/domain/types";
+import { AccessDenied, assertCanEditItem, canSeeItem, codeAccessOf, hasCode, permissionsFor, seesCode, visiblePrivate, type Permissions } from "@/domain/visibility/project";
+import type { Item, ItemPrivate, Requester, TripAggregate } from "@/domain/types";
 
 export const ACTIVITY_PAGE = 50;
 
@@ -63,7 +63,33 @@ function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
-function changedFields(before: Item | null, after: Item | null, canSeeSensitive: boolean, canSeeDeadlines: boolean): { names: string[]; onlyHidden: boolean } {
+type PrivateSeen = (item: Item) => unknown;
+
+function privateSeenBy(agg: TripAggregate, requester: Requester, perms: Permissions): PrivateSeen {
+  const access = codeAccessOf(agg);
+  return (item) => byTraveler(visiblePrivate(item.private, item.travelerIds, access, requester, perms));
+}
+
+function byTraveler(rows: ItemPrivate[]): [string, [string, unknown][]][] {
+  const merged = new Map<string, Map<string, unknown>>();
+  for (const row of rows) {
+    const key = row.travelerId ?? "";
+    const fields = merged.get(key) ?? new Map<string, unknown>();
+    for (const [field, value] of Object.entries(row)) if (value !== undefined && field !== "travelerId") fields.set(field, value);
+    merged.set(key, fields);
+  }
+  return [...merged.entries()].map(([key, fields]): [string, [string, unknown][]] => [key, [...fields.entries()].sort(([a], [b]) => a.localeCompare(b))]).sort(([a], [b]) => a.localeCompare(b));
+}
+
+function hiddenCodes(agg: TripAggregate, requester: Requester, item: Item | null): string {
+  if (!item) return "[]";
+  const perms = permissionsFor(agg, requester);
+  const access = codeAccessOf(agg);
+  const rows = item.private.filter((row) => hasCode(row) && !seesCode(row, item.travelerIds, access, requester, perms));
+  return JSON.stringify(rows.map((row) => [row.travelerId, row.confirmationCode ?? null, row.bookingReference ?? null]).sort());
+}
+
+function changedFields(before: Item | null, after: Item | null, seen: PrivateSeen, canSeeSensitive: boolean, canSeeDeadlines: boolean): { names: string[]; onlyHidden: boolean } {
   if (!before || !after) return { names: [], onlyHidden: false };
   const names: string[] = [];
   const hidden: string[] = [];
@@ -82,7 +108,10 @@ function changedFields(before: Item | null, after: Item | null, canSeeSensitive:
   if (before.booked !== after.booked) names.push("whether it is booked");
   if (!same(before.status, after.status)) names.push("status");
   if (!same(before.deadlines, after.deadlines)) (canSeeDeadlines ? names : hidden).push("deadlines");
-  if (!same(before.private, after.private) || !same(before.notes, after.notes)) (canSeeSensitive ? names : hidden).push("booking details");
+  if (!same(before.private, after.private) || !same(before.notes, after.notes)) {
+    const seenChange = !same(seen(before), seen(after)) || !same(before.notes, after.notes);
+    (canSeeSensitive && seenChange ? names : hidden).push("booking details");
+  }
   return { names, onlyHidden: names.length === 0 && hidden.length > 0 };
 }
 
@@ -151,6 +180,7 @@ export async function listActivityLines(ctx: ServiceContext, tripId: string, req
   const agg = await requireAggregate(ctx.db, tripId);
   const me = requireMember(agg, requester);
   const perms = permissionsFor(agg, requester);
+  const seen = privateSeenBy(agg, requester, perms);
   const entries = (await listActivity(ctx.db, tripId)).filter((e) => KINDS.includes(e.action));
   const names = await actorNames(ctx, [...new Set(entries.map((e) => e.actorId))]);
   const latestFor = new Map<string, string>();
@@ -213,12 +243,12 @@ export async function listActivityLines(ctx: ServiceContext, tripId: string, req
     const { before, after, ref, visible } = judge(e);
     if (!visible || !ref) continue;
     const readable = before.readable && after.readable;
-    const diff = readable ? changedFields(before.item, after.item, perms.canSeeSensitive, perms.canSeeDeadlines) : { names: [], onlyHidden: false };
+    const diff = readable ? changedFields(before.item, after.item, seen, perms.canSeeSensitive, perms.canSeeDeadlines) : { names: [], onlyHidden: false };
     if (diff.onlyHidden) continue;
     const now = currentItem(agg, e.itemId);
     const beforeItem = before.readable ? before.item : null;
     const afterItem = after.readable ? after.item : null;
-    const creatorRule = !(now && beforeItem && now.createdBy !== me && wouldChangeWhoSees(now, beforeItem));
+    const creatorRule = !(now && beforeItem && now.createdBy !== me && wouldChangeWhoSees(now, beforeItem)) && !(now && beforeItem && hiddenCodes(agg, requester, now) !== hiddenCodes(agg, requester, beforeItem));
     const undoable = readable && creatorRule && UNDOABLE.includes(kind) && perms.canEdit && e.itemId !== null && latestFor.get(e.itemId) === e.id && (now ? mayEdit(agg, requester, now) : afterItem === null && beforeItem !== null && canSeeItem(beforeItem, requester));
     lines.push({
       id: e.id,
@@ -279,6 +309,7 @@ export async function undoActivity(ctx: ServiceContext, tripId: string, requeste
     if (now && target && now.createdBy !== me && wouldChangeWhoSees(now, target)) {
       throw new AccessDenied("Only the person who added this can change who sees it.");
     }
+    if (now && target && hiddenCodes(agg, requester, now) !== hiddenCodes(agg, requester, target)) throw new UndoRefused("cannot_edit", title, null);
     try {
       if (target) await saveItem(tx, target);
       else await deleteItem(tx, tripId, entry.itemId);

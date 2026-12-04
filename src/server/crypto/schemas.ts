@@ -22,7 +22,7 @@ const itemPrivateData = z.object({
   notes: z.string().optional(),
 });
 
-export type ItemPrivateData = Omit<ItemPrivate, "travelerId">;
+export type ItemPrivateData = Omit<ItemPrivate, "travelerId" | "addedBy">;
 export const itemPrivateSchema: z.ZodType<ItemPrivateData> = itemPrivateData;
 
 const itemTypes = z.enum(["flight", "stay", "plan", "transfer"]);

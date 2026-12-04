@@ -1,5 +1,5 @@
 import { whereAt } from "../time/days";
-import type { Deadline, Item, ItemPrivate, Requester, Role, TripAggregate, Traveler, ZonedTime } from "../types";
+import { CODE_FIELDS, SENSITIVE_FIELDS, type Deadline, type Item, type ItemPrivate, type Requester, type Role, type TripAggregate, type Traveler, type ZonedTime } from "../types";
 
 export interface VisibleDeadline extends Omit<Deadline, "confirmedBy"> {
   confirmed: boolean;
@@ -75,7 +75,109 @@ export function canSeeItem(item: Item, requester: Requester): boolean {
   return item.visibility === "specific" && item.visibleToUserIds.includes(requester.userId);
 }
 
-function projectItem(item: Item, requester: Requester, perms: Permissions): VisibleItem {
+export interface CodeAccess {
+  ownerId: string;
+  members: ReadonlySet<string>;
+  travelerMember: ReadonlyMap<string, string>;
+  allTravelerIds: readonly string[];
+}
+
+export function codeAccessOf(agg: Pick<TripAggregate, "trip" | "memberships" | "travelers">): CodeAccess {
+  const members = new Set(agg.memberships.map((m) => m.userId));
+  const travelerMember = new Map(agg.travelers.flatMap((t) => (t.userId !== null && members.has(t.userId) ? [[t.id, t.userId] as const] : [])));
+  return { ownerId: agg.trip.ownerId, members, travelerMember, allTravelerIds: agg.travelers.map((t) => t.id) };
+}
+
+export function hasCode(row: ItemPrivate): boolean {
+  return CODE_FIELDS.some((f) => Boolean(row[f]));
+}
+
+function keeperOf(row: ItemPrivate, access: CodeAccess): string {
+  return row.addedBy && access.members.has(row.addedBy) ? row.addedBy : access.ownerId;
+}
+
+export function codeHolders(row: ItemPrivate, travelerIds: readonly string[], access: CodeAccess): string[] {
+  if (row.travelerId !== null) {
+    const member = access.travelerMember.get(row.travelerId);
+    return [member ?? keeperOf(row, access)];
+  }
+  const onBooking = travelerIds.length > 0 ? travelerIds : access.allTravelerIds;
+  const members = [...new Set(onBooking.flatMap((id) => access.travelerMember.get(id) ?? []))];
+  return members.length > 0 ? members : [keeperOf(row, access)];
+}
+
+export function seesCode(row: ItemPrivate, travelerIds: readonly string[], access: CodeAccess, requester: Requester, perms: Pick<Permissions, "canSeeSensitive">): boolean {
+  if (!perms.canSeeSensitive || requester.kind !== "member") return false;
+  return codeHolders(row, travelerIds, access).includes(requester.userId);
+}
+
+function compactRow(row: ItemPrivate): ItemPrivate[] {
+  return SENSITIVE_FIELDS.some((field) => row[field] !== undefined) ? [row] : [];
+}
+
+export function withoutCodes(row: ItemPrivate): ItemPrivate[] {
+  const { travelerId, seat, phone, price, bookingSite } = structuredClone(row);
+  return compactRow({ travelerId, ...(seat === undefined ? {} : { seat }), ...(phone === undefined ? {} : { phone }), ...(price === undefined ? {} : { price }), ...(bookingSite === undefined ? {} : { bookingSite }) });
+}
+
+export function visiblePrivate(rows: readonly ItemPrivate[], travelerIds: readonly string[], access: CodeAccess, requester: Requester, perms: Pick<Permissions, "canSeeSensitive">): ItemPrivate[] {
+  if (!perms.canSeeSensitive) return [];
+  return rows.flatMap((row) => {
+    if (hasCode(row) && !seesCode(row, travelerIds, access, requester, perms)) return withoutCodes(row);
+    const copy = structuredClone(row);
+    delete copy.addedBy;
+    return [copy];
+  });
+}
+
+export interface KeptCodes {
+  travelers: { id: string; linked: boolean }[];
+  shared: boolean;
+}
+
+export function keptCodesIn(rows: readonly ItemPrivate[], hidden: (row: ItemPrivate) => boolean, access: CodeAccess): KeptCodes {
+  const kept = rows.filter((row) => hasCode(row) && hidden(row));
+  return {
+    travelers: [...new Set(kept.flatMap((row) => (row.travelerId === null ? [] : [row.travelerId])))].map((id) => ({ id, linked: access.travelerMember.has(id) })),
+    shared: kept.some((row) => row.travelerId === null),
+  };
+}
+
+export function keptCodes(agg: TripAggregate, requester: Requester, item: Item): KeptCodes {
+  const perms = permissionsFor(agg, requester);
+  const access = codeAccessOf(agg);
+  return keptCodesIn(item.private, (row) => !seesCode(row, item.travelerIds, access, requester, perms), access);
+}
+
+const sameCodes = (a: ItemPrivate, b: ItemPrivate) => CODE_FIELDS.every((f) => (a[f] || undefined) === (b[f] || undefined));
+
+export function mergeKeptCodes(stored: readonly ItemPrivate[], rows: readonly ItemPrivate[], travelerIds: readonly string[], hidden: (row: ItemPrivate) => boolean, actor: string | null): ItemPrivate[] {
+  const keptRows = stored.filter((row) => hasCode(row) && hidden(row) && (row.travelerId === null || travelerIds.includes(row.travelerId)));
+  const keptFor = new Set(keptRows.map((row) => row.travelerId));
+  const own = rows.flatMap((row) => {
+    const before = stored.find((p) => p.travelerId === row.travelerId && !(hasCode(p) && hidden(p)));
+    const addedBy = before && sameCodes(before, row) ? (before.addedBy ?? actor) : actor;
+    return compactRow(keptFor.has(row.travelerId) ? { ...row, confirmationCode: undefined, bookingReference: undefined, addedBy } : { ...row, addedBy });
+  });
+  const kept = keptRows.flatMap((row) => compactRow({ travelerId: row.travelerId, confirmationCode: row.confirmationCode, bookingReference: row.bookingReference, notes: row.notes, addedBy: row.addedBy ?? actor }));
+  return [...own, ...kept];
+}
+
+export function keepHiddenCodes(before: Item, rows: readonly ItemPrivate[], travelerIds: readonly string[], agg: TripAggregate, requester: Requester): ItemPrivate[] {
+  const perms = permissionsFor(agg, requester);
+  const access = codeAccessOf(agg);
+  const actor = requester.kind === "member" ? requester.userId : null;
+  return mergeKeptCodes(before.private, rows, travelerIds, (row) => !seesCode(row, before.travelerIds, access, requester, perms), actor);
+}
+
+export function importedCodeHidden(agg: TripAggregate, requester: Requester, importerId: string, travelerIds: readonly string[]): (row: ItemPrivate) => boolean {
+  const perms = permissionsFor(agg, requester);
+  const access = codeAccessOf(agg);
+  const isImporter = requester.kind === "member" && requester.userId === importerId;
+  return (row) => !isImporter && !seesCode({ ...row, addedBy: importerId }, travelerIds, access, requester, perms);
+}
+
+function projectItem(item: Item, requester: Requester, perms: Permissions, access: CodeAccess): VisibleItem {
   const isMember = requester.kind === "member";
   const isCreator = isMember && item.createdBy === requester.userId;
   return {
@@ -99,7 +201,7 @@ function projectItem(item: Item, requester: Requester, perms: Permissions): Visi
     status: item.status,
     flags: requester.kind === "link" ? [] : [...item.flags],
     notes: perms.canSeeSensitive ? item.notes : "",
-    private: perms.canSeeSensitive ? item.private.map((p) => structuredClone(p)) : [],
+    private: visiblePrivate(item.private, item.travelerIds, access, requester, perms),
     deadlines: perms.canSeeDeadlines ? item.deadlines.map(({ confirmedBy, ...d }) => ({ ...structuredClone(d), confirmed: confirmedBy !== null })) : [],
     createdBy: isMember ? item.createdBy : null,
     updatedBy: isMember ? item.updatedBy : null,
@@ -128,10 +230,11 @@ export function projectTrip(agg: TripAggregate, requester: Requester): TripView 
   const permissions = permissionsFor(agg, requester);
   const items: VisibleItem[] = [];
   const hiddenBusy: Item[] = [];
+  const access = codeAccessOf(agg);
   const sorted = [...agg.items].sort((a, b) => a.start.at.localeCompare(b.start.at));
   for (const item of sorted) {
     if (!item.booked && !permissions.canEdit) continue;
-    if (canSeeItem(item, requester)) items.push(projectItem(item, requester, permissions));
+    if (canSeeItem(item, requester)) items.push(projectItem(item, requester, permissions, access));
     else if (item.showAsBusy && item.booked) hiddenBusy.push(item);
   }
   const busy = requester.kind === "link" ? [] : mergeBusy(hiddenBusy, items, requester.homeZone);

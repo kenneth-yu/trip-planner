@@ -5,7 +5,7 @@ import * as t from "../db/schema";
 import { deleteItem, loadTripAggregate, lockItemRow, saveItem, touchTrip, tripOutlinesForUser, tripsForUser, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import { insertActivity } from "../repo/activity-repo";
 import type { ServiceContext } from "./context";
-import { AccessDenied, assertCanEditItem, assertCanEditTrip, canSeeItem, projectTrip, type TripView } from "@/domain/visibility/project";
+import { AccessDenied, assertCanEditItem, assertCanEditTrip, canSeeItem, keepHiddenCodes, keptCodes, projectTrip, type KeptCodes, type TripView } from "@/domain/visibility/project";
 import { itemPatchSchema, type ItemPatch } from "@/domain/item-patch";
 import { withoutBookedOnly } from "@/domain/drafts";
 import { inputToProposal, InputProblem, placeQueries } from "@/domain/import/quick-add";
@@ -188,6 +188,11 @@ export async function changeItem(ctx: ServiceContext, tripId: string, itemId: st
     if (patch.travelerIds?.some((id) => !knownTravelers.has(id))) throw new UnknownTraveler();
     const travelerIds = patch.travelerIds ?? before.travelerIds;
     if (patch.private?.some((row) => row.travelerId !== null && !travelerIds.includes(row.travelerId))) throw new InputProblem("That change is not valid.");
+    const kept = keptCodes(agg, requester, before);
+    if (patch.booked === false && before.booked && (kept.shared || kept.travelers.length > 0)) {
+      throw new InputProblem("Someone else's code is saved on this, so it stays booked.");
+    }
+    if (patch.private) patch.private = keepHiddenCodes(before, patch.private, travelerIds, agg, requester);
     const reviewed = patch.status === "confirmed" || patch.location !== undefined || patch.start !== undefined || patch.end !== undefined;
     const merged: Item = {
       ...before,
@@ -222,6 +227,14 @@ export async function removeItem(ctx: ServiceContext, tripId: string, itemId: st
   });
   await ctx.onTripChanged(tripId);
   return activityId;
+}
+
+export async function keptCodesOn(ctx: ServiceContext, tripId: string, requester: Requester, itemId: string): Promise<KeptCodes> {
+  const agg = await requireAggregate(ctx.db, tripId);
+  const item = agg.items.find((i) => i.id === itemId);
+  if (!item || !canSeeItem(item, requester)) throw new NotFound();
+  assertCanEditItem(agg, requester, item);
+  return keptCodes(agg, requester, item);
 }
 
 export async function viewerTravelerId(ctx: ServiceContext, tripId: string, requester: Requester): Promise<string | null> {

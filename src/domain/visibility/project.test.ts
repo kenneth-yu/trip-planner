@@ -1,9 +1,9 @@
 import { present } from "@/testing/present";
 import { describe, expect, it } from "vitest";
-import { buildFixtureTrip, byFlight, fixtureItem, USERS, TRIP_ID } from "@/fixtures/december-trip";
+import { buildFixtureTrip, byFlight, fixtureItem, TRAVELERS, USERS, TRIP_ID } from "@/fixtures/december-trip";
 import { fromLocal } from "../time/format";
 import type { Item, Requester, TripAggregate } from "../types";
-import { AccessDenied, assertCanEditItem, projectTrip } from "./project";
+import { AccessDenied, assertCanEditItem, keptCodes, projectTrip } from "./project";
 
 const NY = "America/New_York";
 const VIEWER = { id: "user-mom", name: "Mom" };
@@ -39,7 +39,7 @@ function surprise(overrides: Partial<Item>): Item {
 const json = (x: unknown) => JSON.stringify(x);
 
 describe("projectTrip: sensitive fields", () => {
-  it("owner and editor see confirmation codes and seats", () => {
+  it("owner and editor see every seat", () => {
     for (const r of [owner, editor]) {
       const nh159 = present(projectTrip(tripWithViewer(), r).items.find((i) => i.flight?.flightNumber === "NH159"));
       expect(nh159.private.map((p) => p.seat).sort()).toEqual(["30C", "30K"]);
@@ -213,5 +213,104 @@ describe("projectTrip: access", () => {
     const claimsOwner = { ...viewer, role: "owner" };
     const view = projectTrip(agg, claimsOwner);
     expect(view.permissions.canSeeSensitive).toBe(false);
+  });
+});
+
+describe("projectTrip: you only see your own confirmation codes (WP-69)", () => {
+  const LWIN = { id: "user-lwin", traveler: "traveler-lwin" };
+  const OUTSIDE_EDITOR = "user-planner";
+  const lwin: Requester = { kind: "member", userId: LWIN.id, homeZone: NY };
+  const planner: Requester = { kind: "member", userId: OUTSIDE_EDITOR, homeZone: NY };
+
+  function asiaTrip(): TripAggregate {
+    const agg = tripWithViewer();
+    agg.memberships.push({ tripId: TRIP_ID, userId: LWIN.id, role: "editor" }, { tripId: TRIP_ID, userId: OUTSIDE_EDITOR, role: "editor" });
+    agg.travelers.push({ id: LWIN.traveler, tripId: TRIP_ID, name: "Lwin Oo", userId: LWIN.id }, { id: "traveler-maya", tripId: TRIP_ID, name: "Maya Yu", userId: null });
+    const cx = fixtureItem(agg, byFlight("CX509"));
+    cx.travelerIds = [LWIN.traveler];
+    cx.private = [{ travelerId: LWIN.traveler, confirmationCode: "CODE_LWIN", seat: "40A", addedBy: USERS.kenny.id }];
+    const hotel = fixtureItem(agg, (i) => i.title === "Hotel Resol Ueno");
+    hotel.private = [{ travelerId: null, confirmationCode: "CODE_SHARED_TAGGED", price: { amount: "300", currency: "USD" } }];
+    const plan = fixtureItem(agg, (i) => i.type === "plan");
+    plan.travelerIds = [];
+    plan.private = [{ travelerId: null, bookingReference: "CODE_SHARED_UNTAGGED" }];
+    const nh159 = fixtureItem(agg, byFlight("NH159"));
+    nh159.travelerIds = [...nh159.travelerIds, "traveler-maya"];
+    nh159.private.push({ travelerId: "traveler-maya", confirmationCode: "CODE_MAYA", addedBy: USERS.jacob.id });
+    return agg;
+  }
+
+  const codesSeen = (agg: TripAggregate, r: Requester) => {
+    const out = json(projectTrip(agg, r));
+    return ["PLACEHOLDER_A", "PLACEHOLDER_B", "CODE_LWIN", "CODE_SHARED_TAGGED", "CODE_SHARED_UNTAGGED", "CODE_MAYA"].filter((c) => out.includes(c));
+  };
+
+  it.each([
+    ["the owner", owner, ["PLACEHOLDER_A", "CODE_SHARED_TAGGED", "CODE_SHARED_UNTAGGED"]],
+    ["an editor on the booking", editor, ["PLACEHOLDER_B", "CODE_SHARED_TAGGED", "CODE_SHARED_UNTAGGED", "CODE_MAYA"]],
+    ["an editor who joined part of the trip", lwin, ["CODE_LWIN", "CODE_SHARED_UNTAGGED"]],
+    ["an editor who is not a traveler", planner, []],
+    ["an invited viewer", viewer, []],
+    ["a view link visitor", link, []],
+  ])("%s receives exactly the codes that are theirs", (_who, r, expected) => {
+    expect(codesSeen(asiaTrip(), r)).toEqual(expected);
+  });
+
+  it("a row whose code you cannot see keeps its seat and price but loses the code fields entirely", () => {
+    const agg = asiaTrip();
+    const view = projectTrip(agg, owner);
+    const nh159 = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
+    expect(nh159.private).toEqual([
+      { travelerId: TRAVELERS.kenny, seat: "30K", confirmationCode: "PLACEHOLDER_A" },
+      { travelerId: TRAVELERS.jacob, seat: "30C" },
+    ]);
+    const cx = present(view.items.find((i) => i.flight?.flightNumber === "CX509"));
+    expect(cx.private).toEqual([{ travelerId: LWIN.traveler, seat: "40A" }]);
+    expect(Object.keys(cx.private[0])).not.toContain("confirmationCode");
+  });
+
+  it("a row that holds only a hidden code is removed from the projection", () => {
+    const view = projectTrip(asiaTrip(), owner);
+    const nh159 = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
+    expect(nh159.private.some((p) => p.travelerId === "traveler-maya")).toBe(false);
+  });
+
+  it("never sends who added a code", () => {
+    for (const r of [owner, editor, lwin]) expect(json(projectTrip(asiaTrip(), r))).not.toContain("addedBy");
+  });
+
+  it("a no-account traveler's code passes to the owner when the member who added it leaves", () => {
+    const agg = asiaTrip();
+    agg.memberships = agg.memberships.filter((m) => m.userId !== USERS.jacob.id);
+    expect(codesSeen(agg, owner)).toContain("CODE_MAYA");
+  });
+
+  it("a no-account traveler's code passes to the owner when the adding account is deleted", () => {
+    const agg = asiaTrip();
+    agg.memberships = agg.memberships.filter((m) => m.userId !== USERS.jacob.id);
+    for (const t of agg.travelers) if (t.userId === USERS.jacob.id) t.userId = null;
+    const nh159 = fixtureItem(agg, byFlight("NH159"));
+    nh159.private = nh159.private.map((p) => (p.addedBy === USERS.jacob.id ? { ...p, addedBy: null } : p));
+    expect(codesSeen(agg, owner)).toContain("CODE_MAYA");
+    expect(codesSeen(agg, lwin)).not.toContain("CODE_MAYA");
+  });
+
+  it("a member's own code follows the traveler link, not who added it", () => {
+    const agg = asiaTrip();
+    expect(codesSeen(agg, owner)).not.toContain("CODE_LWIN");
+    expect(codesSeen(agg, lwin)).toContain("CODE_LWIN");
+  });
+
+  it("keptCodes names the travelers whose codes an editor cannot see, and whether a shared code is kept", () => {
+    const agg = asiaTrip();
+    expect(keptCodes(agg, owner, fixtureItem(agg, byFlight("NH159")))).toEqual({
+      travelers: [
+        { id: TRAVELERS.jacob, linked: true },
+        { id: "traveler-maya", linked: false },
+      ],
+      shared: false,
+    });
+    expect(keptCodes(agg, lwin, fixtureItem(agg, (i) => i.title === "Hotel Resol Ueno"))).toEqual({ travelers: [], shared: true });
+    expect(keptCodes(agg, editor, fixtureItem(agg, (i) => i.title === "Hotel Resol Ueno"))).toEqual({ travelers: [], shared: false });
   });
 });
