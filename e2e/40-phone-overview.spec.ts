@@ -5,7 +5,7 @@ import { DEMO_TRIPS } from "./a11y-pages";
 
 const WIDTHS = [320, 390];
 const MIN_TARGET_PX = 44;
-const ONE_LINE_PX = 60;
+const THREE_LINES_PX = 80;
 
 const overviewOf = (page: Page) => page.getByRole("region", { name: "Trip at a glance" });
 
@@ -16,7 +16,7 @@ async function reveal(page: Page): Promise<void> {
 
 for (const width of WIDTHS) {
   for (const trip of DEMO_TRIPS) {
-    test(`${trip.name} at ${width} wide: the overview is one line per day, tappable, with no sideways scroll`, async ({ pageSignedInAs }) => {
+    test(`${trip.name} at ${width} wide: the overview is one row per day, nothing cut off, tappable, with no sideways scroll`, async ({ pageSignedInAs }) => {
       const page = await pageSignedInAs("kenny", `/trips/${trip.id}`);
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`/trips/${trip.id}`);
@@ -32,8 +32,10 @@ for (const width of WIDTHS) {
       const boxes = await overview.locator("li a").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
       for (const h of boxes) {
         expect(h).toBeGreaterThanOrEqual(MIN_TARGET_PX - 0.5);
-        expect(h).toBeLessThan(ONE_LINE_PX);
+        expect(h).toBeLessThan(THREE_LINES_PX);
       }
+      const clipped = await overview.locator("li a span[aria-hidden]").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1 || getComputedStyle(el).textOverflow === "ellipsis").length);
+      expect(clipped).toBe(0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
       const toggles = await overview.getByRole("button").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
@@ -43,6 +45,15 @@ for (const width of WIDTHS) {
     });
   }
 }
+
+test("the first row shown names the city it sleeps in, even when the stay began on a folded day", async ({ pageSignedInAs }) => {
+  const page = await pageSignedInAs("kenny", `/trips/${DEMO_TRIPS[0].id}`);
+  const first = overviewOf(page).locator("li a").first();
+  await expect(first).toBeVisible();
+  const spoken = (await first.locator("span").first().textContent()) ?? "";
+  const city = /sleeping in ([^,]+)/.exec(spoken)?.[1];
+  if (city) await expect(first).toContainText(city);
+});
 
 test("the December trip: Show all days opens the whole list and a row opens its day in place", async ({ pageSignedInAs }) => {
   const trip = DEMO_TRIPS[0];

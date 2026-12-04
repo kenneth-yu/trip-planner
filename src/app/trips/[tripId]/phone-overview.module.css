@@ -17,9 +17,9 @@
 .row {
   position: relative;
   display: grid;
-  grid-template-columns: 4.75rem 6.25rem minmax(0, 1fr);
+  grid-template-columns: 4.75rem 4px minmax(0, 1fr);
   column-gap: 8px;
-  align-items: center;
+  align-items: stretch;
   min-height: 44px;
   color: var(--text);
   text-decoration: none;
@@ -28,6 +28,7 @@
 }
 
 .date {
+  align-self: center;
   white-space: nowrap;
 }
 
@@ -35,35 +36,33 @@
   font-weight: 700;
 }
 
-.sleep {
-  display: flex;
-  align-self: stretch;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .bar {
-  flex: 0 0 4px;
-  align-self: stretch;
   background: var(--city, transparent);
 }
 
-.first .bar {
+.first {
   border-top-left-radius: 2px;
   border-top-right-radius: 2px;
 }
 
-.last .bar {
+.last {
   border-bottom-left-radius: 2px;
   border-bottom-right-radius: 2px;
 }
 
-.name,
-.line {
+.body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 6px 0;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.clocks {
   white-space: nowrap;
 }
 
@@ -130,4 +129,8 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.line {
+  overflow-wrap: break-word;
 }

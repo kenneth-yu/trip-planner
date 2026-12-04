@@ -16,21 +16,19 @@ function Ring() {
   );
 }
 
-function Night({ row, previous, next }: { row: OverviewRow; previous: OverviewRow | undefined; next: OverviewRow | undefined }) {
-  if (row.night === "city") {
-    const starts = previous?.city !== row.city;
-    const ends = next?.city !== row.city;
-    const cityClass = row.cityIndex !== null && row.cityIndex >= 0 ? CITY[row.cityIndex % CITY.length] : "";
-    return (
-      <span className={`${styles.sleep} ${starts ? styles.first : ""} ${ends ? styles.last : ""}`} aria-hidden="true">
-        <span className={`${styles.bar} ${cityClass}`} aria-hidden="true" />
-        <span className={styles.name}>{starts ? row.city : ""}</span>
-      </span>
-    );
-  }
-  if (row.night === "plane") return <span className={`${styles.name} ${styles.muted}`} aria-hidden="true">On the plane</span>;
-  if (row.night === "unbooked") return <span className={`${styles.name} ${styles.warn}`} aria-hidden="true">Nowhere booked</span>;
-  return <span aria-hidden="true" />;
+function nightLabel(row: OverviewRow, previous: OverviewRow | undefined): { text: string; className: string } | null {
+  if (row.night === "city") return previous?.city !== row.city && row.city ? { text: row.city, className: styles.name } : null;
+  if (row.night === "plane") return { text: "On the plane", className: `${styles.name} ${styles.muted}` };
+  if (row.night === "unbooked") return { text: "Nowhere booked", className: `${styles.name} ${styles.warn}` };
+  return null;
+}
+
+function Bar({ row, previous, next }: { row: OverviewRow; previous: OverviewRow | undefined; next: OverviewRow | undefined }) {
+  if (row.night !== "city") return <span aria-hidden="true" />;
+  const starts = previous?.city !== row.city;
+  const ends = next?.city !== row.city;
+  const cityClass = row.cityIndex !== null && row.cityIndex >= 0 ? CITY[row.cityIndex % CITY.length] : "";
+  return <span className={`${styles.bar} ${cityClass} ${starts ? styles.first : ""} ${ends ? styles.last : ""}`} aria-hidden="true" />;
 }
 
 export function PhoneOverviewList({ overview, selectedKey }: { overview: PhoneOverview; selectedKey: string | null }) {
@@ -74,6 +72,8 @@ export function PhoneOverviewList({ overview, selectedKey }: { overview: PhoneOv
         <ol className={styles.list}>
           {shown.map((row, i) => {
             const index = from + i;
+            const before = index === from ? undefined : rows[index - 1];
+            const night = nightLabel(row, before);
             return (
               <li key={row.key}>
                 <Link
@@ -89,13 +89,16 @@ export function PhoneOverviewList({ overview, selectedKey }: { overview: PhoneOv
                   <span className={`${styles.date} ${row.today ? styles.today : ""}`} aria-hidden="true">
                     {row.date}
                   </span>
-                  <Night row={row} previous={rows[index - 1]} next={rows[index + 1]} />
-                  <span className={`${styles.line} ${row.line.kind === "free" ? styles.muted : ""}`} aria-hidden="true">
-                    {row.today && <b>Today · </b>}
-                    {row.line.kind === "check" && <Ring />}
-                    {row.line.text}
-                    {row.line.clocks && ` · clocks ${row.line.clocks}`}
-                    {row.more > 0 && <span className={styles.more}>+{row.more}</span>}
+                  <Bar row={row} previous={before} next={rows[index + 1]} />
+                  <span className={styles.body} aria-hidden="true">
+                    {night && <span className={night.className}>{night.text}</span>}
+                    <span className={`${styles.line} ${row.line.kind === "free" ? styles.muted : ""}`}>
+                      {row.today && <b>Today · </b>}
+                      {row.line.kind === "check" && <Ring />}
+                      {row.line.text}
+                      {row.line.clocks && <span className={styles.clocks}>{` · clocks ${row.line.clocks}`}</span>}
+                      {row.more > 0 && <span className={styles.more}>+{row.more}</span>}
+                    </span>
                   </span>
                 </Link>
               </li>
