@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import * as t from "../db/schema";
 import { saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
@@ -114,6 +114,16 @@ export interface InboxEntry {
   clean: boolean;
   namesRemovedTraveler: boolean;
   createdAt: string;
+}
+
+export async function countWaiting(ctx: ServiceContext, tripId: string, requester: Requester): Promise<number> {
+  const agg = await requireAggregate(ctx.db, tripId);
+  assertCanEditTrip(agg, requester);
+  const [row] = await ctx.db
+    .select({ waiting: count() })
+    .from(t.importedItems)
+    .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending")));
+  return row?.waiting ?? 0;
 }
 
 export async function listInbox(ctx: ServiceContext, tripId: string, requester: Requester): Promise<InboxEntry[]> {
