@@ -1,14 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState, useTransition } from "react";
 import styles from "../../../ui/page.module.css";
 import { decideEntry } from "../actions";
 import { placeHint } from "../add/actions";
-import { ItemForm, type ItemFormValues } from "@/app/ui/item-form/item-form";
+import type { ItemFormValues } from "@/app/ui/item-form/item-form";
 import { emptyFormState, type FormState } from "@/app/ui/item-form/form-state";
 import { useResults } from "./result";
 import { caseOf, changeLines, disagreementLegend, fixFieldFor, type Case } from "./suggest";
 import type { InboxEntry } from "@/server/services/inbox-service";
+
+const ItemForm = dynamic(() => import("@/app/ui/item-form/item-form").then((m) => m.ItemForm));
 
 interface Props {
   tripId: string;
