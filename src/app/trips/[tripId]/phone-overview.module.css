@@ -134,3 +134,7 @@
 .line {
   overflow-wrap: break-word;
 }
+
+.todayWord {
+  color: var(--text);
+}

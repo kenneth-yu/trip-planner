@@ -93,7 +93,7 @@ export function PhoneOverviewList({ overview, selectedKey }: { overview: PhoneOv
                   <span className={styles.body} aria-hidden="true">
                     {night && <span className={night.className}>{night.text}</span>}
                     <span className={`${styles.line} ${row.line.kind === "free" ? styles.muted : ""}`}>
-                      {row.today && <b>Today · </b>}
+                      {row.today && <b className={styles.todayWord}>Today · </b>}
                       {row.line.kind === "check" && <Ring />}
                       {row.line.text}
                       {row.line.clocks && <span className={styles.clocks}>{` · clocks ${row.line.clocks}`}</span>}
