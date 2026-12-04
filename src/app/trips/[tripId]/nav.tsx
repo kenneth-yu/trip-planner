@@ -49,8 +49,9 @@ export function TripNav({ tripId, canEdit, canManageSharing, inboxCount, fresh, 
         </Link>
       )}
       <details key={path} className={styles.more}>
-        <summary aria-current={inMore ? "page" : undefined} data-inbox-here={inbox && path === inbox.href ? "" : undefined}>
+        <summary aria-current={inMore ? "page" : undefined} data-inbox={inbox ? "" : undefined} data-inbox-here={inbox && path === inbox.href ? "" : undefined}>
           More
+          {inbox && <span className={styles.moreInbox}>, {inbox.label}</span>}
         </summary>
         <div className={styles.morePanel}>
           {inbox && (

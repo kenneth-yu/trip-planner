@@ -55,6 +55,13 @@ describe("trip nav", () => {
     expect(render({ canEdit: true, inboxCount: 3 })).not.toContain("Review inbox");
   });
 
+  it("marks More and names Inbox in it while entries wait, for the phone widths where Inbox sits under More", () => {
+    const summary = (html: string) => html.slice(html.indexOf("<summary"), html.indexOf("</summary>") + 10);
+    expect(summary(render({ canEdit: true, inboxCount: 3 }))).toMatch(/^<summary data-inbox="">More<span class="[^"]*">, Inbox \(3\)<\/span><\/summary>$/);
+    expect(summary(render({ canEdit: true, inboxCount: 0 }))).toBe("<summary>More</summary>");
+    expect(summary(render({ canEdit: false, inboxCount: 3 }))).toBe("<summary>More</summary>");
+  });
+
   it("puts a small count on Deadlines only while something is new, named for screen readers", () => {
     const html = render({ canEdit: true, fresh: 3 });
     const link = html.slice(html.indexOf(`href="/trips/${TRIP_ID}/deadlines"`) - 40, html.indexOf("</a>", html.indexOf("/deadlines")) + 4);

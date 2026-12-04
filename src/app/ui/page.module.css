@@ -55,6 +55,7 @@
 }
 
 .more summary {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -337,7 +338,8 @@
   box-sizing: border-box;
 }
 
-.nav .inboxMore {
+.nav .inboxMore,
+.more .moreInbox {
   display: none;
 }
 
@@ -347,13 +349,19 @@
   }
 }
 
-@media (max-width: 340px) {
+@media (max-width: 360px) {
   .nav {
     column-gap: 4px;
   }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 340px) {
+  .nav {
+    column-gap: 2px;
+  }
+}
+
+@media (max-width: 559px) {
   .nav .inboxRow {
     display: none;
   }
@@ -365,5 +373,26 @@
   .more summary[data-inbox-here] {
     color: var(--text);
     font-weight: 700;
+  }
+
+  .more summary[data-inbox]::after {
+    content: "";
+    position: absolute;
+    top: 9px;
+    right: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text);
+  }
+
+  .more .moreInbox {
+    display: inline-block;
+    width: 1px;
+    margin: -1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

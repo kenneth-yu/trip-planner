@@ -56,6 +56,74 @@ async function undersizedTargets(page: Page): Promise<string[]> {
 
 test.describe.configure({ mode: "serial" });
 
+const CALENDAR = [
+  "BEGIN:VCALENDAR",
+  "VERSION:2.0",
+  "PRODID:-//e2e//EN",
+  "BEGIN:VEVENT",
+  "UID:e2e-attention-inbox-1@example.test",
+  "DTSTART;TZID=Asia/Hong_Kong:20261214T190000",
+  "DTEND;TZID=Asia/Hong_Kong:20261214T210000",
+  "SUMMARY:Dinner at Tim Ho Wan",
+  "END:VEVENT",
+  "END:VCALENDAR",
+].join("\r\n");
+
+async function expectOneRow(page: Page, label: string): Promise<void> {
+  const nav = navOf(page);
+  const more = nav.locator("summary");
+  for (const width of [320, 341, 361, 390, 410, 420, 440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const navBox = await nav.boundingBox();
+    const moreBox = await more.boundingBox();
+    if (!navBox || !moreBox) throw new Error("The trip nav or its More is not on the page.");
+    const row = { height: navBox.height, navRight: navBox.x + navBox.width, moreRight: moreBox.x + moreBox.width };
+    expect(row.height, `${label} at ${width}`).toBeLessThan(88);
+    expect(row.moreRight, `${label} at ${width}`).toBeLessThanOrEqual(row.navRight);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await undersizedTargets(page)).toEqual([]);
+    await expect(nav.getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
+    await expect(more).toHaveAccessibleName(/^More ?, Inbox \(1\)$/);
+    expect(await more.evaluate((el) => getComputedStyle(el, "::after").content)).not.toBe("none");
+  }
+  expect(await seriousViolations(page)).toEqual([]);
+}
+
+test("with an Inbox entry waiting and Deadlines at 9+ (in bold on Deadlines, with mark-seen held back), the nav stays one row from 320 to 440 wide", async ({ pageSignedInAs }) => {
+  const jacob = await pageSignedInAs("jacob", TRIP);
+  const pill = newLink(jacob).locator("span[aria-hidden]");
+  for (let night = 16; night < 20 && (await pill.innerText()) !== "9+"; night++) {
+    await addStay(jacob, { name: `Harbour Rooms ${night}`, checkIn: `2026-12-${night}`, checkOut: `2026-12-${night + 1}`, cancelBy: dayOffset(6) });
+    await jacob.goto(TRIP);
+  }
+  await expect(pill).toHaveText("9+");
+
+  await jacob.goto(`${TRIP}/import`);
+  const file = jacob.getByRole("form", { name: "Calendar file import" });
+  await file.getByLabel("Calendar file").setInputFiles({ name: "hk.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
+  await file.getByRole("button", { name: "Import" }).click();
+  await expect(jacob).toHaveURL(new RegExp(`${TRIP}/inbox`));
+
+  await jacob.goto(TRIP);
+  await expect(pill).toHaveText("9+");
+  await expectOneRow(jacob, "trip page");
+
+  await jacob.route(`**${DEADLINES}`, (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await jacob.goto(DEADLINES);
+  await expect(pill).toHaveText("9+");
+  await expect(newLink(jacob)).toHaveCSS("font-weight", "700");
+  await expectOneRow(jacob, "Deadlines page");
+  await jacob.unroute(`**${DEADLINES}`);
+
+  await jacob.setViewportSize({ width: 600, height: 800 });
+  await expect(navOf(jacob).getByRole("link", { name: "Inbox (1)" })).toBeVisible();
+  expect((await navOf(jacob).boundingBox())?.height).toBeLessThan(88);
+
+  await jacob.goto(`${TRIP}/inbox`);
+  await jacob.getByRole("button", { name: "Discard" }).click();
+  await expect(navOf(jacob).getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
+});
+
 test("the Deadlines nav item counts what is new to each person and clears once they have seen the page", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", TRIP);
   await addStay(kenny, { name: "Hotel Panorama Kowloon", checkIn: "2026-12-14", checkOut: "2026-12-15", cancelBy: dayOffset(2) });
