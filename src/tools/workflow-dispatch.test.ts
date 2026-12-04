@@ -137,3 +137,74 @@ describe("CI spends runner time only where it can change a merge", () => {
     expect(read("mutation.yml")).toContain('- cron: "47 4 * * 0"');
   });
 });
+
+describe("risk tiers in ci", () => {
+  const text = read("ci.yml");
+  const job = (name: string, next: string) => text.slice(text.indexOf(`\n  ${name}:\n`), next ? text.indexOf(`\n  ${next}:\n`) : undefined);
+
+  it("the changes job decides the tier with the base branch's script, raises it for good once risk:high was added, and runs everything when it cannot tell", () => {
+    const changes = job("changes", "test");
+    expect(changes).toContain("ref: ${{ github.event.pull_request.base.sha || github.sha }}");
+    expect(changes).toContain("node tools/ci/changed-paths.mjs decide");
+    expect(changes).toContain('select(.event == "labeled" and .label.name == "risk:high")');
+    expect(changes).toMatch(/else\n\s+raised=true\n/);
+    expect(changes).toContain('case "$tier" in docs|low|normal|high) ;; *) tier=high ;; esac');
+    expect(changes).toContain('if [ "$tier" = "high" ]; then code=true; postgres=true; fi');
+    for (const output of ["tier", "e2e", "specs"]) expect(changes).toContain(`${output}: \${{ steps.decide.outputs.${output} }}`);
+  });
+
+  it("high tier skips nothing by path, and only low tier runs the e2e smoke set, under the same check names", () => {
+    expect(job("postgres", "prod-build")).toContain("needs.changes.outputs.tier == 'high' ||");
+    const prodBuild = job("prod-build", "");
+    expect(prodBuild).toContain("needs.changes.outputs.tier == 'high' || needs.changes.outputs.code != 'false'");
+    expect(prodBuild).toContain("SMOKE: ${{ github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.tier == 'low' && needs.changes.outputs.e2e == 'smoke' }}");
+    expect(prodBuild).toMatch(/if \[ "\$SMOKE" = "true" \] && \[ -n "\$SPECS" \]; then[\s\S]*npx playwright test --project=phone \$SPECS\n\s+else\n\s+npx playwright test --project=phone\n/);
+  });
+
+  it("perf ignores stylesheets and images under the source paths it watches", () => {
+    const perf = read("perf.yml");
+    const paths = perf.slice(perf.indexOf("    paths:\n"), perf.indexOf("  schedule:")).split("\n").map((line) => line.trim().replace(/^- "|"$/g, ""));
+    for (const negation of ["!**/*.css", "!**/*.ico", "!**/*.png", "!**/*.svg"]) expect(paths.indexOf(negation), negation).toBeGreaterThan(paths.indexOf("src/app/**"));
+  });
+
+  it("perf starts for public/ (the service worker and images too), the fixtures and tsconfig.json: they come after the negations, so no negation drops them", () => {
+    const perf = read("perf.yml");
+    const paths = perf.slice(perf.indexOf("    paths:\n"), perf.indexOf("  schedule:")).split("\n").map((line) => line.trim().replace(/^- "|"$/g, ""));
+    const lastNegation = Math.max(...paths.map((p, i) => (p.startsWith("!") ? i : -1)));
+    for (const path of ["public/**", "src/fixtures/**", "tsconfig.json"]) expect(paths.indexOf(path), path).toBeGreaterThan(lastNegation);
+  });
+});
+
+describe("the bundle budget blocks merges", () => {
+  const text = read("ci.yml");
+  const prodBuild = text.slice(text.indexOf("\n  prod-build:\n"));
+  const step = prodBuild.slice(prodBuild.indexOf("- name: First load JavaScript per route stays inside its budget"));
+  const body = step.slice(0, step.indexOf("\n      - ", 1));
+
+  it("runs in prod-build, a required check with no workflow path filter, whenever the build ran", () => {
+    expect(read("../../tools/merge-gate-config.json")).toContain('"prod-build"');
+    expect(text).not.toMatch(/^ {4}paths:/m);
+    expect(body).toContain("if: ${{ !cancelled() && steps.build.outcome == 'success' }}");
+    expect(body).toContain("npx tsx scripts/bundle-budget.ts");
+  });
+
+  it("fails the job on an overage: no continue-on-error, and the script's exit status is kept", () => {
+    expect(body).not.toContain("continue-on-error");
+    expect(body).toMatch(/npx tsx scripts\/bundle-budget\.ts > bundle\.md \|\| status=\$\?/);
+    expect(body).toMatch(/exit "\$status"/);
+  });
+
+  it("prod-build builds for every code change, client code included, in every tier above docs", () => {
+    expect(prodBuild).toContain("RUN: ${{ github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.tier == 'high' || needs.changes.outputs.code != 'false' }}");
+  });
+});
+
+describe("the hot-path timing budgets", () => {
+  const perf = read("perf.yml");
+
+  it("stay out of the required checks: perf is not required, and its timing step does not stop the job early", () => {
+    expect(read("../../tools/merge-gate-config.json")).not.toMatch(/"requiredChecks": \[[^\]]*"(perf|measure)"/);
+    const hot = perf.slice(perf.indexOf("- name: Hot paths and MCP get_trip"));
+    expect(hot.slice(0, hot.indexOf("\n      - ", 1))).toContain("continue-on-error: true");
+  });
+});

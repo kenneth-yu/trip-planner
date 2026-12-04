@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { buildInput, changesApp, evaluate, GateDataError, HOLD_LABELS, isWorkflowRefusal, lastCodeCommit, pushStart, semverOf, WORKFLOW_REASON } from "./merge-gate-lib.mjs";
+import { buildInput, changesApp, evaluate, GateDataError, HOLD_LABELS, isWorkflowRefusal, pushStart, reviewDepth, RISK_LABEL, semverOf, tierLine, WORKFLOW_REASON } from "./merge-gate-lib.mjs";
 
 const REPO = "kenneth-yu/trip-planner";
 const MARKER = "<!-- merge-gate -->";
@@ -138,6 +138,7 @@ function gather(number) {
   const commits = apiList(`repos/${REPO}/pulls/${number}/commits?per_page=100`, ".[]").map((c) => ({ sha: c.sha, parents: c.parents }));
   const { total: checkRunsTotal, runs: checkRuns } = checkRunPages(head);
   const compare = api(`repos/${REPO}/compare/main...${head}`);
+  const riskRaisedAt = apiList(`repos/${REPO}/issues/${number}/events?per_page=100`, `.[] | select(.event == "labeled" and .label.name == ${JSON.stringify(RISK_LABEL)}) | .created_at | tojson`);
   git(["fetch", "-q", "origin", "main", `pull/${number}/head`]);
   const verifiedMerges = new Set();
   for (const commit of commits.filter((c) => c.parents.length === 2)) {
@@ -147,9 +148,8 @@ function gather(number) {
     if (own !== null && own === ownDiff(commit.parents[0].sha)) verifiedMerges.add(commit.sha);
   }
   const normalized = commits.map((c) => ({ sha: c.sha, parents: c.parents.map((p) => p.sha) }));
-  const lastCode = lastCodeCommit(normalized, verifiedMerges);
-  const lastCodePushedAt = lastCode ? pushStart(normalized, lastCode.sha, (sha) => (sha === head ? checkRuns : checkRunPages(sha).runs)) : null;
-  return { pr, files, comments, commits, checkRuns, checkRunsTotal, compare, verifiedMerges, lastCodePushedAt };
+  const lastCodePushedAt = pushStart(normalized, verifiedMerges, (sha) => (sha === head ? checkRuns : checkRunPages(sha).runs));
+  return { pr, files, comments, commits, checkRuns, checkRunsTotal, compare, riskRaisedAt, verifiedMerges, lastCodePushedAt };
 }
 
 function commentAuthor() {
@@ -157,9 +157,11 @@ function commentAuthor() {
 }
 
 const seenComments = new Map();
+const tierNotes = new Map();
 
 function upsertComment(number, lines) {
-  const body = `${MARKER}\n## Merge gate\n\n${lines.join("\n")}\n`;
+  const tier = tierNotes.get(number);
+  const body = `${MARKER}\n## Merge gate\n\n${tier ? `${tier.join("\n")}\n\n` : ""}${lines.join("\n")}\n`;
   const author = commentAuthor();
   const known = seenComments.get(number) ?? apiList(`repos/${REPO}/issues/${number}/comments?per_page=100`, ".[]");
   seenComments.delete(number);
@@ -198,6 +200,10 @@ function evaluateAndAct(number, defer) {
     return "blocked";
   }
   const verdict = evaluate(input);
+  const paths = input.files.flatMap((f) => [f.filename, f.previousFilename].filter((p) => typeof p === "string"));
+  const note = [`**${tierLine(verdict.tier, verdict.reviewers, paths)}**`, `Why: ${verdict.tier.why}. ${reviewDepth(verdict.tier)}`];
+  tierNotes.set(number, note);
+  say(`#${number}: ${note.join(" ").replace(/\*\*/g, "")}`);
   const branch = raw.pr.head.ref;
   const running = verdict.approved && (verdict.behind || !verdict.ok) && checksRunning(input.checkRuns);
   const updatable = verdict.approved && (verdict.behind || running);

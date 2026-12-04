@@ -6,7 +6,7 @@ import { z } from "zod";
 export const MARKER = "<!-- trip-planner-perf -->";
 const DIR = path.join(".next", "perf");
 
-const Measurements = z.array(z.object({ name: z.string(), medianMs: z.number().nullable(), budgetMs: z.number(), samples: z.number(), status: z.string().optional() }));
+const Measurements = z.array(z.object({ name: z.string(), medianMs: z.number().nullable(), budgetMs: z.number(), samples: z.number(), status: z.string().optional(), attempts: z.number().int().positive().optional() }));
 const Audit = z.object({ numericValue: z.number().optional() });
 const Lhr = z.object({
   requestedUrl: z.string(),
@@ -43,9 +43,10 @@ function readJson(file: string): unknown {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-export function timingRow(m: { name: string; medianMs: number | null; budgetMs: number; samples: number; status?: string | undefined }): string {
+export function timingRow(m: { name: string; medianMs: number | null; budgetMs: number; samples: number; status?: string | undefined; attempts?: number | undefined }): string {
   if (m.medianMs === null) return `| ${m.name} | ${m.status ?? "failed"} (${m.samples} samples) | ${m.budgetMs} ms | failed |`;
-  return `| ${m.name} | ${m.medianMs.toFixed(3)} ms | ${m.budgetMs} ms | ${m.medianMs <= m.budgetMs ? "ok" : "over"} |`;
+  const tries = m.attempts !== undefined && m.attempts > 1 ? ` (${m.attempts} tries)` : "";
+  return `| ${m.name} | ${m.medianMs.toFixed(3)} ms | ${m.budgetMs} ms | ${m.medianMs <= m.budgetMs ? "ok" : "over"}${tries} |`;
 }
 
 function timingTable(title: string, files: string[]): string {

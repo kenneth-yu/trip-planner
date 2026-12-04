@@ -1,14 +1,14 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { codeChanged, isDocsPath, LISTING_CAP, postgresNeeded } from "../../tools/ci/changed-paths-lib.mjs";
+import { codeChanged, decide, isDocsPath, LISTING_CAP, postgresNeeded } from "../../tools/ci/changed-paths-lib.mjs";
 
 describe("docs only paths", () => {
-  it.each(["README.md", "CLAUDE.md", "docs/UX.md", "docs/deep/notes.md", ".pipeline/status.md", ".pipeline/scratch/a.json"])("%s is documentation", (file) => {
+  it.each(["README.md", "CLAUDE.md", "docs/UX.md", "docs/deep/notes.md"])("%s is documentation", (file) => {
     expect(isDocsPath(file)).toBe(true);
   });
 
-  it.each(["docs/STATECHARTS.md", "src/server/notes.md", "e2e/readme.md", "src/server/a.ts", "docs/diagram.png", "tools/x.mjs", "public/readme.md"])("%s is code", (file) => {
+  it.each(["docs/STATECHARTS.md", "src/server/notes.md", "e2e/readme.md", "src/server/a.ts", "docs/diagram.png", "tools/x.mjs", "public/readme.md", ".pipeline/status.md", ".pipeline/agents/reviewer.json", ".pipeline/scratch/a.json"])("%s is code", (file) => {
     expect(isDocsPath(file)).toBe(false);
   });
 });
@@ -77,5 +77,44 @@ describe("the command line step", () => {
   it("refuses an unknown mode, including the perf mode that the perf workflow's path filter replaced", () => {
     expect(run("other", "").status).toBe(2);
     expect(run("perf", "").status).toBe(2);
+  });
+
+  it("prints the risk tier decision, raised unless RISK_RAISED=false", () => {
+    const out = run("decide", "src/app/x.module.css\n", { CHANGED_TOTAL: "1", RISK_RAISED: "false" }).stdout;
+    expect(out).toBe("code=true\npostgres=false\ntier=low\ne2e=smoke\nspecs=e2e/a11y.spec.ts e2e/pwa.spec.ts e2e/sign-in.spec.ts\n");
+    expect(run("decide", "src/app/x.module.css\n", { CHANGED_TOTAL: "1" }).stdout).toContain("tier=high\n");
+  });
+});
+
+describe("the risk tier decision for ci", () => {
+  const of = (files: string[], raised = false) => decide({ files, total: files.length, raised });
+
+  it("runs the smoke set and skips Postgres in the low tier, unless e2e/ changed", () => {
+    expect(of(["src/app/x.module.css", "public/icon.svg"])).toEqual({ code: true, postgres: false, tier: "low", e2e: "smoke", specs: ["e2e/a11y.spec.ts", "e2e/pwa.spec.ts", "e2e/sign-in.spec.ts"] });
+    expect(of(["e2e/49-check-fixes.spec.ts"])).toEqual({ code: true, postgres: false, tier: "low", e2e: "full", specs: [] });
+  });
+
+  it("keeps WP-66's path gating in the normal tier", () => {
+    expect(of(["src/domain/a.ts"])).toMatchObject({ tier: "normal", postgres: false, e2e: "full" });
+    expect(of(["src/app/page.tsx"])).toMatchObject({ tier: "normal", postgres: true, e2e: "full" });
+  });
+
+  it("skips nothing by path in the high tier, including a security doc change and paths that cannot reach the database", () => {
+    for (const files of [["docs/SECURITY.md"], ["tools/merge-gate-lib.mjs"], [".github/workflows/perf.yml"], ["infra/x.tf"]]) expect(of(files), files[0]).toEqual({ code: true, postgres: true, tier: "high", e2e: "full", specs: [] });
+    expect(of(["src/app/x.module.css"], true).tier).toBe("high");
+  });
+
+  it("runs everything when the listing cannot be trusted", () => {
+    expect(decide({ files: [], total: 0, raised: false })).toMatchObject({ tier: "high", postgres: true, e2e: "full" });
+    expect(decide({ files: ["src/app/x.css"], total: Number.NaN, raised: false })).toMatchObject({ tier: "high" });
+  });
+
+  it("keeps the docs tier for documentation", () => {
+    expect(of(["docs/UX.md"])).toEqual({ code: false, postgres: false, tier: "docs", e2e: "full", specs: [] });
+  });
+
+  it("runs CI on a change to tracked .pipeline/ files, such as configs agents run: it is not documentation", () => {
+    expect(of([".pipeline/agents/reviewer.json"])).toMatchObject({ code: true, tier: "normal", e2e: "full" });
+    expect(of(["docs/UX.md", ".pipeline/status.md"])).toMatchObject({ code: true, tier: "normal" });
   });
 });

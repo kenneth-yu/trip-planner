@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildInput, changesApp, evaluate, GateDataError, isDocsOnly, isIntegrationPath, isReplyTo, lastCodeCommit, parseVerdict, pushStart, REPLY_FORMAT, REQUIRED_CHECKS, requiredReviewers, semverOf, touchesOwnerOnly, touchesWorkflowFiles, isWorkflowRefusal, WORKFLOW_REASON } from "../../tools/merge-gate-lib.mjs";
+import { buildInput, changesApp, checksFor, evaluate, riskTier, tierLine, GateDataError, isDocsOnly, isIntegrationPath, isReplyTo, codeCommits, commitsAfter, parseVerdict, pushStart, REPLY_FORMAT, REQUIRED_CHECKS, requiredReviewers, semverOf, touchesOwnerOnly, touchesWorkflowFiles, isWorkflowRefusal, WORKFLOW_REASON } from "../../tools/merge-gate-lib.mjs";
 
 const T = (minute: number) => `2026-11-27T10:${String(minute).padStart(2, "0")}:00Z`;
 const ME = "kenneth-yu";
@@ -35,15 +35,17 @@ const at = (letter: string) => ` at ${sha(letter)}`;
 const reviews: Comment[] = [
   say(10, `## QA review\n\nVerdict: approve${at("a")}\n`),
   say(11, `## Security review\n\nVerdict: clear${at("a")}\n`),
-  say(12, `## Product review\n\nVerdict: approve${at("a")}\n`),
+  say(12, `## Architect review\n\nVerdict: approve${at("a")}\n`),
 ];
 
 const commit = (letter: string, parents: string[] = ["p"]): Commit => ({ sha: sha(letter), parents });
+const chain = (...letters: string[]): Commit[] => letters.map((letter, i) => commit(letter, i === 0 ? ["p"] : [sha(letters[i - 1] ?? "")]));
 
 const noLabels: string[] = [];
+const noTimes: number[] = [];
 
 function pull(overrides: Record<string, unknown> = {}) {
-  const files = [{ filename: "src/server/services/foo.ts" }];
+  const files = [{ filename: "src/server/repo/trip-repo.ts" }];
   return {
     reviewerLogin: ME,
     labels: noLabels,
@@ -56,6 +58,8 @@ function pull(overrides: Record<string, unknown> = {}) {
     behindBy: 0,
     verifiedMerges: new Set<string>(),
     lastCodePushedAt: Date.parse(T(5)),
+    lines: 20,
+    riskRaisedAt: noTimes,
     ...overrides,
   };
 }
@@ -166,7 +170,7 @@ describe("merge gate", () => {
   describe("who may give a verdict", () => {
     it("ignores verdicts from a bot, a stranger or the wrong account", () => {
       const forged = reviews.map((c) => ({ ...c, author: "vercel[bot]", authorType: "Bot" }));
-      expect(evaluate(pull({ comments: forged })).reasons).toEqual(["No QA review verdict on the pull request.", "No Security review verdict on the pull request.", "No Product review verdict on the pull request."]);
+      expect(evaluate(pull({ comments: forged })).reasons).toEqual(["No QA review verdict on the pull request.", "No Security review verdict on the pull request.", "No Architect review verdict on the pull request."]);
       const stranger = reviews.map((c) => ({ ...c, author: "someone-else" }));
       expect(evaluate(pull({ comments: stranger })).ok).toBe(false);
       const botWithMyName = reviews.map((c) => ({ ...c, authorType: "Bot" }));
@@ -223,6 +227,18 @@ describe("merge gate", () => {
         const verdict = evaluate(pull({ files: docsFiles, changedFiles: docsFiles.length, checkRuns: [...skippedHeavy, changes("success")] }));
         expect(verdict.reasons).toEqual([]);
         expect(verdict.ok).toBe(true);
+      });
+
+      it("blocks a documentation change raised to High by the risk:high label, because the changes job then runs every check", () => {
+        const raisedNow = evaluate(pull({ files: docsFiles, changedFiles: docsFiles.length, labels: ["risk:high"], checkRuns: [...skippedHeavy, changes("success")] }));
+        expect(raisedNow.reasons).toEqual(expect.arrayContaining(notRun));
+        const raisedBefore = evaluate(pull({ files: docsFiles, changedFiles: docsFiles.length, riskRaisedAt: [Date.parse(T(1))], checkRuns: [...skippedHeavy, changes("success")] }));
+        expect(raisedBefore.reasons).toEqual(expect.arrayContaining(notRun));
+      });
+
+      it("blocks a skipped check on a change to .pipeline/, which is no longer documentation", () => {
+        const pipelineFiles = [{ filename: ".pipeline/agents/reviewer.json" }];
+        expect(evaluate(pull({ files: pipelineFiles, changedFiles: 1, checkRuns: [...skippedHeavy, changes("success")] })).reasons).toEqual(expect.arrayContaining(notRun));
       });
 
       it("blocks when the changes job reported that code changed, as on a run started while the pull request was a draft", () => {
@@ -317,14 +333,14 @@ describe("merge gate", () => {
     const architect = (minute: number, word = "approve") => say(minute, `## Architect review\n\nVerdict: ${word}${at("a")}`);
 
     it("needs an architect verdict, including for the old name of a rename", () => {
-      const files = [{ filename: "src/server/services/foo.ts" }, { filename: "docs/old-name.md", previousFilename: "drizzle/meta/_journal.json" }];
-      expect(evaluate(pull({ files, changedFiles: 2 })).reasons).toEqual(["No Architect review verdict on the pull request."]);
-      expect(evaluate(pull({ files, changedFiles: 2, comments: [...reviews, architect(13)] })).ok).toBe(true);
-      expect(evaluate(pull({ files, changedFiles: 2, comments: [...reviews, architect(13, "send back")] })).reasons[0]).toMatch(/latest Architect verdict is not positive/);
+      const files = [{ filename: "src/domain/a.ts" }, { filename: "docs/old-name.md", previousFilename: "tsconfig.json" }];
+      expect(evaluate(pull({ files, changedFiles: 2, comments: [reviews[0]] })).reasons).toEqual(["No Architect review verdict on the pull request."]);
+      expect(evaluate(pull({ files, changedFiles: 2, comments: [reviews[0], architect(13)] })).ok).toBe(true);
+      expect(evaluate(pull({ files, changedFiles: 2, comments: [reviews[0], architect(13, "send back")] })).reasons[0]).toMatch(/latest Architect verdict is not positive/);
     });
 
     it("does not need an architect verdict for an ordinary change", () => {
-      expect(requiredReviewers(["src/server/services/foo.ts"])).not.toContain("architect");
+      expect(requiredReviewers(["src/domain/a.ts"], { lines: 20 })).not.toContain("architect");
     });
 
     it("never merges .claude or CLAUDE.md, and flags the pull request for the owner", () => {
@@ -404,30 +420,49 @@ describe("merge gate", () => {
   });
 
   describe("which reviewers a pull request needs", () => {
+    const high = ["qa", "security", "architect"];
     it.each([
-      [["docs/UX.md", "README.md", ".pipeline/status.md"], []],
+      [["docs/UX.md", "README.md"], []],
+      [[".pipeline/status.md"], ["qa"]],
+      [["docs/UX.md", ".pipeline/agents/reviewer.json"], ["qa"]],
       [["tools/x.mjs"], ["qa"]],
       [["e2e/a.spec.ts"], ["qa"]],
       [["src/app/trips/x.module.css"], ["qa", "ux"]],
       [["src/app/trips/page.tsx"], ["qa", "product", "ux"]],
-      [["src/app/trips/actions.ts"], ["qa", "security", "product"]],
-      [["src/server/services/a.ts"], ["qa", "security", "product"]],
-      [["src/server/auth/adapter.ts"], ["qa", "security"]],
+      [["src/app/trips/actions.ts"], ["qa", "security"]],
+      [["src/server/services/a.ts"], ["qa", "security"]],
+      [["src/server/services/sharing-service.ts"], high],
+      [["src/server/services/view-link-service.ts"], high],
+      [["src/server/services/member-service.ts"], high],
+      [["src/server/services/assistant-service.ts"], high],
+      [["src/server/services/deletion-service.ts"], high],
+      [["src/server/services/export-service.ts"], high],
+      [["src/server/repo/trip-repo.ts"], high],
+      [["src/server/db/schema.ts"], high],
+      [["src/server/import/ics-import.ts"], high],
+      [["src/server/crypto/sealed.ts"], high],
+      [["src/proxy.ts"], high],
+      [["src/server/auth/adapter.ts"], high],
       [["src/server/security/headers.ts"], ["qa", "security"]],
-      [["src/domain/a.ts"], ["qa", "product"]],
+      [["src/domain/a.ts"], ["qa"]],
+      [["src/domain/checks/a.ts"], ["qa", "product"]],
+      [["src/domain/import/a.ts"], ["qa", "product"]],
+      [["src/domain/visibility/project.test.ts"], high],
       [["public/icon.svg"], ["qa", "ux"]],
-      [["src/app/manifest.ts"], ["qa", "product", "ux"]],
-      [["package.json"], ["qa", "security", "architect"]],
-      [[".github/workflows/ci.yml"], ["qa", "security", "architect"]],
+      [["public/sw.js"], ["qa", "ux"]],
+      [["src/app/manifest.ts"], ["qa", "ux"]],
+      [["src/app/trips/page.tsx", "src/server/repo/trip-repo.ts"], ["qa", "security", "product", "ux", "architect"]],
+      [["package.json"], high],
+      [[".github/workflows/ci.yml"], high],
       [["src/server/services/a.test.ts"], ["qa"]],
       [["docs/STATECHARTS.md"], ["qa"]],
       [["docs/PIPELINE.md"], ["qa", "architect"]],
-      [["docs/SECURITY.md"], ["qa", "security"]],
-      [["tools/merge-gate-lib.mjs"], ["qa", "security", "architect"]],
-      [["next.config.ts"], ["qa", "security", "architect"]],
-      [["vercel.json"], ["qa", "security", "architect"]],
+      [["docs/SECURITY.md"], high],
+      [["tools/merge-gate-lib.mjs"], high],
+      [["next.config.ts"], high],
+      [["vercel.json"], high],
     ])("%j needs %j", (paths, expected) => {
-      expect([...requiredReviewers(paths)].sort()).toEqual([...expected].sort());
+      expect([...requiredReviewers(paths, { lines: 20 })].sort()).toEqual([...expected].sort());
     });
 
     it("treats documentation only as docs only", () => {
@@ -438,8 +473,8 @@ describe("merge gate", () => {
   });
 
   describe("reviewers and the head", () => {
-    it("needs a verdict from QA, security and product", () => {
-      expect(evaluate(pull({ comments: [] })).reasons).toEqual(["No QA review verdict on the pull request.", "No Security review verdict on the pull request.", "No Product review verdict on the pull request."]);
+    it("needs a verdict from QA, Security and Architect for a high-risk path", () => {
+      expect(evaluate(pull({ comments: [] })).reasons).toEqual(["No QA review verdict on the pull request.", "No Security review verdict on the pull request.", "No Architect review verdict on the pull request."]);
     });
 
     it("uses the latest verdict per reviewer", () => {
@@ -449,9 +484,11 @@ describe("merge gate", () => {
 
     it("requires the UX lead only when the pull request touches the interface", () => {
       const files = [{ filename: "src/app/trips/page.tsx" }];
-      expect(evaluate(pull({ files, changedFiles: 1 })).reasons).toEqual(["No UX lead review verdict on the pull request."]);
-      expect(evaluate(pull({ files: [{ filename: "src/styles/x.css" }], changedFiles: 1 })).reasons).toEqual(["No UX lead review verdict on the pull request."]);
-      expect(evaluate(pull({ files, changedFiles: 1, comments: [...reviews, say(13, `## UX review (lead)\n\nVerdict: approve${at("a")}`)] })).ok).toBe(true);
+      const product = say(13, `## Product review\n\nVerdict: approve${at("a")}`);
+      const ux = say(14, `## UX review (lead)\n\nVerdict: approve${at("a")}`);
+      expect(evaluate(pull({ files, changedFiles: 1, comments: [reviews[0], product] })).reasons).toEqual(["No UX lead review verdict on the pull request."]);
+      expect(evaluate(pull({ files: [{ filename: "src/styles/x.css" }], changedFiles: 1, comments: [reviews[0]] })).reasons).toEqual(["No UX lead review verdict on the pull request."]);
+      expect(evaluate(pull({ files, changedFiles: 1, comments: [reviews[0], product, ux] })).ok).toBe(true);
     });
 
     it("needs the verdict to name the commit it reviewed", () => {
@@ -465,7 +502,7 @@ describe("merge gate", () => {
     });
 
     it("refuses a verdict on an earlier commit when code was pushed after it, whatever the dates say", () => {
-      const commits = [commit("b"), commit("a")];
+      const commits = [commit("b"), commit("a", [sha("b")])];
       const stale = reviews.map((c) => ({ ...c, body: c.body.replace(at("a"), at("b")), updatedAt: T(50) }));
       const { reasons } = evaluate(pull({ commits, comments: stale }));
       expect(reasons).toHaveLength(3);
@@ -485,11 +522,52 @@ describe("merge gate", () => {
       expect(evaluate(pull({ commits: [commit("a"), fakeParents], verifiedMerges: new Set([sha("f")]) })).ok).toBe(false);
     });
 
-    it("finds the last code commit by skipping verified merges", () => {
+    it("finds the code commits by skipping verified merges", () => {
       const merge = { sha: sha("m"), parents: [sha("a"), "main-tip"] };
-      expect(lastCodeCommit([commit("a"), merge], new Set([sha("m")]))?.sha).toBe(sha("a"));
-      expect(lastCodeCommit([commit("a"), merge], new Set())?.sha).toBe(sha("m"));
-      expect(lastCodeCommit([merge], new Set([sha("m")]))).toBeNull();
+      expect(codeCommits([commit("a"), merge], new Set([sha("m")])).map((c: Commit) => c.sha)).toEqual([sha("a")]);
+      expect(codeCommits([commit("a"), merge], new Set()).map((c: Commit) => c.sha)).toEqual([sha("a"), sha("m")]);
+      expect(codeCommits([merge], new Set([sha("m")]))).toEqual([]);
+    });
+  });
+
+  describe("which commits came after a verdict: git ancestry, never the position in GitHub's commit list", () => {
+    it("is git rev-list <reviewed>..<head> over the pull request's commits", () => {
+      const merge = { sha: sha("m"), parents: [sha("b"), "main-tip"] };
+      const commits = [...chain("a", "b"), merge, commit("c", [sha("m")])];
+      expect(commitsAfter(commits, sha("a"), sha("c"))?.map((c: Commit) => c.sha)).toEqual([sha("b"), sha("m"), sha("c")]);
+      expect(commitsAfter(commits, sha("m"), sha("c"))?.map((c: Commit) => c.sha)).toEqual([sha("c")]);
+      expect(commitsAfter(commits, sha("c"), sha("c"))).toEqual([]);
+    });
+
+    it("is null when the reviewed commit is not an ancestor of the head", () => {
+      const commits = [commit("a"), commit("x"), commit("b", [sha("a")])];
+      expect(commitsAfter(commits, sha("x"), sha("b"))).toBeNull();
+      expect(commitsAfter(commits, sha("z"), sha("b"))).toBeNull();
+    });
+
+    it("finds code pushed after the verdict even when GitHub lists it before the reviewed commit (an older author date)", () => {
+      const merge = { sha: sha("m"), parents: [sha("c"), "main-tip"] };
+      const commits = [commit("c", [sha("b")]), commit("b"), merge];
+      const comments = reviews.map((c) => ({ ...c, body: c.body.replace(at("a"), at("b")) }));
+      const verdict = evaluate(pull({ commits, comments, verifiedMerges: new Set([sha("m")]) }));
+      expect(verdict.ok).toBe(false);
+      expect(verdict.reasons).toHaveLength(3);
+      expect(verdict.reasons[0]).toMatch(/QA verdict is older than the head: it reviewed bbbbbbb/);
+    });
+
+    it("does not stale a verdict because GitHub lists an ancestor of the reviewed commit after it (a later author date)", () => {
+      const merge = { sha: sha("m"), parents: [sha("d"), "main-tip"] };
+      const commits = [commit("d", [sha("c")]), commit("c"), merge];
+      const comments = reviews.map((c) => ({ ...c, body: c.body.replace(at("a"), at("d")) }));
+      expect(evaluate(pull({ commits, comments, verifiedMerges: new Set([sha("m")]) })).ok).toBe(true);
+    });
+
+    it("checks a reply against code pushed after the verdict by ancestry too", () => {
+      const withChanges = [say(10, `## QA review\n\nVerdict: approve with changes${at("b")}`), say(11, `## Security review\n\nVerdict: clear${at("b")}`), say(12, `## Architect review\n\nVerdict: approve${at("e")}`), say(13, "QA: Applied 1.")];
+      const merge = { sha: sha("e"), parents: [sha("c"), "main-tip"] };
+      const commits = [commit("c", [sha("b")]), commit("b"), merge];
+      const verdict = evaluate(pull({ commits, comments: withChanges, verifiedMerges: new Set([sha("e")]), lastCodePushedAt: Date.parse(T(20)) }));
+      expect(verdict.reasons).toContain("The QA verdict is older than the head: code was pushed after the Applied/Declined reply.");
     });
   });
 
@@ -504,29 +582,36 @@ describe("merge gate", () => {
 
     it("is the earliest check start of the code commit itself when it ran", () => {
       asked.length = 0;
-      expect(pushStart(commits, sha("a"), lookup({ [sha("a")]: runs("2026-11-27T10:00:00Z") }))).toBe(Date.parse("2026-11-27T10:00:00Z"));
+      expect(pushStart(commits, new Set([sha("m"), sha("n")]), lookup({ [sha("a")]: runs("2026-11-27T10:00:00Z") }))).toBe(Date.parse("2026-11-27T10:00:00Z"));
       expect(asked).toEqual([sha("a")]);
     });
 
     it("is the checks of the merge commit it was pushed with, when the code commit has no runs of its own", () => {
       asked.length = 0;
-      expect(pushStart(commits, sha("a"), lookup({ [sha("m")]: runs("2026-11-27T11:00:00Z") }))).toBe(Date.parse("2026-11-27T11:00:00Z"));
+      expect(pushStart(commits, new Set([sha("m"), sha("n")]), lookup({ [sha("m")]: runs("2026-11-27T11:00:00Z") }))).toBe(Date.parse("2026-11-27T11:00:00Z"));
       expect(asked).toEqual([sha("a"), sha("m")]);
     });
 
     it("walks on to the first later commit that has runs, not further, and never back before the code commit", () => {
       asked.length = 0;
-      expect(pushStart(commits, sha("m"), lookup({ [sha("a")]: runs("2026-11-27T09:00:00Z"), [sha("n")]: runs("2026-11-27T11:30:00Z") }))).toBe(Date.parse("2026-11-27T11:30:00Z"));
+      expect(pushStart(commits, new Set([sha("n")]), lookup({ [sha("a")]: runs("2026-11-27T09:00:00Z"), [sha("n")]: runs("2026-11-27T11:30:00Z") }))).toBe(Date.parse("2026-11-27T11:30:00Z"));
       expect(asked).toEqual([sha("m"), sha("n")]);
     });
 
     it("is null, so the gate fails closed, when no commit from the code commit to the head has runs", () => {
-      expect(pushStart(commits, sha("a"), () => [])).toBeNull();
-      expect(pushStart(commits, sha("a"), lookup({ [sha("a")]: [{ started_at: "never" }] }))).toBeNull();
+      expect(pushStart(commits, new Set([sha("m"), sha("n")]), () => [])).toBeNull();
+      expect(pushStart(commits, new Set([sha("m"), sha("n")]), lookup({ [sha("a")]: [{ started_at: "never" }] }))).toBeNull();
     });
 
-    it("is null when the code commit is not in the list", () => {
-      expect(pushStart(commits, sha("z"), () => runs("2026-11-27T10:00:00Z"))).toBeNull();
+    it("is null when the pull request has no code commit", () => {
+      expect(pushStart([{ sha: sha("m"), parents: ["x", "main-tip"] }], new Set([sha("m")]), () => runs("2026-11-27T10:00:00Z"))).toBeNull();
+    });
+
+    it("follows ancestry, not the list order: the first commit that contains every code commit", () => {
+      asked.length = 0;
+      const reordered = [commit("b", [sha("a")]), commit("a")];
+      expect(pushStart(reordered, new Set(), lookup({ [sha("a")]: runs("2026-11-27T09:00:00Z"), [sha("b")]: runs("2026-11-27T11:00:00Z") }))).toBe(Date.parse("2026-11-27T11:00:00Z"));
+      expect(asked).toEqual([sha("b")]);
     });
   });
 
@@ -534,7 +619,7 @@ describe("merge gate", () => {
     const plain = { sha: sha("m"), parents: [sha("a"), "main-tip"] };
     const changed = { sha: sha("c"), parents: [sha("a"), "main-tip"] };
     const architectAt = (letter: string, minute = 14) => say(minute, `## Architect review\n\nVerdict: approve${at(letter)}`);
-    const withChanges = [say(10, `## QA review\n\nVerdict: approve with changes${at("a")}`), say(11, `## Security review\n\nVerdict: clear${at("a")}`), say(12, `## Product review\n\nVerdict: approve${at("a")}`), say(13, "QA: Applied 1 and 2.")];
+    const withChanges = [say(10, `## QA review\n\nVerdict: approve with changes${at("a")}`), say(11, `## Security review\n\nVerdict: clear${at("a")}`), say(12, `## Architect review\n\nVerdict: approve${at("a")}`), say(13, "QA: Applied 1 and 2.")];
 
     it("carries every role's verdict over a merge of main that left the pull request's own diff unchanged", () => {
       const verdict = evaluate(pull({ commits: [commit("a"), plain], verifiedMerges: new Set([sha("m")]) }));
@@ -543,17 +628,20 @@ describe("merge gate", () => {
 
     it("re-stales every role's verdict after a merge of main that changed the own diff (a conflict resolution or a fix inside the merge), even with a fresh Architect verdict", () => {
       const commits = [commit("a"), changed];
-      for (const comments of [reviews, [...reviews, architectAt("c")]]) {
-        const verdict = evaluate(pull({ commits, comments }));
+      for (const [comments, labels] of [
+        [reviews, ["QA", "Security", "Architect"]],
+        [[...reviews, architectAt("c")], ["QA", "Security"]],
+      ] as const) {
+        const verdict = evaluate(pull({ commits, comments: [...comments] }));
         expect(verdict.ok).toBe(false);
-        expect(verdict.reasons).toEqual(["QA", "Security", "Product"].map((label) => `The ${label} verdict is older than the head: it reviewed aaaaaaa and code was pushed after it, or a merge changed the pull request's own diff.`));
+        expect(verdict.reasons).toEqual(labels.map((label) => `The ${label} verdict is older than the head: it reviewed aaaaaaa and code was pushed after it, or a merge changed the pull request's own diff.`));
       }
     });
 
     it("still needs a full re-review when code was pushed after the verdict, even next to a merge of main", () => {
-      const verdict = evaluate(pull({ commits: [commit("a"), plain, commit("b")], verifiedMerges: new Set([sha("m")]), comments: [...reviews, architectAt("b")] }));
+      const verdict = evaluate(pull({ commits: [commit("a"), plain, commit("b", [sha("m")])], verifiedMerges: new Set([sha("m")]), comments: [...reviews, architectAt("b")] }));
       expect(verdict.ok).toBe(false);
-      expect(verdict.reasons).toHaveLength(3);
+      expect(verdict.reasons).toHaveLength(2);
       expect(verdict.reasons[0]).toMatch(/older than the head/);
     });
 
@@ -630,16 +718,16 @@ describe("merge gate", () => {
     });
 
     it("passes when the engineer applies the fixes and replies after the code was pushed", () => {
-      const product = say(21, `## Product review\n\nVerdict: approve${at("b")}`);
+      const product = say(21, `## Architect review\n\nVerdict: approve${at("b")}`);
       const comments = [withChanges[0], withChanges[1], product, say(23, "QA: Applied 1 and 2, Declined 3.\nSecurity: Applied 1.")];
-      const commits = [commit("a"), commit("b")];
+      const commits = chain("a", "b");
       expect(evaluate(pull({ comments, commits, lastCodePushedAt: Date.parse(T(20)) })).ok).toBe(true);
     });
 
     it("fails when code is pushed after the reply, by GitHub's clock", () => {
-      const product = say(21, `## Product review\n\nVerdict: approve${at("c")}`);
+      const product = say(21, `## Architect review\n\nVerdict: approve${at("c")}`);
       const comments = [withChanges[0], withChanges[1], product, say(23, "QA: Applied all\nSecurity: Applied all")];
-      const commits = [commit("a"), commit("b"), commit("c")];
+      const commits = chain("a", "b", "c");
       expect(evaluate(pull({ comments, commits, lastCodePushedAt: Date.parse(T(25)) })).reasons).toEqual([
         "The QA verdict is older than the head: code was pushed after the Applied/Declined reply.",
         "The Security verdict is older than the head: code was pushed after the Applied/Declined reply.",
@@ -647,9 +735,9 @@ describe("merge gate", () => {
     });
 
     it("fails closed when the time of the latest code push is unknown", () => {
-      const product = say(21, `## Product review\n\nVerdict: approve${at("b")}`);
+      const product = say(21, `## Architect review\n\nVerdict: approve${at("b")}`);
       const comments = [withChanges[0], withChanges[1], product, say(23, "QA: Applied all\nSecurity: Applied all")];
-      const commits = [commit("a"), commit("b")];
+      const commits = chain("a", "b");
       expect(evaluate(pull({ comments, commits, lastCodePushedAt: null })).reasons[0]).toMatch(/Could not tell when the latest code was pushed/);
     });
 
@@ -660,6 +748,7 @@ describe("merge gate", () => {
   });
 
   describe("failing closed on missing data", () => {
+    const noRaises: string[] = [];
     const base = () => ({
       pr: { head: { sha: "a".repeat(40), ref: "wp/x", repo: { full_name: REPO } }, state: "open", base: { ref: "main" }, draft: false, changed_files: 1, commits: 1, labels: [{ name: "perf" }], body: "Semver: patch" },
       files: [{ filename: "src/a.ts" }],
@@ -668,6 +757,7 @@ describe("merge gate", () => {
       checkRuns: [{ id: 1, name: "test", status: "completed", conclusion: "success", app: { slug: "github-actions" } }],
       checkRunsTotal: 1,
       compare: { behind_by: 0 },
+      riskRaisedAt: noRaises,
     });
 
     it("accepts complete data", () => {
@@ -676,6 +766,8 @@ describe("merge gate", () => {
 
     it.each([
       ["no pull request", (r: Record<string, unknown>) => (r.pr = undefined)],
+      ["no risk label history", (r: Record<string, unknown>) => (r.riskRaisedAt = undefined)],
+      ["a risk label time that is not a time", (r: Record<string, unknown>) => (r.riskRaisedAt = ["soon"])],
       ["no head sha", (r: Record<string, unknown>) => (r.pr = { ...base().pr, head: {} })],
       ["a malformed head sha", (r: Record<string, unknown>) => (r.pr = { ...base().pr, head: { sha: "abc" } })],
       ["a draft pull request", (r: Record<string, unknown>) => (r.pr = { ...base().pr, draft: true })],
@@ -707,6 +799,181 @@ describe("merge gate", () => {
     it("refuses when the trusted account is unknown", () => {
       expect(() => buildInput(base(), "", REPO)).toThrow(GateDataError);
       expect(() => buildInput(base(), undefined, REPO)).toThrow(GateDataError);
+    });
+  });
+});
+
+describe("risk tiers", () => {
+  const file = (filename: string, additions: number, deletions: number) => ({ filename, additions, deletions });
+  const tierAndReviewers = (files: Array<{ filename: string; additions: number; deletions: number }>, options: { labels?: string[]; raised?: boolean } = {}) => {
+    const paths = files.map((f) => f.filename);
+    const tier = riskTier(paths, options);
+    const lines = files.reduce((sum, f) => sum + f.additions + f.deletions, 0);
+    return { tier: tier.tier, reviewers: requiredReviewers(paths, { tier: tier.tier, files, lines }) };
+  };
+
+  it("gives #142, the icon swap, Normal with QA, Product and UX: not four roles, because a 8-line layout.tsx change does not need Architect", () => {
+    const pr142 = [
+      file("docs/DESIGN.md", 6, 1),
+      file("e2e/pwa.spec.ts", 1, 1),
+      file("public/apple-touch-icon.png", 0, 0),
+      file("public/favicon-32.png", 0, 0),
+      file("public/favicon.svg", 1, 0),
+      file("public/icon-192.png", 0, 0),
+      file("public/icon-512.png", 0, 0),
+      file("public/icon-maskable-512.png", 0, 0),
+      file("public/icon.svg", 1, 1),
+      file("public/sw.js", 2, 2),
+      file("src/app/favicon.ico", 0, 0),
+      file("src/app/layout.test.ts", 8, 2),
+      file("src/app/layout.tsx", 7, 1),
+      file("src/app/manifest.test.ts", 6, 4),
+      file("src/app/offline/service-worker.test.ts", 3, 3),
+    ];
+    expect(tierAndReviewers(pr142)).toEqual({ tier: "normal", reviewers: ["qa", "product", "ux"] });
+  });
+
+  it("still needs Architect for a layout.tsx change over 10 lines, or when its line count is unknown", () => {
+    expect(tierAndReviewers([file("src/app/layout.tsx", 9, 2)]).reviewers).toContain("architect");
+    expect(requiredReviewers(["src/app/layout.tsx"], { lines: 8 })).toContain("architect");
+  });
+
+  it("gives #146, one e2e spec, Low with QA only, and the full prod-build because e2e/ changed", () => {
+    const pr146 = [file("e2e/49-check-fixes.spec.ts", 40, 7)];
+    expect(tierAndReviewers(pr146)).toEqual({ tier: "low", reviewers: ["qa"] });
+    expect(checksFor("low", ["e2e/49-check-fixes.spec.ts"])).toMatch(/full prod-build with every e2e spec, because e2e\/ changed/);
+  });
+
+  it("gives #145 High, because the repository and its data loading feed the projection", () => {
+    const pr145 = [
+      file("docs/ARCHITECTURE.md", 3, 1),
+      file("docs/FEATURES.md", 1, 0),
+      file("e2e/63-trip-order.spec.ts", 84, 0),
+      file("src/app/account/notice.test.ts", 5, 2),
+      file("src/app/home.test.ts", 26, 4),
+      file("src/app/page.tsx", 3, 3),
+      file("src/app/sign-in/sign-in.module.css", 12, 0),
+      file("src/app/sign-in/trip-list.tsx", 33, 16),
+      file("src/domain/timeline/trip-grid.ts", 24, 7),
+      file("src/domain/timeline/trip-order.test.ts", 97, 0),
+      file("src/domain/timeline/trip-order.ts", 85, 0),
+      file("src/server/repo/trip-repo.ts", 80, 2),
+      file("src/server/services/trip-service.ts", 10, 1),
+      file("src/server/services/your-trips.test.ts", 48, 0),
+    ];
+    expect(tierAndReviewers(pr145)).toEqual({ tier: "high", reviewers: ["qa", "security", "product", "ux", "architect"] });
+  });
+
+  it("gives a CSS-only change Low with QA and UX, and the e2e smoke set", () => {
+    expect(tierAndReviewers([file("src/app/trips/day.module.css", 4, 2)])).toEqual({ tier: "low", reviewers: ["qa", "ux"] });
+    expect(checksFor("low", ["src/app/trips/day.module.css"])).toMatch(/e2e smoke set \(a11y.spec.ts, pwa.spec.ts, sign-in.spec.ts\)/);
+    for (const tier of ["low", "normal", "high"]) expect(checksFor(tier, ["src/app/trips/day.module.css"]), tier).toContain("prod-build with");
+    for (const tier of ["low", "normal", "high"]) expect(checksFor(tier, ["src/app/trips/day.module.css"]), tier).toContain("the bundle budget");
+    expect(checksFor("docs", ["docs/UX.md"])).not.toContain("bundle");
+  });
+
+  it("gives a docs change that includes SECURITY.md High", () => {
+    expect(tierAndReviewers([file("docs/UX.md", 3, 1), file("docs/SECURITY.md", 2, 0)])).toEqual({ tier: "high", reviewers: ["qa", "security", "architect"] });
+  });
+
+  it("gives a new top-level directory High until it is mapped", () => {
+    expect(tierAndReviewers([file("infra/main.tf", 10, 0)]).tier).toBe("high");
+    expect(tierAndReviewers([file("NOTES.md", 1, 0)]).tier).toBe("high");
+    expect(riskTier([]).tier).toBe("high");
+  });
+
+  it("keeps documentation alone in the docs tier, and unit tests outside the server Low", () => {
+    expect(tierAndReviewers([file("docs/UX.md", 3, 1)])).toEqual({ tier: "docs", reviewers: [] });
+    expect(tierAndReviewers([file("src/domain/time/zones.test.ts", 3, 1)])).toEqual({ tier: "low", reviewers: ["qa"] });
+  });
+
+  it("does not let a test under a server or permission path drop to Low", () => {
+    expect(riskTier(["src/server/services/feed-service.test.ts"]).tier).toBe("normal");
+    expect(riskTier(["src/domain/visibility/project.property.test.ts"]).tier).toBe("high");
+    expect(riskTier(["src/tools/merge-gate.test.ts"]).tier).toBe("high");
+  });
+
+  it("puts services in Normal with Security still required by path, and keeps High for the paths that need Architect and no CI skips", () => {
+    for (const path of ["src/server/services/trip-service.ts", "src/server/services/idea-service.ts", "src/server/security/rate-limit.ts", "src/app/api/feed/route.ts", "package.json"]) {
+      expect(riskTier([path]).tier, path).toBe("normal");
+      expect(requiredReviewers([path], { lines: 20 }), path).toContain("security");
+    }
+    for (const path of ["src/server/services/deletion-service.ts", "src/server/services/export-service.ts", "src/server/repo/activity-repo.ts", "src/server/db/schema.ts", "drizzle/0009_x.sql", "src/server/import/eml.ts", "src/server/auth/session.ts", "src/proxy.ts", "src/instrumentation.ts", "src/domain/visibility/project.ts", "tools/ci/release.mjs", ".github/workflows/ci.yml"]) {
+      expect(riskTier([path]).tier, path).toBe("high");
+    }
+  });
+
+  it("puts every piece of code that decides who sees what or who can do what in High", () => {
+    for (const path of [
+      "src/domain/visibility/project.ts",
+      "src/domain/ideas/ideas.ts",
+      "src/domain/state/item-visibility.machine.ts",
+      "src/domain/state/invite.machine.ts",
+      "src/domain/state/view-link.machine.ts",
+      "src/server/services/sharing-service.ts",
+      "src/server/services/view-link-service.ts",
+      "src/server/services/member-service.ts",
+      "src/server/services/assistant-service.ts",
+      "src/server/web.ts",
+      "src/server/auth/session.ts",
+      "src/app/invite/claim.ts",
+      "src/app/api/mcp/[[...token]]/route.ts",
+      "src/server/services/leaving-codes.ts",
+      "src/domain/people/personal.ts",
+      "src/domain/people/first-name.ts",
+      "src/domain/people/personal.test.ts",
+    ]) {
+      expect(riskTier([path]).tier, path).toBe("high");
+    }
+  });
+
+  it("keeps the service worker out of Low, because it is code that runs on every request", () => {
+    expect(riskTier(["public/sw.js"]).tier).toBe("normal");
+  });
+
+  it("lets the risk:high label raise a tier, keeps it raised after the label is taken off, and never lowers one", () => {
+    expect(riskTier(["src/app/trips/day.module.css"], { labels: ["risk:high"] }).tier).toBe("high");
+    expect(riskTier(["docs/UX.md"], { labels: ["risk:high"] }).tier).toBe("high");
+    expect(riskTier(["src/app/trips/day.module.css"], { raised: true }).tier).toBe("high");
+    expect(riskTier(["src/server/repo/trip-repo.ts"], { labels: ["low", "risk:low", "risk:normal"] }).tier).toBe("high");
+    expect(riskTier(["src/app/trips/day.module.css"], { labels: ["risk:low"] }).tier).toBe("low");
+  });
+
+  it("needs Architect for a Normal change of 400 lines or more, and when the size is unknown", () => {
+    expect(requiredReviewers(["src/domain/a.ts"], { lines: 399 })).toEqual(["qa"]);
+    expect(requiredReviewers(["src/domain/a.ts"], { lines: 400 })).toEqual(["qa", "architect"]);
+    expect(requiredReviewers(["src/domain/a.ts"], {})).toEqual(["qa", "architect"]);
+  });
+
+  it("writes the tier comment line agents read", () => {
+    const tier = riskTier(["src/app/trips/day.module.css"]);
+    expect(tierLine(tier, ["qa", "ux"], ["src/app/trips/day.module.css"])).toMatch(/^Risk: low\. Required: QA, UX\. Checks: test and static \(lint and types\), gitleaks, and prod-build with the e2e smoke set/);
+    expect(tierLine(riskTier(["docs/UX.md"]), [], ["docs/UX.md"])).toMatch(/^Risk: docs\. Required: none\. Checks: gitleaks;/);
+  });
+
+  describe("in the gate", () => {
+    const changesRun = (startedAt: string) => ({ id: 99, name: "changes", status: "completed", conclusion: "success", appSlug: "github-actions", startedAt });
+    const cssPull = (overrides: Record<string, unknown>) => pull({ files: [{ filename: "src/app/x.module.css" }], changedFiles: 1, ...overrides });
+    const highReviews = [...reviews, say(13, `## UX review (lead)\n\nVerdict: approve${at("a")}`)];
+
+    it("asks for Security and Architect, and UX by path, on a pull request the label raised", () => {
+      const verdict = evaluate(cssPull({ labels: ["risk:high"], riskRaisedAt: [Date.parse(T(1))], checkRuns: [...greenRuns, changesRun(T(2))], comments: [reviews[0]] }));
+      expect(verdict.tier.tier).toBe("high");
+      expect(verdict.reasons).toEqual(["No Security review verdict on the pull request.", "No UX lead review verdict on the pull request.", "No Architect review verdict on the pull request."]);
+      expect(evaluate(cssPull({ labels: ["risk:high"], riskRaisedAt: [Date.parse(T(1))], checkRuns: [...greenRuns, changesRun(T(2))], comments: highReviews })).ok).toBe(true);
+    });
+
+    it("blocks when the label was added after CI decided what to run, until CI runs again", () => {
+      const raisedLate = evaluate(cssPull({ labels: ["risk:high"], riskRaisedAt: [Date.parse(T(3))], checkRuns: [...greenRuns, changesRun(T(2))], comments: highReviews }));
+      expect(raisedLate.ok).toBe(false);
+      expect(raisedLate.reasons).toEqual(["The risk:high label was added after CI last decided what to run on the head. Re-run the ci workflow so it runs everything, with no path skips."]);
+      expect(evaluate(cssPull({ labels: ["risk:high"], riskRaisedAt: [Date.parse(T(1))], checkRuns: greenRuns, comments: highReviews })).ok).toBe(false);
+    });
+
+    it("keeps the tier raised after the label is taken off", () => {
+      const verdict = evaluate(cssPull({ labels: [], riskRaisedAt: [Date.parse(T(1))], checkRuns: [...greenRuns, changesRun(T(2))], comments: [reviews[0]] }));
+      expect(verdict.tier.tier).toBe("high");
+      expect(verdict.ok).toBe(false);
     });
   });
 });
