@@ -25,12 +25,19 @@ async function undersizedTargets(page: Page): Promise<string[]> {
 
 for (const width of WIDTHS) {
   for (const trip of DEMO_TRIPS) {
-    test(`${trip.name} at ${width} wide: Your trips above the name, one nav line, 44px targets, axe clean`, async ({ pageSignedInAs }) => {
+    test(`${trip.name} at ${width} wide: a "‹ Your trips" back link above the name, one nav line, 44px targets, axe clean`, async ({ pageSignedInAs }) => {
       const page = await pageSignedInAs("kenny", `/trips/${trip.id}`);
       await page.setViewportSize({ width, height: 800 });
       await page.goto(`/trips/${trip.id}`);
       const back = page.getByRole("link", { name: "Your trips", exact: true });
       await expect(back).toHaveAttribute("href", "/");
+      const look = await back.evaluate((el) => {
+        const chevron = getComputedStyle(el, "::before");
+        const own = getComputedStyle(el);
+        return { chevron: chevron.borderLeftStyle, weight: own.fontWeight, color: own.color, text: getComputedStyle(document.body).color };
+      });
+      expect(look).toMatchObject({ chevron: "solid", weight: "600" });
+      expect(look.color).toBe(look.text);
       const backBox = await back.boundingBox();
       const nameBox = await page.getByRole("heading", { level: 1 }).boundingBox();
       expect(backBox && nameBox && backBox.y + backBox.height <= nameBox.y + 1).toBe(true);

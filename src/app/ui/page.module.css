@@ -28,8 +28,20 @@
   align-items: center;
   min-height: 44px;
   font-size: var(--size-small);
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--text);
   text-decoration: none;
+}
+
+.back::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 8px 0 3px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
 }
 
 .more {
