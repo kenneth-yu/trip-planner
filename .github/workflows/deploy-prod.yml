@@ -9,8 +9,7 @@ on:
         type: string
 
 permissions:
-  contents: read
-  actions: write
+  contents: write
 
 concurrency:
   group: deploy-prod
@@ -20,28 +19,16 @@ jobs:
   deploy:
     name: deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     environment: production
     if: ${{ inputs.confirm == 'deploy production' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - name: Build and deploy production on Vercel
+          fetch-depth: 0
+      - name: Point the production branch at this commit of main, which Vercel deploys
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          SHA: ${{ github.sha }}
         run: |
-          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
-            if [ -z "${!name}" ]; then echo "::error::The ${name} secret is not set."; exit 1; fi
-          done
-          npx --yes vercel@68.6.0 deploy --prod --yes --token "$VERCEL_TOKEN"
-      - name: Run the production smoke test
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: gh workflow run prod-smoke.yml --ref main
+          git push --force origin "${SHA}:refs/heads/production"
+          echo "Vercel deploys production from ${SHA}. prod-smoke runs when that deployment succeeds."
