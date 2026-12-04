@@ -62,6 +62,17 @@ describe("inbox decisions on an item hidden from someone", () => {
     expect(JSON.stringify(await listActivityLines(ctx, TRIP_ID, kenny))).not.toContain(flight.title);
   });
 
+  it("a title that was private when it was kept stays out of the feed after the item is renamed and shared", async () => {
+    const { ctx, db, flight } = await hiddenFlightWorld();
+    const [entry] = await listInbox(ctx, TRIP_ID, jacob);
+    await keepEntry(ctx, TRIP_ID, entry.id, jacob);
+    await db.update(t.items).set({ visibility: "everyone", title: "Airport run" }).where(eq(t.items.id, flight.id));
+    const theirs = await listActivityLines(ctx, TRIP_ID, kenny);
+    expect(theirs.lines.some((l) => l.kind === "kept")).toBe(false);
+    expect(JSON.stringify(theirs)).not.toContain(flight.title);
+    expect((await listActivityLines(ctx, TRIP_ID, jacob)).lines.some((l) => l.kind === "kept")).toBe(true);
+  });
+
   it("a viewer sees no decision lines", async () => {
     const env = await testContext();
     await env.db.insert(t.users).values({ id: VIEWER, name: "Casey Park", email: "casey@example.test" });
@@ -72,6 +83,23 @@ describe("inbox decisions on an item hidden from someone", () => {
     expect((await listActivityLines(env.ctx, TRIP_ID, kenny)).lines.some((l) => l.kind === "kept")).toBe(true);
     const viewer: Requester = { kind: "member", userId: VIEWER, homeZone: "America/New_York" };
     expect((await listActivityLines(env.ctx, TRIP_ID, viewer)).lines.some((l) => l.kind === "kept")).toBe(false);
+  });
+});
+
+describe("Undo with a Keep in between", () => {
+  it("the undone line says it undid the update, not the keep", async () => {
+    const env = await testContext();
+    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[CX509_FROM_GMAIL]], { source: "google_calendar", label: "first" });
+    const [first] = await listInbox(env.ctx, TRIP_ID, kenny);
+    const update = await updateEntry(env.ctx, TRIP_ID, first.id, kenny, { keep: { start: 1 } });
+    tick();
+    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[CX509_FROM_GMAIL]], { source: "google_calendar", label: "second" });
+    const [second] = await listInbox(env.ctx, TRIP_ID, kenny);
+    await keepEntry(env.ctx, TRIP_ID, second.id, kenny);
+    tick();
+    await undoActivity(env.ctx, TRIP_ID, kenny, present(update.activityId));
+    const { lines } = await listActivityLines(env.ctx, TRIP_ID, kenny);
+    expect(lines.find((l) => l.kind === "undone")?.undid).toMatchObject({ kind: "updated", by: "You" });
   });
 });
 

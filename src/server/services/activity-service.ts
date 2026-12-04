@@ -19,7 +19,7 @@ export type ActivityKind = z.infer<typeof ACTIVITY_KIND>;
 const KINDS: readonly string[] = ACTIVITY_KIND.options;
 const IdeaActivity = z.object({ ideaId: z.string(), title: z.string(), visibility: z.enum(["everyone", "only_me", "specific"]), createdBy: z.string().nullable(), visibleToUserIds: z.array(z.string()) });
 const INBOX_DECISIONS: readonly string[] = ["kept", "discarded"];
-const DecisionTitle = z.object({ title: z.string() });
+const DecisionPayload = z.object({ title: z.string(), seen: IdeaActivity.pick({ visibility: true, createdBy: true, visibleToUserIds: true }).nullable() });
 const UNDOABLE: readonly string[] = ["created", "updated", "deleted", "undone"];
 const UNNAMED = "A trip member";
 
@@ -190,7 +190,8 @@ export async function listActivityLines(ctx: ServiceContext, tripId: string, req
       if (!perms.canEdit) continue;
       const matched = e.itemId ? currentItem(agg, e.itemId) : null;
       if (e.itemId && (!matched || !canSeeItem(matched, requester))) continue;
-      const { title } = DecisionTitle.parse(e.after);
+      const { title, seen } = DecisionPayload.parse(e.after);
+      if (seen && !canSeeIdea(seen, requester)) continue;
       lines.push({ id: e.id, at: e.at, kind, by, title, itemId: matched?.id ?? null, changed: [], via: null, count: null, source: null, canUndo: false, undid: null });
       continue;
     }
