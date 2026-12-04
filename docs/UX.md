@@ -78,7 +78,7 @@ Each screen answers one question. What follows is what answers it, in order, wha
 - **Times:** say "midnight" and "noon", never "12:00am". A deadline at local midnight reads "by the end of Fri Dec 4".
 
 ### Travel tips (trip page, item page)
-- **Shows:** a tip is a yellow callout under its row: role note named Tip, a small icon by kind, the first sentence bold, "Why?" at the end of the line, "Also:" and "Hide tips like this" inside. A check under the same row stays a plain warning line. Visitors see no tips. Meaning is in the words, never in the color or icon alone.
+- **Shows:** a tip is a yellow callout under its row: role note named Tip, a small icon by kind, the first sentence bold, "Why?" at the right edge of the line, "Also:" and "Hide tips like this" inside. A check under the same row stays a plain warning line. Visitors see no tips. Meaning is in the words, never in the color or icon alone.
 
 ### Review inbox (`/trips/[id]/inbox`)
 - **Question:** is this imported stuff right?
