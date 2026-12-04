@@ -114,6 +114,9 @@
     },
     "/trips/[tripId]/settings": {
       "budgetGzipBytes": 156000
+    },
+    "/trips/[tripId]/ideas": {
+      "budgetGzipBytes": 151000
     }
   }
 }

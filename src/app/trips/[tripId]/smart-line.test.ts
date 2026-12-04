@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { SmartLine } from "./smart-line";
+import { SmartLine, splitLead } from "./smart-line";
+import { tipIconFor } from "./tip-icon";
 
 const render = (props: Partial<Parameters<typeof SmartLine>[0]> = {}) =>
   renderToStaticMarkup(createElement(SmartLine, { kind: "check", line: "Tight: 55 min to change planes at HKG.", why: "You land at Hong Kong at 1:25pm.", ...props }));
@@ -42,5 +43,51 @@ describe("the short line with Why?", () => {
     expect(render({ kind: "check" })).toContain('data-kind="check"');
     expect(render({ kind: "tip" })).toContain('data-kind="tip"');
     expect(render()).toContain("quiet");
+  });
+});
+
+describe("a tip is a callout", () => {
+  const bag = "8 hours between check-out and leaving. Store your bags?";
+  const tip = (props: Partial<Parameters<typeof SmartLine>[0]> = {}) => render({ kind: "tip", tipKind: "bags", line: bag, ...props });
+
+  it("is a note named Tip with the first sentence bold and the copy unchanged", () => {
+    const html = tip();
+    expect(html).toContain('role="note"');
+    expect(html).toContain('aria-label="Tip"');
+    expect(html).toMatch(/<strong class="[^"]*">8 hours between check-out and leaving\.<\/strong> Store your bags\?/);
+  });
+
+  it("keeps the whole line plain when there is no first sentence break", () => {
+    const html = tip({ line: "Leave the hotel by noon.", tipKind: "airport" });
+    expect(html).not.toContain("<strong");
+    expect(html).toContain("Leave the hotel by noon.");
+  });
+
+  it("splits only on the first sentence break", () => {
+    expect(splitLead("One. Two. Three.")).toEqual({ lead: "One.", rest: " Two. Three." });
+    expect(splitLead("No break")).toEqual({ lead: "", rest: "No break" });
+  });
+
+  it("has a decorative icon that matches the kind", () => {
+    const html = tip();
+    expect(html).toMatch(/<svg[^>]*data-icon="bags"[^>]*aria-hidden="true"/);
+    expect(tipIconFor("airport")).toBe("airport");
+    expect(tipIconFor("sleep")).toBe("sleep");
+    expect(tipIconFor("arrival")).toBe("other");
+    expect(tipIconFor("border")).toBe("other");
+    expect(tipIconFor(undefined)).toBe("other");
+  });
+
+  it("keeps Why?, the explanation, Also and the buttons inside the callout", () => {
+    const html = tip({ defaultOpen: true, also: ["Sleep tip."], children: createElement("button", { type: "button" }, "Hide tips like this") });
+    const note = html.slice(html.indexOf('role="note"'));
+    for (const text of ["Why?", "You land at Hong Kong", "Also: Sleep tip.", "Hide tips like this"]) expect(note).toContain(text);
+  });
+
+  it("leaves a check as a plain warning line with no note and no icon", () => {
+    const html = render({ kind: "check" });
+    expect(html).not.toContain("role=");
+    expect(html).not.toContain("<svg");
+    expect(html).not.toContain("<strong");
   });
 });

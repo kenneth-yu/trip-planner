@@ -11,8 +11,51 @@
   color: var(--warning);
 }
 
+.tip {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 8px 0 4px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--caution) 35%, transparent);
+  border-left: 3px solid var(--caution);
+  border-radius: 8px;
+  background: var(--caution-soft);
+  color: var(--text);
+}
+
+.icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--caution);
+}
+
+.content {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
 .tip .line {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--text);
+}
+
+.text {
+  min-width: 0;
+  flex: 1;
+}
+
+.tip .why {
   color: var(--muted);
+  margin: -4px 0;
+  flex: none;
+}
+
+.lead {
+  font-weight: 600;
 }
 
 .why {
