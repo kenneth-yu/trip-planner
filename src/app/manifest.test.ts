@@ -46,17 +46,19 @@ describe("manifest", () => {
 });
 
 describe("generated icons", () => {
-  async function lightPixels(file: string) {
+  async function markPixels(file: string) {
     const { data, info } = await sharp(path.join(publicDir, file)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const background = [data[0], data[1], data[2]];
     const lit: { x: number; y: number }[] = [];
     for (let i = 0; i < info.width * info.height; i++) {
-      if (data[i * 3] > 128) lit.push({ x: i % info.width, y: Math.floor(i / info.width) });
+      const diff = Math.max(...background.map((c, k) => Math.abs(data[i * 3 + k] - c)));
+      if (diff > 32) lit.push({ x: i % info.width, y: Math.floor(i / info.width) });
     }
     return { lit, size: info.width };
   }
 
-  it("keeps the maskable strokes inside the 80 percent safe-zone circle", async () => {
-    const { lit, size } = await lightPixels("icon-maskable-512.png");
+  it("keeps the maskable mark inside the 80 percent safe-zone circle", async () => {
+    const { lit, size } = await markPixels("icon-maskable-512.png");
     expect(lit.length).toBeGreaterThan(0);
     const centre = size / 2;
     const radius = (size * 0.8) / 2;

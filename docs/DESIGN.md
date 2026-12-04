@@ -59,6 +59,11 @@ Every element must have a reason to exist. When writing a component, be able to 
 ### Motion
 * One purposeful transition at most (for example a day folding open). Nothing animates on load. Respect reduced motion.
 
+### App icon
+* The Seecha mark: a yellow sun wearing a white sleep mask, drawn with a plum marker outline, on a periwinkle rounded square.
+* Files in `public/`: `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (opaque, mark inside the 80% safe zone), `apple-touch-icon.png` (180, opaque), `favicon.svg` (the 16 px cut, plum ground in dark mode) and `favicon-32.png` as its fallback.
+* The brand colors (periwinkle, sun yellow, plum) appear only in the icon, never in the UI.
+
 ## Components
 
 Each component lists what it shows and why.
