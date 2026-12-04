@@ -241,8 +241,8 @@ describe("what the page gets", () => {
     expect(toListed({ anchor: "a".repeat(16), sentence: f.sentence, question: f.question, actions: f.actions })).toMatchObject({ question: "Is one a duplicate?", actions: client });
   });
 
-  it("long titles are cut to fit a button and keep the first part before a comma", () => {
-    expect(shortTitle("Airbnb, 528 Nathan Road")).toBe("Airbnb");
+  it("long titles are cut to fit a button and short ones are kept whole", () => {
+    expect(shortTitle("Airbnb, 528 Nathan Road")).toBe("Airbnb, 528 Nathan Road");
     const cut = shortTitle("A very long hotel name that goes on and on and on");
     expect(cut.length).toBeLessThanOrEqual(MAX_LABEL_TITLE);
     expect(cut.endsWith("…")).toBe(true);

@@ -1,6 +1,6 @@
 # Checks and deadlines
 
-Checks are simple rules that run whenever the trip changes. Each finding is one plain sentence saying what is wrong and what to do. Each can be dismissed with "This is fine", after which it stays hidden until the items involved change. Dismissals belong to the trip, not a person. Every key holds the version of each item involved, so editing one of them brings the check back. "Night with nowhere to sleep" involves every stay on the trip, so changing or removing any stay brings its nights back. "Records that disagree" has no item in its key: it stays hidden until the entry is decided in the review inbox, which removes the finding.
+Checks are simple rules that run whenever the trip changes. Each finding is one plain sentence saying what is wrong and what to do. Each is phrased as the question it raises and answers it with one fast fix and one dismiss worded as the true answer (see "Fixes and dismissals" below, never a generic "This is fine"). A dismissed check stays hidden until the items involved change. Dismissals belong to the trip, not a person. Every key holds the version of each item involved, so editing one of them brings the check back. "Night with nowhere to sleep" involves every stay on the trip, so changing or removing any stay brings its nights back. "Records that disagree" has no item in its key: it stays hidden until the entry is decided in the review inbox, which removes the finding.
 
 Checks run per viewer, using only the items that viewer can see (see `SHARING.md` for hidden items and busy blocks). Viewers only see checks if they can see deadlines.
 
@@ -8,7 +8,7 @@ Checks run per viewer, using only the items that viewer can see (see `SHARING.md
 
 **Overlapping stays**
 Two stays for the same traveler overlap by at least one night.
-"Two stays overlap Dec 10 to 13: Airbnb 528 Nathan Road and 'Stay at Total (USD) $1,183.22'. Check whether one is a duplicate."
+"Two stays overlap Dec 10 to 13: Airbnb 528 Nathan Road and 'Stay at Total (USD) $1,183.22'." Then the question: "Is one a duplicate?"
 
 **Night with nowhere to sleep**
 A night where the traveler is on the ground with no stay covering it.
@@ -48,9 +48,34 @@ Under 60 minutes between flights on one booking at an international hub (under 9
 
 The sleep tip (jet-lag window, travel smarts item 13) is a tip, not a check: a flight of 7 hours or more crossing 5 or more zones, a window from the later of 2 hours after takeoff and 8:00pm destination time to the earlier of 90 minutes before landing and 6:00am destination time, shown only when it lasts 3 hours or more and starts at night. It is general guidance, not medical advice.
 
-Both are ordinary checks: warning color, "This is fine" for the whole trip, a "Why?" explanation, and a place in Worth a look. Travel tips (leave the hotel by, bag storage) are separate: secondary color, a per person switch and per kind off switches in the Travel smarts section on `/account#travel-smarts` (only kinds that have tips are listed), shown only to editors, never to viewers or view links, and never a replacement for a check.
+Both are ordinary checks: warning color, a worded dismiss for the whole trip, a "Why?" explanation, and a place in Worth a look. Travel tips (leave the hotel by, bag storage) are separate: secondary color, a per person switch and per kind off switches in the Travel smarts section on `/account#travel-smarts` (only kinds that have tips are listed), shown only to editors, never to viewers or view links, and never a replacement for a check.
 
 Leave out of v1: visa and entry rules. They change and depend on nationality. Do not generate advice about them.
+
+## Fixes and dismissals
+
+Editors only (viewers and view links see the sentence and nothing to press, and no question). Buttons use the quiet outlined style, never filled. Fixes come first, then the dismiss. The pure builders are in `src/domain/checks/actions.ts` and each kind is unit tested.
+
+| Kind | Question | Fix | Second fix | Dismiss |
+|---|---|---|---|---|
+| Overlapping stays | Is one a duplicate? | Delete {B}, one tap, with Undo | Delete {A} | Both are right |
+| Nowhere to sleep | | Add a stay (Add, stay, city, check in and out filled) | | I have somewhere |
+| City change, no transport | How are you getting to {to}? | Add a train or bus (transfer, from, to, date) | Add a flight | Already sorted |
+| Different airport | | Add a transfer (airport to airport, date of the next flight) | | That's planned |
+| Records that disagree | | Pick the right one (the inbox entry) | | none, it clears when decided |
+| Late arrival | | Edit check-in (check in time focused) | | I told them |
+| Plan outside places | | Change the date (date focused) | | That's right |
+| Tight connection | | Move {plan} later (start time focused) | | I'll make it |
+| Busy overlap | | Change the time (start time focused, the visible item only) | | Both are right |
+| Unsure place | | Fix the place (place focused) | | That's right |
+| Wrong time | | Change to 6:30pm (one tap, as before) | | That's right |
+| Risky connection | | Change the plan (start time focused) | | I'll make it |
+
+* B in "Delete {B}" is the stay with fewer details (booked, codes, deadlines, notes, a place, late arrival or airport time), then the later created. A stay that is booked is never offered when the other is not. Titles in labels are cut at 32 characters.
+* Two kinds of fix. A one tap fix (`apply`) changes data through a server action and only when it has Undo: the delete goes through the normal delete path (activity `deleted`), and the line then says "Deleted {B}." with Undo, which uses the normal undo. The wrong time fix keeps its own flow ("Time changed."). A link fix opens Add or Edit with fields filled and `focus=` naming the field to focus; nothing changes until the person saves.
+* The server re-derives the finding by its anchor, checks the person can edit and that the fix still exists on a finding that is showing now. If anything changed since (an item edited or deleted, the check dismissed), nothing is done and the line says "That changed since. Nothing was done."
+* Only items the person can see are ever named or deleted. A hidden item is never in a label or link.
+* The same component (`check-actions.tsx`) is used by the trip page panel, the Deadlines page and the lines under rows.
 
 ## Deadlines view
 

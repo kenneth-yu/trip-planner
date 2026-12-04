@@ -31,8 +31,8 @@ export const MAX_FIXES = 4;
 export const MAX_LABEL_TITLE = 32;
 
 export function shortTitle(title: string): string {
-  const first = title.split(",")[0].trim();
-  return first.length <= MAX_LABEL_TITLE ? first : `${first.slice(0, MAX_LABEL_TITLE - 1).trimEnd()}…`;
+  const text = title.trim();
+  return text.length <= MAX_LABEL_TITLE ? text : `${text.slice(0, MAX_LABEL_TITLE - 1).trimEnd()}…`;
 }
 
 export function toClientActions(actions: CheckActions): ClientActions {
@@ -124,7 +124,7 @@ export function outsidePlacesActions(canEdit: boolean, tripId: string, plan: Vis
 }
 
 export function tightConnectionActions(canEdit: boolean, tripId: string, next: VisibleItem): CheckActions {
-  return editOnly(canEdit, { fixes: [{ kind: "link", label: `Move ${shortTitle(next.title)} later`, href: editHref(tripId, next.id, "start") }], dismissLabel: "I'll make it" });
+  return editOnly(canEdit, { fixes: [{ kind: "link", label: `Move ${shortTitle(next.title.split(",")[0])} later`, href: editHref(tripId, next.id, "start") }], dismissLabel: "I'll make it" });
 }
 
 export function busyOverlapActions(canEdit: boolean, tripId: string, clash: VisibleItem): CheckActions {
