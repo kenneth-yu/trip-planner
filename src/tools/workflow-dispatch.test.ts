@@ -49,9 +49,9 @@ describe("the checks that can be started by hand on a branch", () => {
     expect(text).toMatch(/if: github\.event_name != 'schedule' && github\.event_name != 'workflow_dispatch'\n {8}run: sleep 15/);
   });
 
-  it("the merge gate wakes only for what can change a merge: a successful ci or security run of a pull request, a hold label removed, a verdict or reply, and an hourly backstop", () => {
+  it("the merge gate wakes only for what can change a merge: a successful ci run of a pull request, a hold label removed, a verdict or reply, and an hourly backstop", () => {
     const text = read("merge-gate.yml");
-    expect(text).toContain("workflows: [ci, security]");
+    expect(text).toContain("workflows: [ci]");
     expect(text).toContain("types: [unlabeled]");
     expect(text).toContain('- cron: "41 * * * *"');
     expect(text).toContain("github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'");
@@ -61,8 +61,9 @@ describe("the checks that can be started by hand on a branch", () => {
 });
 
 describe("CI spends runner time only where it can change a merge", () => {
-  it("ci and perf do not run on pushes to main; ci runs nightly on main as a safety net", () => {
-    for (const name of ["ci.yml", "perf.yml"]) expect(read(name), name).not.toMatch(/^ {2}push:/m);
+  it("ci, perf and gitleaks do not run on pushes to main; ci and gitleaks run nightly on main as a safety net", () => {
+    for (const name of ["ci.yml", "perf.yml", "security.yml"]) expect(read(name), name).not.toMatch(/^ {2}push:/m);
+    expect(read("security.yml")).toMatch(/^ {2}schedule:\n {4}- cron: "53 2 \* \* \*"/m);
     expect(read("ci.yml")).toMatch(/^ {2}schedule:\n {4}- cron: "37 2 \* \* \*"/m);
     expect(read("perf.yml")).toMatch(/^ {2}schedule:\n {4}- cron: "17 3 \* \* \*"/m);
   });

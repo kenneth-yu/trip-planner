@@ -2,7 +2,7 @@ name: merge-gate
 
 on:
   workflow_run:
-    workflows: [ci, security]
+    workflows: [ci]
     types: [completed]
   issue_comment:
     types: [created, edited]
