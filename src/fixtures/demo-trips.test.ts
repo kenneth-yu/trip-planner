@@ -64,6 +64,6 @@ describe("packed trip", () => {
 
   it("flies home on the day US clocks change, and the landing says so", () => {
     const sunday = grid.travel[grid.days.findIndex((d) => d.key === "2027-03-14")];
-    expect(sunday.map((t) => `${t.title} ${t.time}`)).toContain("Land in New York 10:55am, clocks -13h");
+    expect(sunday.map((t) => `${t.title} ${t.time}`)).toContain("Land in New York 10:55am, clocks \u221213h");
   });
 });

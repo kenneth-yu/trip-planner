@@ -189,7 +189,7 @@ export async function restoreIdea(ctx: ServiceContext, tripId: string, ideaId: s
     if (!current || current.state !== "dropped") throw new InputProblem("That idea already changed. Reload the page.");
     const [row] = await tx
       .update(t.ideas)
-      .set({ state: current.doneBy === null ? "open" : "done", updatedAt: ctx.now() })
+      .set({ state: current.doneAt === null ? "open" : "done", updatedAt: ctx.now() })
       .where(eq(t.ideas.id, ideaId))
       .returning();
     if (!row) throw new NotFound();

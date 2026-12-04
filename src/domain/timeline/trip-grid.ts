@@ -137,11 +137,8 @@ export function missingTransfers(items: VisibleItem[]): { dayKey: string; from: 
 }
 
 function clockChange(item: VisibleItem): string | null {
-  const minutes = offsetAt(item.end.zone, item.end.at) - offsetAt(item.start.zone, item.start.at);
-  if (minutes === 0) return null;
-  const hours = Math.abs(minutes) / 60;
-  const n = Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
-  return `clocks ${minutes > 0 ? "+" : "-"}${n}h`;
+  const parts = clockParts(item);
+  return parts ? `clocks ${parts.short}` : null;
 }
 
 function clockParts(item: VisibleItem): { short: string; words: string } | null {

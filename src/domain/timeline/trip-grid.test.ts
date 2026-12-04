@@ -42,11 +42,11 @@ describe("trip grid on the fixture trip", () => {
     expect(at("2026-12-02")).toEqual([["Land in Tokyo", "5:25am, clocks +14h"]]);
     expect(at("2026-12-05")).toEqual([
       ["CX509 to Hong Kong", "leaves 8:50am"],
-      ["Land in Hong Kong", "1:25pm, clocks -1h"],
+      ["Land in Hong Kong", "1:25pm, clocks \u22121h"],
     ]);
     expect(at("2026-12-15")).toEqual([
       ["NH160 to New York", "leaves 10:55pm"],
-      ["Land in New York", "9:55pm, clocks -14h"],
+      ["Land in New York", "9:55pm, clocks \u221214h"],
     ]);
   });
 
@@ -158,6 +158,15 @@ describe("trip grid on the fixture trip", () => {
   it("writes the normal line with the countdown after the dates, and the dates alone when there is none", () => {
     expect(spanText({ dates: "Dec 1 to 15", countdown: "You leave in 5 days", planning: false })).toBe("Dec 1 to 15 · You leave in 5 days");
     expect(spanText({ dates: "Dec 1 to 15", countdown: null, planning: false })).toBe("Dec 1 to 15");
+  });
+});
+
+describe("a clock change in the grid", () => {
+  it("is written with a true minus sign everywhere, never a hyphen", () => {
+    const shown = grid.travel.flat().map((t) => t.time ?? "").filter((text) => text.includes("clocks"));
+    expect(shown.length).toBeGreaterThan(2);
+    expect(shown.some((text) => text.includes("\u2212"))).toBe(true);
+    expect(shown.filter((text) => /[-]\d+(\.\d)?h/.test(text))).toEqual([]);
   });
 });
 
