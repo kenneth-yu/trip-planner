@@ -50,7 +50,12 @@ function Flight({ card, itemId, item }: { card: FlightCard; itemId: string; item
           </div>
           <div className={styles.legPlace}>
             {card.arrive.place}
-            {card.arrive.home && <> · {card.arrive.home}</>}
+            {card.arrive.home && (
+              <>
+                <span className={styles.sep}> · </span>
+                <span className={styles.home}>{card.arrive.home}</span>
+              </>
+            )}
           </div>
         </div>
       </div>
