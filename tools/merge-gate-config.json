@@ -1,5 +1,5 @@
 {
-  "requiredChecks": ["static", "test", "postgres", "prod-build", "gitleaks"],
+  "requiredChecks": ["test", "postgres", "prod-build", "gitleaks"],
   "docsOnly": ["^docs/(?!STATECHARTS\\.md$|PIPELINE\\.md$|SECURITY\\.md$).+\\.md$", "^[^/]+\\.md$", "^\\.pipeline/"],
   "holdLabels": ["hold", "do-not-merge", "needs-owner"],
   "ownerLabel": "needs-owner",

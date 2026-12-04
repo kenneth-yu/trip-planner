@@ -193,21 +193,32 @@ describe("merge gate", () => {
 
   describe("required checks", () => {
     it("names a required check that is red, pending or missing", () => {
-      const runs = greenRuns.filter((r) => r.name !== "static" && r.name !== "prod-build").map((r) => (r.name === "test" ? { ...r, conclusion: "failure" } : r.name === "postgres" ? { ...r, status: "in_progress", conclusion: null } : r));
+      const runs = greenRuns.filter((r) => r.name !== "gitleaks" && r.name !== "prod-build").map((r) => (r.name === "test" ? { ...r, conclusion: "failure" } : r.name === "postgres" ? { ...r, status: "in_progress", conclusion: null } : r));
       const text = evaluate(pull({ checkRuns: runs })).reasons.join("\n");
-      expect(text).toMatch(/"static" has not reported/);
+      expect(text).toMatch(/"gitleaks" has not reported/);
       expect(text).toMatch(/"prod-build" has not reported/);
       expect(text).toMatch(/"test" is not green \(failure\)/);
       expect(text).toMatch(/"postgres" is not green \(in_progress\)/);
     });
 
     it("counts a skipped check as passing and anything else that is not a success as failing", () => {
-      const skipped = greenRuns.map((r) => (r.name === "static" || r.name === "prod-build" ? { ...r, conclusion: "skipped" } : r));
+      const skipped = greenRuns.map((r) => (r.name === "postgres" || r.name === "prod-build" ? { ...r, conclusion: "skipped" } : r));
       expect(evaluate(pull({ checkRuns: skipped })).ok).toBe(true);
       for (const conclusion of ["cancelled", "timed_out", "neutral", "action_required", "stale"]) {
-        const bad = greenRuns.map((r) => (r.name === "static" ? { ...r, conclusion } : r));
-        expect(evaluate(pull({ checkRuns: bad })).reasons).toEqual([`Required check "static" is not green (${conclusion}).`]);
+        const bad = greenRuns.map((r) => (r.name === "postgres" ? { ...r, conclusion } : r));
+        expect(evaluate(pull({ checkRuns: bad })).reasons).toEqual([`Required check "postgres" is not green (${conclusion}).`]);
       }
+    });
+
+    it("requires test, postgres, prod-build and gitleaks; static now runs inside test", () => {
+      expect(REQUIRED_CHECKS).toEqual(["test", "postgres", "prod-build", "gitleaks"]);
+    });
+
+    it("does not count a check that a draft run reports under its draft name, so a draft run never stands in for the full checks", () => {
+      const draftNamed = greenRuns.map((r) => (r.name === "prod-build" || r.name === "postgres" ? { ...r, name: `${r.name} (draft: runs when ready)`, conclusion: "skipped" } : r));
+      const text = evaluate(pull({ checkRuns: draftNamed })).reasons.join("\n");
+      expect(text).toMatch(/"postgres" has not reported/);
+      expect(text).toMatch(/"prod-build" has not reported/);
     });
 
     it("uses the newest run of a name, whatever its position in the list", () => {
@@ -466,33 +477,22 @@ describe("merge gate", () => {
 
   describe("verdicts that carry over a merge of main", () => {
     const plain = { sha: sha("m"), parents: [sha("a"), "main-tip"] };
-    const conflict = { sha: sha("c"), parents: [sha("a"), "main-tip"] };
+    const changed = { sha: sha("c"), parents: [sha("a"), "main-tip"] };
     const architectAt = (letter: string, minute = 14) => say(minute, `## Architect review\n\nVerdict: approve${at(letter)}`);
+    const withChanges = [say(10, `## QA review\n\nVerdict: approve with changes${at("a")}`), say(11, `## Security review\n\nVerdict: clear${at("a")}`), say(12, `## Product review\n\nVerdict: approve${at("a")}`), say(13, "QA: Applied 1 and 2.")];
 
     it("carries every role's verdict over a merge of main that left the pull request's own diff unchanged", () => {
       const verdict = evaluate(pull({ commits: [commit("a"), plain], verifiedMerges: new Set([sha("m")]) }));
       expect(verdict.ok).toBe(true);
     });
 
-    it("needs only a fresh Architect verdict, and not every role again, after a merge that resolved a conflict", () => {
-      const commits = [commit("a"), conflict];
-      const conflictMerges = new Set([sha("c")]);
-      const without = evaluate(pull({ commits, conflictMerges }));
-      expect(without.ok).toBe(false);
-      expect(without.reasons).toEqual(["A merge of main resolved a conflict and changed this pull request's own diff since QA, Security, Product reviewed it. The Architect needs a fresh verdict at or after that merge; the others carry over."]);
-      expect(evaluate(pull({ commits, conflictMerges, comments: [...reviews, architectAt("c")] })).ok).toBe(true);
-    });
-
-    it("does not take an Architect verdict from before the merge that resolved the conflict", () => {
-      const verdict = evaluate(pull({ commits: [commit("a"), conflict], conflictMerges: new Set([sha("c")]), comments: [...reviews, architectAt("a")] }));
-      expect(verdict.ok).toBe(false);
-      expect(verdict.reasons[0]).toMatch(/needs a fresh verdict/);
-    });
-
-    it("asks the Architect again when the pull request already needs one and its verdict is from before the conflict merge", () => {
-      const files = [{ filename: "package.json" }];
-      const verdict = evaluate(pull({ files, changedFiles: 1, commits: [commit("a"), conflict], conflictMerges: new Set([sha("c")]), comments: [...reviews, architectAt("a")] }));
-      expect(verdict.reasons).toContain("The Architect verdict is older than the head: a merge of main resolved a conflict after it, so the Architect needs to review again at or after that merge.");
+    it("re-stales every role's verdict after a merge of main that changed the own diff (a conflict resolution or a fix inside the merge), even with a fresh Architect verdict", () => {
+      const commits = [commit("a"), changed];
+      for (const comments of [reviews, [...reviews, architectAt("c")]]) {
+        const verdict = evaluate(pull({ commits, comments }));
+        expect(verdict.ok).toBe(false);
+        expect(verdict.reasons).toEqual(["QA", "Security", "Product"].map((label) => `The ${label} verdict is older than the head: it reviewed aaaaaaa and code was pushed after it, or a merge changed the pull request's own diff.`));
+      }
     });
 
     it("still needs a full re-review when code was pushed after the verdict, even next to a merge of main", () => {
@@ -500,8 +500,6 @@ describe("merge gate", () => {
       expect(verdict.ok).toBe(false);
       expect(verdict.reasons).toHaveLength(3);
       expect(verdict.reasons[0]).toMatch(/older than the head/);
-      const mixed = evaluate(pull({ commits: [commit("a"), conflict, commit("b")], conflictMerges: new Set([sha("c")]), comments: [...reviews, architectAt("b")] }));
-      expect(mixed.reasons).toHaveLength(3);
     });
 
     it("does not treat a merge from somewhere other than main as a merge of main", () => {
@@ -509,12 +507,11 @@ describe("merge gate", () => {
       expect(verdict.ok).toBe(false);
     });
 
-    it("carries a changes-requested verdict, with its reply, over a conflict merge when the Architect is fresh", () => {
-      const withChanges = [say(10, `## QA review\n\nVerdict: approve with changes${at("a")}`), say(11, `## Security review\n\nVerdict: clear${at("a")}`), say(12, `## Product review\n\nVerdict: approve${at("a")}`), say(13, "QA: Applied 1 and 2.")];
-      const commits = [commit("a"), conflict];
-      const conflictMerges = new Set([sha("c")]);
-      expect(evaluate(pull({ commits, conflictMerges, comments: withChanges })).ok).toBe(false);
-      expect(evaluate(pull({ commits, conflictMerges, comments: [...withChanges, architectAt("c", 20)] })).ok).toBe(true);
+    it("carries a changes-requested verdict and its reply over a clean merge of main, and not over one that changed the own diff", () => {
+      expect(evaluate(pull({ commits: [commit("a"), plain], verifiedMerges: new Set([sha("m")]), comments: withChanges })).ok).toBe(true);
+      const restaled = evaluate(pull({ commits: [commit("a"), changed], comments: [...withChanges, architectAt("c", 20)], lastCodePushedAt: Date.parse(T(30)) }));
+      expect(restaled.ok).toBe(false);
+      expect(restaled.reasons).toContain("The QA verdict is older than the head: code was pushed after the Applied/Declined reply.");
     });
 
     it("says it is approved, not blocked, so a behind pull request can be updated while its checks are not green", () => {

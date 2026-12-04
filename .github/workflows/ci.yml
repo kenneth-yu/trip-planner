@@ -1,8 +1,8 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "37 2 * * *"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -24,6 +24,7 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ steps.decide.outputs.code }}
+      postgres: ${{ steps.decide.outputs.postgres }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,21 +38,26 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          if [ "$EVENT" != "pull_request" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; echo "Push: running everything."; exit 0; fi
-          if [ ! -f tools/ci/changed-paths.mjs ]; then echo "code=true" >> "$GITHUB_OUTPUT"; echo "No decision script on the base branch: running CI."; exit 0; fi
+          if [ "$EVENT" != "pull_request" ]; then printf 'code=true\npostgres=true\n' >> "$GITHUB_OUTPUT"; echo "Not a pull request: running everything."; exit 0; fi
+          if [ ! -f tools/ci/changed-paths.mjs ]; then printf 'code=true\npostgres=true\n' >> "$GITHUB_OUTPUT"; echo "No decision script on the base branch: running CI."; exit 0; fi
           files="$(gh api "repos/${GH_REPO}/pulls/${PR}/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')" || files=""
           total="$(gh api "repos/${GH_REPO}/pulls/${PR}" --jq .changed_files)" || total=""
           code="$(printf '%s\n' "$files" | CHANGED_TOTAL="$total" node tools/ci/changed-paths.mjs docs)" || code=true
           [ "$code" = "false" ] || code=true
+          postgres="$(printf '%s\n' "$files" | CHANGED_TOTAL="$total" node tools/ci/changed-paths.mjs postgres 2>/dev/null)" || postgres=true
+          [ "$postgres" = "false" ] || postgres=true
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "Code changed: $code"
+          echo "postgres=$postgres" >> "$GITHUB_OUTPUT"
+          echo "Code changed: $code. Something that can reach the database changed: $postgres."
 
-  static:
-    name: static
+  test:
+    name: test
     runs-on: ubuntu-latest
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !(needs.changes.result == 'success' && needs.changes.outputs.code == 'false'))) }}
-    timeout-minutes: 15
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !(needs.changes.result == 'success' && needs.changes.outputs.code == 'false'))) }}
+    timeout-minutes: 25
+    env:
+      VITEST_MAX_WORKERS: "2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,24 +91,6 @@ jobs:
           done
           git checkout --detach "${{ github.event.pull_request.head.sha }}"
           bash "$RUNNER_TEMP/branch-current.sh" origin/main "$RUNNER_TEMP/required-commits.txt" 40
-
-  test:
-    name: test
-    runs-on: ubuntu-latest
-    needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !(needs.changes.result == 'success' && needs.changes.outputs.code == 'false'))) }}
-    timeout-minutes: 15
-    env:
-      VITEST_MAX_WORKERS: "2"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
       - run: npm run test:coverage
       - name: Coverage summary
         if: always()
@@ -124,10 +112,10 @@ jobs:
           retention-days: 14
 
   postgres:
-    name: postgres
+    name: ${{ github.event.pull_request.draft && 'postgres (draft, runs when ready)' || 'postgres' }}
     runs-on: ubuntu-latest
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !(needs.changes.result == 'success' && needs.changes.outputs.code == 'false'))) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !(needs.changes.result == 'success' && (needs.changes.outputs.code == 'false' || needs.changes.outputs.postgres == 'false')))) }}
     timeout-minutes: 15
     services:
       postgres:
@@ -162,7 +150,7 @@ jobs:
         run: npm test -- --exclude src/server/db/migrate.test.ts
 
   prod-build:
-    name: prod-build
+    name: ${{ github.event.pull_request.draft && 'prod-build (draft, runs when ready)' || 'prod-build' }}
     runs-on: ubuntu-latest
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !(needs.changes.result == 'success' && needs.changes.outputs.code == 'false'))) }}

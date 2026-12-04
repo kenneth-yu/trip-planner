@@ -43,9 +43,60 @@ describe("the checks that can be started by hand on a branch", () => {
     expect(text).toMatch(/^ {4}concurrency:\n {6}group: merge-gate\n {6}cancel-in-progress: false\n/m);
   });
 
-  it("the merge gate does not run on every push, and event runs wait for a burst to settle", () => {
+  it("the merge gate does not run on every push, and event runs wait briefly for a burst to settle while staying inside one billed minute", () => {
     const text = read("merge-gate.yml");
     expect(text).not.toContain("synchronize");
-    expect(text).toMatch(/if: github\.event_name != 'schedule' && github\.event_name != 'workflow_dispatch'\n {8}run: sleep 60/);
+    expect(text).toMatch(/if: github\.event_name != 'schedule' && github\.event_name != 'workflow_dispatch'\n {8}run: sleep 15/);
+  });
+
+  it("the merge gate wakes only for what can change a merge: a successful ci or security run of a pull request, a hold label removed, a verdict or reply, and an hourly backstop", () => {
+    const text = read("merge-gate.yml");
+    expect(text).toContain("workflows: [ci, security]");
+    expect(text).toContain("types: [unlabeled]");
+    expect(text).toContain('- cron: "41 * * * *"');
+    expect(text).toContain("github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'");
+    expect(text).toContain(`contains(fromJSON('${JSON.stringify(["hold", "do-not-merge", "needs-owner"]).replace(/,/g, ", ")}'), github.event.label.name)`);
+    expect(text).toContain("github.event.comment.user.type != 'Bot' && github.event.comment.user.login == github.repository_owner");
+  });
+});
+
+describe("CI spends runner time only where it can change a merge", () => {
+  it("ci and perf do not run on pushes to main; ci runs nightly on main as a safety net", () => {
+    for (const name of ["ci.yml", "perf.yml"]) expect(read(name), name).not.toMatch(/^ {2}push:/m);
+    expect(read("ci.yml")).toMatch(/^ {2}schedule:\n {4}- cron: "37 2 \* \* \*"/m);
+    expect(read("perf.yml")).toMatch(/^ {2}schedule:\n {4}- cron: "17 3 \* \* \*"/m);
+  });
+
+  it("a draft run reports postgres and prod-build under another name, so a draft run never stands in for the full checks", () => {
+    const text = read("ci.yml");
+    expect(text).toContain("name: ${{ github.event.pull_request.draft && 'postgres (draft, runs when ready)' || 'postgres' }}");
+    expect(text).toContain("name: ${{ github.event.pull_request.draft && 'prod-build (draft, runs when ready)' || 'prod-build' }}");
+    expect(text).not.toMatch(/^ {2}static:/m);
+  });
+
+  it("the test job runs the static checks too, so a required check covers them", () => {
+    const text = read("ci.yml");
+    const test = text.slice(text.indexOf("\n  test:\n"), text.indexOf("\n  postgres:\n"));
+    for (const step of ["npm run lint", "npm run typecheck", "npm run docs:statecharts:check", "npm audit --omit=dev --audit-level=high", "npx drizzle-kit check", "branch-current.sh", "npm run test:coverage"]) expect(test, step).toContain(step);
+  });
+
+  it("postgres skips only when the decision script says nothing that can reach the database changed", () => {
+    expect(read("ci.yml")).toContain("node tools/ci/changed-paths.mjs postgres");
+    expect(read("ci.yml")).toContain("needs.changes.outputs.postgres == 'false'");
+  });
+
+  it("perf starts only for pull requests that touch client, server or bundle code, by a path filter that costs no runner, and test files other than perf tests do not count", () => {
+    const text = read("perf.yml");
+    const paths = text.slice(text.indexOf("    paths:\n"), text.indexOf("  schedule:")).split("\n").map((line) => line.trim().replace(/^- "|"$/g, "")).filter((line) => line.length > 0 && line !== "paths:");
+    for (const path of ["src/app/**", "src/server/**", "src/domain/**", "next.config.*", "package-lock.json", ".github/workflows/perf.yml"]) expect(paths, path).toContain(path);
+    expect(paths.indexOf("!**/*.test.ts")).toBeGreaterThan(paths.indexOf("src/app/**"));
+    expect(paths.indexOf("perf/**")).toBeGreaterThan(paths.indexOf("!**/*.test.ts"));
+    expect(paths.indexOf("**/*.perf.test.ts")).toBeGreaterThan(paths.indexOf("!**/*.test.ts"));
+    expect(text).not.toMatch(/^ {2}gate:/m);
+    expect(text).toContain("(github.event.action != 'labeled' || github.event.label.name == 'perf')");
+  });
+
+  it("mutation testing runs weekly", () => {
+    expect(read("mutation.yml")).toContain('- cron: "47 4 * * 0"');
   });
 });

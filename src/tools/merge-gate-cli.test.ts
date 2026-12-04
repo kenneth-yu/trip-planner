@@ -10,7 +10,7 @@ const tool = path.join(process.cwd(), "tools", "merge-gate.mjs");
 const lines = (items: unknown[]) => items.map((item) => JSON.stringify(item)).join("\n") + (items.length > 0 ? "\n" : "");
 const headOf = (number: number) => String(number).repeat(40).slice(0, 40).replace(/./g, (_c, i) => "abcdef"[(i + number) % 6]);
 const actions = { GATE_OWNER: "kenneth-yu", GITHUB_ACTIONS: "true", GH_TOKEN: DEFAULT_TOKEN, GATE_TOKEN };
-const REQUIRED = ["static", "test", "postgres", "prod-build", "gitleaks"];
+const REQUIRED = ["test", "postgres", "prod-build", "gitleaks"];
 
 interface Options {
   number: number;
@@ -473,10 +473,10 @@ const OWNER = { login: "kenneth-yu", type: "User" };
 const noRuns: Route = { match: `${REPO_BASE}/commits/`, out: lines([{ total: 0, runs: [] }]) };
 const verdictComment = (id: number, reviewer: string, word: string, sha: string) => ({ id, body: `## ${reviewer} review\n\nVerdict: ${word} at ${sha}\n`, user: OWNER, updated_at: "2026-11-27T10:05:00Z" });
 
-describe("updating every approved pull request that is behind main, at once", () => {
+describe("updating approved pull requests that are behind main, one at a time", () => {
   const approved = (number: number, extra: Partial<Options> = {}): Options => ({ number, behindBy: 2, ...extra });
 
-  it("merges the first one that is green and up to date, then updates every approved one that is behind, in the same run", () => {
+  it("merges the first one that is green and up to date, then updates only the next one in line, in the same run", () => {
     const harness = makeHarness({ pullRefs: [7, 8, 9, 10, 11] });
     harness.setRoutes([
       budget(900),
@@ -493,9 +493,26 @@ describe("updating every approved pull request that is behind main, at once", ()
     expect(calls.filter((c) => c.includes("/merge -f merge_method"))).toHaveLength(1);
     expect(calls.some((c) => c.includes("/pulls/7/merge"))).toBe(true);
     expect(calls.some((c) => c.includes("/pulls/11/merge"))).toBe(false);
-    expect(calls.filter((c) => c.includes("/update-branch")).map((c) => c.match(/pulls\/(\d+)\//)?.[1])).toEqual(["8", "9"]);
+    expect(calls.filter((c) => c.includes("/update-branch")).map((c) => c.match(/pulls\/(\d+)\//)?.[1])).toEqual(["10"]);
     const merged = calls.findIndex((c) => c.includes("/pulls/7/merge"));
-    expect(calls.findIndex((c) => c.includes("/pulls/8/update-branch"))).toBeGreaterThan(merged);
+    expect(calls.findIndex((c) => c.includes("/pulls/10/update-branch"))).toBeGreaterThan(merged);
+    expect(result.stdout).toContain("Updating #10 first; #8, #9 wait for it, because the gate updates one pull request at a time.");
+  });
+
+  it("updates nothing while an approved pull request's checks are running, when nothing merged", () => {
+    const harness = makeHarness({ pullRefs: [8, 10] });
+    harness.setRoutes([budget(900), { match: "pulls?state=open", out: listed(8, 10) }, ...routesFor(approved(8)), ...routesFor(approved(10, { behindBy: 0, runningCheck: true }))]);
+    const result = harness.run(process.execPath, [tool, "--sweep"], actions);
+    expect(result.status).toBe(0);
+    expect(harness.calls().some((c) => c.includes("update-branch"))).toBe(false);
+    expect(result.stdout).toContain("Updating nothing: the checks of #10 are running, and the gate updates one pull request at a time.");
+  });
+
+  it("updates a green behind pull request before one whose checks failed, whatever their numbers", () => {
+    const harness = makeHarness({ pullRefs: [8, 9] });
+    harness.setRoutes([budget(900), { match: "pulls?state=open", out: listed(8, 9) }, ...routesFor(approved(8, { failingCheck: true })), ...routesFor(approved(9))]);
+    harness.run(process.execPath, [tool, "--sweep"], actions);
+    expect(harness.calls().filter((c) => c.includes("/update-branch")).map((c) => c.match(/pulls\/(\d+)\//)?.[1])).toEqual(["9"]);
   });
 
   it("does not update a pull request whose checks are already running, so nothing is updated twice", () => {
@@ -509,10 +526,11 @@ describe("updating every approved pull request that is behind main, at once", ()
   it("does not update a pull request that still lacks a review, however green it is", () => {
     const harness = makeHarness({ pullRefs: [12] });
     harness.setRoutes([budget(900), { match: "pulls?state=open", out: listed(12) }, ...routesFor(approved(12, { files: ["src/server/services/a.ts"], body: "Semver: patch" }))]);
-    harness.run(process.execPath, [tool, "--sweep"], actions);
+    const result = harness.run(process.execPath, [tool, "--sweep"], actions);
     const calls = harness.calls();
     expect(calls.some((c) => c.includes("update-branch"))).toBe(false);
     expect(calls.some((c) => c.includes("issues/12/comments") && c.includes("No QA review verdict"))).toBe(true);
+    expect(result.stdout).toContain("#12: blocked, and 2 commits behind main");
   });
 
   it("stops updating when the token is missing and says so once", () => {
@@ -539,7 +557,7 @@ describe("updating every approved pull request that is behind main, at once", ()
     harness.setRoutes([budget(900), { match: "pulls?state=open", out: listed(9) }, ...routesFor({ number: 9, failingCheck: true })]);
     const result = harness.run(process.execPath, [tool, "--sweep", "--dry-run"], actions);
     expect(result.stdout).toContain("#9: blocked");
-    expect(result.stdout).toContain('Required check "static" is not green (failure).');
+    expect(result.stdout).toContain('Required check "test" is not green (failure).');
   });
 
   it("only reads, and prints what it would do, on a dry run", () => {
@@ -560,7 +578,7 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
     return execFileSync("git", ["-c", "user.email=t@example.invalid", "-c", "user.name=T", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8", stdio: "pipe", env: { ...process.env, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when } }).trim();
   };
 
-  type Kind = "plain" | "conflict" | "foreign" | "conflict-plus-code" | "plain-plus-code" | "identical";
+  type Kind = "plain" | "conflict" | "foreign" | "conflict-plus-code" | "plain-plus-code" | "identical" | "code";
 
   function build(kind: Kind) {
     const harness = makeHarness({ pullRefs: [7] });
@@ -603,6 +621,10 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
       git(cwd, "commit", "-qm", "merge main");
     } else if (kind === "plain" || kind === "identical") {
       git(cwd, "merge", "-q", "--no-ff", "-m", "merge main", "main");
+    } else if (kind === "code") {
+      writeFileSync(path.join(cwd, "feature.txt"), "from the pull request, changed after the review\n");
+      git(cwd, "add", "-A");
+      git(cwd, "commit", "-qm", "more code");
     }
     const head = git(cwd, "rev-parse", "HEAD");
     git(cwd, "push", "-q", "-f", "origin", `${head}:refs/pull/7/head`);
@@ -624,17 +646,27 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
     expect(result.stdout).toContain("#7: passes at");
   });
 
-  it("asks only for the Architect again after a merge that resolved a conflict by hand", () => {
-    const result = run("conflict", threeReviews);
-    expect(result.stdout).toContain("#7: blocked");
-    expect(result.stdout).toContain("The Architect needs a fresh verdict at or after that merge; the others carry over.");
-    expect(result.stdout).not.toContain("No QA");
-    const again = run("conflict", (code, head) => [...threeReviews(code), verdictComment(4, "Architect", "approve", head)]);
-    expect(again.stdout).toContain("#7: passes at");
+  it("re-stales every verdict after a merge that resolved a conflict by hand, because the own diff changed; a fresh Architect verdict alone is not enough", () => {
+    const withArchitect = (code: string, head: string) => [...threeReviews(code), verdictComment(4, "Architect", "approve", head)];
+    for (const comments of [threeReviews, withArchitect]) {
+      const result = run("conflict", comments);
+      expect(result.stdout).toContain("#7: blocked");
+      expect(result.stdout).toContain("The QA verdict is older than the head");
+      expect(result.stdout).toContain("The Security verdict is older than the head");
+      expect(result.stdout).toContain("The Product verdict is older than the head");
+    }
   });
 
-  it("carries verdicts over a clean merge even when main already landed the same change, which the own diff alone would not excuse", () => {
-    expect(run("identical", threeReviews).stdout).toContain("#7: passes at");
+  it("re-stales the verdicts after a clean merge when main already landed the same change, because the own diff is no longer the one reviewed", () => {
+    const result = run("identical", threeReviews);
+    expect(result.stdout).toContain("#7: blocked");
+    expect(result.stdout).toContain("The QA verdict is older than the head");
+  });
+
+  it("re-stales the verdicts after a normal code push", () => {
+    const result = run("code", threeReviews);
+    expect(result.stdout).toContain("#7: blocked");
+    expect(result.stdout).toContain("The QA verdict is older than the head");
   });
 
   it("does not carry any verdict over a merge that resolves a conflict and also adds an unrelated file, even with a fresh Architect verdict", () => {
@@ -645,11 +677,10 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
       expect(result.stdout).toContain("The QA verdict is older than the head");
       expect(result.stdout).toContain("The Security verdict is older than the head");
       expect(result.stdout).toContain("The Product verdict is older than the head");
-      expect(result.stdout).not.toContain("the others carry over");
     }
   });
 
-  it("does not carry any verdict over a merge of main that also adds an unrelated file", () => {
+  it("does not carry any verdict over a merge of main with a fix folded into it", () => {
     const result = run("plain-plus-code", threeReviews);
     expect(result.stdout).toContain("#7: blocked");
     expect(result.stdout).toContain("The QA verdict is older than the head");

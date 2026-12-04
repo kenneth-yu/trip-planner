@@ -59,13 +59,13 @@ describe("local state", () => {
 describe("pull requests", () => {
   it("takes the newest run of each check, ignores Vercel, and fails on any failing check", () => {
     const checks = summarizeChecks([
-      { name: "static", status: "COMPLETED", conclusion: "FAILURE", completedAt: "2026-12-04T10:00:00Z" },
-      { name: "static", status: "COMPLETED", conclusion: "SUCCESS", completedAt: "2026-12-04T11:00:00Z" },
+      { name: "postgres", status: "COMPLETED", conclusion: "FAILURE", completedAt: "2026-12-04T10:00:00Z" },
+      { name: "postgres", status: "COMPLETED", conclusion: "SUCCESS", completedAt: "2026-12-04T11:00:00Z" },
       { name: "test", status: "IN_PROGRESS", conclusion: "", startedAt: "2026-12-04T11:00:00Z" },
       { context: "Vercel", state: "FAILURE" },
       { name: "measure", status: "COMPLETED", conclusion: "SKIPPED" },
     ]);
-    expect(checks.required.find((c: { name: string }) => c.name === "static")?.state).toBe("pass");
+    expect(checks.required.find((c: { name: string }) => c.name === "postgres")?.state).toBe("pass");
     expect(checks.required.find((c: { name: string }) => c.name === "test")?.state).toBe("running");
     expect(checks.failingOther).toEqual([]);
     expect(checks.overall).toBe("running");
@@ -170,9 +170,9 @@ describe("deploy status (deploy-on-merge waits 15 minutes)", () => {
 });
 
 describe("deploy wait and local host", () => {
-  it("the dashboard's wait matches the sleep in deploy-on-merge", () => {
+  it("the dashboard's wait matches the age deploy-on-merge requires before it deploys", () => {
     const workflow = readFileSync(path.join(process.cwd(), ".github", "workflows", "deploy-on-merge.yml"), "utf8");
-    expect(workflow).toContain(`sleep ${DEPLOY_WAIT_MIN * 60}`);
+    expect(workflow).toContain(`-lt ${(DEPLOY_WAIT_MIN - 1) * 60} ]`);
   });
 
   it("answers only requests addressed to this machine on its own port, so a rebound DNS name cannot read the state", () => {

@@ -2,14 +2,14 @@ name: merge-gate
 
 on:
   workflow_run:
-    workflows: [ci, perf, security]
+    workflows: [ci, security]
     types: [completed]
   issue_comment:
     types: [created, edited]
   pull_request_target:
-    types: [opened, ready_for_review, labeled, unlabeled]
+    types: [unlabeled]
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "41 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -24,11 +24,17 @@ jobs:
     concurrency:
       group: merge-gate
       cancel-in-progress: false
-    if: github.event_name != 'issue_comment' || (github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner && (contains(github.event.comment.body, 'Verdict:') || contains(github.event.comment.body, 'Applied') || contains(github.event.comment.body, 'Declined')))
+    if: >-
+      ${{
+        (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') ||
+        (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success') ||
+        (github.event_name == 'pull_request_target' && contains(fromJSON('["hold", "do-not-merge", "needs-owner"]'), github.event.label.name)) ||
+        (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.issue.state == 'open' && github.event.comment.user.type != 'Bot' && github.event.comment.user.login == github.repository_owner && (contains(github.event.comment.body, 'Verdict:') || contains(github.event.comment.body, 'Applied') || contains(github.event.comment.body, 'Declined')))
+      }}
     steps:
       - name: Let a burst of events settle into one run
         if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
-        run: sleep 60
+        run: sleep 15
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
