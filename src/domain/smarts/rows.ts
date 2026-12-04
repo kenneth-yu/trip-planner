@@ -1,3 +1,4 @@
+import { toClientActions, type CheckActions, type ClientActions } from "../checks/actions";
 import type { TipKind } from "./kinds";
 
 export type RowName = "flight" | "check_in" | "check_out" | "event";
@@ -9,7 +10,7 @@ export interface RowSource {
   row: RowName;
   line: string;
   why: string;
-  fix?: { label: string; done: string };
+  actions?: ClientActions;
   tipKind?: TipKind;
 }
 
@@ -40,13 +41,13 @@ interface FindingLike {
   sentence: string;
   itemIds: string[];
   why?: string;
-  fix?: { label: string; done: string };
+  actions: CheckActions;
 }
 
 export function checkSources(findings: FindingLike[]): RowSource[] {
   const out: RowSource[] = [];
   for (const f of findings) {
-    const base = { source: "check" as const, anchor: f.anchor, line: f.sentence, why: f.why ?? "", ...(f.fix ? { fix: { label: f.fix.label, done: f.fix.done } } : {}) };
+    const base = { source: "check" as const, anchor: f.anchor, line: f.sentence, why: f.why ?? "", actions: toClientActions(f.actions) };
     if (f.kind === "wrong_time" && f.itemIds[0]) out.push({ ...base, itemId: f.itemIds[0], row: "event" });
     if (f.kind === "risky_connection") {
       const second = f.itemIds[f.itemIds.length - 1];

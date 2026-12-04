@@ -15,26 +15,45 @@ const date = z
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine(isRealDate);
 
+const place = z.string().trim().min(1).max(120).optional().catch(undefined);
+
 const Prefill = z.object({
   type: z.enum(["flight", "stay", "plan", "transfer"]),
-  city: z.string().trim().min(1).max(120).optional().catch(undefined),
+  city: place,
   checkIn: date.optional().catch(undefined),
   checkOut: date.optional().catch(undefined),
+  from: place,
+  to: place,
+  date: date.optional().catch(undefined),
 });
+
+const ADD_FOCUS = ["departs", "flightNumber"] as const;
+
+export type AddFocus = (typeof ADD_FOCUS)[number];
+
+export function focusFromQuery(query: Record<string, string | string[] | undefined>): AddFocus | undefined {
+  const value = query.focus;
+  return ADD_FOCUS.find((name) => name === value);
+}
 
 export function prefillFromQuery(query: Record<string, string | string[] | undefined>): ItemFormValues | undefined {
   const first = (key: string) => {
     const v = query[key];
     return typeof v === "string" ? v : undefined;
   };
-  const parsed = Prefill.safeParse({ type: first("type"), city: first("city"), checkIn: first("checkIn"), checkOut: first("checkOut") });
+  const parsed = Prefill.safeParse({ type: first("type"), city: first("city"), checkIn: first("checkIn"), checkOut: first("checkOut"), from: first("from"), to: first("to"), date: first("date") });
   if (!parsed.success) return undefined;
-  const { type, city, checkIn, checkOut } = parsed.data;
+  const { type, city, checkIn, checkOut, from, to, date: day } = parsed.data;
   const fields: Record<string, string> = {};
   if (type === "stay") {
     if (city) fields.place = city;
     if (checkIn) fields.checkInDate = checkIn;
     if (checkOut) fields.checkOutDate = checkOut;
+  }
+  if (type === "flight" || type === "transfer") {
+    if (from) fields.from = from;
+    if (to) fields.to = to;
+    if (day) fields.date = day;
   }
   return { type, fields, seats: [], visibility: "everyone", visibleToUserIds: [], showAsBusy: false };
 }

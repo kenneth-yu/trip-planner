@@ -1,0 +1,67 @@
+.check {
+  display: block;
+}
+
+.sentence {
+  margin: 0;
+}
+
+.question {
+  margin: 4px 0 0;
+  color: var(--text);
+}
+
+.muted {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--size-small);
+  text-align: center;
+  text-decoration: none;
+}
+
+.action:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+
+.undo {
+  display: block;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: var(--size-small);
+  text-decoration: underline;
+}
+
+.alert {
+  margin: 8px 0 0;
+  color: var(--warning);
+}

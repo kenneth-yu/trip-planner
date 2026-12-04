@@ -26,7 +26,7 @@ export function TravelTipsSection({ tipsOn, kindsOff }: { tipsOn: boolean; kinds
             </label>
           ))}
         </fieldset>
-        <p className={styles.hint}>Warnings about real problems, like a tight connection or a time that looks wrong, always show. To hide one, choose This is fine on it.</p>
+        <p className={styles.hint}>Warnings about real problems, like a tight connection or a time that looks wrong, always show. To hide one, answer it with its dismiss button.</p>
         <button type="submit" disabled={pending}>
           {pending ? "Saving" : "Save"}
         </button>

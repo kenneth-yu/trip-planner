@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { arrangeRows, checkSources, rowKey, tipSources } from "./rows";
 
-const check = { anchor: "a".repeat(16), kind: "risky_connection", sentence: "Tight: 55 min to change planes at HKG.", itemIds: ["f1", "f2"], why: "Why text" };
+const check = { anchor: "a".repeat(16), kind: "risky_connection", sentence: "Tight: 55 min to change planes at HKG.", itemIds: ["f1", "f2"], why: "Why text", actions: { fixes: [], dismissLabel: "I'll make it" } };
 const tip = { anchor: "b".repeat(16), kind: "airport" as const, itemId: "f2", row: "flight" as const, line: "Leave the hotel by noon.", why: "Tip why" };
 
 describe("one line per row", () => {
@@ -9,9 +9,9 @@ describe("one line per row", () => {
     expect(checkSources([check])).toMatchObject([{ itemId: "f2", row: "flight", line: check.sentence }]);
   });
 
-  it("puts a wrong time check under its plan, with the fix labels", () => {
-    const found = checkSources([{ anchor: "c".repeat(16), kind: "wrong_time", sentence: "Dinner at 6:30am? Did you mean 6:30pm?", itemIds: ["p1"], why: "w", fix: { label: "Change to 6:30pm", done: "Changed to 6:30pm." } }]);
-    expect(found[0]).toMatchObject({ itemId: "p1", row: "event", fix: { label: "Change to 6:30pm", done: "Changed to 6:30pm." } });
+  it("puts a wrong time check under its plan, with its fix and dismiss labels", () => {
+    const found = checkSources([{ anchor: "c".repeat(16), kind: "wrong_time", sentence: "Dinner at 6:30am? Did you mean 6:30pm?", itemIds: ["p1"], why: "w", actions: { fixes: [{ kind: "apply", label: "Change to 6:30pm", done: "Changed to 6:30pm.", op: { type: "retime", itemId: "p1", start: { at: "2026-12-09T22:30:00.000Z", zone: "Asia/Hong_Kong" }, end: { at: "2026-12-09T23:30:00.000Z", zone: "Asia/Hong_Kong" } } }], dismissLabel: "That's right" } }]);
+    expect(found[0]).toMatchObject({ itemId: "p1", row: "event", actions: { fixes: [{ kind: "apply", label: "Change to 6:30pm", index: 0 }], dismissLabel: "That's right" } });
   });
 
   it("leaves other kinds of findings out", () => {

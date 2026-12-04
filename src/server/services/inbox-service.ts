@@ -17,6 +17,7 @@ import { applyDifference, mergeRecords, sharedDifferences, type Choices, type Me
 import type { CalendarEvent } from "@/domain/import/calendar-event";
 import type { Difference, ImportSource, ProposedItem } from "@/domain/import/proposal";
 import type { Finding } from "@/domain/checks/checks";
+import { recordsDisagreeActions } from "@/domain/checks/actions";
 import type { Item, ItemPrivate, Requester } from "@/domain/types";
 import { InvalidTransition, transition } from "@/domain/state/machine";
 import { machine as inboxEntry, type InboxEntryEvent, type InboxEntryState } from "@/domain/state/inbox-entry.machine";
@@ -484,6 +485,7 @@ export async function disagreementFindings(ctx: ServiceContext, tripId: string, 
         kind: "records_disagree" as const,
         sentence: `Two records for ${e.proposed.title} disagree on ${d.field === "start" ? "departure" : d.field === "end" ? "arrival" : d.field}: ${d.values.join(" and ")}.`,
         itemIds: e.match ? [e.match.itemId] : [],
+        actions: recordsDisagreeActions(tripId, e.id),
       })),
     );
 }
