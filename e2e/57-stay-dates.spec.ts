@@ -18,7 +18,7 @@ async function addFlight(page: Page, tripUrl: string, flight: { number: string; 
   await expect(page).toHaveURL(/added=/);
 }
 
-async function addStay(page: Page, tripUrl: string, stay: { name: string; place: string; checkIn: string; checkOut: string }): Promise<void> {
+async function addStay(page: Page, tripUrl: string, stay: { name: string; place: string; checkIn: string; checkOut: string; cancelBy?: string }): Promise<void> {
   await page.goto(`${tripUrl}/add`);
   await page.getByLabel("Stay", { exact: true }).check();
   await page.getByRole("group", { name: "Is it booked?" }).getByLabel("Yes", { exact: true }).check();
@@ -26,6 +26,11 @@ async function addStay(page: Page, tripUrl: string, stay: { name: string; place:
   await page.locator("[name=place]").fill(stay.place);
   await page.locator("[name=checkInDate]").fill(stay.checkIn);
   await page.locator("[name=checkOutDate]").fill(stay.checkOut);
+  if (stay.cancelBy) {
+    const more = page.getByRole("button", { name: "More details" });
+    if (await more.count()) await more.click();
+    await page.locator("[name=deadlineDate]").fill(stay.cancelBy);
+  }
   await page.getByRole("button", { name: "Add stay" }).click();
   await expect(page).toHaveURL(/added=/);
 }
@@ -178,4 +183,17 @@ test("an imported stay that is already on the trip reads as the same booking and
   await page.goto(`${tripUrl}?day=${checkIn}`);
   await expect(sleepingIn(page, "Hong Kong")).toContainText("3 nights,");
   await expect(page.getByText(/^These look like the same booking|^Two stays overlap/).filter({ visible: true })).toHaveCount(0);
+});
+
+test("an editor with no checks and only a later deadline gets no lone See more card on the trip page", async ({ page, signIn }) => {
+  const tripUrl = await newTrip(page, signIn, "One flat, cancel later");
+  await addStay(page, tripUrl, { name: "Sample Flat Later", place: "Hong Kong", checkIn: dayOffset(60), checkOut: dayOffset(63), cancelBy: dayOffset(40) });
+
+  await page.goto(`${tripUrl}/deadlines`);
+  await expect(page.getByText(/Sample Flat Later/).filter({ visible: true }).first()).toBeVisible();
+
+  await page.goto(tripUrl);
+  await expect(page.getByText("Sample Flat Later").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^See \d+ more$/ }).filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Worth a look" }).filter({ visible: true })).toHaveCount(0);
 });
