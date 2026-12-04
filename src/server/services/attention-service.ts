@@ -7,6 +7,7 @@ import { getTripView } from "./trip-service";
 import { attentionCounts, unseenKeys, type AttentionCounts, type AttentionInput } from "@/domain/attention/counts";
 import { AccessDenied, type TripView } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
+import { personalOf } from "../personal";
 
 export interface OpenAttention extends AttentionInput {
   checks: OpenCheck[];
@@ -23,7 +24,8 @@ async function loadSeen(ctx: ServiceContext, tripId: string, userId: string): Pr
 export async function loadOpenAttention(ctx: ServiceContext, view: TripView, requester: Requester): Promise<OpenAttention | null> {
   if (requester.kind !== "member" || !view.permissions.canSeeDeadlines) return null;
   const tripId = view.trip.id;
-  const [deadlines, state, seen] = await Promise.all([listDeadlines(ctx, view), loadChecks(ctx, view, requester), loadSeen(ctx, tripId, requester.userId)]);
+  const mine = personalOf(view).mine;
+  const [deadlines, state, seen] = await Promise.all([listDeadlines(ctx, mine), loadChecks(ctx, mine, requester), loadSeen(ctx, tripId, requester.userId)]);
   return { deadlines, checks: state.open, seen };
 }
 

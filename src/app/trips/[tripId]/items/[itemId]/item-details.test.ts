@@ -168,7 +168,7 @@ describe("day view rows", () => {
     const agg = trip();
     const flight = withChildren(agg, USERS.jacob.id);
     const page = render(agg, editor, flight.id);
-    expect(page.indexOf("Your confirmation code")).toBeLessThan(page.indexOf("Confirmation code, Maya"));
+    expect(page.indexOf("Your confirmation code")).toBeLessThan(page.indexOf("Maya&#x27;s code"));
     expect(page.indexOf("PLACEHOLDER_B")).toBeLessThan(page.indexOf("PLACEHOLDER_M"));
     expect(page).not.toContain("PLACEHOLDER_A");
   });
@@ -184,7 +184,7 @@ describe("details wording", () => {
     const other = trip();
     const kid = withChildren(other, USERS.jacob.id);
     kid.private = kid.private.filter((p) => p.travelerId === "traveler-maya");
-    expect(render(other, editor, kid.id)).toContain("Confirmation code, Maya");
+    expect(render(other, editor, kid.id)).toContain("Maya&#x27;s code");
   });
 
   it("the flight title says where it goes", () => {
@@ -204,7 +204,7 @@ describe("WP-10a follow-ups", () => {
     const agg = renamedAccounts();
     const page = render(agg, editor, nh159(agg).id);
     expect(page).toContain("Your confirmation code");
-    expect(page).not.toContain("Confirmation code, Kenny");
+    expect(page).not.toContain("Kenny&#x27;s code");
   });
 
   it("lists codes by first name, in the order on the item, when the viewer is linked to no traveler", () => {
@@ -213,8 +213,8 @@ describe("WP-10a follow-ups", () => {
     const flight = withChildren(agg, "user-editor");
     const page = render(agg, { kind: "member", userId: "user-editor", homeZone: NY }, flight.id);
     expect(page).not.toContain("Your confirmation code");
-    expect(page).not.toContain("Confirmation code, Kenneth");
-    expect(page.indexOf("Confirmation code, Maya")).toBeLessThan(page.indexOf("Confirmation code, Theo"));
+    expect(page).not.toContain("Kenneth&#x27;s code");
+    expect(page.indexOf("Maya&#x27;s code")).toBeLessThan(page.indexOf("Theo&#x27;s code"));
   });
 
   it("makes the back link at least 44px tall and the airline the only subtitle", () => {

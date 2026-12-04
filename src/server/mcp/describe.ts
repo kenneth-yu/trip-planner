@@ -25,6 +25,10 @@ function entryLine(e: DayEntry): string {
       return `${e.time} ${e.title}${e.place ? `, ${e.place}` : ""} [item ${e.itemId}]`;
     case "busy":
       return `${e.time} Busy`;
+    case "other":
+      return `${e.time} ${e.names} ${e.rest} [item ${e.itemId}]`;
+    case "staying":
+      return `${e.title} [item ${e.itemId}]`;
   }
 }
 

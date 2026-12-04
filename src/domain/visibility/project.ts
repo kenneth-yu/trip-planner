@@ -35,6 +35,8 @@ export interface TripView {
   permissions: Permissions;
   homeZone: string;
   viewerUserId: string | null;
+  viewerTravelerId: string | null;
+  notYours?: VisibleItem[];
 }
 
 export class AccessDenied extends Error {
@@ -152,7 +154,7 @@ export function keptCodesIn(rows: readonly ItemPrivate[], hidden: (row: ItemPriv
 export function keptCodes(agg: TripAggregate, requester: Requester, item: Item): KeptCodes {
   const perms = permissionsFor(agg, requester);
   const access = codeAccessOf(agg);
-  const rows = item.private.filter((row) => row.travelerId === null || item.travelerIds.includes(row.travelerId));
+  const rows = item.travelerIds.length === 0 ? item.private : item.private.filter((row) => row.travelerId === null || item.travelerIds.includes(row.travelerId));
   return keptCodesIn(rows, (row) => !seesCode(row, item.travelerIds, access, requester, perms), access);
 }
 
@@ -240,7 +242,8 @@ export function keepHiddenCodes(before: Item, rows: readonly ItemPrivate[], trav
   const perms = permissionsFor(agg, requester);
   const access = codeAccessOf(agg);
   const actor = requester.kind === "member" ? requester.userId : null;
-  return mergeKeptCodes(before.private, rows, { before: before.travelerIds, after: travelerIds }, (row) => !seesCode(row, before.travelerIds, access, requester, perms), actor);
+  const everyone = (ids: readonly string[]) => (ids.length ? ids : access.allTravelerIds);
+  return mergeKeptCodes(before.private, rows, { before: everyone(before.travelerIds), after: everyone(travelerIds) }, (row) => !seesCode(row, before.travelerIds, access, requester, perms), actor);
 }
 
 export function importedCodeHidden(agg: TripAggregate, requester: Requester, importerId: string, travelerIds: readonly string[]): (row: ItemPrivate) => boolean {
@@ -266,7 +269,7 @@ function projectItem(item: Item, requester: Requester, perms: Permissions, acces
     flight: item.flight ? { ...item.flight } : undefined,
     stay: item.stay ? { ...item.stay } : undefined,
     transfer: item.transfer ? structuredClone(item.transfer) : undefined,
-    travelerIds: [...item.travelerIds],
+    travelerIds: requester.kind === "link" ? [] : [...item.travelerIds],
     visibility: item.visibility,
     visibleToUserIds: isCreator ? [...item.visibleToUserIds] : [],
     showAsBusy: item.showAsBusy,
@@ -323,6 +326,7 @@ export function projectTrip(agg: TripAggregate, requester: Requester): TripView 
     permissions,
     homeZone: requester.homeZone,
     viewerUserId: requester.kind === "member" ? requester.userId : null,
+    viewerTravelerId: requester.kind === "member" ? (agg.travelers.find((t) => t.userId === requester.userId)?.id ?? null) : null,
   };
 }
 

@@ -19,6 +19,7 @@ export interface InboxEntryDraft {
 export interface ImportContext {
   calendarTravelers: Record<string, string[]>;
   defaultTravelerIds: string[];
+  groupTravelerIds?: string[];
   homeZone: Zone;
   geocode?: PlaceContext["geocode"];
 }
@@ -43,16 +44,24 @@ export function matchAgainst(proposed: ProposedItem, items: (VisibleItem | Item)
   return best;
 }
 
+export function forTheGroup(proposed: ProposedItem, ctx: Pick<ImportContext, "groupTravelerIds">): ProposedItem {
+  const group = ctx.groupTravelerIds;
+  if (!group || (proposed.type !== "stay" && proposed.type !== "plan")) return proposed;
+  return { ...proposed, travelerIds: [...group] };
+}
+
 export function planCalendarImport(events: CalendarEvent[], existing: VisibleItem[], ctx: ImportContext): InboxEntryDraft[] {
   const zoneOnDate = zoneOnDateFrom(existing, ctx.homeZone);
   const mapped = events.map((ev, i) => {
     try {
-      return mapCalendarEvent(ev, {
-        travelerIds: (ev.calendar && Object.hasOwn(ctx.calendarTravelers, ev.calendar) && ctx.calendarTravelers[ev.calendar]) || ctx.defaultTravelerIds,
+      const named = (ev.calendar && Object.hasOwn(ctx.calendarTravelers, ev.calendar) && ctx.calendarTravelers[ev.calendar]) || null;
+      const result = mapCalendarEvent(ev, {
+        travelerIds: named || ctx.defaultTravelerIds,
         zoneOnDate,
         homeZone: ctx.homeZone,
         geocode: ctx.geocode,
       });
+      return named ? result : { ...result, proposed: forTheGroup(result.proposed, ctx) };
     } catch (e) {
       if (e instanceof InputProblem) throw new InputProblem(`Event ${i + 1}: ${e.message}`);
       throw e;

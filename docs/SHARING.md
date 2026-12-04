@@ -43,6 +43,7 @@ Settings: the owner decided that editors can open Settings and manage travelers,
 ## The view link
 * One switch: "Anyone with the link can see this trip", on the Share page, owner only.
 * Opens straight to the Now screen. No account needed. A visitor never reaches the inbox, checks or member names beyond first names, whichever switches are on.
+* A visitor never learns who is on which item (owner decision, WP-68). `projectTrip` sends link visitors every item they can see with no travelers on it, so each shows as the group's: no first names on an item, no per-person lines and no "Staying at" row. Members, including invited viewers, still see who each item is for.
 * Only a hash of the link is stored, so the link is shown once, when the owner turns the switch on or makes a new link. Turning the switch off and on again makes a new link; the old one stays dead.
 * "Make a new link" replaces the old link atomically; the old one stops working on the next request.
 * A turned off, replaced, unknown or malformed link all show the same page: "This link no longer works. Ask whoever sent it for a new one."

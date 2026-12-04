@@ -82,6 +82,21 @@ describe("projectTrip: sensitive fields", () => {
   });
 });
 
+describe("projectTrip: who is on what, for view link visitors (WP-68 owner decision)", () => {
+  it("never tells a view link visitor which traveler is on which item", () => {
+    const agg = tripWithViewer();
+    fixtureItem(agg, byFlight("CX509")).travelerIds = [TRAVELERS.jacob];
+    const out = projectTrip(agg, link);
+    expect(out.items.every((i) => i.travelerIds.length === 0)).toBe(true);
+  });
+
+  it("still tells members, so their own view can split", () => {
+    const agg = tripWithViewer();
+    fixtureItem(agg, byFlight("CX509")).travelerIds = [TRAVELERS.jacob];
+    expect(present(projectTrip(agg, viewer).items.find((i) => i.flight?.flightNumber === "CX509")).travelerIds).toEqual([TRAVELERS.jacob]);
+  });
+});
+
 describe("projectTrip: hidden items", () => {
   it("an only-me item created by an editor is invisible to the owner, including counts", () => {
     const agg = tripWithViewer();

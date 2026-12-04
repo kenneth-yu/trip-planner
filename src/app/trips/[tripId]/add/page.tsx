@@ -8,6 +8,7 @@ import { ItemForm } from "@/app/ui/item-form/item-form";
 import { addItem, placeHint } from "./actions";
 import { focusFromQuery, prefillFromQuery } from "./prefill";
 import { ShownAt } from "@/app/ui/connection/shown-at";
+import { defaultTravelers } from "@/domain/people/personal";
 
 export default async function AddPage({ params, searchParams }: PageProps<"/trips/[tripId]/add">) {
   const { tripId } = await params;
@@ -17,6 +18,9 @@ export default async function AddPage({ params, searchParams }: PageProps<"/trip
   const { ctx, requester, view } = await loadTripPage(tripId);
   if (!view.permissions.canEdit) notFound();
   const members = (await listTripMembers(ctx, tripId, requester)).filter((m) => m.userId !== view.viewerUserId);
+  const all = view.travelers.map((t) => t.id);
+  const picked = (type: "flight" | "stay" | "plan" | "transfer") => defaultTravelers(type, view.viewerTravelerId, all);
+  const who = { travelers: view.travelers, picked: { flight: picked("flight"), stay: picked("stay"), plan: picked("plan"), transfer: picked("transfer") } };
   return (
     <>
       <ShownAt />
@@ -29,6 +33,7 @@ export default async function AddPage({ params, searchParams }: PageProps<"/trip
           initial={initial}
           focusField={focusField}
           resolveRoute
+          who={who}
           action={addItem}
           hint={placeHint}
           defaultBooked={view.items.some((i) => i.booked)}
