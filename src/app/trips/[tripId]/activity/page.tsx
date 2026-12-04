@@ -5,6 +5,7 @@ import { loadTripPage } from "@/server/web";
 import { ACTIVITY_PAGE, listActivityLines } from "@/server/services/activity-service";
 import { ActivityList } from "./activity-list";
 import { groupLines } from "./describe";
+import { ShownAt } from "@/app/ui/connection/shown-at";
 
 export const metadata: Metadata = { title: "Activity", robots: { index: false, follow: false } };
 
@@ -17,9 +18,12 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
   const { lines, more } = await listActivityLines(ctx, tripId, requester, { limit });
   const groups = groupLines(lines, ctx.now().getTime(), view.homeZone);
   return (
-    <div className={pageStyles.narrow}>
-      <h2 className={pageStyles.sectionTitle}>Activity</h2>
-      {groups.length === 0 ? <p>Nothing has changed yet. Changes to this trip will show here.</p> : <ActivityList tripId={tripId} groups={groups} olderHref={more ? `?show=${limit + ACTIVITY_PAGE}` : null} />}
-    </div>
+    <>
+      <ShownAt />
+      <div className={pageStyles.narrow}>
+        <h2 className={pageStyles.sectionTitle}>Activity</h2>
+        {groups.length === 0 ? <p>Nothing has changed yet. Changes to this trip will show here.</p> : <ActivityList tripId={tripId} groups={groups} olderHref={more ? `?show=${limit + ACTIVITY_PAGE}` : null} />}
+      </div>
+    </>
   );
 }

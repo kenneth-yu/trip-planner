@@ -1,6 +1,7 @@
 const CACHE = "trips-offline-d9977effcdeb";
 const NAVIGATION_TIMEOUT_MS = 15000;
 const OFFLINE_PATH = "/offline";
+const NAVIGATION_FAILED = "navigation-failed";
 const ICON_PATHS = ["/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png", "/icon.svg", "/favicon.svg", "/favicon-32.png"];
 const CACHED_PATHS = [OFFLINE_PATH, ...ICON_PATHS];
 
@@ -24,6 +25,21 @@ async function refill() {
   }
 }
 
+function isHardNavigation(request) {
+  if (request.cache === "reload" || request.cache === "no-cache" || !request.referrer) return true;
+  return new URL(request.referrer).origin !== self.location.origin;
+}
+
+async function keepPageOnScreen(event) {
+  try {
+    return await fetch(event.request);
+  } catch {
+    const pages = await self.clients.matchAll({ type: "window" });
+    for (const page of pages) if (page.id === event.clientId || page.url === event.request.referrer) page.postMessage(NAVIGATION_FAILED);
+    return new Response(null, { status: 204 });
+  }
+}
+
 async function navigate(request) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), NAVIGATION_TIMEOUT_MS);
@@ -42,7 +58,7 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   if (request.mode === "navigate") {
-    event.respondWith(navigate(request));
+    event.respondWith(isHardNavigation(request) ? navigate(request) : keepPageOnScreen(event));
     event.waitUntil(refill());
     return;
   }

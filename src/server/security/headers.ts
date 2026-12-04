@@ -1,5 +1,5 @@
 const DEV_PHONE_FRAME = "http://localhost:8766";
-const NO_REFERRER_PREFIXES = ["/v/", "/invite/"];
+const QUIET_PREFIXES = ["/v/", "/invite/"];
 
 function contentSecurityPolicy(nonce: string, isProduction: boolean): string {
   const directives = [
@@ -17,11 +17,11 @@ function contentSecurityPolicy(nonce: string, isProduction: boolean): string {
 }
 
 export function securityHeaders(pathname: string, nonce: string, isProduction: boolean): Headers {
-  const quiet = NO_REFERRER_PREFIXES.some((p) => pathname.startsWith(p));
+  const quiet = QUIET_PREFIXES.some((p) => pathname.startsWith(p));
   const headers = new Headers({
     "content-security-policy": contentSecurityPolicy(nonce, isProduction),
     "x-content-type-options": "nosniff",
-    "referrer-policy": quiet ? "no-referrer" : "strict-origin-when-cross-origin",
+    "referrer-policy": quiet ? "same-origin" : "strict-origin-when-cross-origin",
     "permissions-policy": "camera=(), microphone=(), geolocation=()",
     "cross-origin-opener-policy": "same-origin",
   });

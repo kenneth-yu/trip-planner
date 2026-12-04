@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import Link from "@/app/ui/link";
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import styles from "./item-form.module.css";
+import { NotSaved, useSaveAction, useSend } from "@/app/ui/connection/save";
 import { emptyFormState, type FormState, type HintKind, type PlaceHint } from "./form-state";
 import { airlineFor } from "@/domain/import/airlines";
 import { arrivalAfter, dayNote, sameDayClockRoll } from "@/domain/import/arrival";
@@ -130,7 +131,8 @@ export function ItemForm(props: ItemFormProps): React.JSX.Element {
 function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element {
   const { id, tripId, travelers, members, initial, defaultBooked, action, hint, canChangeSharing, backHref, submission, editing, extraFields, onCancel, typeLegend, focusType } = props;
   const focusField = props.focusField ?? editing?.focusField ?? null;
-  const [state, formAction, pending] = useActionState<FormState, FormData>(action, emptyFormState);
+  const [state, formAction, pending, kept] = useSaveAction<FormState>(action, emptyFormState);
+  const send = useSend();
   const [live, setLive] = useState(() => liveFrom(initial, state.values));
   const [hints, setHints] = useState<Record<string, PlaceHint>>({});
   const [people, setPeople] = useState<string[]>(initial?.visibleToUserIds ?? []);
@@ -196,8 +198,8 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
 
   async function resolve(name: string, kind: HintKind, text: string) {
     const key = `${type}:${name}`;
-    const result = await hint({ tripId, kind, text, date: DATE_SHAPE.test(live.date ?? live.checkInDate ?? "") ? (live.date ?? live.checkInDate) : undefined });
-    setHints((h) => ({ ...h, [key]: result }));
+    const result = await send(() => hint({ tripId, kind, text, date: DATE_SHAPE.test(live.date ?? live.checkInDate ?? "") ? (live.date ?? live.checkInDate) : undefined }));
+    if (result.sent) setHints((h) => ({ ...h, [key]: result.value }));
   }
 
   const hintFor = (name: string): PlaceHint | undefined => hints[`${type}:${name}`];
@@ -594,6 +596,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
             {state.message}
           </p>
         )}
+        <NotSaved kept={kept} />
         <button type="submit" disabled={pending}>
           {pending && editing ? "Saving" : (props.submitLabel ?? `Add ${type}`)}
         </button>

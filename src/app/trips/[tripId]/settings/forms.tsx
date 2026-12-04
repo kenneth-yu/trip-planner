@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import pageStyles from "../../../ui/page.module.css";
 import styles from "./settings.module.css";
 import type { RefusalSegment } from "@/domain/travelers/removal";
+import { NOT_SAVED, useSend } from "@/app/ui/connection/save";
 import { addTravelerAction, linkTravelerAction, removeTravelerAction, renameTravelerAction, renameTripAction, type SettingsResult } from "./actions";
 
 interface Row {
@@ -40,12 +41,19 @@ function useSubmit(run: (form: FormData) => Promise<SettingsResult>, onOk: (resu
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<RefusalSegment[] | null>(null);
+  const send = useSend();
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
     start(async () => {
-      const result = await run(data);
+      const sent = await send(() => run(data));
+      if (!sent.sent) {
+        setError(NOT_SAVED);
+        setRefusal(null);
+        return;
+      }
+      const result = sent.value;
       if (result.ok) {
         setError(null);
         setRefusal(null);

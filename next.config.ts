@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite"],
   turbopack: { root: dependencyRoot },
   outputFileTracingRoot: dependencyRoot,
+  experimental: { staleTimes: { dynamic: 300 } },
   async redirects() {
     return retiredHostRedirects();
   },

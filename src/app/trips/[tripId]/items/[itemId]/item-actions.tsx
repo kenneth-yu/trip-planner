@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
+import Link from "@/app/ui/link";
+import { useEffect, useRef, useState } from "react";
 import styles from "./item.module.css";
 import type { DeleteState } from "./actions";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 
 interface Props {
   tripId: string;
@@ -16,7 +17,7 @@ interface Props {
 
 export function ItemActions({ tripId, itemId, heading, editHref, markBookedHref, remove }: Props) {
   const [confirming, setConfirming] = useState(false);
-  const [state, formAction, pending] = useActionState<DeleteState, FormData>(remove, { failed: false });
+  const [state, formAction, pending, kept] = useSaveAction<DeleteState>(remove, { failed: false });
   const keepRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -53,6 +54,7 @@ export function ItemActions({ tripId, itemId, heading, editHref, markBookedHref,
       <button type="submit" className={styles.remove} disabled={pending}>
         {pending ? "Deleting" : "Delete"}
       </button>
+      <NotSaved kept={kept} />
     </form>
   );
 }

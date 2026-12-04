@@ -22,12 +22,12 @@ test("delete a trip you made: wrong name is refused, any case matches, the line 
   await page.getByLabel("Type the trip name to confirm").fill("  scratch WEEKEND ");
   await page.getByRole("button", { name: "Delete trip" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("status")).toHaveText("Trip deleted.");
+  await expect(page.getByRole("status").filter({ hasText: /^Trip deleted\.$/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Scratch weekend" })).toHaveCount(0);
 
   await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "trip-notice" && c.value !== "")).toBe(false);
   await page.reload();
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /\S/ })).toHaveCount(0);
 });
 
 test("an editor gets the same 404 as a missing trip on the delete page", async ({ pageSignedInAs }) => {

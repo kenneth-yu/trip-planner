@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import styles from "../../../../ui/page.module.css";
 import local from "./google-import.module.css";
 import { runGoogleImport, type ImportState } from "./actions";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 
 export function ImportForm({ tripId, calendars, from, to }: { tripId: string; calendars: { id: string; summary: string }[]; from: string; to: string }) {
-  const [state, action, pending] = useActionState<ImportState, FormData>(runGoogleImport, { message: null, error: false });
+  const [state, action, pending, kept] = useSaveAction<ImportState>(runGoogleImport, { message: null, error: false });
   const alert = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (!pending && state.error) alert.current?.focus();
@@ -44,6 +45,7 @@ export function ImportForm({ tripId, calendars, from, to }: { tripId: string; ca
       <p ref={alert} role="alert" tabIndex={-1} className={`${styles.resultLine} ${styles.warning}`}>
         {!pending && state.error ? state.message : ""}
       </p>
+      <NotSaved kept={kept} />
     </form>
   );
 }

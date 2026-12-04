@@ -1,8 +1,9 @@
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import type { TripListEntry, TripListing } from "@/domain/timeline/trip-order";
 import styles from "../ui/page.module.css";
 import signInStyles from "./sign-in.module.css";
 import accountStyles from "../account/account.module.css";
+import { SignOutForm } from "@/app/sign-out/sign-out-form";
 
 function TripRows({ trips }: { trips: TripListEntry[] }) {
   return (
@@ -57,11 +58,11 @@ export function TripList({ listing, signOut }: { listing: TripListing; signOut: 
           Your account
         </Link>
       </p>
-      <form action={signOut}>
+      <SignOutForm signOut={signOut}>
         <button type="submit" className={accountStyles.signOut}>
           Sign out
         </button>
-      </form>
+      </SignOutForm>
     </main>
   );
 }

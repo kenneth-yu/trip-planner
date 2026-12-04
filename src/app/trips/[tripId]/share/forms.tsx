@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import pageStyles from "../../../ui/page.module.css";
 import styles from "./share.module.css";
 import { roleInWords } from "../../../invite/role-words";
 import { changeRoleAction, createInviteAction, previewRemoval, removeMemberAction, type CreatedInviteState } from "./actions";
+import { NotSaved, NotSavedLine, SendForm, useSaveAction, useSend } from "@/app/ui/connection/save";
 
 function subscribeNothing() {
   return () => undefined;
@@ -25,7 +26,7 @@ export function InviteForm({
   memberIds: string[];
   people?: ReactNode;
 }) {
-  const [state, action, pending] = useActionState(createInviteAction, none);
+  const [state, action, pending, kept] = useSaveAction(createInviteAction, none);
   const [role, setRole] = useState<"editor" | "viewer">("editor");
   const [traveler, setTraveler] = useState("new");
   const [hidden, setHidden] = useState<CreatedInviteState | null>(null);
@@ -137,6 +138,7 @@ export function InviteForm({
           {state.error}
         </p>
       )}
+      <NotSaved kept={kept} />
     </form>
   );
 }
@@ -151,7 +153,7 @@ export function RoleControl({ tripId, userId, role }: { tripId: string; userId: 
     );
   }
   return (
-    <form action={changeRoleAction} className={styles.inline}>
+    <SendForm action={changeRoleAction} className={styles.inline}>
       <input type="hidden" name="tripId" value={tripId} />
       <input type="hidden" name="userId" value={userId} />
       <select name="role" defaultValue={role} aria-label="Role">
@@ -162,7 +164,7 @@ export function RoleControl({ tripId, userId, role }: { tripId: string; userId: 
       <button type="button" className="quiet" onClick={() => setOpen(false)}>
         Cancel
       </button>
-    </form>
+    </SendForm>
   );
 }
 
@@ -170,6 +172,8 @@ type Removal = { step: "idle" } | { step: "asking" } | { step: "confirm"; hidden
 
 export function RemoveControl({ tripId, userId, name }: { tripId: string; userId: string; name: string }) {
   const [removal, setRemoval] = useState<Removal>({ step: "idle" });
+  const [unsent, setUnsent] = useState(false);
+  const send = useSend();
   const sentence = useRef<HTMLSpanElement>(null);
   const confirming = removal.step === "confirm";
   useEffect(() => {
@@ -177,21 +181,26 @@ export function RemoveControl({ tripId, userId, name }: { tripId: string; userId
   }, [confirming]);
   if (removal.step !== "confirm") {
     return (
+      <>
       <button
         type="button"
         className="quiet"
         disabled={removal.step === "asking"}
         onClick={async () => {
           setRemoval({ step: "asking" });
-          setRemoval({ step: "confirm", hidden: await previewRemoval(tripId, userId) });
+          const hidden = await send(() => previewRemoval(tripId, userId));
+          setUnsent(!hidden.sent);
+          setRemoval(hidden.sent ? { step: "confirm", hidden: hidden.value } : { step: "idle" });
         }}
       >
         Remove
       </button>
+      <NotSavedLine shown={unsent} />
+      </>
     );
   }
   return (
-    <form action={removeMemberAction} className={styles.inline}>
+    <SendForm action={removeMemberAction} className={styles.inline}>
       <input type="hidden" name="tripId" value={tripId} />
       <input type="hidden" name="userId" value={userId} />
       <span ref={sentence} tabIndex={-1} className={styles.sentence}>
@@ -202,6 +211,6 @@ export function RemoveControl({ tripId, userId, name }: { tripId: string; userId
       <button type="button" className="quiet" onClick={() => setRemoval({ step: "idle" })}>
         Cancel
       </button>
-    </form>
+    </SendForm>
   );
 }

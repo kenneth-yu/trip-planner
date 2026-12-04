@@ -9,6 +9,8 @@ import { continueToSignIn, joinTrip } from "../actions";
 import { INVITE_COOKIE, inviteTokenFrom } from "../invite-cookies";
 import { InviteMessage, PROBLEM_COPY } from "../invite-message";
 import { roleInWords } from "../role-words";
+import { ShownAt } from "@/app/ui/connection/shown-at";
+import { SendForm } from "@/app/ui/connection/save";
 
 export const metadata: Metadata = { title: "Join a trip", robots: { index: false, follow: false } };
 
@@ -19,14 +21,17 @@ export default async function JoinInvitePage() {
   if ("problem" in preview) return <InviteMessage text={PROBLEM_COPY[preview.problem]} />;
   const signedIn = (await currentUser()) !== null;
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.title}>Join {preview.tripName}</h1>
-      <p>
-        {preview.inviterFirstName} invited you as {roleInWords(preview.role)}.
-      </p>
-      <form action={signedIn ? joinTrip : continueToSignIn}>
-        <button>{signedIn ? "Join this trip" : "Continue"}</button>
-      </form>
-    </main>
+    <>
+      <ShownAt />
+      <main className={pageStyles.page}>
+        <h1 className={pageStyles.title}>Join {preview.tripName}</h1>
+        <p>
+          {preview.inviterFirstName} invited you as {roleInWords(preview.role)}.
+        </p>
+        <SendForm action={signedIn ? joinTrip : continueToSignIn}>
+          <button>{signedIn ? "Join this trip" : "Continue"}</button>
+        </SendForm>
+      </main>
+    </>
   );
 }

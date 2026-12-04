@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import styles from "./where-sleep.module.css";
 import formStyles from "@/app/ui/item-form/item-form.module.css";
 import type { SleepPlan, SleepSummary } from "@/domain/timeline/sleep-plan";

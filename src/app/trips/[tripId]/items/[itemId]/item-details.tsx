@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import styles from "./item.module.css";
 import { CopyButton } from "./copy-button";
 import { rowKey } from "@/domain/smarts/rows";

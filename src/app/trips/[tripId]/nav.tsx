@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import { usePathname } from "next/navigation";
 import styles from "../../ui/page.module.css";
 import { freshDisplay, freshLabel } from "@/domain/attention/counts";

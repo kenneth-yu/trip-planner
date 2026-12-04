@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import pageStyles from "../../../ui/page.module.css";
 import styles from "./import.module.css";
+import { NotSavedLine } from "@/app/ui/connection/save";
+import { useConnection } from "@/app/ui/connection/connection";
 
 export interface DateDefaults {
   from: string | null;
@@ -24,11 +26,22 @@ export function ProblemAlert({ text }: { text: string }) {
 export function ImportForm({ action, kind, defaults }: { action: string; kind: "file" | "link"; defaults: DateDefaults }) {
   const id = useId();
   const [pending, setPending] = useState(false);
+  const [unsent, setUnsent] = useState(false);
+  const { lost } = useConnection();
   const hasDates = defaults.from !== null || defaults.to !== null;
   const datesHint = hasDates ? "Events outside these dates are left out." : "Leave empty to bring in every event.";
   const sourceHint = kind === "file" ? "An .ics file, up to 2 MB." : "Starts with https:// or webcal://. The app reads it once and does not keep it.";
   return (
-    <form method="post" action={action} encType="multipart/form-data" onSubmit={() => setPending(true)} className={styles.form} aria-label={kind === "file" ? "Calendar file import" : "Calendar link import"}>
+    <form method="post" action={action} encType="multipart/form-data" onSubmit={(e) => {
+        if (!navigator.onLine) {
+          e.preventDefault();
+          setUnsent(true);
+          lost();
+          return;
+        }
+        setUnsent(false);
+        setPending(true);
+      }} className={styles.form} aria-label={kind === "file" ? "Calendar file import" : "Calendar link import"}>
       <div className={styles.field}>
         <label htmlFor={`${id}-source`}>{kind === "file" ? "Calendar file" : "Calendar link"}</label>
         {kind === "file" ? (
@@ -57,6 +70,7 @@ export function ImportForm({ action, kind, defaults }: { action: string; kind: "
       <button type="submit" disabled={pending}>
         {pending ? "Importing" : "Import"}
       </button>
+      <NotSavedLine shown={unsent} />
     </form>
   );
 }

@@ -1,5 +1,6 @@
 import { DateTime, Info } from "./luxon";
 import type { Zone, ZonedTime } from "../types";
+import { clockText } from "./clock";
 
 export function toLocal(t: ZonedTime): DateTime {
   return DateTime.fromISO(t.at, { zone: "utc" }).setZone(t.zone);
@@ -19,11 +20,7 @@ export function isValidZone(zone: string): boolean {
 }
 
 export function formatClock(dt: DateTime): string {
-  if (dt.hour === 12 && dt.minute === 0) return "noon";
-  if (dt.hour === 0 && dt.minute === 0) return "midnight";
-  const h = dt.hour % 12 === 0 ? 12 : dt.hour % 12;
-  const suffix = dt.hour < 12 ? "am" : "pm";
-  return `${h}:${String(dt.minute).padStart(2, "0")}${suffix}`;
+  return clockText(dt.hour, dt.minute);
 }
 
 export function formatClockExact(dt: DateTime): string {
