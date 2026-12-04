@@ -94,9 +94,11 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
       {problems.map((problem) => (
         <div key={problem.text} className={styles.row}>
           <span className={problem.warn ? styles.warning : styles.muted}>{problem.text}</span>
-          <button type="button" className="quiet" onClick={() => edit(problem.focus)}>
-            Fix
-          </button>
+          {shape !== "repeat" && (
+            <button type="button" className="quiet" onClick={() => edit(problem.focus)}>
+              Fix
+            </button>
+          )}
         </div>
       ))}
       {entry.differences.map((d) => (

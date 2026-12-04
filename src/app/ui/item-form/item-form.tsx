@@ -7,7 +7,7 @@ import { emptyFormState, type FormState, type HintKind, type PlaceHint } from ".
 import { airlineFor } from "@/domain/import/airlines";
 import { arrivalAfter, dayNote, sameDayClockRoll } from "@/domain/import/arrival";
 import { offsetAt } from "@/domain/time/format";
-import type { ItemFormValues } from "@/domain/import/item-form";
+import { carryWhen, type ItemFormValues } from "@/domain/import/item-form";
 import type { ItemType } from "@/domain/types";
 
 export type { FormState } from "./form-state";
@@ -291,7 +291,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
         <legend className={typeLegend ? undefined : styles.srOnly}>{typeLegend ?? "What are you adding"}</legend>
         {TYPES.map((t) => (
           <label key={t.type} className={styles.type}>
-            <input type="radio" name="type" value={t.type} checked={type === t.type} onChange={() => setLive((l) => ({ ...l, type: t.type }))} />
+            <input type="radio" name="type" value={t.type} checked={type === t.type} onChange={() => setLive((l) => ({ ...carryWhen(l, type, t.type), type: t.type }))} />
             <span>{t.label}</span>
           </label>
         ))}

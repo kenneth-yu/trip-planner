@@ -68,3 +68,14 @@ test("Edit first opens the prefilled form with the type to choose, and Cancel cl
   await expect(kenny.getByRole("button", { name: "Edit first" })).toBeVisible();
   await kenny.getByRole("button", { name: "Discard" }).click();
 });
+
+test("switching the type in Edit first keeps the date and times", async ({ pageSignedInAs }) => {
+  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/inbox`);
+  await importChange(kenny);
+  await kenny.getByRole("button", { name: "Edit first" }).click();
+  await expect(kenny.getByLabel("Departs")).toHaveValue("09:00");
+  await kenny.getByRole("radio", { name: "Plan" }).check();
+  await expect(kenny.getByLabel("Starts")).toHaveValue("09:00");
+  await kenny.getByRole("button", { name: "Cancel" }).click();
+  await kenny.getByRole("button", { name: "Discard" }).click();
+});
