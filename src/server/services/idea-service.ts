@@ -1,4 +1,4 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { canSeeIdea, type Idea } from "@/domain/ideas/ideas";
 import { InputProblem } from "@/domain/import/problem";
@@ -160,15 +160,15 @@ async function record(db: DbOrTx, tripId: string, actorId: string, action: "idea
   await insertActivity(db, { tripId, actorId, action, itemId: idea.id, after: { ideaId: idea.id, title: idea.title, visibility: idea.visibility, createdBy: idea.createdBy, visibleToUserIds: idea.visibleToUserIds } });
 }
 
-async function move(ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester, from: Idea["state"], to: Idea["state"], action: "idea_done" | "idea_dropped" | "idea_reopened"): Promise<Idea> {
+async function move(ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester, from: Idea["state"][], to: Idea["state"], action: "idea_done" | "idea_dropped" | "idea_reopened"): Promise<Idea> {
   const userId = await requireEditor(ctx, tripId, requester);
   await load(ctx, tripId, ideaId, requester);
-  const done = to === "done" ? { doneBy: userId, doneAt: ctx.now() } : { doneBy: null, doneAt: null };
+  const done = to === "done" ? { doneBy: userId, doneAt: ctx.now() } : to === "dropped" ? {} : { doneBy: null, doneAt: null };
   return ctx.db.transaction(async (tx) => {
     const [row] = await tx
       .update(t.ideas)
       .set({ state: to, ...done, updatedAt: ctx.now() })
-      .where(and(eq(t.ideas.id, ideaId), eq(t.ideas.state, from)))
+      .where(and(eq(t.ideas.id, ideaId), inArray(t.ideas.state, from)))
       .returning();
     if (!row) throw new InputProblem("That idea already changed. Reload the page.");
     const idea = toIdea(row);
@@ -177,10 +177,27 @@ async function move(ctx: ServiceContext, tripId: string, ideaId: string, request
   });
 }
 
-export const markIdeaDone = (ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester) => move(ctx, tripId, ideaId, requester, "open", "done", "idea_done");
-export const markIdeaNotDone = (ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester) => move(ctx, tripId, ideaId, requester, "done", "open", "idea_reopened");
-export const dropIdea = (ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester) => move(ctx, tripId, ideaId, requester, "open", "dropped", "idea_dropped");
-export const restoreIdea = (ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester) => move(ctx, tripId, ideaId, requester, "dropped", "open", "idea_reopened");
+export const markIdeaDone = (ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester) => move(ctx, tripId, ideaId, requester, ["open"], "done", "idea_done");
+export const markIdeaNotDone = (ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester) => move(ctx, tripId, ideaId, requester, ["done"], "open", "idea_reopened");
+export const dropIdea = (ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester) => move(ctx, tripId, ideaId, requester, ["open", "done"], "dropped", "idea_dropped");
+
+export async function restoreIdea(ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester): Promise<Idea> {
+  const userId = await requireEditor(ctx, tripId, requester);
+  await load(ctx, tripId, ideaId, requester);
+  return ctx.db.transaction(async (tx) => {
+    const [current] = await tx.select().from(t.ideas).where(and(eq(t.ideas.id, ideaId), eq(t.ideas.tripId, tripId))).for("update");
+    if (!current || current.state !== "dropped") throw new InputProblem("That idea already changed. Reload the page.");
+    const [row] = await tx
+      .update(t.ideas)
+      .set({ state: current.doneBy === null ? "open" : "done", updatedAt: ctx.now() })
+      .where(eq(t.ideas.id, ideaId))
+      .returning();
+    if (!row) throw new NotFound();
+    const idea = toIdea(row);
+    await record(tx, tripId, userId, "idea_reopened", idea);
+    return idea;
+  });
+}
 
 export async function scheduleIdea(ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester, plan: unknown): Promise<Item> {
   const userId = await requireEditor(ctx, tripId, requester);

@@ -70,7 +70,19 @@ describe("the Ideas page", () => {
     expect(html).toContain(">Anywhere</h3>");
     expect(html.indexOf("Shenzhen, Dec 6 to 10")).toBeLessThan(html.indexOf("Anywhere"));
     expect(html).toContain("Tianyuan Foot Spa, Luohu, Shenzhen · Ask for Ms Lin");
+    expect(html).toContain('id="ideas-shenzhen"');
+    expect(html).toContain('id="ideas-anywhere"');
+  });
+
+  it("gives each open idea a done square and a menu button named for it, with the menu closed", async () => {
+    if (!world.ctx) throw new Error("no test context");
+    await createIdea(world.ctx, TRIP_ID, kenny, { title: "Fushimi Inari at sunrise", where: "Shenzhen" });
+    const html = await render();
+    expect(html).toContain('aria-label="Mark Fushimi Inari at sunrise as done"');
+    expect(html).toContain('aria-label="More for Fushimi Inari at sunrise"');
     expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("Schedule it");
+    expect(html).not.toContain("Drop it");
   });
 
   it("starts a dated idea's second line with its date and time, and lists it before the undated one", async () => {
@@ -90,6 +102,7 @@ describe("the Ideas page", () => {
     expect(html).toContain("<summary>Done (1)</summary>");
     expect(html).toMatch(/Done [A-Z][a-z]{2} \d+, Jacob/);
     expect(html).toContain("Not done</button>");
+    expect(html).toContain(">Delete</button>");
     expect(html).not.toContain(`>${USERS.jacob.id}<`);
   });
 
@@ -109,5 +122,18 @@ describe("the Ideas page", () => {
     expect(html).toContain("Buy gold");
     expect(html).not.toContain("Add an idea");
     expect(html).not.toContain("Not done");
+    expect(html).not.toContain("Delete");
+    expect(html).not.toContain("Mark Buy gold as done");
+    expect(html).not.toContain("More for");
+  });
+
+  it("shows a viewer no Delete on a done idea", async () => {
+    if (!world.ctx) throw new Error("no test context");
+    const idea = await createIdea(world.ctx, TRIP_ID, kenny, { title: "Buy gold", where: "Shenzhen" });
+    await markIdeaDone(world.ctx, TRIP_ID, idea.id, kenny);
+    world.who = "viewer";
+    const html = await render();
+    expect(html).toContain("Done (1)");
+    expect(html).not.toContain("Delete");
   });
 });

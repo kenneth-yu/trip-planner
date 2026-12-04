@@ -54,10 +54,10 @@ export async function ideaAction(_previous: IdeaState, form: FormData): Promise<
       state = { ...NOTHING, status: `${idea.title} is back on the list.` };
     } else if (intent === "drop") {
       const idea = await dropIdea(ctx, tripId, id, requester);
-      state = { status: `Dropped ${idea.title}.`, error: null, undo: { intent: "restore", ideaId: id } };
+      state = { status: `Deleted ${idea.title}.`, error: null, undo: { intent: "restore", ideaId: id } };
     } else if (intent === "restore") {
       const idea = await restoreIdea(ctx, tripId, id, requester);
-      state = { ...NOTHING, status: `${idea.title} is back on the list.` };
+      state = { ...NOTHING, status: idea.state === "done" ? `${idea.title} is back in Done.` : `${idea.title} is back on the list.` };
     } else {
       const start = text(form, "start");
       const end = text(form, "end");
