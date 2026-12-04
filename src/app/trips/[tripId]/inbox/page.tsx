@@ -7,6 +7,7 @@ import { buildFlightCard } from "@/domain/time/flight-card";
 import { AddAllForm } from "./add-all-form";
 import { EntryForm } from "./entry-form";
 import { importedOutcome } from "./messages";
+import { proposalToFormValues } from "./prefill";
 import { InboxResults } from "./result";
 
 const SOURCE: Record<string, string> = {
@@ -54,23 +55,8 @@ export default async function InboxPage({ params, searchParams }: PageProps<"/tr
                   : `${formatDayHeader(start)}, ${p.startIsEstimated ? "from " : ""}${formatClock(start)}`}
               </div>
               <div className={styles.muted}>From {e.label || SOURCE[e.source]}</div>
-              {e.match && (
-                <div className={styles.muted}>
-                  {e.match.strength === "strong" ? "Looks like" : "Might be"} {e.match.title}, already on the trip.
-                </div>
-              )}
-              {p.problems.map((problem) => (
-                <div key={problem} className={styles.warning}>
-                  {problem}
-                </div>
-              ))}
-              {e.unparsed.map((u) => (
-                <div key={u} className={styles.muted}>
-                  Could not read: “{u}”
-                </div>
-              ))}
               {e.namesRemovedTraveler && <div className={styles.warning}>Someone on this was removed from the trip. They will be left off.</div>}
-              <EntryForm tripId={tripId} entry={e} />
+              <EntryForm tripId={tripId} entry={e} travelers={view.travelers} initial={proposalToFormValues(p, e.id, tripId, view.travelers)} />
             </li>
           );
         })}

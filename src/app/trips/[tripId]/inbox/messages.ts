@@ -9,6 +9,7 @@ export type Role = "status" | "alert";
 export interface Outcome {
   text: string;
   role: Role;
+  undo?: { tripId: string; activityId: string };
 }
 
 export function entryLabel(p: Pick<ProposedItem, "type" | "title" | "flight">): string {
@@ -46,6 +47,14 @@ export function mergedOutcome(p: Pick<ProposedItem, "type" | "title" | "flight">
   return { text: `Merged ${entryLabel(p)} into ${intoTitle}.`, role: "status" };
 }
 
+export function updatedOutcome(intoTitle: string, withoutRemovedTraveler: boolean, undo?: Outcome["undo"]): Outcome {
+  return { text: withoutRemovedTraveler ? `Updated ${intoTitle} without the removed traveler.` : `Updated ${intoTitle}.`, role: "status", undo };
+}
+
+export function keptOutcome(title: string): Outcome {
+  return { text: `Kept ${title} as it is.`, role: "status" };
+}
+
 export function discardedOutcome(p: Pick<ProposedItem, "type" | "title" | "flight">): Outcome {
   return { text: `Discarded ${entryLabel(p)}.`, role: "status" };
 }
@@ -59,10 +68,11 @@ export function savedWithoutRemovedTraveler(p: Pick<ProposedItem, "type" | "titl
 
 export function addAllText(r: AddAllResult): string {
   const decided = r.alreadyDecided + r.alreadyByYou;
-  if (r.added === 0 && r.needYou === 0 && decided > 0) return r.alreadyByYou === 0 ? "These were already decided by someone else." : "These were already decided.";
+  if (r.added === 0 && r.repeatsRemoved === 0 && r.needYou === 0 && decided > 0) return r.alreadyByYou === 0 ? "These were already decided by someone else." : "These were already decided.";
   const parts: string[] = [];
   const be = (n: number) => (n === 1 ? "was" : "were");
   if (r.added > 0) parts.push(`Added ${r.added}.`);
+  if (r.repeatsRemoved > 0) parts.push(`${r.repeatsRemoved} ${r.repeatsRemoved === 1 ? "repeat" : "repeats"} removed.`);
   if (r.alreadyDecided > 0) parts.push(`${r.alreadyDecided} ${be(r.alreadyDecided)} already decided by someone else.`);
   if (r.alreadyByYou > 0) parts.push(`${r.alreadyByYou} ${be(r.alreadyByYou)} already decided.`);
   if (r.withoutRemovedTraveler > 0) parts.push(`${r.withoutRemovedTraveler} ${be(r.withoutRemovedTraveler)} saved without a removed traveler.`);

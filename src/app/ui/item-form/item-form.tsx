@@ -34,6 +34,11 @@ export interface ItemFormProps {
   submission?: string;
   editing?: EditingItem;
   backLabel?: string;
+  extraFields?: Record<string, string>;
+  onCancel?: () => void;
+  typeLegend?: string;
+  focusType?: boolean;
+  focusField?: string;
 }
 
 const TYPES: { type: ItemType; label: string }[] = [
@@ -121,7 +126,8 @@ export function ItemForm(props: ItemFormProps): React.JSX.Element {
 }
 
 function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element {
-  const { id, tripId, travelers, members, initial, defaultBooked, action, hint, canChangeSharing, backHref, submission, editing } = props;
+  const { id, tripId, travelers, members, initial, defaultBooked, action, hint, canChangeSharing, backHref, submission, editing, extraFields, onCancel, typeLegend, focusType } = props;
+  const focusField = props.focusField ?? editing?.focusField ?? null;
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, emptyFormState);
   const [live, setLive] = useState(() => liveFrom(initial, state.values));
   const [hints, setHints] = useState<Record<string, PlaceHint>>({});
@@ -131,11 +137,10 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
   const remembered = useSyncExternalStore(subscribeNever, readLastType, () => null);
   const type: ItemType = isItemType(live.type) ? live.type : (!initial && state.values.length === 0 && remembered) || "flight";
   const visibility = live.visibility ?? "everyone";
-  const hasDetails = DETAIL_FIELDS.some((f) => live[f] || errors[f]) || visibility !== "everyone" || Object.keys(live).some((k) => (k.startsWith("seat:") || k.startsWith("code:")) && live[k]) || Boolean(editing?.focusField);
+  const hasDetails = DETAIL_FIELDS.some((f) => live[f] || errors[f]) || visibility !== "everyone" || Object.keys(live).some((k) => (k.startsWith("seat:") || k.startsWith("code:")) && live[k]) || Boolean(focusField);
   const [detailsOpen, setDetailsOpen] = useState(hasDetails);
   const summaryRef = useRef<HTMLParagraphElement>(null);
   const errorCount = Object.keys(errors).filter((k) => k !== "form").length;
-  const focusField = editing?.focusField ?? null;
 
   useEffect(() => {
     if (!focusField) return;
@@ -145,7 +150,12 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
   }, [focusField, id]);
 
   const formRef = useRef<HTMLFormElement>(null);
-  const prefilledPlace = !editing && initial?.type === "stay" ? (initial.fields.place ?? "") : "";
+
+  useEffect(() => {
+    if (focusType) formRef.current?.querySelector<HTMLInputElement>('input[name="type"]:checked')?.focus();
+  }, [focusType]);
+
+  const prefilledPlace = !editing && !focusType && initial?.type === "stay" ? (initial.fields.place ?? "") : "";
   const prefillHandled = useRef(false);
 
   useEffect(() => {
@@ -266,6 +276,9 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
     <form action={formAction} onChange={track} className={styles.form} noValidate ref={formRef}>
       <input type="hidden" name="tripId" value={tripId} />
       {submission && <input type="hidden" name="submission" value={submission} />}
+      {Object.entries(extraFields ?? {}).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       {editing && <input type="hidden" name="itemId" value={editing.itemId} />}
       {editing && <input type="hidden" name="type" value={type} />}
       {errorCount >= 2 && (
@@ -275,7 +288,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
       )}
       {!editing && (
       <fieldset className={styles.types}>
-        <legend className={styles.srOnly}>What are you adding</legend>
+        <legend className={typeLegend ? undefined : styles.srOnly}>{typeLegend ?? "What are you adding"}</legend>
         {TYPES.map((t) => (
           <label key={t.type} className={styles.type}>
             <input type="radio" name="type" value={t.type} checked={type === t.type} onChange={() => setLive((l) => ({ ...l, type: t.type }))} />
@@ -569,9 +582,15 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
         <button type="submit" disabled={pending}>
           {pending && editing ? "Saving" : (props.submitLabel ?? `Add ${type}`)}
         </button>
-        <Link href={backHref} className={styles.back}>
-          {props.backLabel ?? "Back to trip"}
-        </Link>
+        {onCancel ? (
+          <button type="button" className={`quiet ${styles.back}`} onClick={onCancel}>
+            {props.backLabel ?? "Cancel"}
+          </button>
+        ) : (
+          <Link href={backHref} className={styles.back}>
+            {props.backLabel ?? "Back to trip"}
+          </Link>
+        )}
       </div>
     </form>
   );
