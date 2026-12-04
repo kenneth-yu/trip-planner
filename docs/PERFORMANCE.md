@@ -71,34 +71,47 @@ The gzipped size of every script the browser loads for a route on first visit: t
 
 Sizes are bytes, and the kB in the CI report is 1024 bytes (137.3 kB is 140,6xx B). Budget is the measured size plus 7 percent, rounded up to the next 1000 bytes: enough that a rebuild with different chunking does not trip it, small enough that one new library does. Adding a client import of `city-timezones` raised the trip routes from 137 kB to 385 kB and failed every one of them.
 
+Measured on Dec 4 with Node 22 on main at 324a8fa plus the next/link fix below (`npx next build` with throwaway secrets as in the `measure` job, then `npx tsx scripts/bundle-budget.ts`). The earlier column dated from before about 10 kB of creep; the trip page row said 140,651 B while main measured 150,892 B before #138 and 151,974 B after it.
+
 | Route | Measured (gzip) | Budget |
 |---|---|---|
-| / | 140,620 B | 151,000 B |
+| / | 141,079 B | 151,000 B |
 | /_global-error | 135,888 B | 146,000 B |
-| /_not-found | 135,888 B | 146,000 B |
-| /not-on-your-account | 139,190 B | 149,000 B |
-| /sign-in | 137,612 B | 148,000 B |
-| /trips/[tripId] | 140,651 B | 151,000 B |
-| /trips/[tripId]/add | 165,922 B | 178,000 B |
-| /trips/[tripId]/activity | 144,384 B (141.0 kB on the runner) | 155,000 B |
-| /trips/[tripId]/connect | 140,802 B | 151,000 B |
-| /trips/[tripId]/deadlines | 139,647 B | 150,000 B |
-| /trips/[tripId]/import | about 143,500 B (140.1 kB on the runner) | 154,000 B |
-| /trips/[tripId]/import/google | 144,384 B (141.0 kB on the runner) | 155,000 B |
-| /trips/[tripId]/inbox | 140,613 B | 151,000 B |
-| /trips/[tripId]/items/[itemId] | 140,352 B | 151,000 B |
-| /trips/[tripId]/items/[itemId]/edit | 170,372 B (166.4 kB on the runner) | 183,000 B |
-| /invite/join | 136,050 B | 146,000 B |
-| /invite/lost | 139,352 B | 150,000 B |
-| /invite/problem/[kind] | 136,050 B | 146,000 B |
-| /trips/[tripId]/share | 142,153 B | 153,000 B |
-| /account | 144,486 B (141.1 kB on the runner) | 155,000 B |
-| /trips/[tripId]/settings/delete | 144,384 B (141.0 kB on the runner) | 155,000 B |
-| /trips/[tripId]/settings | 145,785 B | 156,000 B |
-| /trips/new | 139,957 B | 150,000 B |
-| /v/[token] | 143,673 B (140.3 kB on the runner) | 154,000 B |
+| /_not-found | 136,055 B | 146,000 B |
+| /not-on-your-account | 139,357 B | 149,000 B |
+| /sign-in | 137,901 B | 148,000 B |
+| /trips/[tripId] | 148,672 B | 151,000 B |
+| /trips/[tripId]/add | 168,365 B | 178,000 B |
+| /trips/[tripId]/activity | 141,357 B | 155,000 B |
+| /trips/[tripId]/connect | 142,737 B | 151,000 B |
+| /trips/[tripId]/deadlines | 142,447 B | 150,000 B |
+| /trips/[tripId]/ideas | 143,848 B | 151,000 B |
+| /trips/[tripId]/import | 141,359 B | 154,000 B |
+| /trips/[tripId]/import/google | 141,307 B | 155,000 B |
+| /trips/[tripId]/inbox | 145,034 B | 151,000 B |
+| /trips/[tripId]/items/[itemId] | 145,246 B | 151,000 B |
+| /trips/[tripId]/items/[itemId]/edit | 168,365 B | 183,000 B |
+| /invite/join | 136,055 B | 146,000 B |
+| /invite/lost | 139,357 B | 150,000 B |
+| /invite/problem/[kind] | 136,055 B | 146,000 B |
+| /trips/[tripId]/share | 143,959 B | 153,000 B |
+| /account | 142,051 B | 155,000 B |
+| /trips/[tripId]/settings/delete | 141,397 B | 155,000 B |
+| /trips/[tripId]/settings | 142,803 B | 156,000 B |
+| /trips/new | 140,162 B | 150,000 B |
+| /v/[token] | 146,385 B | 154,000 B |
 
-About 133 kB of every route is the React and Next.js runtime; the add form adds about 25 kB, and the edit page loads the same form, so it measures the same as /add (170,372 B for both in the same build).
+About 132 kB (132,369 B) of every route is the React and Next.js runtime; the add form adds about 25 kB, and the edit page loads the same form, so it measures the same as /add (168,365 B for both in the same build).
+
+### One copy of next/link
+
+`src/app/not-found.tsx`, the root not-found boundary, links back to `/` with a plain `<a href="/">`, not `next/link`. Turbopack gives that boundary its own client entry. While it imported `Link`, that entry got a 3,302 B chunk holding only the five `next/link` modules, and every route that also counts the not-found entry and has a `Link` in its own chunks (the trip layout's `TripNav`, for example) shipped `next/link` twice. Leaving a 404 with a full page load costs nothing that matters. `@next/next/no-html-link-for-pages` flags the plain anchor and inline disables are off, so `eslint.config.mjs` turns that one rule off for that one file only. Do not add `next/link` back to the root not-found page; a route that needs client navigation there should get its own not-found under a layout that already loads `next/link`.
+
+The fix took 3,299 to 3,312 B off 22 of the 25 routes, for example `/trips/[tripId]` 151,974 → 148,672 B, `/` 144,380 → 141,079 B and `/trips/[tripId]/inbox` 148,346 → 145,034 B. `/_global-error` does not count the not-found entry, and `/invite/lost` and `/not-on-your-account` have no layout `Link`, so their one copy of `next/link` is the one their own page needs; those three are unchanged. Checked on the built app (`perf/serve.ts`, signed in): `/`, `/trips/[tripId]`, `/trips/[tripId]/inbox` and the 404 page each load at most one chunk holding `next/link`.
+
+### Why the trip page budget was not raised (architect, Dec 4)
+
+WP-55 (#138) put `/trips/[tripId]` at 151,981 B, 981 B over its 151,000 B budget, for a fair 1,089 B feature cost. The documented rule (measured plus 7 percent, rounded up to the next 1000) would have allowed 163,000 B. The rule sets a ceiling for a measured raise; it does not grant one. Main still shipped 3.3 kB of duplicate `next/link` and had already spent its margin on about 10 kB of unnoticed creep, so the honest choice was to remove the duplicate and keep the budget. After the fix, main with #138 measures 148,672 B, and with #139 (about 257 B) is projected near 148,930 B, about 2 kB under 151,000 B: one new library still fails it, which is what the budget is for. No number in `perf/budgets.json` changed. If a later change needs more, it is re-measured then.
 
 ## Lighthouse
 
