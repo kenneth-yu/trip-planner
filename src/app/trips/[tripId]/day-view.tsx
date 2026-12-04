@@ -4,12 +4,14 @@ import styles from "./days.module.css";
 import formStyles from "@/app/ui/item-form/item-form.module.css";
 import { AddedMarker } from "@/app/ui/item-form/added-marker";
 import { FlashStatus } from "@/app/ui/item-form/flash-status";
+import { PlaneIcon } from "@/app/ui/plane-icon";
 
 import type { Day, DayEntry } from "@/domain/time/days";
 import type { FlightCard } from "@/domain/time/flight-card";
 import type { TripView, VisibleItem } from "@/domain/visibility/project";
 import { stayCities } from "@/domain/timeline/trip-grid";
 import { groupFreeDays } from "@/domain/time/days";
+import { travelLines } from "@/domain/time/travel-lines";
 import { rowKey } from "@/domain/smarts/rows";
 import { SmartFlashes, SmartRow, TipsIntro, type SmartRows } from "./smart-row";
 import { ideasForDay, type Idea } from "@/domain/ideas/ideas";
@@ -30,6 +32,7 @@ function Flight({ card, itemId, item }: { card: FlightCard; itemId: string; item
   return (
     <div className={styles.flight}>
       <div className={styles.flightHead}>
+        <PlaneIcon className={styles.plane} />
         {card.header}
         <AddedMarker itemId={itemId} />
         <SharedCue item={item} />
@@ -53,6 +56,22 @@ function Flight({ card, itemId, item }: { card: FlightCard; itemId: string; item
       </div>
       {card.clockSentence && <div className={styles.clock}>{card.clockSentence}</div>}
     </div>
+  );
+}
+
+function TravelLines({ entries }: { entries: DayEntry[] }) {
+  const { lines, more } = travelLines(entries);
+  if (!lines.length) return null;
+  return (
+    <span className={styles.travel}>
+      {lines.map((line) => (
+        <span key={line} className={styles.travelLine}>
+          <PlaneIcon className={styles.plane} />
+          {line}
+        </span>
+      ))}
+      {more && <span className={styles.travelMore}>{more}</span>}
+    </span>
   );
 }
 
@@ -87,7 +106,7 @@ function Entry({ entry, view, colors, smart }: { entry: DayEntry; view: TripView
   const linked = view.permissions.role !== "link";
   if (entry.kind === "flight") {
     return (
-      <li className={styles.entry}>
+      <li className={`${styles.entry} ${styles.flightEntry}`}>
         <Row className={styles.flightRow} href={href} linked={linked}>
           <Flight card={entry.card} itemId={entry.itemId} item={item} />
         </Row>
@@ -152,6 +171,7 @@ export function DayView({ view, days, todayKey, only, anchors = true, smart, ide
           <summary>
             <span className={styles.date}>{day.header}</span>
             {day.place && <span className={styles.place}>{day.place}</span>}
+            <TravelLines entries={day.entries} />
           </summary>
           {anchors && day.keys.slice(1).map((k) => <span key={k} id={`day-${k}`} />)}
           {day.isFree ? (
