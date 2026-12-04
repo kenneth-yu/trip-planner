@@ -5,10 +5,12 @@ import { jacob, kenny, testContext } from "@/server/testing";
 import type { ServiceContext } from "@/server/services/context";
 import { listIdeas } from "@/server/services/idea-service";
 import { getTripView } from "@/server/services/trip-service";
+import type { Requester } from "@/domain/types";
+import { localDateKey } from "@/domain/time/format";
 import { ideaAction, type IdeaState } from "./actions";
 
 const world = vi.hoisted(() => {
-  const state: { ctx: ServiceContext | null } = { ctx: null };
+  const state: { ctx: ServiceContext | null; requester: Requester | null } = { ctx: null, requester: null };
   return state;
 });
 
@@ -16,7 +18,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/server/web", () => ({
   loadTripPage: async () => {
     if (!world.ctx) throw new Error("no test context");
-    return { ctx: world.ctx, requester: kenny, view: await getTripView(world.ctx, TRIP_ID, kenny) };
+    const requester = world.requester ?? kenny;
+    return { ctx: world.ctx, requester, view: await getTripView(world.ctx, TRIP_ID, requester) };
   },
 }));
 
@@ -25,10 +28,11 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  world.requester = null;
   world.ctx = (await testContext({ withItems: false })).ctx;
 });
 
-const idle: IdeaState = { status: null, error: null, undo: null };
+const idle: IdeaState = { status: null, error: null, undo: null, day: null };
 const form = (values: Record<string, string>) => {
   const data = new FormData();
   data.set("tripId", TRIP_ID);
@@ -50,7 +54,7 @@ const present = <T>(value: T | undefined): T => {
 
 describe("the Ideas page actions", () => {
   it("adds an idea and says where it went", async () => {
-    expect(await ideaAction(idle, form({ intent: "add", title: "Buy gold", where: "Shenzhen" }))).toEqual({ status: "Added to ideas for Shenzhen.", error: null, undo: null });
+    expect(await ideaAction(idle, form({ intent: "add", title: "Buy gold", where: "Shenzhen" }))).toEqual({ status: "Added to ideas for Shenzhen.", error: null, undo: null, day: null });
     expect((await ideaAction(idle, form({ intent: "add", title: "Try the beer" }))).status).toBe("Added to ideas.");
   });
 
@@ -61,10 +65,10 @@ describe("the Ideas page actions", () => {
   it("marks done with an Undo that is Not done, and deletes with an Undo that brings it back", async () => {
     const idea = await add("Buy gold");
     const done = await ideaAction(idle, form({ intent: "done", ideaId: idea.id }));
-    expect(done).toEqual({ status: "Marked Buy gold as done.", error: null, undo: { intent: "notdone", ideaId: idea.id } });
+    expect(done).toEqual({ status: "Marked Buy gold as done.", error: null, undo: { intent: "notdone", ideaId: idea.id }, day: null });
     expect((await ideaAction(idle, form({ intent: "notdone", ideaId: idea.id }))).status).toBe("Buy gold is back on the list.");
     const dropped = await ideaAction(idle, form({ intent: "drop", ideaId: idea.id }));
-    expect(dropped).toEqual({ status: "Deleted Buy gold.", error: null, undo: { intent: "restore", ideaId: idea.id } });
+    expect(dropped).toEqual({ status: "Deleted Buy gold.", error: null, undo: { intent: "restore", ideaId: idea.id }, day: null });
     expect(await listIdeas(ctx(), TRIP_ID, kenny)).toEqual([]);
     await ideaAction(idle, form({ intent: "restore", ideaId: idea.id }));
     expect(await listIdeas(ctx(), TRIP_ID, kenny)).toHaveLength(1);
@@ -74,10 +78,10 @@ describe("the Ideas page actions", () => {
     const idea = await add("Buy gold");
     await ideaAction(idle, form({ intent: "done", ideaId: idea.id }));
     const deleted = await ideaAction(idle, form({ intent: "drop", ideaId: idea.id }));
-    expect(deleted).toEqual({ status: "Deleted Buy gold.", error: null, undo: { intent: "restore", ideaId: idea.id } });
+    expect(deleted).toEqual({ status: "Deleted Buy gold.", error: null, undo: { intent: "restore", ideaId: idea.id }, day: null });
     expect(await listIdeas(ctx(), TRIP_ID, kenny)).toEqual([]);
     const back = await ideaAction(idle, form({ intent: "restore", ideaId: idea.id }));
-    expect(back).toEqual({ status: "Buy gold is back in Done.", error: null, undo: null });
+    expect(back).toEqual({ status: "Buy gold is back in Done.", error: null, undo: null, day: null });
     expect((await listIdeas(ctx(), TRIP_ID, kenny)).map((i) => i.state)).toEqual(["done"]);
   });
 
@@ -137,15 +141,15 @@ describe("the Ideas page actions", () => {
 
   it("schedules an idea into a plan and says which one", async () => {
     const idea = await add("Buy gold");
-    const result = await ideaAction(idle, form({ intent: "schedule", ideaId: idea.id, title: "Buy gold", city: "Shenzhen", start: "2026-12-08T14:00", end: "2026-12-08T15:00" }));
-    expect(result).toEqual({ status: "Scheduled Buy gold for Tue Dec 8, 2:00pm.", error: null, undo: null });
+    const result = await ideaAction(idle, form({ intent: "schedule", ideaId: idea.id, title: "Buy gold", city: "Shenzhen", date: "2026-12-08", startTime: "14:00", endTime: "15:00" }));
+    expect(result).toEqual({ status: "Added Buy gold to Tue Dec 8, 2:00pm.", error: null, undo: null, day: "2026-12-08" });
     expect(await listIdeas(ctx(), TRIP_ID, kenny)).toEqual([]);
     expect((await getTripView(ctx(), TRIP_ID, kenny)).items.map((i) => i.title)).toEqual(["Buy gold"]);
   });
 
   it("says what is wrong with a schedule that ends before it starts, and keeps the idea open and unscheduled", async () => {
     const idea = await add("Buy gold");
-    const result = await ideaAction(idle, form({ intent: "schedule", ideaId: idea.id, title: "Buy gold", city: "Shenzhen", start: "2026-12-08T15:00", end: "2026-12-08T14:00" }));
+    const result = await ideaAction(idle, form({ intent: "schedule", ideaId: idea.id, title: "Buy gold", city: "Shenzhen", date: "2026-12-08", startTime: "15:00", endTime: "14:00" }));
     expect(result.status).toBeNull();
     expect(result.error).toBeTruthy();
     expect((await listIdeas(ctx(), TRIP_ID, kenny)).map((i) => i.state)).toEqual(["open"]);
@@ -156,6 +160,61 @@ describe("the Ideas page actions", () => {
     const idea = await add("Buy gold");
     await ideaAction(idle, form({ intent: "done", ideaId: idea.id }));
     expect((await ideaAction(idle, form({ intent: "done", ideaId: idea.id }))).error).toBe("That idea already changed. Reload the page.");
+  });
+
+  it("adds an idea to the day it was offered under, with the date from the form body only", async () => {
+    const idea = await add("Buy gold");
+    const result = await ideaAction(idle, form({ intent: "schedule", ideaId: idea.id, title: "Buy gold", city: "Shenzhen", date: "2026-12-09", startTime: "09:00" }));
+    expect(result).toEqual({ status: "Added Buy gold to Wed Dec 9, 9:00am.", error: null, undo: null, day: "2026-12-09" });
+    const plan = present((await getTripView(ctx(), TRIP_ID, kenny)).items.find((i) => i.title === "Buy gold"));
+    expect(localDateKey(plan.start)).toBe("2026-12-09");
+  });
+
+  it("makes the plan from the stored idea, not from title, note, city or place fields posted with the form", async () => {
+    await ideaAction(idle, form({ intent: "add", title: "Massage", where: "Tianyuan Foot Spa, Luohu, Shenzhen", note: "Ask for Ms Lin" }));
+    const idea = present((await listIdeas(ctx(), TRIP_ID, kenny))[0]);
+    const result = await ideaAction(idle, form({ intent: "schedule", ideaId: idea.id, title: "Changed", note: "Changed note", city: "Tokyo", place: "Elsewhere", date: "2026-12-09", startTime: "10:00" }));
+    expect(result.status).toBe("Added Massage to Wed Dec 9, 10:00am.");
+    const plan = present((await getTripView(ctx(), TRIP_ID, kenny)).items[0]);
+    expect(plan).toMatchObject({ title: "Massage", location: { name: "Tianyuan Foot Spa, Luohu, Shenzhen", city: "Shenzhen" } });
+    expect(plan.notes).toContain("Ask for Ms Lin");
+  });
+
+  it("asks for a day and a start time, and writes nothing, when either is missing or not a date and time", async () => {
+    const idea = await add("Buy gold");
+    const bad: Record<string, string>[] = [{ startTime: "09:00" }, { date: "2026-12-09" }, { date: "next week", startTime: "09:00" }, { date: "2026-12-09", startTime: "9am" }, { date: "2026-12-09", startTime: "09:00", endTime: "late" }];
+    for (const fields of bad) {
+      const result = await ideaAction(idle, form({ intent: "schedule", ideaId: idea.id, title: "Buy gold", city: "Shenzhen", ...fields }));
+      expect(result.error).toBe("Pick a day and a start time.");
+    }
+    expect((await listIdeas(ctx(), TRIP_ID, kenny)).map((i) => i.state)).toEqual(["open"]);
+    expect((await getTripView(ctx(), TRIP_ID, kenny)).items).toEqual([]);
+  });
+
+  it("answers that it changed since, and writes nothing, for an idea that is done or deleted by now", async () => {
+    const done = await add("Buy gold");
+    await ideaAction(idle, form({ intent: "done", ideaId: done.id }));
+    const gone = await add("Massage");
+    await ideaAction(idle, form({ intent: "drop", ideaId: gone.id }));
+    for (const idea of [done, gone]) {
+      const result = await ideaAction(idle, form({ intent: "schedule", ideaId: idea.id, title: idea.title, city: "Shenzhen", date: "2026-12-09", startTime: "09:00" }));
+      expect(result).toEqual({ status: null, error: "That changed since. Nothing was done.", undo: null, day: null });
+    }
+    expect((await getTripView(ctx(), TRIP_ID, kenny)).items).toEqual([]);
+  });
+
+  it("refuses a viewer and writes nothing", async () => {
+    const idea = await add("Buy gold");
+    const viewerId = "00000000-0000-4000-8000-0000000000c3";
+    await ctx().db.insert(t.users).values({ id: viewerId, email: "mom@example.test", name: "Mom", homeZone: "America/New_York" });
+    await ctx().db.insert(t.memberships).values({ tripId: TRIP_ID, userId: viewerId, role: "viewer" });
+    world.requester = { kind: "member", userId: viewerId, homeZone: "America/New_York" };
+    const result = await ideaAction(idle, form({ intent: "schedule", ideaId: idea.id, title: "Buy gold", city: "Shenzhen", date: "2026-12-09", startTime: "09:00" }));
+    expect(result.status).toBeNull();
+    expect(result.error).toBeTruthy();
+    world.requester = null;
+    expect((await listIdeas(ctx(), TRIP_ID, kenny)).map((i) => i.state)).toEqual(["open"]);
+    expect((await getTripView(ctx(), TRIP_ID, kenny)).items).toEqual([]);
   });
 
   it("refuses an intent it does not know and a trip id that is not an id", async () => {
