@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Booking confirmation</title>
+<style>p { color: red; }</style>
+<script>var tracking = "Flight ZZ999 Jan 1, 2030";</script>
+</head>
+<body>
+<p>Your booking is confirmed</p>
+<p>From: Example Air &lt;bookings@example.test&gt;</p>
+<p>Flight CX509 from NRT to HKG, departs 8:50am Sat Dec&nbsp;5, 2026 and lands 1:25pm.<br>Booking reference: PLACEHOLDER_C</p>
+<p>Thank you for flying with Example Air.</p>
+</body>
+</html>

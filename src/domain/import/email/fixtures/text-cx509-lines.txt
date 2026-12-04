@@ -1,0 +1,9 @@
+Trip details
+
+Cathay Pacific Flight CX509
+Departs: NRT 8:50am Sat Dec 5, 2026
+Arrives: HKG 1:25pm Sat Dec 5, 2026
+Seat 39G
+Booking reference: PLACEHOLDER_C
+
+Manage your booking at https://example.test/manage?code=PLACEHOLDER_C
