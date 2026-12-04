@@ -1,6 +1,6 @@
 import PostalMime from "postal-mime";
 import { z } from "zod";
-import type { EmailInput } from "@/domain/import/email/types";
+import { MAX_EMAIL_BYTES, type EmailInput } from "@/domain/import/email/types";
 
 const LIMITS = { maxNestingDepth: 16, maxPartCount: 200, maxRfc822NestingDepth: 2, maxForwardedAddresses: 200, maxHeadersSize: 256 * 1024 };
 
@@ -11,7 +11,21 @@ function receivedAt(date: string | undefined): string | null {
   return parsed.success ? new Date(parsed.data).toISOString() : null;
 }
 
+export type EmlFailure = "too_large" | "unreadable";
+
+export class EmlError extends Error {
+  constructor(readonly reason: EmlFailure) {
+    super(reason);
+    this.name = "EmlError";
+  }
+}
+
 export async function readEml(bytes: Uint8Array): Promise<EmailInput> {
-  const email = await PostalMime.parse(bytes, LIMITS);
-  return { html: email.html ?? null, text: email.text ?? null, receivedAt: receivedAt(email.date) };
+  if (bytes.byteLength > MAX_EMAIL_BYTES) throw new EmlError("too_large");
+  try {
+    const email = await PostalMime.parse(bytes, LIMITS);
+    return { html: email.html ?? null, text: email.text ?? null, receivedAt: receivedAt(email.date) };
+  } catch {
+    throw new EmlError("unreadable");
+  }
 }

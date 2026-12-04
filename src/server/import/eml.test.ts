@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readEml } from "./eml";
+import { MAX_EMAIL_BYTES } from "@/domain/import/email/types";
+import { EmlError, readEml } from "./eml";
 
 const encode = (lines: string[]) => new TextEncoder().encode(lines.join("\r\n"));
 
@@ -47,5 +48,26 @@ describe("readEml", () => {
   it("leaves the time out when the Date header is missing or unreadable", async () => {
     expect((await readEml(encode(["Subject: Hi", "Content-Type: text/plain", "", "Hello", ""]))).receivedAt).toBeNull();
     expect((await readEml(encode(["Date: someday", "Content-Type: text/plain", "", "Hello", ""]))).receivedAt).toBeNull();
+  });
+
+  it("refuses more than the size cap before parsing", async () => {
+    await expect(readEml(new Uint8Array(MAX_EMAIL_BYTES + 1))).rejects.toMatchObject({ name: "EmlError", reason: "too_large" });
+  });
+
+  it("refuses too many parts, too deep nesting and oversized headers with a fixed error that holds no message text", async () => {
+    const parts = Array.from({ length: 250 }, (_, i) => ["--b1", "Content-Type: text/plain", "", `PLACEHOLDER_PART_${i}`]).flat();
+    const manyParts = encode(["Content-Type: multipart/mixed; boundary=\"b1\"", "", ...parts, "--b1--", ""]);
+    const nested = (depth: number): string[] => (depth === 0 ? ["Content-Type: text/plain", "", "PLACEHOLDER_DEEP"] : [`Content-Type: multipart/mixed; boundary="n${depth}"`, "", `--n${depth}`, ...nested(depth - 1), `--n${depth}--`]);
+    const deep = encode(nested(20));
+    const bigHeaders = encode([`X-Note: PLACEHOLDER_HEADER ${"a".repeat(300 * 1024)}`, "Content-Type: text/plain", "", "Hello", ""]);
+    for (const bytes of [manyParts, deep, bigHeaders]) {
+      const error = await readEml(bytes).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(EmlError);
+      expect(error).toMatchObject({ reason: "unreadable", message: "unreadable" });
+      expect(`${JSON.stringify(error)} ${error instanceof Error ? error.stack : ""}`).not.toContain("PLACEHOLDER");
+    }
   });
 });
