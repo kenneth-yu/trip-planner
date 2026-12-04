@@ -6,8 +6,6 @@ on:
     types: [completed]
   issue_comment:
     types: [created, edited]
-  pull_request_target:
-    types: [unlabeled]
   schedule:
     - cron: "41 * * * *"
   workflow_dispatch:
@@ -28,7 +26,6 @@ jobs:
       ${{
         (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') ||
         (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success') ||
-        (github.event_name == 'pull_request_target' && contains(fromJSON('["hold", "do-not-merge", "needs-owner"]'), github.event.label.name)) ||
         (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.issue.state == 'open' && github.event.comment.user.type != 'Bot' && github.event.comment.user.login == github.repository_owner && (contains(github.event.comment.body, 'Verdict:') || contains(github.event.comment.body, 'Applied') || contains(github.event.comment.body, 'Declined')))
       }}
     steps:

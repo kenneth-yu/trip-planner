@@ -49,13 +49,12 @@ describe("the checks that can be started by hand on a branch", () => {
     expect(text).toMatch(/if: github\.event_name != 'schedule' && github\.event_name != 'workflow_dispatch'\n {8}run: sleep 15/);
   });
 
-  it("the merge gate wakes only for what can change a merge: a successful ci run of a pull request, a hold label removed, a verdict or reply, and an hourly backstop", () => {
+  it("the merge gate wakes only for what can change a merge: a successful ci run of a pull request, a verdict or reply, and an hourly backstop; no pull_request_target, which GitHub now refuses at startup on public repositories", () => {
     const text = read("merge-gate.yml");
     expect(text).toContain("workflows: [ci]");
-    expect(text).toContain("types: [unlabeled]");
+    expect(text).not.toContain("pull_request_target");
     expect(text).toContain('- cron: "41 * * * *"');
     expect(text).toContain("github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'");
-    expect(text).toContain(`contains(fromJSON('${JSON.stringify(["hold", "do-not-merge", "needs-owner"]).replace(/,/g, ", ")}'), github.event.label.name)`);
     expect(text).toContain("github.event.comment.user.type != 'Bot' && github.event.comment.user.login == github.repository_owner");
   });
 });
