@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { jacob, kenny, testContext } from "../testing";
+import { tripOutlinesForUser } from "../repo/trip-repo";
 import { createTrip, listYourTrips, quickAddItem } from "./trip-service";
 
 const kennyHome = { kind: "member" as const, userId: USERS.kenny.id, homeZone: USERS.kenny.homeZone };
@@ -32,5 +33,16 @@ describe("Your trips", () => {
     const { ctx } = await testContext();
     await createTrip(ctx, { id: USERS.jacob.id, name: USERS.jacob.name }, "Jacob's weekend away");
     expect((await listYourTrips(ctx, kennyHome)).trips.map((t) => t.name)).toEqual(["Asia, December 2026"]);
+  });
+
+  it("never loads item titles, places, notes or details for the list", async () => {
+    const { ctx } = await testContext();
+    await quickAddItem(ctx, TRIP_ID, jacob, { type: "plan", title: "Ring shopping", city: "New York", startLocal: "2026-11-27T12:00", endLocal: "2026-11-27T13:00" }, { visibility: "only_me", showAsBusy: true });
+    const items = (await tripOutlinesForUser(ctx.db, USERS.kenny.id)).flatMap(({ outline }) => outline.items);
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      expect(item).toMatchObject({ title: "", location: null, notes: "", travelerIds: [], flags: [], private: [], deadlines: [] });
+      expect(item.flight ?? item.stay ?? item.transfer).toBeUndefined();
+    }
   });
 });

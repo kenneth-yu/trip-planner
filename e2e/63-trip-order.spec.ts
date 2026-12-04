@@ -2,7 +2,11 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, signInAs, test } from "./fixtures";
 
-const DECEMBER_IS_OVER = Date.now() >= Date.parse("2026-12-16T05:00:00Z");
+function newYorkDate(daysFromToday: number): string {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const ms = Date.parse(`${today}T00:00:00Z`) + daysFromToday * 86_400_000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
 
 async function seriousProblems(page: Page): Promise<string[]> {
   const result = await new AxeBuilder({ page }).analyze();
@@ -21,33 +25,49 @@ async function addFlight(page: Page, tripUrl: string, flight: { number: string; 
   await expect(page).toHaveURL(/added=/);
 }
 
-test("Your trips lists the December trip before a later trip with dates, and a past trip under Past trips", async ({ page, signIn, browser }) => {
-  await signIn("kenny", "/trips/new");
-  await page.getByLabel("Trip name").fill("Boston in May");
+async function createTrip(page: Page, name: string): Promise<string> {
+  await page.goto("/trips/new");
+  await page.getByLabel("Trip name").fill(name);
   await page.getByRole("button", { name: "Create trip" }).click();
   await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}/);
-  const tripUrl = new URL(page.url()).pathname;
-  await addFlight(page, tripUrl, { number: "B6417", date: "2026-05-02", from: "JFK", to: "BOS", departs: "09:00", arrives: "10:20" });
-  await addFlight(page, tripUrl, { number: "B6418", date: "2026-05-04", from: "BOS", to: "JFK", departs: "18:00", arrives: "19:25" });
+  return new URL(page.url()).pathname;
+}
+
+test("Your trips lists a current trip, then upcoming trips by start, then one with no dates, and a past trip under Past trips", async ({ page, signIn, browser }) => {
+  const tag = Date.now().toString(36);
+  const names = { now: `Boston now ${tag}`, soon: `Boston soon ${tag}`, later: `Boston later ${tag}`, undated: `Boston someday ${tag}`, past: `Boston in May ${tag}` };
+  await signIn("kenny", "/");
+  const later = await createTrip(page, names.later);
+  await addFlight(page, later, { number: "B6421", date: newYorkDate(20), from: "JFK", to: "BOS", departs: "09:00", arrives: "10:20" });
+  await createTrip(page, names.undated);
+  const past = await createTrip(page, names.past);
+  await addFlight(page, past, { number: "B6417", date: "2026-05-02", from: "JFK", to: "BOS", departs: "09:00", arrives: "10:20" });
+  await addFlight(page, past, { number: "B6418", date: "2026-05-04", from: "BOS", to: "JFK", departs: "18:00", arrives: "19:25" });
+  const soon = await createTrip(page, names.soon);
+  await addFlight(page, soon, { number: "B6419", date: newYorkDate(10), from: "JFK", to: "BOS", departs: "09:00", arrives: "10:20" });
+  const now = await createTrip(page, names.now);
+  await addFlight(page, now, { number: "B6415", date: newYorkDate(0), from: "JFK", to: "BOS", departs: "09:00", arrives: "10:20" });
+  await addFlight(page, now, { number: "B6416", date: newYorkDate(2), from: "BOS", to: "JFK", departs: "18:00", arrives: "19:25" });
 
   await page.goto("/");
   const main = page.getByRole("main");
-  const december = main.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Asia, December 2026", exact: true }) });
-  const tokyo = main.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Tokyo and Kyoto with friends", exact: true }) });
-  const lisbon = main.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Lisbon, someday", exact: true }) });
-  await expect(december).toContainText(DECEMBER_IS_OVER ? "Dec 1 to 15" : /Dec 1 to 15 · (Now|Tomorrow|In \d+ days)/);
-  await expect(tokyo).toContainText(/Mar 7 to 14 · (Tomorrow|In \d+ days)/);
-  await expect(lisbon).toContainText("No dates yet");
+  const row = (name: string) => main.getByRole("listitem").filter({ has: page.getByRole("link", { name, exact: true }) });
+  await expect(row(names.now)).toContainText(/[A-Z][a-z]{2} \d+ to ([A-Z][a-z]{2} )?\d+ · Now/);
+  await expect(row(names.soon)).toContainText(/[A-Z][a-z]{2} \d+ to \d+ · In 10 days/);
+  await expect(row(names.later)).toContainText(/[A-Z][a-z]{2} \d+ to \d+ · In 20 days/);
+  await expect(row(names.undated)).toContainText("No dates yet");
 
   const rows = await main.getByRole("listitem").allInnerTexts();
   const index = (name: string) => rows.findIndex((r) => r.startsWith(name));
-  expect(index("Tokyo and Kyoto with friends")).toBeLessThan(index("Chicago weekend"));
-  expect(index("Chicago weekend")).toBeLessThan(index("Lisbon, someday"));
-  if (!DECEMBER_IS_OVER) expect(index("Asia, December 2026")).toBe(0);
+  for (const name of Object.values(names)) expect(index(name), name).toBeGreaterThanOrEqual(0);
+  expect(index(names.now)).toBeLessThan(index(names.soon));
+  expect(index(names.soon)).toBeLessThan(index(names.later));
+  expect(index(names.later)).toBeLessThan(index(names.undated));
+  expect(index(names.undated)).toBeLessThan(index(names.past));
 
   const pastSection = main.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: "Past trips" }) });
-  await expect(pastSection.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Boston in May", exact: true }) })).toContainText("May 2 to 4");
-  expect(index("Lisbon, someday")).toBeLessThan(index("Boston in May"));
+  await expect(pastSection.getByRole("listitem").filter({ has: page.getByRole("link", { name: names.past, exact: true }) })).toContainText("May 2 to 4");
+  await expect(pastSection.getByRole("link", { name: names.now, exact: true })).toHaveCount(0);
   expect(await seriousProblems(page)).toEqual([]);
 
   for (const scheme of ["light", "dark"] as const) {
