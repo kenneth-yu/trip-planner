@@ -168,3 +168,20 @@ node tools/review-server.mjs --dev
 - It stops itself after 45 minutes. The server runs under `timeout`, so it is killed on schedule even if the wrapper is killed. Stop it before you finish (Ctrl-C).
 - At most 2 review servers run at once across all worktrees. The lock lives in `trip-planner-review-servers` under the system temp directory, stale entries are removed, and a third start prints which pids and ports hold the slots.
 - Secrets are generated per run and never printed. The scratch database is deleted on exit. Never point it at a real database.
+
+## Watching the pipeline
+
+```bash
+node tools/dashboard.mjs
+```
+
+Opens a live dashboard at `http://localhost:8790` (listens on 127.0.0.1 only; `DASHBOARD_PORT` changes the port). It pushes a new snapshot to the page every few seconds and shows:
+- **The laptop:** load and memory, so you can see when the agents are crowding it.
+- **Each worktree as an agent:** its branch and package, whether it is working (a test, build, e2e or review server runs in it, or a file changed in the last three minutes), what it is running with its CPU and memory, uncommitted files and the last commit.
+- **Work packages from `.pipeline/plan.md`:** planned, building, in review, merged, and whether a spec exists.
+- **Each open pull request:** its required checks, the reviewers its paths need with fresh or stale verdicts, and what the merge gate says is missing.
+- **CI runs in progress and recent failures.**
+- **Deploys:** the merged app changes since the last production deploy, so the owner knows when a group of features is ready.
+- **`.pipeline/status.md` and any blockers.**
+
+Local state is read every 4 seconds and GitHub every 45 seconds, through `gh`, which uses about 7 calls a run. The page escapes everything it shows and loads nothing from the web. The parsing lives in `tools/dashboard-lib.mjs`, which reuses the merge gate's verdict parser, and is tested in `src/tools/dashboard.test.ts`.
