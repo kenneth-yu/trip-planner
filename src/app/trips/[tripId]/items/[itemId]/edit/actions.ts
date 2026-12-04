@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { loadTripPage } from "@/server/web";
-import { NotFound, updateItem } from "@/server/services/trip-service";
+import { keptCodesOn, NotFound, updateItem } from "@/server/services/trip-service";
 import { placeContextFor } from "@/server/services/place-service";
 import { RATE_RULES, consumeRateLimit } from "@/server/security/rate-limit";
 import { editPatch, FORM_ERROR, MESSAGES, parseEditForm, parseTripId, placeQueryFor, type FormEntries, type ZoneOf } from "@/domain/import/item-form";
@@ -31,6 +31,12 @@ function placeQueriesIn(entries: FormEntries): PlaceQuery[] {
   return entries.filter(([k, v]) => names.includes(k) && v.trim()).map(([, v]) => placeQueryFor(v));
 }
 
+function goneWhy(e: unknown): "deleted" | "denied" {
+  if (e instanceof NotFound) return "deleted";
+  if (e instanceof AccessDenied) return "denied";
+  throw e;
+}
+
 export async function editItem(_prev: FormState, form: FormData): Promise<FormState> {
   const tripId = parseTripId(form.get("tripId"));
   const parsedItemId = ItemId.safeParse(form.get("itemId"));
@@ -47,7 +53,10 @@ export async function editItem(_prev: FormState, form: FormData): Promise<FormSt
     const resolved = resolvePlace(query, { contextZone: places.zoneOnDate?.(isoDate) ?? null, geocoded: places.geocode?.(query) ?? null });
     return resolved.status === "unknown" ? null : resolved.zone;
   };
-  const parsed = parseEditForm(entries, { travelerIds: item.travelerIds, previous: item.private, wasBooked: item.booked, zoneOf });
+  const kept = await keptCodesOn(ctx, tripId, requester, itemId).catch(goneWhy);
+  if (kept === "deleted" || kept === "denied") return { errors: {}, message: null, values: entries, gone: kept };
+  const codesKept = kept.shared || kept.travelers.length > 0;
+  const parsed = parseEditForm(entries, { travelerIds: item.travelerIds, previous: item.private, wasBooked: item.booked, zoneOf, codesKept });
   if (!parsed.ok) return { errors: parsed.errors, message: parsed.errors.form ?? null, values: entries };
   try {
     const proposal = inputToProposal({ ...parsed.input, travelers: item.travelerIds }, view.travelers, places, { draft: !parsed.booked, endEstimated: parsed.endEstimated });

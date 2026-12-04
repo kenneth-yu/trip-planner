@@ -148,6 +148,7 @@ export const itemPrivate = pgTable("item_private", {
   id: uuid("id").primaryKey().defaultRandom(),
   itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
   travelerId: uuid("traveler_id").references(() => travelers.id, { onDelete: "set null" }),
+  addedBy: uuid("added_by").references(() => users.id, { onDelete: "set null" }),
   data: jsonb("data").$type<Omit<ItemPrivate, "travelerId">>(),
   sealed: text("sealed"),
 });

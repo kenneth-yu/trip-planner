@@ -45,6 +45,7 @@ export interface Money {
 
 export interface ItemPrivate {
   travelerId: string | null;
+  addedBy?: string | null;
   confirmationCode?: string;
   bookingReference?: string;
   seat?: string;

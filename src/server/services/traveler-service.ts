@@ -3,11 +3,12 @@ import * as t from "../db/schema";
 import { insertActivity } from "../repo/activity-repo";
 import { loadTripAggregate, touchTrip, type DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
+import { dropTravelerRows } from "./leaving-codes";
 import { NotFound } from "./trip-service";
 import { InputProblem } from "@/domain/import/quick-add";
 import { duplicateMessage, relationOf, sameName, TravelerNameInput, TripNameInput, type TravelerRelation } from "@/domain/travelers/names";
 import type { BlockingItem } from "@/domain/travelers/removal";
-import { AccessDenied, permissionsFor, projectTrip } from "@/domain/visibility/project";
+import { AccessDenied, onlyKeptCode, permissionsFor, projectTrip } from "@/domain/visibility/project";
 import type { Requester, TripAggregate } from "@/domain/types";
 
 const PICK_FROM_LIST = "Pick someone from the list.";
@@ -155,7 +156,7 @@ export async function removeTraveler(ctx: ServiceContext, tripId: string, reques
     const traveler = agg.travelers.find((x) => x.id === travelerId);
     if (!traveler) return { status: "gone" };
     if (traveler.userId === userId) throw new InputProblem("You cannot take yourself off the travelers.");
-    const blocking = agg.items.filter((i) => i.travelerIds.includes(travelerId) || i.private.some((p) => p.travelerId === travelerId));
+    const blocking = agg.items.filter((i) => i.travelerIds.includes(travelerId) || i.private.some((p) => p.travelerId === travelerId && !onlyKeptCode(p)));
     if (blocking.length > 0) {
       const seen = new Set(projectTrip(agg, requester).items.map((i) => i.id));
       const visible = blocking
@@ -168,6 +169,7 @@ export async function removeTraveler(ctx: ServiceContext, tripId: string, reques
         }));
       return { status: "refused", name: traveler.name, visible };
     }
+    await dropTravelerRows(tx, tripId, travelerId);
     await tx.delete(t.travelers).where(and(eq(t.travelers.id, travelerId), eq(t.travelers.tripId, tripId)));
     await touchTrip(tx, tripId);
     return { status: "removed", name: traveler.name };

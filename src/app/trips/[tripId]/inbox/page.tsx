@@ -59,7 +59,7 @@ export default async function InboxPage({ params, searchParams }: PageProps<"/tr
                 </div>
                 <div className={styles.muted}>From {e.label || SOURCE[e.source]}</div>
                 {e.namesRemovedTraveler && <div className={styles.warning}>Someone on this was removed from the trip. They will be left off.</div>}
-                <EntryForm tripId={tripId} entry={e} travelers={view.travelers} initial={proposalToFormValues(p, e.id, tripId, view.travelers)} />
+                <EntryForm tripId={tripId} entry={e} travelers={view.travelers} initial={proposalToFormValues(p, e.id, tripId, view.travelers, e.kept)} />
               </li>
             );
           })}
