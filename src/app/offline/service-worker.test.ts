@@ -7,7 +7,7 @@ import { OFFLINE_COPY, offlineHtml } from "./offline-html";
 
 const publicDir = path.join(import.meta.dirname, "..", "..", "..", "public");
 const source = readFileSync(path.join(publicDir, "sw.js"), "utf8");
-const ICON_FILES = ["icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "icon.svg"];
+const ICON_FILES = ["icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "icon.svg", "favicon.svg", "favicon-32.png"];
 
 function expectedCacheName() {
   const hash = createHash("sha256");
@@ -121,7 +121,7 @@ describe("service worker", () => {
     await sw.run("install", {});
     expect([...sw.stores.keys()]).toHaveLength(1);
     const [paths] = [...sw.stores.values()].map((s) => [...s.keys()].sort());
-    expect(paths).toEqual(["/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/icon.svg", "/offline"]);
+    expect(paths).toEqual(["/apple-touch-icon.png", "/favicon-32.png", "/favicon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/icon.svg", "/offline"]);
   });
 
   it("never stores a trip page, api response or any fetched response", async () => {
@@ -194,7 +194,7 @@ describe("service worker", () => {
     expect([...(sw.stores.values().next().value?.keys() ?? [])]).toContain("/offline");
     sw.stores.clear();
     await sw.run("fetch", { request: request("/trips/abc", "navigate") });
-    expect([...(sw.stores.values().next().value?.keys() ?? [])]).toHaveLength(6);
+    expect([...(sw.stores.values().next().value?.keys() ?? [])]).toHaveLength(8);
   });
 
   it("names its cache after a hash of the offline page and icons, so changing either needs a new name", () => {

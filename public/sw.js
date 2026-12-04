@@ -1,8 +1,8 @@
-const CACHE = "trips-offline-107faa0ff1bb";
+const CACHE = "trips-offline-d9977effcdeb";
 const NAVIGATION_TIMEOUT_MS = 15000;
 const OFFLINE_PATH = "/offline";
 const NAVIGATION_FAILED = "navigation-failed";
-const ICON_PATHS = ["/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png", "/icon.svg"];
+const ICON_PATHS = ["/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png", "/icon.svg", "/favicon.svg", "/favicon-32.png"];
 const CACHED_PATHS = [OFFLINE_PATH, ...ICON_PATHS];
 
 self.addEventListener("install", (event) => {
