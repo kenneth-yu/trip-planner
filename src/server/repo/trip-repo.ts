@@ -6,6 +6,7 @@ import { openJson, SealError, sealJson } from "../crypto/sealed";
 import { itemPrivateSchema } from "../crypto/schemas";
 import type { Deadline, Item, ItemPrivate, Role, TripAggregate } from "@/domain/types";
 import { InputProblem } from "@/domain/import/problem";
+import { oneRowPerTraveler } from "@/domain/visibility/project";
 
 const iso = (d: Date) => d.toISOString();
 
@@ -75,7 +76,7 @@ function rowToItem(r: typeof t.items.$inferSelect, privates: (typeof t.itemPriva
     status: r.status,
     notes: r.notes,
     flags: r.flags,
-    private: privates.map((p): ItemPrivate => ({ travelerId: p.travelerId, addedBy: p.addedBy, ...openPrivate(p) })),
+    private: oneRowPerTraveler(privates.map((p): ItemPrivate => ({ travelerId: p.travelerId, addedBy: p.addedBy, ...openPrivate(p) }))),
     deadlines: dls.map(
       (d): Deadline => ({
         id: d.id,
@@ -117,6 +118,19 @@ async function tripMemberIds(db: DbOrTx, tripId: string): Promise<Set<string>> {
   return new Set(rows.map((r) => r.userId));
 }
 
+export async function savePrivateRows(db: DbOrTx, item: Pick<Item, "id" | "tripId" | "private" | "updatedBy">): Promise<void> {
+  await db.delete(t.itemPrivate).where(eq(t.itemPrivate.itemId, item.id));
+  if (!item.private.length) return;
+  const members = await tripMemberIds(db, item.tripId);
+  await db.insert(t.itemPrivate).values(
+    item.private.map(({ travelerId, addedBy, ...data }) => {
+      const id = randomUUID();
+      const adder = addedBy === undefined ? item.updatedBy : addedBy;
+      return { id, itemId: item.id, travelerId, addedBy: adder !== null && members.has(adder) ? adder : null, sealed: sealJson(data, "item_private", id) };
+    }),
+  );
+}
+
 export async function saveItem(db: DbOrTx, item: Item): Promise<void> {
   await holdTravelers(db, item);
   const row = {
@@ -146,18 +160,8 @@ export async function saveItem(db: DbOrTx, item: Item): Promise<void> {
     updatedAt: new Date(item.updatedAt),
   };
   await db.insert(t.items).values(row).onConflictDoUpdate({ target: t.items.id, set: row });
-  await db.delete(t.itemPrivate).where(eq(t.itemPrivate.itemId, item.id));
+  await savePrivateRows(db, item);
   await db.delete(t.deadlines).where(eq(t.deadlines.itemId, item.id));
-  if (item.private.length) {
-    const members = await tripMemberIds(db, item.tripId);
-    await db.insert(t.itemPrivate).values(
-      item.private.map(({ travelerId, addedBy, ...data }) => {
-        const id = randomUUID();
-        const adder = addedBy === undefined ? item.updatedBy : addedBy;
-        return { id, itemId: item.id, travelerId, addedBy: adder !== null && members.has(adder) ? adder : null, sealed: sealJson(data, "item_private", id) };
-      }),
-    );
-  }
   if (item.deadlines.length) {
     await db.insert(t.deadlines).values(
       item.deadlines.map((d) => ({

@@ -47,6 +47,8 @@ describe("edit form", () => {
     expect(alone).toContain("Jacob&#x27;s code is kept. Only Jacob can see it.");
     expect(alone).not.toContain('name="confirmationCode"');
     expect(alone).not.toContain('name="bookingReference"');
+    expect(alone).not.toContain("<legend>Confirmation code</legend>");
+    expect(alone).toContain(">Confirmation code</p>");
   });
 
   it("shows one confirmation code field per traveler under one legend when two are flying", () => {

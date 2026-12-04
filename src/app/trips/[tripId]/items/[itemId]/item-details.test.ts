@@ -248,6 +248,15 @@ describe("edit prompts", () => {
     for (const text of ["Add confirmation code", "Add your seat", "/edit"]) expect(viewerPage).not.toContain(text);
   });
 
+  it("hides Add confirmation code when the edit form would have no code field to fill", () => {
+    const agg = trip();
+    const stay = fixtureItem(agg, byTitle("Hotel Resol Ueno")).id;
+    const view = projectTrip(agg, owner);
+    const html = renderToStaticMarkup(createElement(ItemDetails, { view, item: present(itemOf(view, stay)), nowMs: NOW_MS, viewerTravelerId: viewerTravelerOf(agg, owner), codeField: false }));
+    expect(html).not.toContain("Add confirmation code");
+    expect(html).not.toContain("focus=code");
+  });
+
   it("offers Add your seat only to the traveler linked to the viewer who has no seat", () => {
     const agg = trip();
     const flight = nh159(agg);

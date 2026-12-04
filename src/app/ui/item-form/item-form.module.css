@@ -68,9 +68,14 @@
   min-width: 0;
 }
 
-.field label {
+.field label,
+.keptLabel {
   font-weight: 700;
   font-size: var(--size-small);
+}
+
+.keptLabel {
+  margin: 0;
 }
 
 .field input,

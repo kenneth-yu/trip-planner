@@ -483,10 +483,10 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
               ))}
             </fieldset>
           ) : keptCodes ? (
-            <fieldset className={styles.group}>
-              <legend>Confirmation code</legend>
+            <div className={styles.field}>
+              <p className={styles.keptLabel}>Confirmation code</p>
               {keptCodes.lines.map((line) => <p key={line} className={styles.note}>{line}</p>)}
-            </fieldset>
+            </div>
           ) : (
             <Field label="Confirmation code" name="confirmationCode" error={errors.confirmationCode}>
               <input {...control("confirmationCode")} autoComplete="off" autoCapitalize="characters" spellCheck={false} inputMode="text" />

@@ -54,6 +54,8 @@ Settings: the owner decided that editors can open Settings and manage travelers,
 * A code stored for one traveler is seen only by the member linked to that traveler. Not the owner, not other editors.
 * A code shared by the whole booking (one Airbnb code for the group) is seen by the members who are travelers on that item; if the item is tagged to no one, by every member who is a traveler on the trip.
 * A traveler with no account (a child, a friend who never signs up): their code is seen by the member who added it, and passes to the owner if that member leaves or deletes their account.
+* A member who leaves the trip or deletes their account takes their own codes with them: their traveler's codes, and a shared code no other member holds, are deleted, not handed to the owner. Their seat and other details stay.
+* Taking someone off an item keeps their code. It stays visible only to them and is deleted with the item. Nothing tells the editor who untagged them, because that would hint that a code exists.
 * Viewers and view link visitors never see codes, as before.
 * Someone who cannot see a code sees no code field and nothing that hints a code exists. The edit form is the exception: in place of the field it says "Lwin's code is kept. Only Lwin can see it.", and saving keeps the code as stored.
 * On an item with several travelers, a code typed into one person's field is that person's; the same code typed into every field is the booking's shared code.

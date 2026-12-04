@@ -3,7 +3,7 @@ import { buildFixtureTrip, byFlight, byTitle, fixtureItem, TRAVELERS, USERS } fr
 import { inputToProposal } from "./quick-add";
 import { arrivalAfter, dayNote, sameDayClockRoll } from "./arrival";
 import { airlineFor } from "./airlines";
-import { editPatch, entriesOfValues, FORM_ERROR, itemToFormValues, MESSAGES, parseClock, parseEditForm, parseItemForm, parseTripId, type FormEntries } from "./item-form";
+import { editPatch, entriesOfValues, FORM_ERROR, hasCodeField, itemToFormValues, MESSAGES, parseClock, parseEditForm, parseItemForm, parseTripId, type FormEntries } from "./item-form";
 import { carryWhen } from "./carry-when";
 import { keptCodes, projectTrip, type VisibleItem } from "../visibility/project";
 import { present } from "@/testing/present";
@@ -549,5 +549,15 @@ describe("carrying the when across a type switch in the form", () => {
     const stay = carryWhen({ date: "2026-12-05", departs: "08:50", arrives: "10:00" }, "flight", "stay");
     expect(stay).toMatchObject({ checkInDate: "2026-12-05", checkInTime: "08:50", checkOutTime: "10:00" });
     expect(carryWhen({ checkInDate: "2026-12-05", checkInTime: "15:00" }, "stay", "plan")).toMatchObject({ date: "2026-12-05", starts: "15:00" });
+  });
+});
+
+describe("WP-69: whether the edit form has a code field to fill", () => {
+  it("has none when the only traveler's code or the shared code is kept, and one while any traveler's field is open", () => {
+    expect(hasCodeField({ travelers: [{ id: "t1", linked: true }], shared: false }, ["t1"])).toBe(false);
+    expect(hasCodeField({ travelers: [], shared: true }, [])).toBe(false);
+    expect(hasCodeField({ travelers: [], shared: false }, ["t1"])).toBe(true);
+    expect(hasCodeField({ travelers: [{ id: "t1", linked: true }], shared: false }, ["t1", "t2"])).toBe(true);
+    expect(hasCodeField({ travelers: [{ id: "t1", linked: true }, { id: "t2", linked: true }], shared: false }, ["t1", "t2"])).toBe(false);
   });
 });

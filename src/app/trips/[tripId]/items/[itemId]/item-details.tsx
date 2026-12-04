@@ -99,7 +99,7 @@ function aboutToAirport(minutes: number): string {
   return `About ${parts.join(" ")} to the airport.`;
 }
 
-export function ItemDetails({ view, item, nowMs, viewerTravelerId, smart }: { view: TripView; item: VisibleItem; nowMs: number; viewerTravelerId: string | null; smart?: SmartRows }) {
+export function ItemDetails({ view, item, nowMs, viewerTravelerId, smart, codeField = true }: { view: TripView; item: VisibleItem; nowMs: number; viewerTravelerId: string | null; smart?: SmartRows; codeField?: boolean }) {
   const { rows, lead, sentence } = moments(item, view);
   const city = itemCity(item);
   const airline = item.type === "flight" ? (item.flight?.airline ?? null) : null;
@@ -114,7 +114,7 @@ export function ItemDetails({ view, item, nowMs, viewerTravelerId, smart }: { vi
   const prices = entriesFor(view, item, viewerTravelerId, priv, (p) => (p.price ? `${p.price.currency} ${p.price.amount}` : undefined));
   const notes = [...priv.flatMap((p) => (p.notes ? [p.notes] : [])), ...(sensitive && item.notes ? [item.notes] : [])];
   const hasCode = priv.some((p) => p.confirmationCode);
-  const wantsCode = canEdit && (item.type === "flight" || item.type === "stay") && !hasCode;
+  const wantsCode = canEdit && codeField && (item.type === "flight" || item.type === "stay") && !hasCode;
   const wantsSeat = canEdit && item.type === "flight" && viewerTravelerId !== null && item.travelerIds.includes(viewerTravelerId) && !priv.some((p) => p.travelerId === viewerTravelerId && p.seat);
   const deadlines = buildDeadlineLines(view, nowMs).filter((l) => l.itemId === item.id);
   return (

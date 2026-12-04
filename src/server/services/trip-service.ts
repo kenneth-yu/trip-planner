@@ -188,7 +188,7 @@ export async function changeItem(ctx: ServiceContext, tripId: string, itemId: st
     if (patch.travelerIds?.some((id) => !knownTravelers.has(id))) throw new UnknownTraveler();
     const travelerIds = patch.travelerIds ?? before.travelerIds;
     if (patch.private?.some((row) => row.travelerId !== null && !travelerIds.includes(row.travelerId))) throw new InputProblem("That change is not valid.");
-    const kept = keptCodes(agg, requester, before);
+    const kept = keptCodes(agg, requester, before, "all");
     if (patch.booked === false && before.booked && (kept.shared || kept.travelers.length > 0)) {
       throw new InputProblem("Someone else's code is saved on this, so it stays booked.");
     }

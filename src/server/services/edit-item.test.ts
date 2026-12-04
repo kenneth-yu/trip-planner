@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { present } from "@/testing/present";
 import { TRAVELERS, TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { editPatch, entriesOfValues, itemToFormValues, parseEditForm, type FormEntries } from "@/domain/import/item-form";
@@ -12,6 +12,7 @@ import { FakeGoogleCalendar } from "../google/calendar-api";
 import { jacob, kenny, testContext } from "../testing";
 import { enableMirror, syncTripMirrors } from "./mirror-service";
 import { getTripView, keptCodesOn, NotFound, quickAddItem, removeItem, requireAggregate, updateItem } from "./trip-service";
+import { savePrivateRows } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
 import type { Requester } from "@/domain/types";
 
@@ -321,6 +322,59 @@ describe("WP-69: saving never wipes a code the editor cannot see", () => {
     const values = itemToFormValues(nh159, view.travelers, await keptCodesOn(ctx, TRIP_ID, jacob, nh159.id));
     expect(values.kept).toEqual({ travelerIds: [TRAVELERS.kenny], shared: false, lines: ["Kenneth's code is kept. Only Kenneth can see it."] });
     expect(Object.keys(values.fields).filter((k) => k.startsWith("code:"))).toEqual([`code:${TRAVELERS.jacob}`]);
+  });
+
+  const rawRows = async (ctx: ServiceContext, itemId: string, travelerId: string) => (await ctx.db.select().from(t.itemPrivate).where(and(eq(t.itemPrivate.itemId, itemId), eq(t.itemPrivate.travelerId, travelerId)))).length;
+
+  it("Kenny sets Jacob's seat, Jacob's form still shows his code, and saving keeps it in one row", async () => {
+    const { ctx } = await testContext();
+    const asKenny = await flightOf(ctx, kenny, "NH159");
+    expect((await submit(ctx, kenny, asKenny, (e) => set(e, `seat:${TRAVELERS.jacob}`, "33K"))).ok).toBe(true);
+    expect(await rawRows(ctx, asKenny.id, TRAVELERS.jacob)).toBe(1);
+    expect(await storedRow(ctx, asKenny.id, TRAVELERS.jacob)).toMatchObject({ seat: "33K", confirmationCode: "PLACEHOLDER_B" });
+    const asJacob = await flightOf(ctx, jacob, "NH159");
+    const view = await getTripView(ctx, TRIP_ID, jacob);
+    expect(itemToFormValues(asJacob, view.travelers, await keptCodesOn(ctx, TRIP_ID, jacob, asJacob.id)).fields[`code:${TRAVELERS.jacob}`]).toBe("PLACEHOLDER_B");
+    expect((await submit(ctx, jacob, asJacob, (e) => set(e, "phone", "+1 555 0100"))).ok).toBe(true);
+    expect(await storedRow(ctx, asKenny.id, TRAVELERS.jacob)).toMatchObject({ seat: "33K", confirmationCode: "PLACEHOLDER_B" });
+  });
+
+  it("a traveler's code already split across two rows is read as one row and saved back as one", async () => {
+    const { ctx } = await testContext();
+    const stored = present((await requireAggregate(ctx.db, TRIP_ID)).items.find((i) => i.flight?.flightNumber === "NH159"));
+    const others = stored.private.filter((p) => p.travelerId !== TRAVELERS.jacob);
+    await savePrivateRows(ctx.db, { ...stored, private: [...others, { travelerId: TRAVELERS.jacob, seat: "33K", addedBy: USERS.kenny.id }, { travelerId: TRAVELERS.jacob, confirmationCode: "PLACEHOLDER_B", addedBy: USERS.jacob.id }] });
+    expect(await rawRows(ctx, stored.id, TRAVELERS.jacob)).toBe(2);
+    const asJacob = await flightOf(ctx, jacob, "NH159");
+    const view = await getTripView(ctx, TRIP_ID, jacob);
+    expect(itemToFormValues(asJacob, view.travelers, await keptCodesOn(ctx, TRIP_ID, jacob, asJacob.id)).fields[`code:${TRAVELERS.jacob}`]).toBe("PLACEHOLDER_B");
+    expect((await submit(ctx, jacob, asJacob, (e) => set(e, "phone", "+1 555 0100"))).ok).toBe(true);
+    expect(await rawRows(ctx, stored.id, TRAVELERS.jacob)).toBe(1);
+    expect(await storedRow(ctx, stored.id, TRAVELERS.jacob)).toMatchObject({ seat: "33K", confirmationCode: "PLACEHOLDER_B" });
+    expect(codesIn(await flightOf(ctx, kenny, "NH159"))).toEqual(["PLACEHOLDER_A"]);
+  });
+
+  it("untagging Jacob keeps his code for him alone, with no hint to Kenny, until the item is deleted", async () => {
+    const { ctx } = await testContext();
+    const asKenny = await flightOf(ctx, kenny, "NH159");
+    await updateItem(ctx, TRIP_ID, asKenny.id, kenny, { travelerIds: [TRAVELERS.kenny], private: asKenny.private.filter((p) => p.travelerId === TRAVELERS.kenny) });
+    expect((await storedRow(ctx, asKenny.id, TRAVELERS.jacob))?.confirmationCode).toBe("PLACEHOLDER_B");
+    const kennySees = await flightOf(ctx, kenny, "NH159");
+    expect(JSON.stringify(kennySees)).not.toContain("PLACEHOLDER_B");
+    const kennyKept = await keptCodesOn(ctx, TRIP_ID, kenny, asKenny.id);
+    expect(kennyKept).toEqual({ travelers: [], shared: false });
+    const kennyView = await getTripView(ctx, TRIP_ID, kenny);
+    expect(itemToFormValues(kennySees, kennyView.travelers.filter((x) => x.id === TRAVELERS.kenny), kennyKept).kept).toBeUndefined();
+    const jacobSees = await flightOf(ctx, jacob, "NH159");
+    expect(codesIn(jacobSees)).toEqual(["PLACEHOLDER_B"]);
+    const jacobView = await getTripView(ctx, TRIP_ID, jacob);
+    const jacobForm = itemToFormValues(jacobSees, jacobView.travelers.filter((x) => x.id === TRAVELERS.kenny), await keptCodesOn(ctx, TRIP_ID, jacob, asKenny.id));
+    expect(JSON.stringify(jacobForm)).not.toContain("PLACEHOLDER_B");
+    expect((await submit(ctx, jacob, jacobSees, (e) => set(e, "phone", "+1 555 0100"))).ok).toBe(true);
+    expect((await storedRow(ctx, asKenny.id, TRAVELERS.jacob))?.confirmationCode).toBe("PLACEHOLDER_B");
+    expect((await storedRow(ctx, asKenny.id, TRAVELERS.kenny))?.confirmationCode).toBe("PLACEHOLDER_A");
+    await removeItem(ctx, TRIP_ID, asKenny.id, kenny);
+    expect(await ctx.db.select().from(t.itemPrivate).where(eq(t.itemPrivate.itemId, asKenny.id))).toEqual([]);
   });
 
   it("making it not booked is refused while someone else's code is saved on it", async () => {

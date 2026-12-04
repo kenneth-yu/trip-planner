@@ -145,31 +145,82 @@ export function keptCodesIn(rows: readonly ItemPrivate[], hidden: (row: ItemPriv
   };
 }
 
-export function keptCodes(agg: TripAggregate, requester: Requester, item: Item): KeptCodes {
+export function keptCodes(agg: TripAggregate, requester: Requester, item: Item, scope: "on_item" | "all" = "on_item"): KeptCodes {
   const perms = permissionsFor(agg, requester);
   const access = codeAccessOf(agg);
-  return keptCodesIn(item.private, (row) => !seesCode(row, item.travelerIds, access, requester, perms), access);
+  const rows = scope === "all" ? item.private : item.private.filter((row) => row.travelerId === null || item.travelerIds.includes(row.travelerId));
+  return keptCodesIn(rows, (row) => !seesCode(row, item.travelerIds, access, requester, perms), access);
 }
 
 const sameCodes = (a: ItemPrivate, b: ItemPrivate) => CODE_FIELDS.every((f) => (a[f] || undefined) === (b[f] || undefined));
 
-export function mergeKeptCodes(stored: readonly ItemPrivate[], rows: readonly ItemPrivate[], travelerIds: readonly string[], hidden: (row: ItemPrivate) => boolean, actor: string | null): ItemPrivate[] {
-  const keptRows = stored.filter((row) => hasCode(row) && hidden(row) && (row.travelerId === null || travelerIds.includes(row.travelerId)));
-  const keptFor = new Set(keptRows.map((row) => row.travelerId));
-  const own = rows.flatMap((row) => {
-    const before = stored.find((p) => p.travelerId === row.travelerId && !(hasCode(p) && hidden(p)));
-    const addedBy = before && sameCodes(before, row) ? (before.addedBy ?? actor) : actor;
-    return compactRow(keptFor.has(row.travelerId) ? { ...row, confirmationCode: undefined, bookingReference: undefined, addedBy } : { ...row, addedBy });
+function sameValue(a: unknown, b: unknown): boolean {
+  return a === undefined || b === undefined || JSON.stringify(a) === JSON.stringify(b);
+}
+
+function foldInto(row: ItemPrivate, other: ItemPrivate): ItemPrivate | null {
+  if (!SENSITIVE_FIELDS.every((field) => sameValue(row[field], other[field]))) return null;
+  const merged: ItemPrivate = { ...structuredClone(other), ...structuredClone(row) };
+  for (const field of SENSITIVE_FIELDS) if (merged[field] === undefined) delete merged[field];
+  const adder = hasCode(row) ? row.addedBy : hasCode(other) ? other.addedBy : (row.addedBy ?? other.addedBy);
+  if (adder === undefined) delete merged.addedBy;
+  else merged.addedBy = adder;
+  return merged;
+}
+
+export function oneRowPerTraveler(rows: readonly ItemPrivate[]): ItemPrivate[] {
+  const out: ItemPrivate[] = [];
+  for (const row of rows) {
+    const at = out.findIndex((kept) => kept.travelerId === row.travelerId && foldInto(row, kept) !== null);
+    const merged = at === -1 ? null : foldInto(row, out[at]);
+    if (merged) out[at] = merged;
+    else out.push(row);
+  }
+  return out;
+}
+
+export interface OnItem {
+  before: readonly string[];
+  after: readonly string[];
+}
+
+export function mergeKeptCodes(stored: readonly ItemPrivate[], rows: readonly ItemPrivate[], onItem: OnItem, hidden: (row: ItemPrivate) => boolean, actor: string | null): ItemPrivate[] {
+  const before = oneRowPerTraveler(stored);
+  const offItem = (row: ItemPrivate) => row.travelerId !== null && (!onItem.before.includes(row.travelerId) || !onItem.after.includes(row.travelerId));
+  const keptRows = before.filter((row) => hasCode(row) && (hidden(row) || offItem(row)));
+  const unmatched = new Set(keptRows);
+  const own = oneRowPerTraveler(rows).flatMap((row) => {
+    const kept = keptRows.find((k) => k.travelerId === row.travelerId && unmatched.has(k));
+    if (kept) {
+      unmatched.delete(kept);
+      return compactRow({ ...row, confirmationCode: kept.confirmationCode, bookingReference: kept.bookingReference, notes: kept.notes ?? row.notes, addedBy: kept.addedBy ?? actor });
+    }
+    const was = before.find((p) => p.travelerId === row.travelerId && !keptRows.includes(p));
+    const addedBy = was && sameCodes(was, row) ? (was.addedBy ?? actor) : actor;
+    return compactRow({ ...row, addedBy });
   });
-  const kept = keptRows.flatMap((row) => compactRow({ travelerId: row.travelerId, confirmationCode: row.confirmationCode, bookingReference: row.bookingReference, notes: row.notes, addedBy: row.addedBy ?? actor }));
+  const kept = [...unmatched].flatMap((row) => compactRow({ travelerId: row.travelerId, confirmationCode: row.confirmationCode, bookingReference: row.bookingReference, notes: row.notes, addedBy: row.addedBy ?? actor }));
   return [...own, ...kept];
+}
+
+function ownedBy(row: ItemPrivate, travelerIds: readonly string[], access: CodeAccess, userId: string): boolean {
+  if (row.travelerId !== null) return access.travelerMember.get(row.travelerId) === userId;
+  const onBooking = travelerIds.length > 0 ? travelerIds : access.allTravelerIds;
+  const members = [...new Set(onBooking.flatMap((id) => access.travelerMember.get(id) ?? []))];
+  return members.length === 1 && members[0] === userId;
+}
+
+export function privateAfterLeaving(item: Pick<Item, "private" | "travelerIds">, access: CodeAccess, userId: string): ItemPrivate[] | null {
+  const leaving = item.private.filter((row) => hasCode(row) && ownedBy(row, item.travelerIds, access, userId));
+  if (leaving.length === 0) return null;
+  return item.private.flatMap((row) => (leaving.includes(row) ? withoutCodes(row) : [row]));
 }
 
 export function keepHiddenCodes(before: Item, rows: readonly ItemPrivate[], travelerIds: readonly string[], agg: TripAggregate, requester: Requester): ItemPrivate[] {
   const perms = permissionsFor(agg, requester);
   const access = codeAccessOf(agg);
   const actor = requester.kind === "member" ? requester.userId : null;
-  return mergeKeptCodes(before.private, rows, travelerIds, (row) => !seesCode(row, before.travelerIds, access, requester, perms), actor);
+  return mergeKeptCodes(before.private, rows, { before: before.travelerIds, after: travelerIds }, (row) => !seesCode(row, before.travelerIds, access, requester, perms), actor);
 }
 
 export function importedCodeHidden(agg: TripAggregate, requester: Requester, importerId: string, travelerIds: readonly string[]): (row: ItemPrivate) => boolean {

@@ -383,7 +383,7 @@ export async function decideEdited(ctx: ServiceContext, tripId: string, entryId:
   let edits: ProposedItem;
   try {
     const proposal = inputToProposal({ ...parsed.input, travelers: travelerIds }, view.travelers, places, { draft: !parsed.booked, endEstimated: parsed.endEstimated });
-    edits = { ...proposal, travelerIds, private: mergeKeptCodes(row.proposed.private, parsed.private, travelerIds, hidden, requester.userId), notes: "", deadlines: row.proposed.deadlines };
+    edits = { ...proposal, travelerIds, private: mergeKeptCodes(row.proposed.private, parsed.private, { before: row.proposed.travelerIds, after: travelerIds }, hidden, requester.userId), notes: "", deadlines: row.proposed.deadlines };
   } catch (e) {
     if (e instanceof InputProblem) return { ok: false, errors: { form: e.message }, values: entries };
     throw e;

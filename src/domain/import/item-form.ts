@@ -43,6 +43,11 @@ export function keptCodeForm(kept: KeptCodes, travelers: { id: string; name: str
   return { travelerIds: kept.travelers.map((t) => t.id), shared: kept.shared, lines: kept.shared ? [...lines, SHARED_CODE_KEPT] : lines };
 }
 
+export function hasCodeField(kept: KeptCodes, travelerIds: readonly string[]): boolean {
+  if (travelerIds.length > 1) return travelerIds.some((id) => !kept.travelers.some((t) => t.id === id));
+  return !kept.shared && kept.travelers.length === 0;
+}
+
 export interface FormSharing {
   visibility: Visibility;
   visibleToUserIds: string[];
@@ -506,15 +511,16 @@ function firstOf(rows: ItemPrivate[], pick: (row: ItemPrivate) => string | undef
 function privateFields(item: VisibleItem, travelers: { id: string }[]): Record<string, string> {
   const rows = item.private;
   const price = rows.find((r) => r.price)?.price;
-  const notes = [...rows.flatMap((r) => (r.notes ? [r.notes] : [])), ...(item.notes ? [item.notes] : [])].join("\n\n");
-  const shared = rows.find((r) => r.travelerId === null || !travelers.some((t) => t.id === r.travelerId));
+  const notes = [...rows.flatMap((r) => (r.notes && (r.travelerId === null || travelers.length === 0 || travelers.some((t) => t.id === r.travelerId)) ? [r.notes] : [])), ...(item.notes ? [item.notes] : [])].join("\n\n");
+  const onItem = rows.filter((r) => r.travelerId === null || travelers.length === 0 || travelers.some((t) => t.id === r.travelerId));
+  const shared = rows.find((r) => r.travelerId === null && r.confirmationCode);
   const codes: Record<string, string> =
     travelers.length <= 1
-      ? { confirmationCode: firstOf(rows, (r) => r.confirmationCode) }
-      : Object.fromEntries(travelers.map((t) => [`code:${t.id}`, rows.find((r) => r.travelerId === t.id)?.confirmationCode ?? shared?.confirmationCode ?? ""]));
+      ? { confirmationCode: firstOf(onItem, (r) => r.confirmationCode) }
+      : Object.fromEntries(travelers.map((t) => [`code:${t.id}`, rows.find((r) => r.travelerId === t.id && r.confirmationCode)?.confirmationCode ?? shared?.confirmationCode ?? ""]));
   return {
     ...codes,
-    bookingReference: firstOf(rows, (r) => r.bookingReference),
+    bookingReference: firstOf(onItem, (r) => r.bookingReference),
     phone: firstOf(rows, (r) => r.phone),
     price: price ? priceText(price) : "",
     notes,
@@ -524,7 +530,7 @@ function privateFields(item: VisibleItem, travelers: { id: string }[]): Record<s
 export function itemToFormValues(item: VisibleItem, travelers: { id: string; name: string }[], kept?: KeptCodes): ItemFormValues {
   const fields = { ...typeFields(item), ...privateFields(item, travelers), booked: item.booked ? "yes" : "no" };
   const seats = travelers.flatMap((t) => {
-    const seat = item.private.find((r) => r.travelerId === t.id)?.seat;
+    const seat = item.private.find((r) => r.travelerId === t.id && r.seat)?.seat;
     return seat ? [{ traveler: t.id, seat }] : [];
   });
   return {

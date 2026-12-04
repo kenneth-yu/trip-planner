@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildFixtureTrip, byFlight, fixtureItem, TRAVELERS, USERS, TRIP_ID } from "@/fixtures/december-trip";
 import { fromLocal } from "../time/format";
 import type { Item, Requester, TripAggregate } from "../types";
-import { AccessDenied, assertCanEditItem, keptCodes, projectTrip } from "./project";
+import { AccessDenied, assertCanEditItem, codeAccessOf, keptCodes, oneRowPerTraveler, privateAfterLeaving, projectTrip } from "./project";
 
 const NY = "America/New_York";
 const VIEWER = { id: "user-mom", name: "Mom" };
@@ -312,5 +312,22 @@ describe("projectTrip: you only see your own confirmation codes (WP-69)", () => 
     });
     expect(keptCodes(agg, lwin, fixtureItem(agg, (i) => i.title === "Hotel Resol Ueno"))).toEqual({ travelers: [], shared: true });
     expect(keptCodes(agg, editor, fixtureItem(agg, (i) => i.title === "Hotel Resol Ueno"))).toEqual({ travelers: [], shared: false });
+  });
+});
+
+describe("WP-69 round 2: one row per traveler, and codes when a member leaves", () => {
+  it("folds a traveler's seat row and code row into one, and leaves two different codes apart", () => {
+    expect(oneRowPerTraveler([{ travelerId: "t1", seat: "33K", addedBy: "u-other" }, { travelerId: "t1", confirmationCode: "CODE1", addedBy: "u-owner" }, { travelerId: "t2", seat: "1A" }])).toEqual([{ travelerId: "t1", seat: "33K", confirmationCode: "CODE1", addedBy: "u-owner" }, { travelerId: "t2", seat: "1A" }]);
+    expect(oneRowPerTraveler([{ travelerId: null, confirmationCode: "ONE" }, { travelerId: null, confirmationCode: "TWO" }])).toHaveLength(2);
+  });
+
+  it("drops a leaving member's own codes and a shared code only they held, and keeps codes others hold", () => {
+    const agg = buildFixtureTrip();
+    const access = codeAccessOf(agg);
+    const own = privateAfterLeaving({ travelerIds: [TRAVELERS.kenny, TRAVELERS.jacob], private: [{ travelerId: TRAVELERS.jacob, confirmationCode: "J1", seat: "2B", notes: "mine" }, { travelerId: TRAVELERS.kenny, confirmationCode: "K1" }, { travelerId: null, bookingReference: "SHARED" }] }, access, USERS.jacob.id);
+    expect(own).toEqual([{ travelerId: TRAVELERS.jacob, seat: "2B" }, { travelerId: TRAVELERS.kenny, confirmationCode: "K1" }, { travelerId: null, bookingReference: "SHARED" }]);
+    const solo = privateAfterLeaving({ travelerIds: [TRAVELERS.jacob], private: [{ travelerId: null, confirmationCode: "SOLO" }] }, access, USERS.jacob.id);
+    expect(solo).toEqual([]);
+    expect(privateAfterLeaving({ travelerIds: [TRAVELERS.kenny], private: [{ travelerId: null, confirmationCode: "K2" }] }, access, USERS.jacob.id)).toBeNull();
   });
 });

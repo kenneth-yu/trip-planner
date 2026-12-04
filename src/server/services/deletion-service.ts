@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import * as t from "../db/schema";
 import type { ServiceContext } from "./context";
+import { dropOwnCodes } from "./leaving-codes";
 import { syncTripMirrors, teardownMirror } from "./mirror-service";
 import { NotFound, requireAggregate } from "./trip-service";
 import { AccessDenied, permissionsFor } from "@/domain/visibility/project";
@@ -151,6 +152,8 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
     const ownedNow = await tx.select({ id: t.trips.id }).from(t.trips).where(eq(t.trips.ownerId, userId));
     for (const trip of ownedNow) await deleteTripRows(tx, trip.id);
 
+    const joined = await tx.select({ tripId: t.memberships.tripId }).from(t.memberships).where(eq(t.memberships.userId, userId));
+    for (const { tripId } of joined) await dropOwnCodes(tx, tripId, userId);
     for (const tripId of await settleHiddenItems(tx, userId, opts.removeHiddenItemsInSharedTrips)) settled.add(tripId);
     await settleHiddenIdeas(tx, userId, opts.removeHiddenItemsInSharedTrips);
     const visibleToUser = await tx
