@@ -1,6 +1,7 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { retiredHostRedirects } from "./src/domain/site";
 
 const dependencyRoot = path.dirname(realpathSync(path.join(import.meta.dirname, "node_modules")));
 
@@ -10,6 +11,9 @@ const nextConfig: NextConfig = {
   turbopack: { root: dependencyRoot },
   outputFileTracingRoot: dependencyRoot,
   experimental: { staleTimes: { dynamic: 300 } },
+  async redirects() {
+    return retiredHostRedirects();
+  },
   async headers() {
     return [
       {

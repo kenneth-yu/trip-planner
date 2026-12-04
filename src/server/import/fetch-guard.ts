@@ -54,7 +54,7 @@ export interface GuardOptions {
   maxRedirects?: number;
 }
 
-const REQUEST_HEADERS = { accept: "text/calendar, text/plain;q=0.9, */*;q=0.1", "user-agent": "trip-planner-calendar-import" };
+const REQUEST_HEADERS = { accept: "text/calendar, text/plain;q=0.9, */*;q=0.1", "user-agent": "seecha-calendar-import" };
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
 const WEBCAL = /^webcals?:\/\//i;

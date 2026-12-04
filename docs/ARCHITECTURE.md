@@ -23,7 +23,7 @@ flowchart LR
     C[Claude]
     G[ChatGPT]
   end
-  subgraph App[Trip planner]
+  subgraph App[Seecha]
     UI[Web app / PWA]
     MCP[MCP endpoint<br/>/api/mcp]
     INBOX[(Review inbox)]
@@ -214,7 +214,7 @@ sequenceDiagram
   Google-->>App: code
   App->>Google: exchange code (refresh token)
   App->>App: encrypt refresh token (AES-256-GCM), store
-  App->>GCal: create "Asia, December 2026 (Trip planner)" calendar
+  App->>GCal: create "Asia, December 2026 (Seecha)" calendar
   App->>GCal: insert one event per visible item
 ```
 

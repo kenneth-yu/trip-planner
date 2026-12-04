@@ -4,14 +4,16 @@ import { connection } from "next/server";
 import "./globals.css";
 import { RegisterServiceWorker } from "./offline/register-service-worker";
 import { ConnectionProvider } from "./ui/connection/connection";
+import { APP_NAME } from "@/domain/site";
 
 const sans = IBM_Plex_Sans({ variable: "--font-sans", subsets: ["latin"], weight: ["400", "700"] });
 
 export const metadata: Metadata = {
-  title: "Trip planner",
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+  applicationName: APP_NAME,
   description: "Flights, stays and plans in one place, in local time.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Trips", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
   icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/favicon.ico" }], apple: "/apple-touch-icon.png" },
 };
 

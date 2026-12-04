@@ -34,7 +34,7 @@ describe("Google Calendar mirror", () => {
     const { ctx, google } = await setup();
     const first = await enableMirror(ctx, TRIP_ID, USERS.kenny.id);
     expect(google.calendars.size).toBe(1);
-    expect([...google.calendars.values()][0].summary).toBe("Asia, December 2026 (Trip planner)");
+    expect([...google.calendars.values()][0].summary).toBe("Asia, December 2026 (Seecha)");
     expect(first.created).toBe(13);
     const again = await syncMirror(ctx, TRIP_ID, USERS.kenny.id);
     expect(again).toMatchObject({ created: 0, updated: 0, deleted: 0 });

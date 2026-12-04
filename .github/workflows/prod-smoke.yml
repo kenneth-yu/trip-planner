@@ -31,11 +31,11 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           DEPLOYMENT_URL: ${{ github.event.target_url }}
-        run: echo "Triggered by $EVENT. The deployment address ($DEPLOYMENT_URL) is only logged, never requested; the pinned production alias is checked."
-      - name: Request the sign in page, the offline page and a bogus view link on the production alias
+        run: echo "Triggered by $EVENT. The deployment address ($DEPLOYMENT_URL) is only logged, never requested; the pinned production address is checked."
+      - name: Request the sign in page, the offline page and a bogus view link on the production address
         id: smoke
         env:
-          SMOKE_URL: https://trip-planner-lilac-six.vercel.app
+          SMOKE_URL: https://seecha.grimdots.com
           SMOKE_REPORT: ${{ runner.temp }}/smoke.md
         run: node tools/ci/prod-smoke.mjs
       - name: Open or update the one prod-broken issue

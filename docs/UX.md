@@ -111,6 +111,7 @@ Each screen answers one question. What follows is what answers it, in order, wha
 
 ### Sign in and invites
 - **One question each:** "how do I get in?" and "do I want to join this trip?" The invite screen names the trip and the inviter, and has one button.
+- **Sign in order:** the Seecha wordmark, "Sign in", why (from a trip or invite link), the providers, the email form, demo accounts where allowed, then one small secondary line: "Seecha comes from 時差, Cantonese for the time difference."
 - **Every dead end has one way out.** The lost invite page has "Go to your trips" for a signed-in visitor. In the installed app there is no back button.
 
 ### View link and Now for visitors (`/v/[token]`, WP-16)

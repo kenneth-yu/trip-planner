@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { TRIP_ID } from "@/fixtures/december-trip";
-import TripLayout from "./layout";
+import TripLayout, { generateMetadata } from "./layout";
 
 interface Fresh {
   fresh: number;
@@ -47,6 +47,10 @@ describe("trip layout", () => {
   it("shows the inbox count in the nav only while entries wait", async () => {
     expect(await render(3)).toContain("Inbox (3)");
     expect(await render(0)).not.toContain("Inbox");
+  });
+
+  it("titles every trip page with the trip's name, which the root template turns into {name} · Seecha", async () => {
+    expect(await generateMetadata({ params: Promise.resolve({ tripId: TRIP_ID }) })).toEqual({ title: "Asia, December 2026" });
   });
 
   it("puts the new count on Deadlines when the person has things they have not seen, and nothing otherwise", async () => {

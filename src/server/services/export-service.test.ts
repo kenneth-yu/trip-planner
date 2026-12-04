@@ -101,6 +101,6 @@ describe("exporting your data", () => {
   });
 
   it("names the file by date only", () => {
-    expect(exportFileName(new Date("2026-11-27T23:30:00Z"))).toBe("trip-planner-export-2026-11-27.json");
+    expect(exportFileName(new Date("2026-11-27T23:30:00Z"))).toBe("seecha-export-2026-11-27.json");
   });
 });

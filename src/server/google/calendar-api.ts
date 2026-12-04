@@ -25,13 +25,21 @@ export interface RawCalendar extends ListedCalendar {
   description?: string;
 }
 
-export const MIRROR_DESCRIPTION = "Kept in sync by Trip planner. Edit the trip in the app.";
-export const MIRROR_SUFFIX = " (Trip planner)";
+export const MIRROR_DESCRIPTION = "Kept in sync by Seecha. Edit the trip in the app.";
+export const MIRROR_SUFFIX = " (Seecha)";
+const FORMER_MIRROR_DESCRIPTION = "Kept in sync by Trip planner. Edit the trip in the app.";
+const FORMER_MIRROR_SUFFIX = " (Trip planner)";
+const MIRROR_DESCRIPTIONS = new Set([MIRROR_DESCRIPTION, FORMER_MIRROR_DESCRIPTION]);
+const MIRROR_SUFFIXES = [MIRROR_SUFFIX, FORMER_MIRROR_SUFFIX];
+
+function isMirrorCalendar(c: RawCalendar): boolean {
+  return (c.description !== undefined && MIRROR_DESCRIPTIONS.has(c.description)) || MIRROR_SUFFIXES.some((suffix) => c.summary.endsWith(suffix));
+}
 const SYSTEM_CALENDAR = /@group\.v\.calendar\.google\.com$|@import\.calendar\.google\.com$|#(holiday|contacts|weeknum)@/;
 
 export function offerableCalendars(all: RawCalendar[]): ListedCalendar[] {
   return all
-    .filter((c) => !SYSTEM_CALENDAR.test(c.id) && c.description !== MIRROR_DESCRIPTION && !c.summary.endsWith(MIRROR_SUFFIX))
+    .filter((c) => !SYSTEM_CALENDAR.test(c.id) && !isMirrorCalendar(c))
     .map(({ id, summary, primary }) => ({ id, summary, primary }))
     .sort((a, b) => Number(b.primary) - Number(a.primary) || a.summary.localeCompare(b.summary, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id));
 }

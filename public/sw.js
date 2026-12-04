@@ -1,4 +1,4 @@
-const CACHE = "trips-offline-ecdaeb0c213a";
+const CACHE = "trips-offline-107faa0ff1bb";
 const NAVIGATION_TIMEOUT_MS = 15000;
 const OFFLINE_PATH = "/offline";
 const NAVIGATION_FAILED = "navigation-failed";

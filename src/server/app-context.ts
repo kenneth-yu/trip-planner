@@ -16,7 +16,7 @@ export function appUrl(): string {
 
 function geocoderFromEnv(): Geocoder | undefined {
   if (process.env.ADDRESS_LOOKUP !== "openstreetmap") return undefined;
-  return nominatimGeocoder({ userAgent: process.env.ADDRESS_LOOKUP_USER_AGENT ?? "trip-planner (self-hosted)" });
+  return nominatimGeocoder({ userAgent: process.env.ADDRESS_LOOKUP_USER_AGENT ?? "seecha (self-hosted)" });
 }
 
 const geocoder = geocoderFromEnv();

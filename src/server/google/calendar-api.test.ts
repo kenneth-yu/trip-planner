@@ -121,14 +121,16 @@ describe("reading calendars and events", () => {
     expect(calls.every((c) => c.method === "GET" && c.headers.get("authorization") === "Bearer ya29.read")).toBe(true);
   });
 
-  it("offers the primary calendar first and the rest alphabetically, and never the mirror calendar or Google's own calendars", async () => {
+  it("offers the primary calendar first and the rest alphabetically, and never a mirror calendar, including one made under the app's former name, or Google's own calendars", async () => {
     const { api } = reader([
       {
         body: {
           items: [
             { id: "zed@group.calendar.google.com", summary: "Zed trips" },
-            { id: "mirror@group.calendar.google.com", summary: "Asia, December 2026 (Trip planner)" },
+            { id: "mirror@group.calendar.google.com", summary: "Asia, December 2026 (Seecha)" },
             { id: "described@group.calendar.google.com", summary: "Renamed by the user", description: MIRROR_DESCRIPTION },
+            { id: "former@group.calendar.google.com", summary: "Asia, December 2026 (Trip planner)" },
+            { id: "former-described@group.calendar.google.com", summary: "Renamed again", description: "Kept in sync by Trip planner. Edit the trip in the app." },
             { id: "en.usa#holiday@group.v.calendar.google.com", summary: "Holidays in United States" },
             { id: "addressbook#contacts@group.v.calendar.google.com", summary: "Birthdays" },
             { id: "abc@import.calendar.google.com", summary: "Subscribed feed" },

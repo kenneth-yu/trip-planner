@@ -115,7 +115,7 @@ WP-55 (#138) put `/trips/[tripId]` at 151,981 B, 981 B over its 151,000 B budget
 
 ### Keep what loaded (WP-62)
 
-WP-62 puts `/trips/[tripId]` at 150,911 B, 89 B under its 151,000 B budget: about 1,980 B over main's projected 148,930 B. Most of it is in every route: the connection provider and its line in the root layout (about 1,050 B), the not saved wrapper that every form uses (about 1,050 B), and the `Link` wrapper that reports a pending navigation (about 250 B). `/trips/[tripId]/deadlines` is 145,624 B and `/trips/[tripId]/inbox` 147,014 B. There is no headroom left on the trip page: the next change that adds client code to it has to remove some first, or re-measure and argue for a raise here.
+WP-62 puts `/trips/[tripId]` at 150,913 B, 87 B under its 151,000 B budget: about 1,980 B over main's projected 148,930 B. Most of it is in every route: the connection provider and its line in the root layout (about 1,050 B), the not saved wrapper that every form uses (about 1,050 B), and the `Link` wrapper that reports a pending navigation (about 250 B). `/trips/[tripId]/deadlines` is 145,624 B and `/trips/[tripId]/inbox` 147,015 B. There is no headroom left on the trip page: the next change that adds client code to it has to remove some first, or re-measure and argue for a raise here.
 
 ## Lighthouse
 

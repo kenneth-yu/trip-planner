@@ -1,3 +1,16 @@
+.wordmark {
+  margin: 0 0 16px;
+  font-size: var(--size-key);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.meaning {
+  margin: 48px 0 0;
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
 .stack {
   display: flex;
   flex-direction: column;

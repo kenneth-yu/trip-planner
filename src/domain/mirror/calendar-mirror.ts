@@ -89,7 +89,7 @@ function descriptionFor(item: VisibleItem, view: TripView, opts: MirrorOptions):
     }
   }
   if (item.notes) lines.push("", item.notes);
-  lines.push("", `Managed by Trip planner. Changes made here are replaced. Edit in the app: ${opts.appUrl}/trips/${item.tripId}/items/${item.id}`);
+  lines.push("", `Managed by Seecha. Changes made here are replaced. Edit in the app: ${opts.appUrl}/trips/${item.tripId}/items/${item.id}`);
   return lines.join("\n");
 }
 

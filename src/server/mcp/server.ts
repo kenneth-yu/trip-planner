@@ -16,7 +16,7 @@ import type { ProposedItem } from "@/domain/import/proposal";
 import type { Requester } from "@/domain/types";
 
 const SERVER_INSTRUCTIONS = [
-  "Trip planner holds the shared itinerary for a trip: flights, stays, plans and transfers.",
+  "Seecha holds the shared itinerary for a trip: flights, stays, plans and transfers.",
   "Use get_trip before adding anything, so you do not propose items that already exist.",
   "add_items and import_calendar_events never change the trip directly. They send items to the trip's review inbox, where a person approves, merges or discards them.",
   "Give times as local wall clock times at the place (departure airport for departures, arrival airport for arrivals). Never convert to UTC or another zone.",
@@ -42,7 +42,7 @@ const failure = (t: string): CallToolResult => ({ content: [{ type: "text", text
 export function createMcpServer(ctx: ServiceContext, who: AssistantIdentity): McpServer {
   const requester: Requester = { kind: "member", userId: who.userId, homeZone: who.homeZone };
   const via = `assistant:${who.label}`;
-  const server = new McpServer({ name: "trip-planner", version: "0.1.0" }, { instructions: SERVER_INSTRUCTIONS });
+  const server = new McpServer({ name: "seecha", version: "0.1.0" }, { instructions: SERVER_INSTRUCTIONS });
 
   function allowedTrip(tripId: string) {
     if (who.tripId && who.tripId !== tripId) throw new AccessDenied("This assistant connection is limited to a different trip.");
