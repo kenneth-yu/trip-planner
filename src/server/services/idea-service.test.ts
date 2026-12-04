@@ -187,6 +187,16 @@ describe("deleting a done idea, and undoing it", () => {
     expect((await listIdeas(ctx, TRIP_ID, kenny)).map((i) => i.state)).toEqual(["done"]);
   });
 
+  it("keeps a deleted done idea done when its finisher deleted their account before the Undo", async () => {
+    const { ctx } = await testContext();
+    const idea = await createIdea(ctx, TRIP_ID, kenny, { title: "Buy gold", where: "Shenzhen" });
+    const done = await markIdeaDone(ctx, TRIP_ID, idea.id, jacob);
+    await dropIdea(ctx, TRIP_ID, idea.id, kenny);
+    expect(await deleteAccount(ctx, USERS.jacob.id, { removeHiddenItemsInSharedTrips: false })).toEqual({ blockedBy: [] });
+    const back = await restoreIdea(ctx, TRIP_ID, idea.id, kenny);
+    expect(back).toMatchObject({ state: "done", doneBy: null, doneAt: done.doneAt });
+  });
+
   it("restores an idea that was open as open, and refuses to restore one that is not deleted", async () => {
     const { ctx } = await testContext();
     const idea = await createIdea(ctx, TRIP_ID, kenny, { title: "Buy gold" });
