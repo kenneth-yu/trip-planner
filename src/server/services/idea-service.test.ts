@@ -167,7 +167,71 @@ describe("did it, not done, drop it and undo", () => {
     const idea = await createIdea(ctx, TRIP_ID, kenny, { title: "Buy gold" });
     await markIdeaDone(ctx, TRIP_ID, idea.id, kenny);
     await expect(markIdeaDone(ctx, TRIP_ID, idea.id, jacob)).rejects.toThrow("That idea already changed. Reload the page.");
+    await dropIdea(ctx, TRIP_ID, idea.id, kenny);
     await expect(dropIdea(ctx, TRIP_ID, idea.id, jacob)).rejects.toThrow("That idea already changed.");
+  });
+});
+
+describe("deleting a done idea, and undoing it", () => {
+  const lines = async (ctx: Awaited<ReturnType<typeof testContext>>["ctx"], who: typeof kenny) => (await listActivityLines(ctx, TRIP_ID, who)).lines.filter((l) => l.kind.startsWith("idea_")).map((l) => `${l.by} ${l.kind} ${l.title}`);
+
+  it("moves a done idea to dropped, keeps who did it and when, lists it nowhere, and restores it as done", async () => {
+    const { ctx } = await testContext();
+    const idea = await createIdea(ctx, TRIP_ID, kenny, { title: "Buy gold", where: "Shenzhen" });
+    const done = await markIdeaDone(ctx, TRIP_ID, idea.id, jacob);
+    const dropped = await dropIdea(ctx, TRIP_ID, idea.id, kenny);
+    expect(dropped).toMatchObject({ state: "dropped", doneBy: USERS.jacob.id, doneAt: done.doneAt });
+    expect(await listIdeas(ctx, TRIP_ID, kenny)).toEqual([]);
+    const back = await restoreIdea(ctx, TRIP_ID, idea.id, kenny);
+    expect(back).toMatchObject({ state: "done", doneBy: USERS.jacob.id, doneAt: done.doneAt });
+    expect((await listIdeas(ctx, TRIP_ID, kenny)).map((i) => i.state)).toEqual(["done"]);
+  });
+
+  it("restores an idea that was open as open, and refuses to restore one that is not deleted", async () => {
+    const { ctx } = await testContext();
+    const idea = await createIdea(ctx, TRIP_ID, kenny, { title: "Buy gold" });
+    await dropIdea(ctx, TRIP_ID, idea.id, kenny);
+    expect((await restoreIdea(ctx, TRIP_ID, idea.id, kenny)).state).toBe("open");
+    await expect(restoreIdea(ctx, TRIP_ID, idea.id, kenny)).rejects.toThrow("That idea already changed.");
+  });
+
+  it("writes an activity line for the delete of a done idea and for its restore", async () => {
+    const { ctx } = await testContext();
+    const idea = await createIdea(ctx, TRIP_ID, kenny, { title: "Buy gold" });
+    await markIdeaDone(ctx, TRIP_ID, idea.id, kenny);
+    await dropIdea(ctx, TRIP_ID, idea.id, kenny);
+    await restoreIdea(ctx, TRIP_ID, idea.id, kenny);
+    expect((await lines(ctx, kenny)).sort()).toEqual(["You idea_done Buy gold", "You idea_dropped Buy gold", "You idea_reopened Buy gold"].sort());
+  });
+
+  it("refuses a viewer the delete and the restore of a done idea, and leaves it done", async () => {
+    const { ctx, viewer } = await withViewer();
+    const idea = await createIdea(ctx, TRIP_ID, kenny, { title: "Buy gold" });
+    await markIdeaDone(ctx, TRIP_ID, idea.id, kenny);
+    await expect(dropIdea(ctx, TRIP_ID, idea.id, viewer)).rejects.toThrow(AccessDenied);
+    await dropIdea(ctx, TRIP_ID, idea.id, kenny);
+    await expect(restoreIdea(ctx, TRIP_ID, idea.id, viewer)).rejects.toThrow(AccessDenied);
+    expect((await restoreIdea(ctx, TRIP_ID, idea.id, kenny)).state).toBe("done");
+  });
+
+  it("answers a member the idea is hidden from exactly as it answers a missing idea, for a done idea", async () => {
+    const { ctx } = await testContext();
+    const secret = await createIdea(ctx, TRIP_ID, kenny, { title: "Surprise", visibility: "only_me" });
+    await markIdeaDone(ctx, TRIP_ID, secret.id, kenny);
+    const missing = "00000000-0000-4000-8000-0000000000aa";
+    const hidden = await dropIdea(ctx, TRIP_ID, secret.id, jacob).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    const absent = await dropIdea(ctx, TRIP_ID, missing, jacob).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(hidden).toBeInstanceOf(NotFound);
+    expect(hidden).toEqual(absent);
+    await dropIdea(ctx, TRIP_ID, secret.id, kenny);
+    await expect(restoreIdea(ctx, TRIP_ID, secret.id, jacob)).rejects.toThrow(NotFound);
+    expect((await restoreIdea(ctx, TRIP_ID, secret.id, kenny)).state).toBe("done");
   });
 });
 

@@ -31,6 +31,7 @@ export interface Person {
 
 export interface IdeaGroupData {
   title: string;
+  anchor: string;
   ideas: IdeaRow[];
 }
 
@@ -40,7 +41,7 @@ export interface DoneRow {
   doneText: string;
 }
 
-type Mode = "actions" | "edit" | "schedule";
+type Mode = "menu" | "edit" | "schedule";
 
 const idle: IdeaState = { status: null, error: null, undo: null };
 
@@ -128,38 +129,77 @@ function Fields({ idea, people, sharing, focus = false, error = null }: { idea?:
   );
 }
 
+function Dots() {
+  return (
+    <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+      <circle cx="4" cy="10" r="1.8" />
+      <circle cx="10" cy="10" r="1.8" />
+      <circle cx="16" cy="10" r="1.8" />
+    </svg>
+  );
+}
+
 function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, error }: { tripId: string; idea: IdeaRow; people: Person[]; canEdit: boolean; open: boolean; onToggle: () => void; action: (form: FormData) => void; pending: boolean; error: string | null }) {
-  const [mode, setMode] = useState<Mode>("actions");
+  const [mode, setMode] = useState<Mode>("menu");
   const [start, setStart] = useState(idea.startLocal ?? "");
   const [end, setEnd] = useState("");
+  const menuButton = useRef<HTMLButtonElement>(null);
   const panel = `idea-${idea.id}`;
   return (
-    <li className={styles.row}>
-      <button type="button" className={styles.rowButton} aria-expanded={open} aria-controls={panel} onClick={() => { setMode("actions"); onToggle(); }}>
-        {idea.title}
-        {idea.second && <span className={styles.second}>{idea.second}</span>}
-      </button>
-      {open && (
+    <li
+      className={styles.row}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          onToggle();
+          menuButton.current?.focus();
+        }
+      }}
+    >
+      <div className={styles.line}>
+        {canEdit && (
+          <form action={action}>
+            <Hidden tripId={tripId} ideaId={idea.id} intent="done" />
+            <button className={styles.iconButton} aria-label={`Mark ${idea.title} as done`} disabled={pending}>
+              <span className={styles.box} />
+            </button>
+          </form>
+        )}
+        <div className={styles.text}>
+          {idea.title}
+          {idea.second && <span className={styles.second}>{idea.second}</span>}
+        </div>
+        {canEdit && (
+          <button
+            ref={menuButton}
+            type="button"
+            className={styles.iconButton}
+            aria-label={`More for ${idea.title}`}
+            aria-expanded={open}
+            aria-controls={panel}
+            onClick={() => {
+              setMode("menu");
+              onToggle();
+            }}
+          >
+            <Dots />
+          </button>
+        )}
+      </div>
+      {!canEdit && idea.note && <p className={pageStyles.muted}>{idea.note}</p>}
+      {open && canEdit && (
         <div id={panel}>
-          {!canEdit && idea.note && <p className={pageStyles.muted}>{idea.note}</p>}
-          {canEdit && mode === "actions" && (
+          {canEdit && mode === "menu" && (
             <div className={styles.actions}>
               <button type="button" onClick={() => setMode("schedule")} autoFocus>
                 Schedule it
               </button>
-              <form action={action}>
-                <Hidden tripId={tripId} ideaId={idea.id} intent="done" />
-                <button className="quiet" disabled={pending}>
-                  Did it
-                </button>
-              </form>
               <button type="button" className="quiet" onClick={() => setMode("edit")}>
                 Edit
               </button>
-              <form action={action}>
+              <form action={action} className={styles.deleteForm}>
                 <Hidden tripId={tripId} ideaId={idea.id} intent="drop" />
-                <button className={`quiet ${styles.drop}`} disabled={pending}>
-                  Drop it
+                <button className={`quiet ${styles.deleteButton}`} disabled={pending}>
+                  Delete
                 </button>
               </form>
             </div>
@@ -212,6 +252,10 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(startAdding && canEdit);
   const toggle = (id: string) => setOpenId((now) => (now === id ? null : id));
+  const undoButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (state.status && state.undo) undoButton.current?.focus();
+  }, [state]);
   const [seen, setSeen] = useState(state);
   if (seen !== state) {
     setSeen(state);
@@ -227,7 +271,7 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
         {state.status}{" "}
         <form action={action} style={{ display: "inline" }}>
           <Hidden tripId={tripId} ideaId={state.undo.ideaId} intent={state.undo.intent} />
-          <button className="quiet" disabled={pending}>
+          <button ref={undoButton} className="quiet" disabled={pending}>
             Undo
           </button>
         </form>
@@ -242,7 +286,7 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
       </p>
       {groups.length === 0 && <p className={pageStyles.muted}>No ideas yet. Add things you might do here, with or without a place. They show up on that city&apos;s days.</p>}
       {groups.map((group) => (
-        <section key={group.title} className={styles.group}>
+        <section key={group.title} id={group.anchor} className={styles.group}>
           <h3 className={pageStyles.sectionTitle}>{group.title}</h3>
           <ul className={styles.list}>
             {group.ideas.map((idea) => (
@@ -271,15 +315,25 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
           <summary>Done ({done.length})</summary>
           <ul className={styles.list}>
             {done.map((row) => (
-              <li key={row.id} className={styles.row}>
-                <span>{row.title}</span> <span className={styles.second}>{row.doneText}</span>
+              <li key={row.id} className={`${styles.row} ${styles.doneRow}`}>
+                <div>
+                  <span>{row.title}</span> <span className={styles.second}>{row.doneText}</span>
+                </div>
                 {canEdit && (
-                  <form action={action}>
-                    <Hidden tripId={tripId} ideaId={row.id} intent="notdone" />
-                    <button className="quiet" disabled={pending}>
-                      Not done
-                    </button>
-                  </form>
+                  <div className={styles.doneActions}>
+                    <form action={action}>
+                      <Hidden tripId={tripId} ideaId={row.id} intent="notdone" />
+                      <button className="quiet" disabled={pending}>
+                        Not done
+                      </button>
+                    </form>
+                    <form action={action}>
+                      <Hidden tripId={tripId} ideaId={row.id} intent="drop" />
+                      <button className={`quiet ${styles.deleteButton}`} disabled={pending}>
+                        Delete
+                      </button>
+                    </form>
+                  </div>
                 )}
               </li>
             ))}
