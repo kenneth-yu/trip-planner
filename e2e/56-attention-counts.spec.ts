@@ -1,0 +1,166 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { DECEMBER_TRIP } from "./trips";
+
+const TRIP = `/trips/${DECEMBER_TRIP}`;
+const DEADLINES = `${TRIP}/deadlines`;
+const DAY_MS = 86400_000;
+
+const dayOffset = (days: number) => new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
+
+async function addStay(page: Page, stay: { name: string; checkIn: string; checkOut: string; cancelBy: string }): Promise<void> {
+  await page.goto(`${TRIP}/add`);
+  await page.getByLabel("Stay", { exact: true }).check();
+  await page.locator("[name=name]").fill(stay.name);
+  await page.locator("[name=place]").fill("Hong Kong");
+  await page.locator("[name=checkInDate]").fill(stay.checkIn);
+  await page.locator("[name=checkOutDate]").fill(stay.checkOut);
+  const more = page.getByRole("button", { name: "More details" });
+  if (await more.count()) await more.click();
+  await page.locator("[name=deadlineDate]").fill(stay.cancelBy);
+  await page.getByRole("button", { name: "Add stay" }).click();
+  await expect(page).toHaveURL(/added=/);
+}
+
+const navOf = (page: Page) => page.getByRole("navigation", { name: "Trip", exact: true });
+const newLink = (page: Page) => navOf(page).getByRole("link", { name: /^Deadlines, \d+ new$/ });
+const plainLink = (page: Page) => navOf(page).getByRole("link", { name: "Deadlines", exact: true });
+
+async function sectionCount(page: Page, title: string): Promise<number> {
+  const heading = page.getByRole("heading", { level: 2, name: new RegExp(`^${title}( \\d+)?$`) });
+  if ((await heading.count()) === 0) return 0;
+  return Number(/(\d+)$/.exec((await heading.innerText()).trim())?.[1] ?? 0);
+}
+
+async function expectCount(page: Page, title: string, expected: number): Promise<void> {
+  await expect.poll(() => sectionCount(page, title)).toBe(expected);
+}
+
+async function seriousViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).analyze();
+  return results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+}
+
+async function undersizedTargets(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of Array.from(document.querySelectorAll("nav a[href], nav summary"))) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) continue;
+      if (rect.height < 44 || rect.width < 44) out.push(`${el.textContent}: ${rect.width}x${rect.height}`);
+    }
+    return out;
+  });
+}
+
+test.describe.configure({ mode: "serial" });
+
+test("the Deadlines nav item counts what is new to each person and clears once they have seen the page", async ({ pageSignedInAs }) => {
+  const kenny = await pageSignedInAs("kenny", TRIP);
+  await addStay(kenny, { name: "Hotel Panorama Kowloon", checkIn: "2026-12-14", checkOut: "2026-12-15", cancelBy: dayOffset(2) });
+  await kenny.goto(TRIP);
+  await expect(newLink(kenny)).toBeVisible();
+  await expect(newLink(kenny).locator("span[aria-hidden]")).toHaveText(/^(\d{1,2}|99\+)$/);
+
+  for (const width of [320, 390]) {
+    await kenny.setViewportSize({ width, height: 800 });
+    expect((await navOf(kenny).boundingBox())?.height).toBeLessThan(88);
+    expect(await kenny.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await undersizedTargets(kenny)).toEqual([]);
+    expect(await seriousViolations(kenny)).toEqual([]);
+  }
+
+  const jacob = await pageSignedInAs("jacob", TRIP);
+  await expect(newLink(jacob)).toBeVisible();
+
+  await newLink(kenny).click();
+  await expect(kenny).toHaveURL(new RegExp(`${DEADLINES}$`));
+  await expect(plainLink(kenny)).toBeVisible();
+  await kenny.goto(TRIP);
+  await expect(plainLink(kenny)).toBeVisible();
+  await expect(newLink(kenny)).toHaveCount(0);
+  await kenny.reload();
+  await expect(newLink(kenny)).toHaveCount(0);
+
+  await jacob.reload();
+  await expect(newLink(jacob)).toBeVisible();
+  await jacob.goto(DEADLINES);
+  await expect(plainLink(jacob)).toBeVisible();
+
+  await addStay(kenny, { name: "Sheung Wan Rooms", checkIn: "2026-12-15", checkOut: "2026-12-16", cancelBy: dayOffset(8) });
+  await kenny.goto(TRIP);
+  await expect(newLink(kenny)).toBeVisible();
+});
+
+test("each section on Deadlines shows its open count, and Done and Undo move it", async ({ pageSignedInAs }) => {
+  const kenny = await pageSignedInAs("kenny", DEADLINES);
+  await expect(kenny.getByRole("heading", { level: 2, name: /^Worth a look \d+$/ })).toBeVisible();
+  await expect(kenny.getByRole("heading", { level: 2, name: /^Decide soon \d+$/ })).toBeVisible();
+  const soon = await sectionCount(kenny, "Decide soon");
+  const worth = await sectionCount(kenny, "Worth a look");
+  const later = await sectionCount(kenny, "Later");
+  expect(soon).toBeGreaterThan(0);
+  expect(worth).toBeGreaterThan(0);
+  expect(later).toBeGreaterThan(0);
+
+  const check = kenny.getByRole("listitem").filter({ hasText: "Two stays overlap" }).first();
+  await check.getByRole("button", { name: /^Both are right: Two stays overlap/ }).click();
+  await expect(kenny.getByRole("status").filter({ hasText: "Marked as fine." })).toBeVisible();
+  await expectCount(kenny, "Worth a look", worth - 1);
+  await kenny.getByRole("button", { name: "Undo" }).first().click();
+  await expectCount(kenny, "Worth a look", worth);
+
+  const deadline = kenny.getByRole("listitem").filter({ hasText: "Hotel Panorama Kowloon" }).first();
+  const done = deadline.getByRole("button", { name: /^Decided: Hotel Panorama Kowloon/ });
+  expect((await done.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await done.click();
+  await expect(kenny.getByRole("status").filter({ hasText: "Marked as decided." })).toBeVisible();
+  await expectCount(kenny, "Decide soon", soon - 1);
+  await expect(kenny.getByRole("button", { name: "Undo" }).first()).toBeFocused();
+  await kenny.getByRole("button", { name: "Undo" }).first().click();
+  await expectCount(kenny, "Decide soon", soon);
+
+  await done.click();
+  await expectCount(kenny, "Decide soon", soon - 1);
+  await kenny.goto(DEADLINES);
+  await expectCount(kenny, "Decide soon", soon - 1);
+  const folded = kenny.getByText("Done or passed", { exact: true });
+  await folded.click();
+  await expect(kenny.getByText("Marked as decided.", { exact: true })).toBeVisible();
+  await kenny.getByRole("button", { name: /^Undo: Hotel Panorama Kowloon/ }).click();
+  await kenny.goto(DEADLINES);
+  await expectCount(kenny, "Decide soon", soon);
+});
+
+test("the other editor has the same counts and Done buttons for the same deadlines", async ({ pageSignedInAs }) => {
+  const jacob = await pageSignedInAs("jacob", DEADLINES);
+  await expect(jacob.getByRole("button", { name: /^Decided: Hotel Panorama Kowloon/ })).toBeVisible();
+  await expect(jacob.getByRole("heading", { level: 2, name: /^Decide soon \d+$/ })).toBeVisible();
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const width of [320, 390]) {
+    test(`Deadlines at ${width} wide in ${scheme}: counts in the nav and on the page, one nav line, axe clean`, async ({ pageSignedInAs }) => {
+      const kenny = await pageSignedInAs("kenny", TRIP);
+      await kenny.emulateMedia({ colorScheme: scheme });
+      await kenny.setViewportSize({ width, height: 800 });
+      await addStay(kenny, { name: `Hotel Soon ${scheme} ${width}`, checkIn: "2026-12-14", checkOut: "2026-12-15", cancelBy: dayOffset(1) });
+      await kenny.goto(TRIP);
+      const link = newLink(kenny);
+      await expect(link).toBeVisible();
+      const pill = link.locator("span[aria-hidden]");
+      const colors = await pill.evaluate((el) => ({ pill: getComputedStyle(el).color, text: getComputedStyle(el.parentElement ?? el).color, bg: getComputedStyle(el).backgroundColor }));
+      expect(colors.bg).not.toBe("rgba(0, 0, 0, 0)");
+      expect(colors.pill).not.toBe(colors.text);
+      expect((await navOf(kenny).boundingBox())?.height).toBeLessThan(88);
+      expect(await seriousViolations(kenny)).toEqual([]);
+      await link.click();
+      await expect(plainLink(kenny)).toBeVisible();
+      expect((await navOf(kenny).boundingBox())?.height).toBeLessThan(88);
+      expect(await undersizedTargets(kenny)).toEqual([]);
+      expect(await seriousViolations(kenny)).toEqual([]);
+    });
+  }
+}
+

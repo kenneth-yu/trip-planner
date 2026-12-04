@@ -8,6 +8,7 @@ export const WARNING_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 export interface DeadlineLine {
   id: string;
   itemId: string;
+  kind: DeadlineKind;
   at: string;
   sentence: string;
   exact: string;
@@ -31,6 +32,14 @@ export function deadlineExact(at: { at: string; zone: Zone }, placeName: string 
   return `${here} (${formatClockExact(home)} ${formatWeekday(home)} ${zoneLabel(homeZone)})`;
 }
 
+export interface ListedDeadline extends DeadlineLine {
+  done: boolean;
+}
+
+export function withDone(lines: readonly DeadlineLine[], done: ReadonlySet<string>): ListedDeadline[] {
+  return lines.map((line) => ({ ...line, done: done.has(line.id) }));
+}
+
 function itemLabel(item: VisibleItem): string {
   return item.stay?.propertyName ?? item.title;
 }
@@ -46,6 +55,7 @@ export function buildDeadlineLines(view: TripView, nowMs: number): DeadlineLine[
         return {
           id: d.id,
           itemId: item.id,
+          kind: d.kind,
           at: d.at.at,
           sentence: passed
             ? `${itemLabel(item)} ${DEADLINE_PHRASE[d.kind].replace("becomes", "became").replace("stops", "stopped").replace("can no longer", "could no longer")}`

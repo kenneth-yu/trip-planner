@@ -19,7 +19,7 @@ Every element must have a reason to exist. When writing a component, be able to 
 * Rows of big number stat tiles ("4 flights", "13 nights")
 * Gradients, glows, heavy shadows, glassy blur
 * Emoji, or an icon in front of every heading or label
-* Badges and pills on everything
+* Badges and pills on everything. The one exception is the small neutral count on the Deadlines nav item and on section headings (WP-56): `--soft` background and normal text color, no animation, not red, gone at 0, and in the warning color only for something due within 3 days
 * Cards inside cards, or every item in its own identical rounded box
 * A centered hero with a slogan
 * A purple or indigo accent by default

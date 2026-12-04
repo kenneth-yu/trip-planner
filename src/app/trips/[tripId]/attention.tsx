@@ -2,30 +2,11 @@ import Link from "next/link";
 import styles from "../../ui/page.module.css";
 import { TRIP_PAGE_LIMIT, type Attention as AttentionData } from "@/server/attention";
 import type { OpenCheck } from "@/server/services/check-service";
-import type { DeadlineLine } from "@/domain/deadlines/deadlines";
+import { deadlineDoneLabel } from "@/domain/deadlines/done-label";
 import { toListed } from "@/domain/checks/actions";
 import { ShowAgain } from "./deadlines/check-controls";
 import { CheckList } from "./check-list";
-
-function Deadlines({ title, lines }: { title: string; lines: DeadlineLine[] }) {
-  if (!lines.length) return null;
-  return (
-    <section className={styles.section}>
-      <h2 className={styles.sectionTitle}>{title}</h2>
-      <ul className={styles.list}>
-        {lines.map((l) => (
-          <li key={l.id}>
-            <div className={l.warning ? styles.warning : undefined}>{l.sentence}</div>
-            <div className={styles.muted}>
-              {l.exact}
-              {l.needsConfirming && " · Check the booking terms"}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
+import { DeadlineSection, DeadlineShowAgain } from "./deadline-list";
 
 function sentFrom(names: string[]): string {
   if (!names.length) return "Imported";
@@ -43,7 +24,7 @@ function InboxNotice({ data, tripId }: { data: AttentionData; tripId: string }) 
 }
 
 export function AttentionPanel({ data, tripId, checks, ideasOpen = 0 }: { data: AttentionData; tripId: string; checks: OpenCheck[]; ideasOpen?: number }) {
-  const upcoming = data.deadlines.filter((l) => !l.passed);
+  const upcoming = data.deadlines.filter((l) => !l.passed && !l.done);
   const soon = upcoming.filter((l) => l.warning);
   const later = upcoming.filter((l) => !l.warning);
   const shownChecks = checks.slice(0, Math.max(0, TRIP_PAGE_LIMIT - soon.length));
@@ -88,28 +69,29 @@ export function AttentionPanel({ data, tripId, checks, ideasOpen = 0 }: { data: 
 }
 
 export function AttentionPage({ data, tripId }: { data: AttentionData; tripId: string }) {
-  const upcoming = data.deadlines.filter((l) => !l.passed);
+  const upcoming = data.deadlines.filter((l) => !l.passed && !l.done);
   const soon = upcoming.filter((l) => l.warning);
   const later = upcoming.filter((l) => !l.warning);
-  const passed = data.deadlines.filter((l) => l.passed);
+  const closed = data.deadlines.filter((l) => l.passed || l.done);
   return (
     <>
       <InboxNotice data={data} tripId={tripId} />
-      <Deadlines title="Decide in the next few days" lines={soon} />
-      <Deadlines title={soon.length ? "Later" : "Deadlines"} lines={later} />
-      {data.findings.length > 0 && (
-        <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>Worth a look</h2>
-          <CheckList tripId={tripId} canEdit={data.canEdit} checks={data.findings.map(toListed)} anchored />
-        </section>
-      )}
-      {passed.length > 0 && (
+      <DeadlineSection tripId={tripId} canEdit={data.canEdit} title="Decide soon" lines={soon} />
+      <DeadlineSection tripId={tripId} canEdit={data.canEdit} title={soon.length ? "Later" : "Deadlines"} lines={later} />
+      <CheckList tripId={tripId} canEdit={data.canEdit} checks={data.findings.map(toListed)} anchored title="Worth a look" />
+      {closed.length > 0 && (
         <details className={styles.section}>
-          <summary className={`${styles.muted} ${styles.summaryRow}`}>Already passed</summary>
+          <summary className={`${styles.muted} ${styles.summaryRow}`}>Done or passed</summary>
           <ul className={styles.list}>
-            {passed.map((l) => (
-              <li key={l.id} className={styles.muted}>
-                {l.sentence}
+            {closed.map((l) => (
+              <li key={l.id}>
+                <div className={styles.muted}>{l.sentence}</div>
+                {l.done && !l.passed && (
+                  <>
+                    <div className={styles.muted}>Marked as {deadlineDoneLabel(l.kind).toLowerCase()}.</div>
+                    {data.canEdit && <DeadlineShowAgain tripId={tripId} deadlineId={l.id} sentence={l.sentence} />}
+                  </>
+                )}
               </li>
             ))}
           </ul>

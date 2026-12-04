@@ -3,7 +3,7 @@ import { present } from "@/testing/present";
 import { buildFixtureTrip, FIXTURE_TODAY, USERS } from "@/fixtures/december-trip";
 import { buildDemoTrip, EMPTY_TRIP, PACKED_TRIP, SPARSE_TRIP } from "@/fixtures/demo-trips";
 import { runChecks, byImportance } from "@/domain/checks/checks";
-import { buildDeadlineLines } from "@/domain/deadlines/deadlines";
+import { buildDeadlineLines, withDone } from "@/domain/deadlines/deadlines";
 import { instantMs } from "@/domain/time/format";
 import { buildTripGrid, dayStrip } from "@/domain/timeline/trip-grid";
 import { projectTrip } from "@/domain/visibility/project";
@@ -83,7 +83,7 @@ describe("checks the grid already draws", () => {
 
 describe("the one phone alert", () => {
   const s = stateOf(buildFixtureTrip());
-  const lines = buildDeadlineLines(s.view, now);
+  const lines = withDone(buildDeadlineLines(s.view, now), new Set());
   const soon = lines.filter((l) => !l.passed && l.warning);
 
   it("deadlines within 3 days come first, with the right count of the rest", () => {
@@ -100,6 +100,11 @@ describe("the one phone alert", () => {
     expect(phoneAlert({ deadlines: later, pending: 0 }, s.open)).toMatchObject({ kind: "check", sentence: s.open[0].sentence, more: s.open.length - 1 });
     expect(phoneAlert({ deadlines: later, pending: 0 }, s.open.slice(1))).toMatchObject({ more: s.open.length - 2 });
     expect(phoneAlert({ deadlines: later, pending: 0 }, [])).toBeNull();
+  });
+
+  it("a deadline marked done never leads the alert or counts in it", () => {
+    const marked = withDone(buildDeadlineLines(s.view, now), new Set(soon.map((l) => l.id)));
+    expect(phoneAlert({ deadlines: marked, pending: 1 }, s.open)).toMatchObject({ kind: "inbox" });
   });
 
   it("when only the inbox remains behind a deadline, the link goes to the inbox", () => {

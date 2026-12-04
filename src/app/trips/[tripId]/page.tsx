@@ -43,7 +43,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const onOverview = overview ? drawnOnOverview(overview) : new Set<string>();
   const alertChecks = tripChecks.filter((f) => !onOverview.has(f.anchor));
   const canEdit = view.permissions.canEdit;
-  const hasAttention = plan.summary !== null || attention.pending > 0 || attention.deadlines.some((d) => !d.passed && d.warning) || panelChecks.length > 0 || ideas.length > 0 || canEdit;
+  const hasAttention = plan.summary !== null || attention.pending > 0 || attention.deadlines.some((d) => !d.passed && !d.done && d.warning) || panelChecks.length > 0 || ideas.length > 0 || canEdit;
   return (
     <>
       {grid && (
