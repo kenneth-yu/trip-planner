@@ -1,9 +1,11 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import pageStyles from "../../../ui/page.module.css";
 import styles from "./ideas.module.css";
 import { ideaAction, type IdeaState } from "./actions";
+import { AddToDayForm, type DayChoice } from "./add-to-day";
 import { closesRow } from "./row-state";
 
 export interface IdeaRow {
@@ -21,7 +23,7 @@ export interface IdeaRow {
   visibility: "everyone" | "only_me" | "specific";
   visibleTo: string[];
   mine: boolean;
-  suggestions: { label: string; startLocal: string; endLocal: string | null }[];
+  days: DayChoice[];
 }
 
 export interface Person {
@@ -43,7 +45,7 @@ export interface DoneRow {
 
 type Mode = "menu" | "edit" | "schedule";
 
-const idle: IdeaState = { status: null, error: null, undo: null };
+const idle: IdeaState = { status: null, error: null, undo: null, day: null };
 
 function Hidden({ tripId, ideaId, intent }: { tripId: string; ideaId?: string; intent: string }) {
   return (
@@ -141,12 +143,19 @@ function Dots() {
 
 function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, error }: { tripId: string; idea: IdeaRow; people: Person[]; canEdit: boolean; open: boolean; onToggle: () => void; action: (form: FormData) => void; pending: boolean; error: string | null }) {
   const [mode, setMode] = useState<Mode>("menu");
-  const [start, setStart] = useState(idea.startLocal ?? "");
-  const [end, setEnd] = useState("");
   const menuButton = useRef<HTMLButtonElement>(null);
   const panel = `idea-${idea.id}`;
+  const openSchedule = () => {
+    if (open && mode === "schedule") {
+      onToggle();
+      return;
+    }
+    setMode("schedule");
+    if (!open) onToggle();
+  };
   return (
     <li
+      id={`idea-row-${idea.id}`}
       className={styles.row}
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
@@ -185,15 +194,19 @@ function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, e
           </button>
         )}
       </div>
+      {canEdit && (
+        <div className={styles.addToDay}>
+          <button type="button" className="quiet" aria-expanded={open && mode === "schedule"} aria-controls={panel} onClick={openSchedule}>
+            Add to a day<span className={styles.hidden}> for {idea.title}</span>
+          </button>
+        </div>
+      )}
       {!canEdit && idea.note && <p className={pageStyles.muted}>{idea.note}</p>}
       {open && canEdit && (
         <div id={panel}>
           {canEdit && mode === "menu" && (
             <div className={styles.actions}>
-              <button type="button" onClick={() => setMode("schedule")} autoFocus>
-                Schedule it
-              </button>
-              <button type="button" className="quiet" onClick={() => setMode("edit")}>
+              <button type="button" className="quiet" onClick={() => setMode("edit")} autoFocus>
                 Edit
               </button>
               <form action={action} className={styles.deleteForm}>
@@ -212,34 +225,14 @@ function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, e
             </form>
           )}
           {canEdit && mode === "schedule" && (
-            <form action={action}>
-              <Hidden tripId={tripId} ideaId={idea.id} intent="schedule" />
-              <input type="hidden" name="title" value={idea.title} />
-              <input type="hidden" name="note" value={idea.note} />
-              <input type="hidden" name="city" value={idea.city ?? ""} />
-              <input type="hidden" name="place" value={idea.place ?? ""} />
-              {idea.city && (
-                <fieldset className={styles.suggestions}>
-                  <legend>Free time in {idea.city}</legend>
-                  {idea.suggestions.length === 0 && <p className={pageStyles.muted}>Your {idea.city} days are full. Pick a date and time.</p>}
-                  {idea.suggestions.map((s) => (
-                    <button key={s.startLocal} type="button" className="quiet" aria-pressed={start === s.startLocal} onClick={() => setStart(s.startLocal)}>
-                      {s.label}
-                    </button>
-                  ))}
-                </fieldset>
-              )}
-              <label className={styles.field}>
-                Starts
-                <input type="datetime-local" name="start" value={start} onChange={(e) => setStart(e.target.value)} required />
-              </label>
-              <label className={styles.field}>
-                Ends
-                <input type="datetime-local" name="end" value={end} onChange={(e) => setEnd(e.target.value)} />
-                <span className={pageStyles.muted}>Optional. One hour if blank.</span>
-              </label>
-              <button disabled={pending}>Schedule it</button>
-            </form>
+            <AddToDayForm
+              tripId={tripId}
+              idea={{ id: idea.id, title: idea.title, note: idea.note, city: idea.city, place: idea.place, onDate: idea.onDate, time: idea.time }}
+              days={idea.days}
+              action={action}
+              pending={pending}
+              chooseDay
+            />
           )}
         </div>
       )}
@@ -265,6 +258,13 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
     }
   }
   let status: ReactNode = state.status ?? "";
+  if (state.status && state.day) {
+    status = (
+      <>
+        {state.status} <Link href={`/trips/${tripId}?day=${state.day}`}>See the day</Link>
+      </>
+    );
+  }
   if (state.status && state.undo) {
     status = (
       <>

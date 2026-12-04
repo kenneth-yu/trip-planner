@@ -60,7 +60,7 @@ function memberId(requester: Requester): string {
 function placeOf(where: string | undefined): { city: string | null; location: Idea["location"] } {
   if (!where) return { city: null, location: null };
   const resolved = resolvePlace({ address: where });
-  const city = resolved.status === "unknown" ? (where.includes(",") || /\d/.test(where) ? null : where) : resolved.city;
+  const city = resolved.status !== "unknown" && resolved.city ? resolved.city : where.includes(",") || /\d/.test(where) ? null : where;
   const isCity = city !== null && city.toLowerCase() === where.toLowerCase();
   return { city, location: isCity ? null : { name: where, ...(city ? { city } : {}) } };
 }
@@ -206,7 +206,7 @@ export async function scheduleIdea(ctx: ServiceContext, tripId: string, ideaId: 
   const item = await ctx.db.transaction(async (tx) => {
     const [row] = await tx.select().from(t.ideas).where(and(eq(t.ideas.id, ideaId), eq(t.ideas.tripId, tripId))).for("update");
     const idea = row ? toIdea(row) : null;
-    if (!idea || !canSeeIdea(idea, requester) || idea.state !== "open") throw new InputProblem("That idea already changed. Reload the page.");
+    if (!idea || !canSeeIdea(idea, requester) || idea.state !== "open") throw new InputProblem("That changed since. Nothing was done.");
     const sharing = idea.visibility === "everyone" ? {} : { visibility: idea.visibility, visibleToUserIds: idea.visibility === "specific" && idea.createdBy ? [...new Set([...idea.visibleToUserIds, idea.createdBy])] : idea.visibleToUserIds };
     const created = await quickAddItem(ctx, tripId, requester, plan, sharing, { within: tx, places, idempotencyKey: `idea:${ideaId}` });
     await record(tx, tripId, userId, "idea_scheduled", idea);

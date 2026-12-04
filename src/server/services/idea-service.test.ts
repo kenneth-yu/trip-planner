@@ -45,6 +45,11 @@ describe("capturing ideas", () => {
     for (const who of [kenny, jacob, viewer]) expect((await listIdeas(ctx, TRIP_ID, who)).map((i) => i.title).sort()).toEqual(["Buy gold", "Massage"]);
   });
 
+  it("gives a city the place resolver only knows by country, such as Hong Kong, that city, so it matches the trip's leg there", async () => {
+    const { ctx } = await testContext();
+    expect(await createIdea(ctx, TRIP_ID, kenny, { title: "Victoria Peak at night", where: "Hong Kong" })).toMatchObject({ city: "Hong Kong", location: null });
+  });
+
   it("makes an idea with no place at all, and trims and limits what is typed", async () => {
     const { ctx } = await testContext();
     expect((await createIdea(ctx, TRIP_ID, kenny, { title: "  Try the local beer  " })).title).toBe("Try the local beer");
@@ -287,7 +292,7 @@ describe("scheduling an idea", () => {
     await expect(scheduleIdea(ctx, TRIP_ID, idea.id, kenny, { type: "plan" })).rejects.toThrow();
     expect(await db.select().from(t.ideas)).toHaveLength(1);
     await markIdeaDone(ctx, TRIP_ID, idea.id, kenny);
-    await expect(scheduleIdea(ctx, TRIP_ID, idea.id, kenny, plan)).rejects.toThrow("already changed");
+    await expect(scheduleIdea(ctx, TRIP_ID, idea.id, kenny, plan)).rejects.toThrow("That changed since. Nothing was done.");
   });
 });
 

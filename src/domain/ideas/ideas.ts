@@ -30,6 +30,8 @@ export interface Idea {
 
 export const ANYWHERE = "Anywhere";
 export const MAX_SUGGESTIONS = 4;
+export const MAX_IDEAS_PER_CITY = 3;
+const NOTE_PREVIEW = 60;
 const DAY_STARTS = 9;
 const DAY_ENDS = 21;
 const MIN_GAP_MINUTES = 120;
@@ -136,22 +138,44 @@ export function ideasForDay(day: Pick<Day, "place" | "key"> & { keys?: string[] 
   return found;
 }
 
+export interface DayIdeaGroup {
+  city: string;
+  shown: Idea[];
+  total: number;
+}
+
+export function cutForDay(found: DayIdeas[], max: number = MAX_IDEAS_PER_CITY): DayIdeaGroup[] {
+  return found.map((group) => ({ city: group.city, shown: group.ideas.slice(0, max), total: group.ideas.length }));
+}
+
+export function cityDays(days: Day[], city: string): Day[] {
+  return days.filter((day) => sleepCity(day) === city || otherCity(day) === city);
+}
+
+export function ideaSecondLine(idea: Idea): string | null {
+  const note = (idea.note.split("\n")[0] ?? "").trim();
+  const preview = note.length > NOTE_PREVIEW ? `${note.slice(0, NOTE_PREVIEW - 1).trimEnd()}…` : note;
+  const parts = [idea.location?.name ?? null, localTime(idea), preview];
+  return parts.filter((part): part is string => part !== null && part !== "").join(" · ") || null;
+}
+
 export interface FreeTime {
   dayKey: string;
   startLocal: string;
   endLocal: string | null;
   label: string;
+  span: string;
 }
 
 function cityZoneOf(view: TripView, city: string, atMs: number): Zone {
   return cityZone(city) ?? whereAt(atMs, view.items.filter((item) => itemCity(item) === city), view.homeZone).zone;
 }
 
-export function freeTime(view: TripView, days: Day[], city: string): FreeTime[] {
+export function freeTime(view: TripView, days: Day[], city: string, onlyDay?: string): FreeTime[] {
   const found: FreeTime[] = [];
   const taken = [...view.items.filter((item) => item.type !== "stay").map((item) => [instantMs(item.start), instantMs(item.end)] as const), ...view.busy.map((block) => [instantMs(block.start), instantMs(block.end)] as const)];
   for (const day of days) {
-    if (sleepCity(day) !== city || day.place?.includes(" to ")) continue;
+    if (sleepCity(day) !== city || day.place?.includes(" to ") || (onlyDay !== undefined && day.key !== onlyDay)) continue;
     const zone = cityZoneOf(view, city, DateTime.fromISO(`${day.key}T12:00`, { zone: view.homeZone }).toMillis());
     const open = DateTime.fromISO(`${day.key}T${String(DAY_STARTS).padStart(2, "0")}:00`, { zone });
     const close = DateTime.fromISO(`${day.key}T${String(DAY_ENDS).padStart(2, "0")}:00`, { zone });
@@ -171,11 +195,13 @@ export function freeTime(view: TripView, days: Day[], city: string): FreeTime[] 
       const from = DateTime.fromMillis(start, { zone });
       const to = DateTime.fromMillis(end, { zone });
       const wholeDay = start === open.toMillis() && end === close.toMillis();
+      const span = wholeDay ? "all day" : `${formatClock(from)} to ${formatClock(to)}`;
       found.push({
         dayKey: day.key,
+        span,
         startLocal: from.toFormat("yyyy-LL-dd'T'HH:mm"),
         endLocal: wholeDay ? null : to.toFormat("yyyy-LL-dd'T'HH:mm"),
-        label: wholeDay ? `${formatDayHeader(from)}, all day` : `${formatDayHeader(from)}, ${formatClock(from)} to ${formatClock(to)}`,
+        label: `${formatDayHeader(from)}, ${span}`,
       });
     }
   }

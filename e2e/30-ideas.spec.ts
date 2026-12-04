@@ -28,26 +28,28 @@ test("ideas are captured, recalled on the city's days, scheduled, finished and d
   await expect(kenny.getByRole("heading", { name: "Anywhere" })).toBeVisible();
 
   await kenny.goto(`/trips/${DECEMBER_TRIP}?day=2026-12-08`);
-  const line = kenny.getByRole("link", { name: "1 idea for Shenzhen" }).first();
+  await expect(kenny.getByRole("heading", { name: "Ideas for Shenzhen" }).first()).toBeVisible();
+  const line = kenny.getByRole("link", { name: "Buy gold" }).first();
   expect((await line.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   expect(await seriousViolations(kenny)).toEqual([]);
-  await expect(kenny.getByRole("link", { name: /idea.* for (Hong Kong|Tokyo)/ })).toHaveCount(0);
+  await expect(kenny.getByRole("heading", { name: /^Ideas for (Hong Kong|Tokyo)/ })).toHaveCount(0);
   await line.click();
-  await expect(kenny).toHaveURL(/\/ideas#ideas-shenzhen$/);
-  await expect(kenny.getByRole("heading", { name: /^Shenzhen, Dec 6 to 10$/ })).toBeInViewport();
+  await expect(kenny).toHaveURL(/\/ideas#idea-row-/);
+  await expect(kenny.getByRole("listitem").filter({ hasText: "Buy gold" })).toBeInViewport();
 
   await kenny.goto(IDEAS);
-  await kenny.getByRole("button", { name: "More for Buy gold" }).click();
-  await expect(kenny.getByRole("button", { name: "Schedule it" })).toBeFocused();
+  await expect(kenny.getByRole("button", { name: "Add to a day for Buy gold" })).toBeVisible();
   expect(await seriousViolations(kenny)).toEqual([]);
-  await kenny.getByRole("button", { name: "Schedule it" }).click();
-  await expect(kenny.getByText("Free time in Shenzhen")).toBeVisible();
-  const choice = kenny.getByRole("button", { name: /all day$/ }).first();
+  await kenny.getByRole("button", { name: "Add to a day for Buy gold" }).click();
+  await expect(kenny.getByText("Which day")).toBeVisible();
+  await kenny.getByRole("button", { name: "Tue Dec 8", exact: true }).click();
+  await expect(kenny.getByText("Free time on Tue Dec 8")).toBeVisible();
+  const choice = kenny.getByRole("button", { name: "all day" }).first();
   await choice.click();
   await expect(choice).toHaveAttribute("aria-pressed", "true");
   expect(await seriousViolations(kenny)).toEqual([]);
-  await kenny.getByRole("button", { name: "Schedule it" }).last().click();
-  await expect(kenny.getByRole("status").filter({ hasText: /^Scheduled Buy gold for / })).toBeVisible();
+  await kenny.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(kenny.getByRole("status").filter({ hasText: /^Added Buy gold to Tue Dec 8, 9:00am\./ })).toBeVisible();
   await expect(kenny.getByRole("button", { name: "More for Buy gold" })).toHaveCount(0);
 
   await kenny.getByRole("button", { name: "Mark Try the local beer as done" }).click();
@@ -99,21 +101,22 @@ test("a schedule that fails keeps its form open with what was typed, next to the
   await kenny.getByLabel("Where").fill("Shenzhen");
   await kenny.getByLabel("Only me").check();
   await kenny.getByRole("button", { name: "Add idea" }).click();
-  await kenny.getByRole("button", { name: "More for Silver shopping" }).click();
-  await kenny.getByRole("button", { name: "Schedule it" }).click();
-  await kenny.getByLabel("Starts").fill("2026-12-08T15:00");
-  await kenny.getByLabel("Ends").fill("2026-12-08T14:00");
-  await kenny.getByRole("button", { name: "Schedule it" }).last().click();
+  await kenny.getByRole("button", { name: "Add to a day for Silver shopping" }).click();
+  await kenny.getByRole("button", { name: "Other day" }).click();
+  await kenny.getByLabel("Date").fill("2026-12-08");
+  await kenny.getByLabel("Starts").fill("15:00");
+  await kenny.getByLabel("Ends").fill("14:00");
+  await kenny.getByRole("button", { name: "Add", exact: true }).click();
   await expect(kenny.getByRole("alert").filter({ hasText: /\S/ })).toBeVisible();
-  await expect(kenny.getByLabel("Starts")).toHaveValue("2026-12-08T15:00");
-  await expect(kenny.getByLabel("Ends")).toHaveValue("2026-12-08T14:00");
-  await kenny.getByLabel("Ends").fill("2026-12-08T16:00");
-  await kenny.getByRole("button", { name: "Schedule it" }).last().click();
-  await expect(kenny.getByRole("status").filter({ hasText: /^Scheduled Silver shopping for / })).toBeVisible();
-  await expect(kenny.getByRole("button", { name: "More for Silver shopping" })).toHaveCount(0);
+  await expect(kenny.getByLabel("Starts")).toHaveValue("15:00");
+  await expect(kenny.getByLabel("Ends")).toHaveValue("14:00");
+  await kenny.getByLabel("Ends").fill("16:00");
+  await kenny.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(kenny.getByRole("status").filter({ hasText: /^Added Silver shopping to Tue Dec 8, 3:00pm/ })).toBeVisible();
+  await expect(kenny.getByRole("button", { name: "Add to a day for Silver shopping" })).toHaveCount(0);
 });
 
-test("an idea with a date and a time is listed first, counted on its day, and prefills Schedule it; a time with no date is refused with focus on Date", async ({ pageSignedInAs }) => {
+test("an idea with a date and a time is listed first, counted on its day, and prefills Add to a day; a time with no date is refused with focus on Date", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", IDEAS);
   await kenny.getByRole("button", { name: "Add an idea" }).click();
   await kenny.getByLabel("What").fill("Dated spa");
@@ -126,11 +129,11 @@ test("an idea with a date and a time is listed first, counted on its day, and pr
   await kenny.getByRole("button", { name: "Add idea" }).click();
   await expect(kenny.getByRole("listitem").filter({ hasText: "Dated spa" })).toContainText("Mon Dec 7, 2:00pm");
   expect(await seriousViolations(kenny)).toEqual([]);
-  await kenny.getByRole("button", { name: "More for Dated spa" }).click();
-  await kenny.getByRole("button", { name: "Schedule it" }).click();
-  await expect(kenny.getByLabel("Starts")).toHaveValue("2026-12-07T14:00");
-  await kenny.getByRole("button", { name: "Schedule it" }).last().click();
-  await expect(kenny.getByRole("status").filter({ hasText: /^Scheduled Dated spa for Mon Dec 7, 2:00pm/ })).toBeVisible();
+  await kenny.getByRole("button", { name: "Add to a day for Dated spa" }).click();
+  await expect(kenny.getByRole("button", { name: "Mon Dec 7", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(kenny.getByLabel("Starts")).toHaveValue("14:00");
+  await kenny.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(kenny.getByRole("status").filter({ hasText: /^Added Dated spa to Mon Dec 7, 2:00pm/ })).toBeVisible();
 });
 
 test("the other member never sees an only me idea", async ({ pageSignedInAs }) => {

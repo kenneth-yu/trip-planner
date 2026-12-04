@@ -5,7 +5,7 @@ import { buildDays } from "../time/days";
 import { DateTime } from "../time/luxon";
 import type { Requester } from "../types";
 import { projectTrip } from "../visibility/project";
-import { ANYWHERE, canSeeIdea, freeTime, groupIdeas, ideaCity, ideasForDay, localTime, otherCity, sleepCity, type Idea } from "./ideas";
+import { ANYWHERE, canSeeIdea, cityDays, cutForDay, freeTime, groupIdeas, ideaCity, ideasForDay, ideaSecondLine, localTime, otherCity, sleepCity, type Idea } from "./ideas";
 
 const NY = "America/New_York";
 const kenny: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: NY };
@@ -176,5 +176,71 @@ describe("free time on a city's days", () => {
 
   it("offers nothing for a city that is not on the trip's days", () => {
     expect(freeTime(view, days, "Macau")).toEqual([]);
+  });
+});
+
+describe("the ideas listed under a day", () => {
+  const travel = present(days.find((d) => d.place?.includes(" to ")), "a travel day");
+
+  it("lists a Tokyo idea under each Tokyo day and an idea with no city under none", () => {
+    const tokyo = [idea("Tsukiji breakfast", { city: "Tokyo" }), idea("Try the beer")];
+    const tokyoDays = days.filter((d) => sleepCity(d) === "Tokyo" && !d.place?.includes(" to "));
+    expect(tokyoDays.length).toBeGreaterThan(1);
+    for (const d of tokyoDays) expect(ideasForDay(d, tokyo).map((g) => [g.city, g.ideas.map((i) => i.title)])).toEqual([["Tokyo", ["Tsukiji breakfast"]]]);
+  });
+
+  it("shows ideas for both cities on a travel day, the city slept in first", () => {
+    const both = [idea("A", { city: otherCity(travel) ?? "" }), idea("B", { city: sleepCity(travel) ?? "" })];
+    expect(cutForDay(ideasForDay(travel, both)).map((g) => [g.city, g.shown.map((i) => i.title)])).toEqual([
+      [sleepCity(travel), ["B"]],
+      [otherCity(travel), ["A"]],
+    ]);
+  });
+
+  it("shows an idea pinned to this date under its own city even on a day in another city", () => {
+    const pinned = idea("Dated elsewhere", { city: "Shenzhen", onDate: "2026-12-11" });
+    expect(ideasForDay(day("2026-12-11"), [pinned]).map((g) => g.city)).toEqual(["Shenzhen"]);
+  });
+
+  it("lists pinned and timed ideas before the rest, and none that are done or hidden by the caller", () => {
+    const timed = idea("Massage", { city: "Shenzhen", onDate: "2026-12-07", startsAt: "2026-12-07T06:00:00.000Z", whenZone: "Asia/Shanghai" });
+    const dated = idea("Dated", { city: "Shenzhen", onDate: "2026-12-07" });
+    const plain = idea("Plain", { city: "Shenzhen" });
+    const finished = idea("Finished", { city: "Shenzhen", state: "done" });
+    expect(ideasForDay(day("2026-12-07"), [plain, finished, dated, timed])[0]?.ideas.map((i) => i.title)).toEqual(["Massage", "Dated", "Plain"]);
+  });
+
+  it("cuts to three per city and keeps the full count for the See all line", () => {
+    const many = ["A", "B", "C", "D", "E"].map((title) => idea(title, { city: "Shenzhen" }));
+    const [group] = cutForDay(ideasForDay(day("2026-12-08"), many));
+    expect(group?.shown.map((i) => i.title)).toEqual(["A", "B", "C"]);
+    expect(group?.total).toBe(5);
+    expect(cutForDay(ideasForDay(day("2026-12-08"), many.slice(0, 3)))[0]).toMatchObject({ total: 3 });
+  });
+
+  it("never lists an idea the caller could not see, because the server filters before the page", () => {
+    const hidden = idea("Surprise", { city: "Shenzhen", visibility: "only_me", createdBy: USERS.jacob.id });
+    const visible = [hidden].filter((i) => canSeeIdea(i, kenny));
+    expect(ideasForDay(day("2026-12-08"), visible)).toEqual([]);
+    expect(ideasForDay(day("2026-12-08"), [hidden].filter((i) => canSeeIdea(i, jacob))).length).toBe(1);
+  });
+
+  it("finds the days in a city, a travel day counting for both of its cities", () => {
+    expect(cityDays(days, "Shenzhen").map((d) => d.key)).toContain("2026-12-08");
+    expect(cityDays(days, otherCity(travel) ?? "").map((d) => d.key)).toContain(travel.key);
+    expect(cityDays(days, "Macau")).toEqual([]);
+  });
+
+  it("offers one day's free times alone, not the first four of the whole city", () => {
+    expect(freeTime(view, days, "Shenzhen", "2026-12-09").map((f) => f.dayKey)).toEqual(["2026-12-09"]);
+    expect(freeTime(view, days, "Shenzhen", "2026-12-08")[0]).toMatchObject({ span: "all day", label: "Tue Dec 8, all day" });
+  });
+
+  it("writes the second line from the place, the local time and the first line of the note, cut at 60 characters", () => {
+    const long = "x".repeat(80);
+    const timed = idea("Massage", { location: { name: "Tianyuan Foot Spa" }, note: `${long}\nsecond`, onDate: "2026-12-07", startsAt: "2026-12-07T06:00:00.000Z", whenZone: "Asia/Shanghai" });
+    expect(ideaSecondLine(timed)).toBe(`Tianyuan Foot Spa · 2:00pm · ${"x".repeat(59)}…`);
+    expect(ideaSecondLine(idea("Plain", { note: "Ask for Ms Lin" }))).toBe("Ask for Ms Lin");
+    expect(ideaSecondLine(idea("Bare"))).toBeNull();
   });
 });

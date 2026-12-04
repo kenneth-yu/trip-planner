@@ -1,7 +1,7 @@
 import { inArray } from "drizzle-orm";
 import type { Metadata } from "next";
 import pageStyles from "../../../ui/page.module.css";
-import { freeTime, groupIdeas, ideaCity, localTime, type Idea } from "@/domain/ideas/ideas";
+import { groupIdeas, ideaCity, localTime, type Idea } from "@/domain/ideas/ideas";
 import { DateTime } from "@/domain/time/luxon";
 import { buildDays } from "@/domain/time/days";
 import { firstName } from "@/domain/people/first-name";
@@ -11,6 +11,7 @@ import { listIdeas } from "@/server/services/idea-service";
 import { listTripMembers } from "@/server/services/member-service";
 import { loadTripPage } from "@/server/web";
 import { ideaGroupAnchor } from "./anchor";
+import { dayChoicesFor } from "./day-choices";
 import { IdeasBoard, type DoneRow, type IdeaGroupData, type IdeaRow } from "./ideas-board";
 
 export const metadata: Metadata = { title: "Ideas", robots: { index: false, follow: false } };
@@ -31,6 +32,13 @@ export default async function IdeasPage({ params, searchParams }: PageProps<"/tr
   const days = buildDays(view);
   const open = all.filter((idea) => idea.state === "open");
   const finished = all.filter((idea) => idea.state === "done");
+  const choices = new Map<string, ReturnType<typeof dayChoicesFor>>();
+  const choicesFor = (city: string | null) => {
+    if (city === null) return [];
+    const known = choices.get(city) ?? dayChoicesFor(view, days, city);
+    choices.set(city, known);
+    return known;
+  };
   const row = (idea: Idea): IdeaRow => {
     const city = ideaCity(idea);
     return {
@@ -48,7 +56,7 @@ export default async function IdeasPage({ params, searchParams }: PageProps<"/tr
       visibility: idea.visibility,
       visibleTo: idea.visibleToUserIds,
       mine: idea.createdBy === view.viewerUserId,
-      suggestions: city ? freeTime(view, days, city) : [],
+      days: choicesFor(city),
     };
   };
   const groups: IdeaGroupData[] = groupIdeas(view, days, open).map((group) => ({ title: group.title, anchor: ideaGroupAnchor(group.city), ideas: group.ideas.map(row) }));
