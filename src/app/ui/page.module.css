@@ -32,6 +32,12 @@
   text-decoration: none;
 }
 
+.tapLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .more {
   position: relative;
 }
