@@ -9,9 +9,10 @@ const DAY_MS = 86400_000;
 
 const dayOffset = (days: number) => new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
 
-async function addStay(page: Page, stay: { name: string; checkIn: string; checkOut: string; cancelBy: string }): Promise<void> {
-  await page.goto(`${TRIP}/add`);
+async function addStay(page: Page, stay: { name: string; checkIn: string; checkOut: string; cancelBy: string }, trip = TRIP): Promise<void> {
+  await page.goto(`${trip}/add`);
   await page.getByLabel("Stay", { exact: true }).check();
+  await page.getByRole("group", { name: "Is it booked?" }).getByLabel("Yes", { exact: true }).check();
   await page.locator("[name=name]").fill(stay.name);
   await page.locator("[name=place]").fill("Hong Kong");
   await page.locator("[name=checkInDate]").fill(stay.checkIn);
@@ -89,39 +90,65 @@ async function expectOneRow(page: Page, label: string): Promise<void> {
   expect(await seriousViolations(page)).toEqual([]);
 }
 
+const OWN_TRIP_NAME = "Hong Kong nav check";
+const STAYS_ON_ONE_NIGHT_FOR_15_NEW = 5;
+
+async function ownTrip(page: Page): Promise<string> {
+  await page.goto("/trips/new");
+  await page.getByLabel("Trip name").fill(OWN_TRIP_NAME);
+  await page.getByRole("button", { name: "Create trip" }).click();
+  await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}/);
+  return new URL(page.url()).pathname;
+}
+
+async function deleteTrip(page: Page, trip: string): Promise<void> {
+  await page.goto(`${trip}/settings/delete`);
+  await page.getByLabel("Type the trip name to confirm").fill(OWN_TRIP_NAME);
+  await page.getByRole("button", { name: "Delete trip" }).click();
+  await expect(page).not.toHaveURL(new RegExp(trip));
+}
+
 test("with an Inbox entry waiting and Deadlines at 9+ (in bold on Deadlines, with mark-seen held back), the nav stays one row from 320 to 440 wide", async ({ pageSignedInAs }) => {
-  const jacob = await pageSignedInAs("jacob", TRIP);
-  const pill = newLink(jacob).locator("span[aria-hidden]");
-  for (let night = 16; night < 20 && (await pill.innerText()) !== "9+"; night++) {
-    await addStay(jacob, { name: `Harbour Rooms ${night}`, checkIn: `2026-12-${night}`, checkOut: `2026-12-${night + 1}`, cancelBy: dayOffset(6) });
-    await jacob.goto(TRIP);
+  const jacob = await pageSignedInAs("jacob", "/");
+  const trip = await ownTrip(jacob);
+  try {
+    const deadlines = `${trip}/deadlines`;
+    const pill = newLink(jacob).locator("span[aria-hidden]");
+    await jacob.goto(trip);
+    await expect(newLink(jacob)).toHaveCount(0);
+    for (let n = 1; n <= STAYS_ON_ONE_NIGHT_FOR_15_NEW; n++) {
+      await addStay(jacob, { name: `Harbour Rooms ${n}`, checkIn: "2026-12-14", checkOut: "2026-12-15", cancelBy: dayOffset(6) }, trip);
+    }
+    await jacob.goto(trip);
+    await expect(pill).toHaveText("9+");
+
+    await jacob.goto(`${trip}/import`);
+    const file = jacob.getByRole("form", { name: "Calendar file import" });
+    await file.getByLabel("Calendar file").setInputFiles({ name: "hk.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
+    await file.getByRole("button", { name: "Import" }).click();
+    await expect(jacob).toHaveURL(new RegExp(`${trip}/inbox`));
+
+    await jacob.goto(trip);
+    await expect(pill).toHaveText("9+");
+    await expectOneRow(jacob, "trip page");
+
+    await jacob.route(`**${deadlines}`, (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+    await jacob.goto(deadlines);
+    await expect(pill).toHaveText("9+");
+    await expect(newLink(jacob)).toHaveCSS("font-weight", "700");
+    await expectOneRow(jacob, "Deadlines page");
+    await jacob.unroute(`**${deadlines}`);
+
+    await jacob.setViewportSize({ width: 600, height: 800 });
+    await expect(navOf(jacob).getByRole("link", { name: "Inbox (1)" })).toBeVisible();
+    expect((await navOf(jacob).boundingBox())?.height).toBeLessThan(88);
+
+    await jacob.goto(`${trip}/inbox`);
+    await jacob.getByRole("button", { name: "Discard" }).click();
+    await expect(navOf(jacob).getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
+  } finally {
+    await deleteTrip(jacob, trip);
   }
-  await expect(pill).toHaveText("9+");
-
-  await jacob.goto(`${TRIP}/import`);
-  const file = jacob.getByRole("form", { name: "Calendar file import" });
-  await file.getByLabel("Calendar file").setInputFiles({ name: "hk.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
-  await file.getByRole("button", { name: "Import" }).click();
-  await expect(jacob).toHaveURL(new RegExp(`${TRIP}/inbox`));
-
-  await jacob.goto(TRIP);
-  await expect(pill).toHaveText("9+");
-  await expectOneRow(jacob, "trip page");
-
-  await jacob.route(`**${DEADLINES}`, (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
-  await jacob.goto(DEADLINES);
-  await expect(pill).toHaveText("9+");
-  await expect(newLink(jacob)).toHaveCSS("font-weight", "700");
-  await expectOneRow(jacob, "Deadlines page");
-  await jacob.unroute(`**${DEADLINES}`);
-
-  await jacob.setViewportSize({ width: 600, height: 800 });
-  await expect(navOf(jacob).getByRole("link", { name: "Inbox (1)" })).toBeVisible();
-  expect((await navOf(jacob).boundingBox())?.height).toBeLessThan(88);
-
-  await jacob.goto(`${TRIP}/inbox`);
-  await jacob.getByRole("button", { name: "Discard" }).click();
-  await expect(navOf(jacob).getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
 });
 
 test("the Deadlines nav item counts what is new to each person and clears once they have seen the page", async ({ pageSignedInAs }) => {
