@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { buildInput, changesApp, evaluate, GateDataError, HOLD_LABELS, isWorkflowRefusal, lastCodeCommit, pushStart, reviewDepth, RISK_LABEL, semverOf, tierLine, WORKFLOW_REASON } from "./merge-gate-lib.mjs";
+import { buildInput, changesApp, evaluate, GateDataError, HOLD_LABELS, isWorkflowRefusal, pushStart, reviewDepth, RISK_LABEL, semverOf, tierLine, WORKFLOW_REASON } from "./merge-gate-lib.mjs";
 
 const REPO = "kenneth-yu/trip-planner";
 const MARKER = "<!-- merge-gate -->";
@@ -148,8 +148,7 @@ function gather(number) {
     if (own !== null && own === ownDiff(commit.parents[0].sha)) verifiedMerges.add(commit.sha);
   }
   const normalized = commits.map((c) => ({ sha: c.sha, parents: c.parents.map((p) => p.sha) }));
-  const lastCode = lastCodeCommit(normalized, verifiedMerges);
-  const lastCodePushedAt = lastCode ? pushStart(normalized, lastCode.sha, (sha) => (sha === head ? checkRuns : checkRunPages(sha).runs)) : null;
+  const lastCodePushedAt = pushStart(normalized, verifiedMerges, (sha) => (sha === head ? checkRuns : checkRunPages(sha).runs));
   return { pr, files, comments, commits, checkRuns, checkRunsTotal, compare, riskRaisedAt, verifiedMerges, lastCodePushedAt };
 }
 

@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { codeChanged, decide, isDocsPath, LISTING_CAP, postgresNeeded } from "../../tools/ci/changed-paths-lib.mjs";
 
 describe("docs only paths", () => {
-  it.each(["README.md", "CLAUDE.md", "docs/UX.md", "docs/deep/notes.md", ".pipeline/status.md", ".pipeline/scratch/a.json"])("%s is documentation", (file) => {
+  it.each(["README.md", "CLAUDE.md", "docs/UX.md", "docs/deep/notes.md"])("%s is documentation", (file) => {
     expect(isDocsPath(file)).toBe(true);
   });
 
-  it.each(["docs/STATECHARTS.md", "src/server/notes.md", "e2e/readme.md", "src/server/a.ts", "docs/diagram.png", "tools/x.mjs", "public/readme.md"])("%s is code", (file) => {
+  it.each(["docs/STATECHARTS.md", "src/server/notes.md", "e2e/readme.md", "src/server/a.ts", "docs/diagram.png", "tools/x.mjs", "public/readme.md", ".pipeline/status.md", ".pipeline/agents/reviewer.json", ".pipeline/scratch/a.json"])("%s is code", (file) => {
     expect(isDocsPath(file)).toBe(false);
   });
 });
@@ -111,5 +111,10 @@ describe("the risk tier decision for ci", () => {
 
   it("keeps the docs tier for documentation", () => {
     expect(of(["docs/UX.md"])).toEqual({ code: false, postgres: false, tier: "docs", e2e: "full", specs: [] });
+  });
+
+  it("runs CI on a change to tracked .pipeline/ files, such as configs agents run: it is not documentation", () => {
+    expect(of([".pipeline/agents/reviewer.json"])).toMatchObject({ code: true, tier: "normal", e2e: "full" });
+    expect(of(["docs/UX.md", ".pipeline/status.md"])).toMatchObject({ code: true, tier: "normal" });
   });
 });

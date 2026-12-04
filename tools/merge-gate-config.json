@@ -1,7 +1,7 @@
 {
   "requiredChecks": ["static", "test", "postgres", "prod-build", "gitleaks"],
   "skippableWithoutCode": ["static", "test", "postgres", "prod-build"],
-  "docsOnly": ["^docs/(?!STATECHARTS\\.md$|PIPELINE\\.md$|SECURITY\\.md$).+\\.md$", "^[^/]+\\.md$", "^\\.pipeline/"],
+  "docsOnly": ["^docs/(?!STATECHARTS\\.md$|PIPELINE\\.md$|SECURITY\\.md$).+\\.md$", "^[^/]+\\.md$"],
   "holdLabels": ["hold", "do-not-merge", "needs-owner"],
   "ownerLabel": "needs-owner",
   "ownerOnly": ["^\\.claude/", "^CLAUDE\\.md$"],
@@ -96,6 +96,8 @@
       "^src/server/crypto/",
       "^src/server/services/(deletion|export)-service",
       "^src/server/services/(sharing|view-link|member|assistant)-service",
+      "^src/server/services/leaving-codes\\.ts$",
+      "^src/domain/people/",
       "^src/server/web\\.ts$",
       "^src/domain/state/(invite|view-link)\\.machine",
       "^src/domain/ideas/ideas\\.ts$",

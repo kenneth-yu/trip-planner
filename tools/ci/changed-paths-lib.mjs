@@ -2,7 +2,7 @@ import { riskTier, SMOKE_SPECS } from "../merge-gate-lib.mjs";
 
 export const LISTING_CAP = 3000;
 
-const DOCS_ONLY = [/^docs\/(?!STATECHARTS\.md$).+\.md$/, /^[^/]+\.md$/, /^\.pipeline\//];
+const DOCS_ONLY = [/^docs\/(?!STATECHARTS\.md$).+\.md$/, /^[^/]+\.md$/];
 
 const NO_DATABASE = [
   /^\.pipeline\//,

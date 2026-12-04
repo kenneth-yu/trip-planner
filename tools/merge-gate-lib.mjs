@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { codeChanged } from "./ci/changed-paths-lib.mjs";
+import { decide } from "./ci/changed-paths-lib.mjs";
 
 export const CONFIG = JSON.parse(readFileSync(new URL("./merge-gate-config.json", import.meta.url), "utf8"));
 
@@ -110,11 +110,11 @@ export function checksFor(tier, paths = []) {
   if (tier === "docs") return "gitleaks; test and static are skipped, and postgres and prod-build pass without running";
   if (tier === "low") {
     return paths.some((path) => path.startsWith("e2e/"))
-      ? "test and static (lint and types), gitleaks, and the full prod-build with every e2e spec, because e2e/ changed; postgres passes without running"
-      : `test and static (lint and types), gitleaks, and prod-build with the e2e smoke set (${SMOKE_SPECS.map((s) => s.replace(/^e2e\//, "")).join(", ")}); postgres passes without running`;
+      ? "test and static (lint and types), gitleaks, and the full prod-build with every e2e spec, because e2e/ changed, and the bundle budget; postgres passes without running"
+      : `test and static (lint and types), gitleaks, and prod-build with the e2e smoke set (${SMOKE_SPECS.map((s) => s.replace(/^e2e\//, "")).join(", ")}) and the bundle budget; postgres passes without running`;
   }
-  if (tier === "normal") return "test and static (lint and types), postgres when something that can reach the database changed, prod-build with every e2e spec, gitleaks, and perf when client or bundle code changed";
-  return "everything, with no path skips: test and static (lint and types), postgres, prod-build with every e2e spec, gitleaks, and perf for any client or bundle change";
+  if (tier === "normal") return "test and static (lint and types), postgres when something that can reach the database changed, prod-build with every e2e spec and the bundle budget, gitleaks, and perf (not required) when client or bundle code changed";
+  return "everything, with no path skips: test and static (lint and types), postgres, prod-build with every e2e spec and the bundle budget, gitleaks, and perf (not required) for any client or bundle change";
 }
 
 const ROLE_LABELS = { qa: "QA", security: "Security", product: "Product", ux: "UX", architect: "Architect" };
@@ -212,10 +212,10 @@ export function isReplyTo(reviewer, body) {
 
 export const DECISION_CHECK = "changes";
 
-export function skipIsChosen(checkRuns, paths, changedFiles) {
+export function skipIsChosen(checkRuns, paths, changedFiles, raised = true) {
   const decision = latestRuns(checkRuns).get(DECISION_CHECK);
   if (!decision || decision.status !== "completed" || decision.conclusion !== "success") return false;
-  return !codeChanged({ files: paths, total: changedFiles });
+  return decide({ files: paths, total: changedFiles, raised }).code === false;
 }
 
 function latestRuns(checkRuns) {
@@ -230,8 +230,9 @@ function latestRuns(checkRuns) {
 
 function reasonsForChecks(input, paths) {
   const latest = latestRuns(input.checkRuns);
-  const skipChosen = skipIsChosen(input.checkRuns, paths, input.changedFiles);
-  const head = (input.commits[input.commits.length - 1]?.sha ?? "").slice(0, 7);
+  const raised = (input.riskRaisedAt ?? []).length > 0 || (input.labels ?? []).includes(RISK_LABEL);
+  const skipChosen = skipIsChosen(input.checkRuns, paths, input.changedFiles, raised);
+  const head = headOf(input).slice(0, 7);
   const reasons = [];
   for (const name of REQUIRED_CHECKS) {
     const run = latest.get(name);
@@ -247,25 +248,49 @@ function isVerifiedMerge(commit, verifiedMerges) {
   return commit.parents.length === 2 && verifiedMerges.has(commit.sha);
 }
 
-export function lastCodeCommit(commits, verifiedMerges) {
-  const code = commits.filter((commit) => !isVerifiedMerge(commit, verifiedMerges));
-  return code.length > 0 ? code[code.length - 1] : null;
+function reachableFrom(parents, start) {
+  const seen = new Set();
+  const stack = [start];
+  while (stack.length > 0) {
+    const sha = stack.pop();
+    if (seen.has(sha) || !parents.has(sha)) continue;
+    seen.add(sha);
+    stack.push(...parents.get(sha));
+  }
+  return seen;
 }
 
-export function pushStart(commits, codeSha, runsFor) {
-  const from = commits.findIndex((commit) => commit.sha === codeSha);
-  if (from < 0) return null;
-  for (const commit of commits.slice(from)) {
+export function headOf(input) {
+  return input.head ?? input.commits[input.commits.length - 1]?.sha ?? "";
+}
+
+export function commitsAfter(commits, reviewedSha, headSha) {
+  const parents = new Map(commits.map((c) => [c.sha, c.parents]));
+  const fromHead = reachableFrom(parents, headSha);
+  if (!fromHead.has(reviewedSha)) return null;
+  const fromReviewed = reachableFrom(parents, reviewedSha);
+  return commits.filter((c) => fromHead.has(c.sha) && !fromReviewed.has(c.sha));
+}
+
+export function codeCommits(commits, verifiedMerges) {
+  return commits.filter((commit) => !isVerifiedMerge(commit, verifiedMerges));
+}
+
+export function pushStart(commits, verifiedMerges, runsFor) {
+  const code = codeCommits(commits, verifiedMerges);
+  if (code.length === 0) return null;
+  const parents = new Map(commits.map((c) => [c.sha, c.parents]));
+  const candidates = commits
+    .map((commit) => ({ commit, ancestors: reachableFrom(parents, commit.sha) }))
+    .filter(({ ancestors }) => code.every((c) => ancestors.has(c.sha)))
+    .sort((a, b) => a.ancestors.size - b.ancestors.size);
+  for (const { commit } of candidates) {
     const starts = runsFor(commit.sha)
       .map((run) => Date.parse(run.started_at))
       .filter((value) => Number.isFinite(value));
     if (starts.length > 0) return Math.min(...starts);
   }
   return null;
-}
-
-function carriedState(input, after) {
-  return after.every((c) => isVerifiedMerge(c, input.verifiedMerges)) ? "same" : "stale";
 }
 
 function reasonsForVerdicts(input, reviewers) {
@@ -275,7 +300,7 @@ function reasonsForVerdicts(input, reviewers) {
     .filter((c) => c.author === input.reviewerLogin && c.authorType !== "Bot")
     .map((c) => ({ ...c, time: Date.parse(c.updatedAt) }))
     .sort((a, b) => a.time - b.time);
-  const lastCode = lastCodeCommit(input.commits, input.verifiedMerges);
+  const head = headOf(input);
   const reasons = [];
   for (const reviewer of required) {
     const verdicts = trusted.map((comment) => ({ comment, verdict: parseVerdict(comment.body) })).filter((x) => x.verdict && x.verdict.reviewer === reviewer.key);
@@ -293,14 +318,15 @@ function reasonsForVerdicts(input, reviewers) {
       reasons.push(`The ${reviewer.label} verdict does not name the commit it reviewed. Use "Verdict: <word> at <sha>".`);
       continue;
     }
-    const index = input.commits.findIndex((c) => c.sha.startsWith(verdict.reviewedSha));
-    if (index < 0) {
+    const reviewed = input.commits.find((c) => c.sha.startsWith(verdict.reviewedSha));
+    const after = reviewed ? commitsAfter(input.commits, reviewed.sha, head) : null;
+    if (!after) {
       reasons.push(`The ${reviewer.label} verdict names a commit that is not in this pull request.`);
       continue;
     }
-    const state = carriedState(input, input.commits.slice(index + 1));
+    const codeAfter = codeCommits(after, input.verifiedMerges);
     if (verdict.outcome === "positive") {
-      if (state === "stale") reasons.push(`The ${reviewer.label} verdict is older than the head: it reviewed ${verdict.reviewedSha.slice(0, 7)} and code was pushed after it, or a merge changed the pull request's own diff.`);
+      if (codeAfter.length > 0) reasons.push(`The ${reviewer.label} verdict is older than the head: it reviewed ${verdict.reviewedSha.slice(0, 7)} and code was pushed after it, or a merge changed the pull request's own diff.`);
       continue;
     }
     const reply = trusted.find((c) => c.time > comment.time && isReplyTo(reviewer.key, c.body));
@@ -308,7 +334,7 @@ function reasonsForVerdicts(input, reviewers) {
       reasons.push(`The latest ${reviewer.label} verdict asks for changes ("${verdict.text}") and no reply naming ${reviewer.label} with Applied or Declined follows it. ${REPLY_FORMAT}`);
       continue;
     }
-    if (lastCode && !input.commits.slice(0, index + 1).includes(lastCode)) {
+    if (codeAfter.length > 0) {
       if (typeof input.lastCodePushedAt !== "number" || !Number.isFinite(input.lastCodePushedAt)) {
         reasons.push(`Could not tell when the latest code was pushed, so the ${reviewer.label} reply cannot be checked.`);
       } else if (reply.time <= input.lastCodePushedAt) {
@@ -379,6 +405,7 @@ export function buildInput(raw, reviewerLogin, repo) {
   need(typeof reviewerLogin === "string" && reviewerLogin.length > 0, "The trusted reviewer account is not known.");
   return {
     reviewerLogin,
+    head: pr.head.sha,
     labels: pr.labels.map((l) => l.name),
     body: pr.body ?? "",
     files: files.map((f) => ({ filename: f.filename, previousFilename: f.previous_filename, additions: f.additions, deletions: f.deletions })),
