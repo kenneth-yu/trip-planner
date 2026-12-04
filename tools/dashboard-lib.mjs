@@ -163,6 +163,19 @@ export function packageRows(plan, { prsByBranch, merged, branches }) {
   });
 }
 
-export function readyToDeploy(merged, lastDeployAt) {
-  return merged.filter((m) => m.changesApp && (!lastDeployAt || m.mergedAt > lastDeployAt));
+export const DEPLOY_WAIT_MIN = 15;
+
+export function readyToDeploy(merged, aheadShas) {
+  return merged.filter((m) => m.changesApp && (aheadShas === null || aheadShas.has(m.mergeSha)));
+}
+
+export function deployStatus({ needed, onMergeRuns, manualRuns, nowMs }) {
+  const active = (r) => r.status !== "completed";
+  if (manualRuns.some(active)) return { state: "deploying", minutes: 0 };
+  const newest = onMergeRuns.find(active);
+  if (needed && newest) {
+    const left = Date.parse(newest.createdAt) + DEPLOY_WAIT_MIN * 60000 - nowMs;
+    return left > 0 ? { state: "waiting", minutes: Math.max(1, Math.ceil(left / 60000)) } : { state: "deploying", minutes: 0 };
+  }
+  return { state: needed ? "pending" : "current", minutes: 0 };
 }

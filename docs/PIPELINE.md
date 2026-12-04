@@ -181,7 +181,7 @@ Opens a live dashboard at `http://localhost:8790` (listens on 127.0.0.1 only; `D
 - **Work packages from `.pipeline/plan.md`:** planned, building, in review, merged, and whether a spec exists.
 - **Each open pull request:** its required checks, the reviewers its paths need with fresh or stale verdicts, and what the merge gate says is missing.
 - **CI runs in progress and recent failures.**
-- **Deploys:** the merged app changes since the last production deploy, so the owner knows when a group of features is ready.
+- **Deploys:** the commit the `production` branch points at, the app changes merged to main that production does not have yet (merge commits in `production...main` that touch app paths), and, while a `deploy-on-merge` run is in its 15 minute wait, "deploying in ~N min". A manual `deploy-prod` run or a run past its wait shows "deploying now".
 - **`.pipeline/status.md` and any blockers.**
 
-Local state is read every 4 seconds and GitHub every 45 seconds, through `gh`, which uses about 7 calls a run. The page escapes everything it shows and loads nothing from the web. The parsing lives in `tools/dashboard-lib.mjs`, which reuses the merge gate's verdict parser, and is tested in `src/tools/dashboard.test.ts`.
+Local state is read every 4 seconds and GitHub every 45 seconds, through `gh`, which uses about 9 calls a run. The page escapes everything it shows and loads nothing from the web. The parsing lives in `tools/dashboard-lib.mjs`, which reuses the merge gate's verdict parser, and is tested in `src/tools/dashboard.test.ts`.

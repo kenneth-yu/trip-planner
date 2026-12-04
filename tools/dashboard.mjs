@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { changesApp } from "./merge-gate-lib.mjs";
-import { agentState, gateNote, packageIdOf, packageRows, parseCwds, parsePlan, parseProcesses, parseWorktrees, processesIn, prStage, readyToDeploy, summarizeChecks, summarizeVerdicts, toolOf } from "./dashboard-lib.mjs";
+import { agentState, gateNote, packageIdOf, packageRows, parseCwds, parsePlan, parseProcesses, parseWorktrees, processesIn, deployStatus, prStage, readyToDeploy, summarizeChecks, summarizeVerdicts, toolOf } from "./dashboard-lib.mjs";
 
 const run = promisify(execFile);
 const REPO = "kenneth-yu/trip-planner";
@@ -122,12 +122,23 @@ async function ghJson(args) {
   return JSON.parse(await sh("gh", args));
 }
 
+async function ghJsonOrNull(args) {
+  try {
+    return await ghJson(args);
+  } catch {
+    return null;
+  }
+}
+
 async function collectGithub() {
-  const [open, merged, runs, deploys, release, rate] = await Promise.all([
+  const [open, merged, runs, onMergeRuns, manualRuns, production, ahead, release, rate] = await Promise.all([
     ghJson(["pr", "list", "-R", REPO, "--state", "open", "--limit", "50", "--json", "number,title,headRefName,headRefOid,isDraft,labels,statusCheckRollup,comments,files,url,updatedAt"]),
-    ghJson(["pr", "list", "-R", REPO, "--state", "merged", "--limit", "30", "--json", "number,title,headRefName,mergedAt,files,url"]),
+    ghJson(["pr", "list", "-R", REPO, "--state", "merged", "--limit", "30", "--json", "number,title,headRefName,mergedAt,mergeCommit,files,url"]),
     ghJson(["run", "list", "-R", REPO, "--limit", "40", "--json", "databaseId,workflowName,headBranch,status,conclusion,createdAt,updatedAt,event,url"]),
-    ghJson(["run", "list", "-R", REPO, "--workflow", "deploy-prod.yml", "--limit", "5", "--json", "status,conclusion,createdAt,url"]),
+    ghJson(["run", "list", "-R", REPO, "--workflow", "deploy-on-merge.yml", "--limit", "5", "--json", "status,conclusion,createdAt,url"]),
+    ghJson(["run", "list", "-R", REPO, "--workflow", "deploy-prod.yml", "--limit", "3", "--json", "status,conclusion,createdAt,url"]),
+    ghJsonOrNull(["api", `repos/${REPO}/branches/production`]),
+    ghJsonOrNull(["api", `repos/${REPO}/compare/production...main`]),
     ghJson(["release", "list", "-R", REPO, "--limit", "1", "--json", "tagName,publishedAt"]),
     ghJson(["api", "rate_limit"]),
   ]);
@@ -139,8 +150,10 @@ async function collectGithub() {
     const base = { number: pr.number, title: pr.title, branch: pr.headRefName, isDraft: pr.isDraft, labels, url: pr.url, updatedAt: pr.updatedAt, head: pr.headRefOid.slice(0, 7) };
     return { ...base, checks, verdicts, gate: gateNote(pr.comments), stage: prStage({ isDraft: pr.isDraft, labels }, checks, verdicts), packageId: packageIdOf(pr.headRefName) };
   });
-  const lastDeploy = deploys.find((d) => d.conclusion === "success") ?? null;
-  const mergedRows = merged.map((m) => ({ number: m.number, title: m.title, headRefName: m.headRefName, mergedAt: m.mergedAt, url: m.url, changesApp: changesApp((m.files ?? []).map((f) => f.path)) }));
+  const lastDeploy = production ? { sha: production.commit.sha.slice(0, 7), mergedAt: production.commit.commit.committer.date } : null;
+  const aheadShas = ahead ? new Set(ahead.commits.map((c) => c.sha)) : null;
+  const deployNeeded = ahead ? changesApp((ahead.files ?? []).map((f) => f.filename)) : true;
+  const mergedRows = merged.map((m) => ({ number: m.number, title: m.title, headRefName: m.headRefName, mergedAt: m.mergedAt, mergeSha: m.mergeCommit?.oid ?? null, url: m.url, changesApp: changesApp((m.files ?? []).map((f) => f.path)) }));
   state.github = {
     at: new Date().toISOString(),
     prs,
@@ -149,7 +162,10 @@ async function collectGithub() {
     runs: runs.filter((r) => r.status !== "completed").slice(0, 15),
     recentFailures: runs.filter((r) => r.status === "completed" && r.conclusion === "failure").slice(0, 5),
     lastDeploy,
-    deployRunning: deploys.some((d) => d.status !== "completed"),
+    aheadShas: aheadShas ? [...aheadShas] : null,
+    deployNeeded,
+    onMergeRuns,
+    manualRuns,
     release: release[0] ?? null,
     rate: { remaining: rate.resources.core.remaining, limit: rate.resources.core.limit },
   };
@@ -163,7 +179,8 @@ function snapshot() {
   const packages = local ? packageRows(local.plan, { prsByBranch, merged: github?.mergedAll ?? [], branches }).map((row) => ({ ...row, spec: local.specs.includes(row.id) })) : [];
   const nowMs = Date.now();
   const agents = (local?.trees ?? []).map((t) => ({ ...t, state: t.path === MAIN ? (t.tools.length > 0 ? "working" : "idle") : agentState({ processes: t.tools, lastChangeMs: t.lastChangeMs, nowMs, pr: prsByBranch.get(t.branch) ?? null }), pr: prsByBranch.get(t.branch)?.number ?? null }));
-  const ready = github ? readyToDeploy(github.mergedAll, github.lastDeploy?.createdAt ?? null) : [];
+  const ready = github ? readyToDeploy(github.mergedAll, github.aheadShas ? new Set(github.aheadShas) : null) : [];
+  const deployState = github ? deployStatus({ needed: github.deployNeeded, onMergeRuns: github.onMergeRuns, manualRuns: github.manualRuns, nowMs }) : { state: "current", minutes: 0 };
   return {
     now: new Date(nowMs).toISOString(),
     startedAt: state.startedAt,
@@ -175,7 +192,7 @@ function snapshot() {
     runs: github?.runs ?? [],
     recentFailures: github?.recentFailures ?? [],
     merged: github?.merged ?? [],
-    deploy: { last: github?.lastDeploy ?? null, running: github?.deployRunning ?? false, ready: ready.map((m) => ({ number: m.number, title: m.title, url: m.url })), release: github?.release ?? null },
+    deploy: { last: github?.lastDeploy ?? null, state: deployState.state, minutes: deployState.minutes, ready: ready.map((m) => ({ number: m.number, title: m.title, url: m.url })), release: github?.release ?? null },
     blockers: local?.blockers ?? [],
     statusLines: local?.statusLines ?? [],
     rate: github?.rate ?? null,

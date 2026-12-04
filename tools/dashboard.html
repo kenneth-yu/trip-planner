@@ -89,6 +89,13 @@ function table(headers, rows) {
 }
 function put(id, node) { document.getElementById(id).replaceChildren(node); }
 
+function deployHeadline(d) {
+  if (d.state === "waiting") return `deploying in ~${d.minutes} min`;
+  if (d.state === "deploying") return "deploying now";
+  if (d.state === "pending") return "app changes waiting";
+  return "up to date";
+}
+
 function render(s) {
   const now = s.now;
   const m = s.machine;
@@ -99,13 +106,13 @@ function render(s) {
       m && el("div", { class: "stat" }, el("b", { text: `${m.load1}` }), el("span", { class: "muted small", text: `load on ${m.cpus} cores` }), el("div", { class: `bar ${loadPct > 85 ? "hot" : ""}` }, el("span", { style: `width:${loadPct}%` }))),
       m && el("div", { class: "stat" }, el("b", { text: `${m.memUsedPct}%` }), el("span", { class: "muted small", text: `memory of ${m.memTotalGb} GB` }), el("div", { class: `bar ${m.memUsedPct > 85 ? "hot" : ""}` }, el("span", { style: `width:${m.memUsedPct}%` }))),
       m && el("div", { class: "stat" }, el("b", { text: `${m.devMemMb} MB` }), el("span", { class: "muted small", text: `node, Next and browsers, ${m.devCpu}% CPU` })),
-      el("div", { class: "stat" }, el("b", { text: s.deploy.last ? ago(s.deploy.last.createdAt, now) : "none yet" }), el("span", { class: "muted small", text: s.deploy.running ? "deploying now" : "last production deploy" })),
+      el("div", { class: "stat" }, el("b", { text: deployHeadline(s.deploy) }), el("span", { class: "muted small", text: s.deploy.last ? `production runs ${s.deploy.last.sha}, merged ${ago(s.deploy.last.mergedAt, now)}` : "no production branch yet" })),
       el("div", { class: "stat" }, el("b", { text: s.deploy.release ? s.deploy.release.tagName : "none" }), el("span", { class: "muted small", text: "latest release" })),
       s.rate && el("div", { class: "stat" }, el("b", { text: `${s.rate.remaining}` }), el("span", { class: "muted small", text: `GitHub calls left of ${s.rate.limit}` })),
     ),
     ready.length > 0
-      ? el("div", { class: "callout" }, el("strong", { text: `${ready.length} merged change${ready.length === 1 ? "" : "s"} since the last deploy: ` }), ready.map((r, i) => [i > 0 ? ", " : "", link(`#${r.number} ${r.title}`, r.url)]))
-      : el("div", { class: "callout none muted", text: "Nothing new to deploy since the last production deploy." }),
+      ? el("div", { class: "callout" }, el("strong", { text: `${ready.length} merged change${ready.length === 1 ? "" : "s"} on main, not in production yet: ` }), ready.map((r, i) => [i > 0 ? ", " : "", link(`#${r.number} ${r.title}`, r.url)]))
+      : el("div", { class: "callout none muted", text: "Production is up to date with main for app changes." }),
   ));
 
   const working = s.agents.filter((a) => a.state === "working").length;

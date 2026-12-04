@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentState, gateNote, GATE_MARKER, packageIdOf, packageRows, parseCwds, parsePlan, parseProcesses, parseWorktrees, processesIn, prStage, readyToDeploy, summarizeChecks, summarizeVerdicts, toolOf } from "../../tools/dashboard-lib.mjs";
+import { agentState, gateNote, deployStatus, GATE_MARKER, packageIdOf, packageRows, parseCwds, parsePlan, parseProcesses, parseWorktrees, processesIn, prStage, readyToDeploy, summarizeChecks, summarizeVerdicts, toolOf } from "../../tools/dashboard-lib.mjs";
 
 const NOW = Date.parse("2026-12-04T12:00:00Z");
 
@@ -121,13 +121,40 @@ describe("packages and deploys", () => {
     ]);
   });
 
-  it("counts only app changes merged after the last production deploy", () => {
+  it("lists app changes merged to main that production does not have yet", () => {
     const merged = [
-      { number: 3, mergedAt: "2026-12-04T10:00:00Z", changesApp: true },
-      { number: 2, mergedAt: "2026-12-03T10:00:00Z", changesApp: false },
-      { number: 1, mergedAt: "2026-11-28T10:00:00Z", changesApp: true },
+      { number: 4, mergeSha: "d", changesApp: true },
+      { number: 3, mergeSha: "c", changesApp: false },
+      { number: 2, mergeSha: "b", changesApp: true },
+      { number: 1, mergeSha: "a", changesApp: true },
     ];
-    expect(readyToDeploy(merged, "2026-11-29T00:00:00Z").map((m: { number: number }) => m.number)).toEqual([3]);
-    expect(readyToDeploy(merged, null).map((m: { number: number }) => m.number)).toEqual([3, 1]);
+    const ahead = new Set(["c", "d"]);
+    expect(readyToDeploy(merged, ahead).map((m: { number: number }) => m.number)).toEqual([4]);
+    expect(readyToDeploy(merged, new Set()).length).toBe(0);
+    expect(readyToDeploy(merged, null).map((m: { number: number }) => m.number)).toEqual([4, 2, 1]);
+  });
+});
+
+describe("deploy status (deploy-on-merge waits 15 minutes)", () => {
+  const started = (minAgo: number) => new Date(NOW - minAgo * 60000).toISOString();
+  const waiting = (minAgo: number) => ({ status: "in_progress", conclusion: "", createdAt: started(minAgo) });
+  const done = { status: "completed", conclusion: "success", createdAt: started(120) };
+
+  it("shows the minutes left in the wait, rounded up, when app changes are pending", () => {
+    expect(deployStatus({ needed: true, onMergeRuns: [waiting(4), done], manualRuns: [], nowMs: NOW })).toEqual({ state: "waiting", minutes: 11 });
+    expect(deployStatus({ needed: true, onMergeRuns: [waiting(14.5)], manualRuns: [], nowMs: NOW })).toEqual({ state: "waiting", minutes: 1 });
+  });
+
+  it("says deploying once the wait is over, and for a manual deploy-prod run", () => {
+    expect(deployStatus({ needed: true, onMergeRuns: [waiting(16)], manualRuns: [], nowMs: NOW }).state).toBe("deploying");
+    expect(deployStatus({ needed: false, onMergeRuns: [], manualRuns: [waiting(1)], nowMs: NOW }).state).toBe("deploying");
+  });
+
+  it("does not promise a deploy when the waiting run will find no app change", () => {
+    expect(deployStatus({ needed: false, onMergeRuns: [waiting(2)], manualRuns: [], nowMs: NOW }).state).toBe("current");
+  });
+
+  it("flags app changes that no run is waiting to deploy", () => {
+    expect(deployStatus({ needed: true, onMergeRuns: [done], manualRuns: [], nowMs: NOW }).state).toBe("pending");
   });
 });
