@@ -40,6 +40,32 @@ function consumeTraversal(): boolean {
   return arrived;
 }
 
+const RESTORE_WAIT_MS = 2000;
+const USER_SCROLLS = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+
+function restoreOnceTallEnough(url: string, top: number, strip: HTMLElement | null): void {
+  const reached = () => Math.abs(window.scrollY - top) <= 1;
+  const attempt = () => {
+    if (here() !== url) return true;
+    window.scrollTo({ top, behavior: "auto" });
+    if (!reached()) return false;
+    strip?.setAttribute("data-scroll-restored", `${url}|${Math.round(window.scrollY)}`);
+    return true;
+  };
+  if (attempt()) return;
+  const observer = new ResizeObserver(() => {
+    if (attempt()) stop();
+  });
+  const timer = window.setTimeout(() => stop(), RESTORE_WAIT_MS);
+  function stop(): void {
+    observer.disconnect();
+    window.clearTimeout(timer);
+    for (const kind of USER_SCROLLS) window.removeEventListener(kind, stop, true);
+  }
+  observer.observe(document.body);
+  for (const kind of USER_SCROLLS) window.addEventListener(kind, stop, { capture: true, passive: true });
+}
+
 const CITY = [styles.city1, styles.city2, styles.city3, styles.city4, styles.city5];
 
 export function DayStrip({ days, selectedKey }: { days: StripDay[]; selectedKey: string | null }) {
@@ -90,10 +116,7 @@ export function DayStrip({ days, selectedKey }: { days: StripDay[]; selectedKey:
       tapped.current = null;
       const restore = tap === null && (changed || arrived) ? places.get(url) : undefined;
       el?.removeAttribute("data-scroll-restored");
-      if (restore !== undefined) {
-        window.scrollTo({ top: restore, behavior: "auto" });
-        if (Math.abs(window.scrollY - restore) <= 1) el?.setAttribute("data-scroll-restored", `${url}|${Math.round(window.scrollY)}`);
-      }
+      if (restore !== undefined) restoreOnceTallEnough(url, restore, el);
     }
     if (el && chosen.current) el.scrollLeft = chosen.current.offsetLeft - (el.clientWidth - chosen.current.offsetWidth) / 2;
     const panel = document.getElementById(DAY_PANEL_ID);

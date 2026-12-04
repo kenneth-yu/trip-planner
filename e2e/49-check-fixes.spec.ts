@@ -66,7 +66,7 @@ test("Add a train or bus on the way to Shenzhen opens Add transfer from Hong Kon
 });
 
 test("Add a stay on the Dec 6 night opens Add with Stay, the city and Dec 6 to 7 filled", async ({ pageSignedInAs }) => {
-  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=all`);
+  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-06`);
   await kenny.locator("main a[href*=\"/items/\"]").filter({ hasText: /Mumian Hotel/, visible: true }).first().click();
   await kenny.getByRole("button", { name: "Delete" }).click();
   await kenny.getByRole("button", { name: "Delete" }).click();
@@ -144,7 +144,7 @@ test("a fix for a check that changed since changes nothing and says so", async (
   await expect(first.getByRole("status").filter({ hasText: "Marked as fine." })).toBeVisible();
   await overlapOn(second).getByRole("button", { name: /^Delete / }).first().click();
   await expect(second.getByRole("alert").filter({ hasText: "That changed since. Nothing was done." })).toBeVisible();
-  await second.goto(`/trips/${DECEMBER_TRIP}?day=all`);
+  await second.goto(`/trips/${DECEMBER_TRIP}?day=2026-12-10`);
   await expect(second.getByText(/Stay at Total/).filter({ visible: true }).first()).toBeVisible();
   await expect(second.getByText(/Airbnb, 528 Nathan Road/).filter({ visible: true }).first()).toBeVisible();
 });

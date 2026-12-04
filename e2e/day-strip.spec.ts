@@ -57,15 +57,6 @@ test("tapping a day keeps the chosen day just under the strip, with its rows in 
   await expect(panel.locator("a").first()).toBeInViewport();
 });
 
-async function chosenDay(page: Page): Promise<string> {
-  const href = await stripOf(page).locator("[aria-current=date]").getAttribute("href");
-  return new URLSearchParams(href?.slice(href.indexOf("?")) ?? "").get("day") ?? "";
-}
-
-async function dayOtherThanChosen(page: Page, preferred: string, fallback: string): Promise<string> {
-  return (await chosenDay(page)) === preferred ? fallback : preferred;
-}
-
 function newYorkDate(daysFromToday: number): string {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
   const ms = Date.parse(`${today}T00:00:00Z`) + daysFromToday * 86_400_000;
@@ -104,20 +95,18 @@ async function backAndForwardReturnToTheirPlaces(page: Page, day: string): Promi
 }
 
 test("the strip stays visible while a day is read, and back and forward each return to their own place", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
+  const page = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-05`);
   await expect(stripOf(page)).toBeVisible();
-  const day = await dayOtherThanChosen(page, "2026-12-05", "2026-12-13");
-  await backAndForwardReturnToTheirPlaces(page, day);
+  await backAndForwardReturnToTheirPlaces(page, "2026-12-13");
 });
 
-test("tapping the day the page opened on (today, during the trip) still lets back and forward each return to their own place", async ({ pageSignedInAs }) => {
-  const page = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
+test("Forward to a day whose page is taller than the one left still returns to its place", async ({ pageSignedInAs }) => {
+  const page = await pageSignedInAs("kenny", PACKED_FIRST_DAY);
   await expect(stripOf(page)).toBeVisible();
-  await backAndForwardReturnToTheirPlaces(page, await chosenDay(page));
+  await backAndForwardReturnToTheirPlaces(page, "2027-03-10");
 });
 
-test("during a trip the strip opens on today, and tapping another day then Back comes back to today", async ({ page, signIn }) => {
-  await signIn("kenny", "/");
+async function bostonTripUnderWay(page: Page, plansToday = 0): Promise<string> {
   await page.goto("/trips/new");
   await page.getByLabel("Trip name").fill(`Boston today ${Date.now().toString(36)}`);
   await page.getByRole("button", { name: "Create trip" }).click();
@@ -137,6 +126,31 @@ test("during a trip the strip opens on today, and tapping another day then Back 
     await page.getByRole("button", { name: "Add flight" }).click();
     await expect(page).toHaveURL(/added=/);
   }
+  for (let n = 0; n < plansToday; n++) {
+    await page.goto(`${tripUrl}/add`);
+    await page.getByLabel("Plan").check();
+    await page.locator("[name=title]").fill(`Boston stop ${n + 1}`);
+    await page.locator("[name=place]").fill("Boston");
+    await page.locator("[name=date]").fill(newYorkDate(0));
+    await page.locator("[name=starts]").fill(`${String(8 + n).padStart(2, "0")}:00`);
+    await page.locator("[name=ends]").fill(`${String(8 + n).padStart(2, "0")}:45`);
+    await page.getByRole("button", { name: "Add plan" }).click();
+    await expect(page).toHaveURL(/added=/);
+  }
+  return tripUrl;
+}
+
+test("tapping the day the page opened on (today, during the trip) still lets back and forward each return to their own place", async ({ page, signIn }) => {
+  await signIn("kenny", "/");
+  const tripUrl = await bostonTripUnderWay(page, 8);
+  await page.goto(tripUrl);
+  await expect(chipFor(page, newYorkDate(0))).toHaveAttribute("aria-current", "date");
+  await backAndForwardReturnToTheirPlaces(page, newYorkDate(0));
+});
+
+test("during a trip the strip opens on today, and tapping another day then Back comes back to today", async ({ page, signIn }) => {
+  await signIn("kenny", "/");
+  const tripUrl = await bostonTripUnderWay(page);
   await page.goto(tripUrl);
   const today = newYorkDate(0);
   await expect(chipFor(page, newYorkDate(-1))).toBeVisible();
