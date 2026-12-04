@@ -49,3 +49,4 @@ Every path a person or an assistant can take through the app, where it lives, an
 | Editor | About how long to the airport? on a stay (hours and minutes under More details) sharpens "Leave the hotel by"; shown on the stay's page | edit item, item page | `timeToAirport`, `editPatch` | `item-form-airport.test.ts`, e2e `31-travel-smarts.spec.ts` |
 | Anyone | View link, invites, roles | not built | | |
 | Anyone | Now screen | not built | | |
+| Anyone who can see the trip | On a phone, Trip at a glance lists each day with where you sleep, the day's travel with clock change, a transfer or check, or a plan count; tapping a row opens that day; hidden items count only as plans; not on desktop or the view link page | trip page (phone) | `phoneOverview`, `phoneChecks` | `trip-grid.test.ts`, e2e `40-phone-overview.spec.ts` |

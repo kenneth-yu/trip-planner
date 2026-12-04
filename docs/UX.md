@@ -46,13 +46,14 @@ Each screen answers one question. What follows is what answers it, in order, wha
 - **Left out:** counts of items or travelers, cover images. "Sign out" is a quiet link at the bottom, never a filled button.
 
 ### Trip, phone (`/trips/[id]`, under 1000px)
-- **Question:** what's next, and what does my day look like?
-- **Order:** trip name, one line of dates and countdown; the nav; the "You need a place to stay" summary, only while a night has no stay, with "Night by night" folded under it; at most one alert; Up next (three rows); the day strip; the chosen day in its panel.
+- **Question:** what's next, where am I and when, and what does my day look like?
+- **Order:** trip name, one line of dates and countdown; the nav; the "You need a place to stay" summary, only while a night has no stay, with "Night by night" folded under it; at most one alert; Up next (three rows); Trip at a glance; the day strip; the chosen day in its panel.
+- **Trip at a glance:** one row per day: the date (bold with "Today" on today's row), where you sleep that night (a 4px bar in the city's color, the city name on the first row of a run, "On the plane", or "Nowhere booked" in the warning color), and the day's one most important line: travel with its clock change, then a transfer, then a check (a ring marker and the sentence's first clause), else "2 plans" or "Free day". More than one shows "+1", never a second line. The whole row opens that day in place, like the strip. It starts at today (or the first day before the trip) and shows 7 rows with "Show all 15 days"; earlier days fold behind "Show 3 earlier days"; after the trip, everything folds behind "Show the whole trip". A check drawn on a shown row is not counted again in the alert's "and 2 more". Hidden items count only as plans, never by title. Phone only; an empty trip shows nothing.
 - **Where you'll sleep:** an unbooked night outranks every alert, because everything else on the trip depends on a bed (owner decision, Nov 28; `.pipeline/specs/planning-mode.md`). On desktop it heads the attention column, with "Night by night" open.
 - **Alert:** when something is pending, one alert. Order of precedence: deadlines within 3 days, then inbox entries, then checks in the next 14 days. It shows the most urgent sentence and "and 2 more" beneath. The warning tint is used only for deadlines within 3 days. Inbox entries and checks use the neutral soft panel.
 - **Day strip:** choosing a chip shows the chosen day without leaving the scroll position. It scrolls the day panel into view, or swaps the day in place and keeps the strip pinned. A chip's "needs a look" marker is a shape (a ring) as well as a color (WCAG 1.4.1).
 - **Rows:** time (with home time beneath, small, only when the zone differs from home), then title, then a place only when it differs from the day header's place. Tapping a row opens the item's details page (rule 2).
-- **Left out:** the route line (the strip's city bars carry it), the grid.
+- **Left out:** the route line (the strip's city bars and Trip at a glance carry it), the grid.
 
 ### Trip, desktop (1000px and wider)
 - **Question:** where am I, and when?
