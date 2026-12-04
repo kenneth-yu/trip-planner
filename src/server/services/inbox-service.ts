@@ -374,6 +374,7 @@ export async function decideEdited(ctx: ServiceContext, tripId: string, entryId:
   const view = projectTrip(agg, requester);
   const known = new Set(agg.travelers.map((x) => x.id));
   const travelerIds = row.proposed.travelerIds.filter((id) => known.has(id));
+  const everyone = (ids: readonly string[]) => (ids.length ? ids : [...known]);
   const places = await placeContextFor(ctx, view.items, requester.homeZone, placeQueriesIn(entries));
   const zoneOf: ZoneOf = (query, isoDate) => {
     const resolved = resolvePlace(query, { contextZone: places.zoneOnDate?.(isoDate) ?? null, geocoded: places.geocode?.(query) ?? null });
@@ -386,7 +387,7 @@ export async function decideEdited(ctx: ServiceContext, tripId: string, entryId:
   let edits: ProposedItem;
   try {
     const proposal = inputToProposal({ ...parsed.input, travelers: travelerIds }, view.travelers, places, { draft: !parsed.booked, endEstimated: parsed.endEstimated });
-    edits = { ...proposal, travelerIds, private: mergeKeptCodes(row.proposed.private, parsed.private, { before: row.proposed.travelerIds, after: travelerIds }, hidden, requester.userId), notes: "", deadlines: row.proposed.deadlines };
+    edits = { ...proposal, travelerIds, private: mergeKeptCodes(row.proposed.private, parsed.private, { before: everyone(row.proposed.travelerIds), after: everyone(travelerIds) }, hidden, requester.userId), notes: "", deadlines: row.proposed.deadlines };
   } catch (e) {
     if (e instanceof InputProblem) return { ok: false, errors: { form: e.message }, values: entries };
     throw e;

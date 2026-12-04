@@ -125,8 +125,7 @@ export function withTravelers(p: ProposedItem, agg: Pick<TripAggregate, "travele
   const all = agg.travelers.map((x) => x.id);
   const me = agg.travelers.find((x) => x.userId === actorId)?.id ?? null;
   const travelerIds = storedTravelers(p.type, named ? p.travelerIds : defaultTravelers(p.type, me, all), all);
-  const onItem = (id: string | null) => id !== null && (travelerIds.length ? travelerIds.includes(id) : all.includes(id));
-  return { ...p, travelerIds, private: p.private.map((row) => (onItem(row.travelerId) ? row : { ...row, travelerId: null })) };
+  return { ...p, travelerIds };
 }
 
 export interface QuickAddOptions {
