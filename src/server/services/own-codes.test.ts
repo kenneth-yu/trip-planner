@@ -13,6 +13,13 @@ import { addTraveler } from "./traveler-service";
 import { removeMember } from "./sharing-service";
 import { deleteAccount } from "./deletion-service";
 import { getTripView, requireAggregate, updateItem } from "./trip-service";
+import { importCalendarEvents } from "./inbox-service";
+import { listActivity } from "../repo/activity-repo";
+import { openJson } from "../crypto/sealed";
+import { importPayloadSchema } from "../crypto/schemas";
+import * as t from "../db/schema";
+import { fixture } from "@/fixtures/december-trip";
+import type { CalendarEvent } from "@/domain/import/calendar-event";
 import type { ServiceContext } from "./context";
 
 const TextContent = z.array(z.object({ type: z.literal("text"), text: z.string() }));
@@ -108,5 +115,42 @@ describe("WP-69: codes travel only to their owner", () => {
     expect(after.private.find((p) => p.travelerId === TRAVELERS.kenny)?.confirmationCode).toBe("PLACEHOLDER_A");
     expect(JSON.stringify(await getTripView(ctx, TRIP_ID, kenny))).toContain("PLACEHOLDER_MAYA");
     expect(JSON.stringify(await getTripView(ctx, TRIP_ID, kenny))).not.toContain("PLACEHOLDER_B");
+  });
+
+  async function renameThenUndoAfter(leave: (ctx: ServiceContext) => Promise<unknown>) {
+    const { ctx } = await testContext();
+    const id = await nh159Id(ctx);
+    await updateItem(ctx, TRIP_ID, id, kenny, { title: "NH159 renamed" });
+    await leave(ctx);
+    const rename = present((await listActivityLines(ctx, TRIP_ID, kenny)).lines.find((l) => l.itemId === id && l.kind === "updated"));
+    await undoActivity(ctx, TRIP_ID, kenny, rename.id);
+    const stored = JSON.stringify((await requireAggregate(ctx.db, TRIP_ID)).items);
+    expect(stored).toContain("PLACEHOLDER_A");
+    expect(stored).not.toContain("PLACEHOLDER_B");
+    expect(JSON.stringify(await listActivity(ctx.db, TRIP_ID))).not.toContain("PLACEHOLDER_B");
+    expect(JSON.stringify(await getTripView(ctx, TRIP_ID, kenny))).not.toContain("PLACEHOLDER_B");
+  }
+
+  it("Undo never brings back the code of a member who was removed", async () => {
+    await renameThenUndoAfter((ctx) => removeMember(ctx, TRIP_ID, kenny, USERS.jacob.id));
+  });
+
+  it("Undo never brings back the code of a member who deleted their account", async () => {
+    await renameThenUndoAfter((ctx) => deleteAccount(ctx, USERS.jacob.id, { removeHiddenItemsInSharedTrips: true }));
+  });
+
+  it("a removed member's imports lose their codes, raw text and unread lines", async () => {
+    const { ctx } = await testContext({ withItems: false });
+    const events: CalendarEvent[] = fixture.calendarEvents;
+    await importCalendarEvents(ctx, TRIP_ID, jacob, [{ ...events[0], description: "Confirmation: ZZTOP99 seat 12A." }], { source: "google_calendar", label: "Jacob", travelerIds: [TRAVELERS.jacob] });
+    await removeMember(ctx, TRIP_ID, kenny, USERS.jacob.id);
+    const rows = await ctx.db.select().from(t.importedItems);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      const payload = openJson(present(row.sealed), importPayloadSchema, "import", row.id);
+      expect(JSON.stringify(payload)).not.toContain("ZZTOP99");
+      expect(payload.raw).toEqual([]);
+      expect(payload.unparsed).toEqual([]);
+    }
   });
 });

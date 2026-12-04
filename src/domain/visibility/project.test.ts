@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildFixtureTrip, byFlight, fixtureItem, TRAVELERS, USERS, TRIP_ID } from "@/fixtures/december-trip";
 import { fromLocal } from "../time/format";
 import type { Item, Requester, TripAggregate } from "../types";
-import { AccessDenied, assertCanEditItem, codeAccessOf, keptCodes, oneRowPerTraveler, privateAfterLeaving, projectTrip } from "./project";
+import { AccessDenied, assertCanEditItem, codeAccessOf, keptCodes, oneRowPerTraveler, privateAfterLeaving, projectTrip, restorableCodes } from "./project";
 
 const NY = "America/New_York";
 const VIEWER = { id: "user-mom", name: "Mom" };
@@ -329,5 +329,14 @@ describe("WP-69 round 2: one row per traveler, and codes when a member leaves", 
     const solo = privateAfterLeaving({ travelerIds: [TRAVELERS.jacob], private: [{ travelerId: null, confirmationCode: "SOLO" }] }, access, USERS.jacob.id);
     expect(solo).toEqual([]);
     expect(privateAfterLeaving({ travelerIds: [TRAVELERS.kenny], private: [{ travelerId: null, confirmationCode: "K2" }] }, access, USERS.jacob.id)).toBeNull();
+  });
+
+  it("Undo restores a code that is stored now or has a member to hold it, and never one that would fall to the keeper", () => {
+    const agg = buildFixtureTrip();
+    const gone = { ...agg, travelers: agg.travelers.map((x) => (x.id === TRAVELERS.jacob ? { ...x, userId: null } : x)), memberships: agg.memberships.filter((m) => m.userId !== USERS.jacob.id) };
+    const access = codeAccessOf(gone);
+    const target = { travelerIds: [TRAVELERS.kenny, TRAVELERS.jacob], private: [{ travelerId: TRAVELERS.kenny, confirmationCode: "K1" }, { travelerId: TRAVELERS.jacob, confirmationCode: "J1", seat: "2B", addedBy: USERS.jacob.id }] };
+    expect(restorableCodes(target, { private: [] }, access, USERS.kenny.id)).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "K1" }, { travelerId: TRAVELERS.jacob, seat: "2B" }]);
+    expect(restorableCodes(target, { private: [{ travelerId: TRAVELERS.jacob, confirmationCode: "J1" }] }, access, USERS.kenny.id)).toEqual(target.private);
   });
 });

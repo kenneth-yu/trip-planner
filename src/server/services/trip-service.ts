@@ -188,10 +188,6 @@ export async function changeItem(ctx: ServiceContext, tripId: string, itemId: st
     if (patch.travelerIds?.some((id) => !knownTravelers.has(id))) throw new UnknownTraveler();
     const travelerIds = patch.travelerIds ?? before.travelerIds;
     if (patch.private?.some((row) => row.travelerId !== null && !travelerIds.includes(row.travelerId))) throw new InputProblem("That change is not valid.");
-    const kept = keptCodes(agg, requester, before, "all");
-    if (patch.booked === false && before.booked && (kept.shared || kept.travelers.length > 0)) {
-      throw new InputProblem("Someone else's code is saved on this, so it stays booked.");
-    }
     if (patch.private) patch.private = keepHiddenCodes(before, patch.private, travelerIds, agg, requester);
     const reviewed = patch.status === "confirmed" || patch.location !== undefined || patch.start !== undefined || patch.end !== undefined;
     const merged: Item = {
@@ -202,7 +198,8 @@ export async function changeItem(ctx: ServiceContext, tripId: string, itemId: st
       updatedBy: actorId,
       updatedAt: ctx.now().toISOString(),
     };
-    const after = merged.booked ? merged : withoutBookedOnly(merged);
+    const notBooked = merged.booked ? merged : withoutBookedOnly(merged);
+    const after = merged.booked ? merged : { ...notBooked, private: keepHiddenCodes(before, notBooked.private, travelerIds, agg, requester) };
     if (after.end.at < after.start.at) throw new InputProblem("The end is before the start.");
     await saveItem(tx, after);
     await touchTrip(tx, tripId);

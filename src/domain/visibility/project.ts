@@ -98,13 +98,17 @@ function keeperOf(row: ItemPrivate, access: CodeAccess): string {
   return row.addedBy && access.members.has(row.addedBy) ? row.addedBy : access.ownerId;
 }
 
-export function codeHolders(row: ItemPrivate, travelerIds: readonly string[], access: CodeAccess): string[] {
+function memberHolders(row: ItemPrivate, travelerIds: readonly string[], access: CodeAccess): string[] {
   if (row.travelerId !== null) {
     const member = access.travelerMember.get(row.travelerId);
-    return [member ?? keeperOf(row, access)];
+    return member ? [member] : [];
   }
   const onBooking = travelerIds.length > 0 ? travelerIds : access.allTravelerIds;
-  const members = [...new Set(onBooking.flatMap((id) => access.travelerMember.get(id) ?? []))];
+  return [...new Set(onBooking.flatMap((id) => access.travelerMember.get(id) ?? []))];
+}
+
+export function codeHolders(row: ItemPrivate, travelerIds: readonly string[], access: CodeAccess): string[] {
+  const members = memberHolders(row, travelerIds, access);
   return members.length > 0 ? members : [keeperOf(row, access)];
 }
 
@@ -145,10 +149,10 @@ export function keptCodesIn(rows: readonly ItemPrivate[], hidden: (row: ItemPriv
   };
 }
 
-export function keptCodes(agg: TripAggregate, requester: Requester, item: Item, scope: "on_item" | "all" = "on_item"): KeptCodes {
+export function keptCodes(agg: TripAggregate, requester: Requester, item: Item): KeptCodes {
   const perms = permissionsFor(agg, requester);
   const access = codeAccessOf(agg);
-  const rows = scope === "all" ? item.private : item.private.filter((row) => row.travelerId === null || item.travelerIds.includes(row.travelerId));
+  const rows = item.private.filter((row) => row.travelerId === null || item.travelerIds.includes(row.travelerId));
   return keptCodesIn(rows, (row) => !seesCode(row, item.travelerIds, access, requester, perms), access);
 }
 
@@ -204,10 +208,26 @@ export function mergeKeptCodes(stored: readonly ItemPrivate[], rows: readonly It
 }
 
 function ownedBy(row: ItemPrivate, travelerIds: readonly string[], access: CodeAccess, userId: string): boolean {
-  if (row.travelerId !== null) return access.travelerMember.get(row.travelerId) === userId;
-  const onBooking = travelerIds.length > 0 ? travelerIds : access.allTravelerIds;
-  const members = [...new Set(onBooking.flatMap((id) => access.travelerMember.get(id) ?? []))];
+  const members = memberHolders(row, travelerIds, access);
   return members.length === 1 && members[0] === userId;
+}
+
+export function onlyKeptCode(row: ItemPrivate): boolean {
+  return hasCode(row) && withoutCodes(row).length === 0;
+}
+
+export function privateWithoutTraveler(item: Pick<Item, "private">, travelerId: string): ItemPrivate[] | null {
+  return item.private.some((row) => row.travelerId === travelerId) ? item.private.filter((row) => row.travelerId !== travelerId) : null;
+}
+
+export function restorableCodes(target: Pick<Item, "private" | "travelerIds">, now: Pick<Item, "private"> | null, access: CodeAccess, actorId: string): ItemPrivate[] {
+  const stored = oneRowPerTraveler(now?.private ?? []);
+  return target.private.flatMap((row) => {
+    if (!hasCode(row)) return [row];
+    if (stored.some((s) => s.travelerId === row.travelerId && sameCodes(s, row))) return [row];
+    if (row.addedBy === actorId || memberHolders(row, target.travelerIds, access).length > 0) return [row];
+    return withoutCodes(row);
+  });
 }
 
 export function privateAfterLeaving(item: Pick<Item, "private" | "travelerIds">, access: CodeAccess, userId: string): ItemPrivate[] | null {

@@ -9,7 +9,7 @@ import { requireAggregate } from "./trip-service";
 import { canSeeIdea } from "@/domain/ideas/ideas";
 import { firstName } from "@/domain/people/first-name";
 import { localDateKey } from "@/domain/time/format";
-import { AccessDenied, assertCanEditItem, canSeeItem, codeAccessOf, hasCode, permissionsFor, seesCode, visiblePrivate, type Permissions } from "@/domain/visibility/project";
+import { AccessDenied, assertCanEditItem, canSeeItem, codeAccessOf, hasCode, permissionsFor, restorableCodes, seesCode, visiblePrivate, type Permissions } from "@/domain/visibility/project";
 import type { Item, ItemPrivate, Requester, TripAggregate } from "@/domain/types";
 
 export const ACTIVITY_PAGE = 50;
@@ -305,7 +305,7 @@ export async function undoActivity(ctx: ServiceContext, tripId: string, requeste
     if (!judged || !canSeeItem(judged, requester)) throw new UndoRefused("missing", NOT_AN_ENTRY, null);
     if (fresh[0]?.id !== entry.id) throw new UndoRefused("changed", title, now ? now.id : null);
     if (now && !mayEdit(agg, requester, now)) throw new UndoRefused("cannot_edit", title, null);
-    const target = before;
+    const target = before ? { ...before, private: restorableCodes(before, now, codeAccessOf(agg), me) } : null;
     if (now && target && now.createdBy !== me && wouldChangeWhoSees(now, target)) {
       throw new AccessDenied("Only the person who added this can change who sees it.");
     }

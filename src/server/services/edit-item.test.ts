@@ -377,11 +377,12 @@ describe("WP-69: saving never wipes a code the editor cannot see", () => {
     expect(await ctx.db.select().from(t.itemPrivate).where(eq(t.itemPrivate.itemId, asKenny.id))).toEqual([]);
   });
 
-  it("making it not booked is refused while someone else's code is saved on it", async () => {
+  it("making it not booked goes through quietly, drops what Kenny can see and keeps Jacob's code", async () => {
     const { ctx } = await testContext();
     const nh159 = await flightOf(ctx, kenny, "NH159");
-    const error = await outcome(updateItem(ctx, TRIP_ID, nh159.id, kenny, { booked: false }));
-    expect(error).toBeInstanceOf(InputProblem);
+    expect(await outcome(updateItem(ctx, TRIP_ID, nh159.id, kenny, { booked: false }))).toBeNull();
+    expect((await storedRow(ctx, nh159.id, TRAVELERS.kenny))?.confirmationCode).toBeUndefined();
     expect((await storedRow(ctx, nh159.id, TRAVELERS.jacob))?.confirmationCode).toBe("PLACEHOLDER_B");
+    expect(JSON.stringify(await flightOf(ctx, kenny, "NH159"))).not.toContain("PLACEHOLDER");
   });
 });
