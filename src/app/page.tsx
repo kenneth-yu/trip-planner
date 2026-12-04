@@ -7,6 +7,7 @@ import { SignInScreen } from "./sign-in/sign-in-screen";
 import { TripList } from "./sign-in/trip-list";
 import { PendingNotice } from "./account/pending-notice";
 import { ShownAt } from "@/app/ui/connection/shown-at";
+import { Lockup } from "@/app/ui/brand/brand";
 
 export default async function Home() {
   const user = await currentUser();
@@ -15,7 +16,7 @@ export default async function Home() {
       <>
         <ShownAt />
         <PendingNotice />
-        <SignInScreen {...signInModel(process.env, {})} />
+        <SignInScreen {...signInModel(process.env, {})} lockup={<Lockup size="large" />} />
       </>
     );
   }

@@ -4,6 +4,7 @@ import styles from "../ui/page.module.css";
 import signInStyles from "./sign-in.module.css";
 import accountStyles from "../account/account.module.css";
 import { SignOutForm } from "@/app/sign-out/sign-out-form";
+import { Lockup } from "@/app/ui/brand/brand";
 
 function TripRows({ trips }: { trips: TripListEntry[] }) {
   return (
@@ -31,6 +32,7 @@ export function TripList({ listing, signOut }: { listing: TripListing; signOut: 
   const { trips, past } = listing;
   return (
     <main className={styles.page}>
+      <Lockup size="small" />
       {trips.length === 0 && past.length === 0 ? (
         <>
           <h1 className={styles.title}>No trips yet</h1>

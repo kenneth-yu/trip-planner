@@ -6,6 +6,7 @@ import { currentUser } from "@/server/auth/session";
 import { signInModel } from "./model";
 import { SignInScreen } from "./sign-in-screen";
 import { ShownAt } from "@/app/ui/connection/shown-at";
+import { Lockup } from "@/app/ui/brand/brand";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -17,7 +18,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   return (
     <>
       <ShownAt />
-      <SignInScreen {...signInModel(process.env, query)} />
+      <SignInScreen {...signInModel(process.env, query)} lockup={<Lockup size="large" />} />
     </>
   );
 }
