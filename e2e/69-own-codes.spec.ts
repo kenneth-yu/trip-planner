@@ -54,6 +54,13 @@ async function inviteEditor(owner: Page, tripPath: string, invitee: Page): Promi
   await cleared;
 }
 
+async function deleteTrip(owner: Page, tripPath: string, name: string): Promise<void> {
+  await owner.goto(`${tripPath}/settings/delete`);
+  await owner.getByLabel("Type the trip name to confirm").fill(name);
+  await owner.getByRole("button", { name: "Delete trip" }).click();
+  await expect(owner).not.toHaveURL(new RegExp(tripPath));
+}
+
 async function setOwnCode(page: Page, itemPath: string, firstName: string, code: string): Promise<void> {
   await page.goto(`${itemPath}/edit`);
   const details = page.getByRole("button", { name: "More details" });
@@ -73,53 +80,58 @@ test("Kenneth and Jacob each see only their own code on a shared flight, and Lwi
   const JACOB_CODE = `JAC${tag}`.toUpperCase().slice(0, 12);
   const LWIN_CODE = `LWI${tag}`.toUpperCase().slice(0, 12);
 
-  const trip = await createTrip(kenny, `Boston codes ${tag}`);
-  await inviteEditor(kenny, trip, jacob);
-  const shared = await addFlight(kenny, trip, { number: "B6431", date: newYorkDate(10) });
-  await setOwnCode(kenny, shared, "Kenneth", KENNY_CODE);
+  const name = `Boston codes ${tag}`;
+  const trip = await createTrip(kenny, name);
+  try {
+    await inviteEditor(kenny, trip, jacob);
+    const shared = await addFlight(kenny, trip, { number: "B6431", date: newYorkDate(10) });
+    await setOwnCode(kenny, shared, "Kenneth", KENNY_CODE);
 
-  await jacob.goto(`${shared}/edit`);
-  const jacobDetails = jacob.getByRole("button", { name: "More details" });
-  if (await jacobDetails.isVisible()) await jacobDetails.click();
-  await expect(jacob.getByText("Kenneth's code is kept. Only Kenneth can see it.")).toBeVisible();
-  await expect(jacob.getByRole("group", { name: "Confirmation code" }).getByRole("textbox")).toHaveCount(1);
-  expect(await jacob.content()).not.toContain(KENNY_CODE);
-  expect(await seriousProblems(jacob)).toEqual([]);
-  await jacob.getByRole("group", { name: "Confirmation code" }).getByRole("textbox").fill(JACOB_CODE);
-  await jacob.getByRole("button", { name: "Save changes" }).click();
-  await expect(jacob).toHaveURL(/\/items\/[0-9a-f-]{36}$/);
+    await jacob.goto(`${shared}/edit`);
+    const jacobDetails = jacob.getByRole("button", { name: "More details" });
+    if (await jacobDetails.isVisible()) await jacobDetails.click();
+    await expect(jacob.getByText("Kenneth's code is kept. Only Kenneth can see it.")).toBeVisible();
+    await expect(jacob.getByRole("group", { name: "Confirmation code" }).getByRole("textbox")).toHaveCount(1);
+    expect(await jacob.content()).not.toContain(KENNY_CODE);
+    expect(await seriousProblems(jacob)).toEqual([]);
+    await jacob.getByRole("group", { name: "Confirmation code" }).getByRole("textbox").fill(JACOB_CODE);
+    await jacob.getByRole("button", { name: "Save changes" }).click();
+    await expect(jacob).toHaveURL(/\/items\/[0-9a-f-]{36}$/);
 
-  await inviteEditor(kenny, trip, lwin);
-  const own = await addFlight(lwin, trip, { number: "B6433", date: newYorkDate(12) });
-  await setOwnCode(lwin, own, "Lwin", LWIN_CODE);
+    await inviteEditor(kenny, trip, lwin);
+    const own = await addFlight(lwin, trip, { number: "B6433", date: newYorkDate(12) });
+    await setOwnCode(lwin, own, "Lwin", LWIN_CODE);
 
-  await kenny.goto(shared);
-  await expect(kenny.getByText(KENNY_CODE)).toBeVisible();
-  expect(await kenny.content()).not.toContain(JACOB_CODE);
-  expect(await seriousProblems(kenny)).toEqual([]);
+    await kenny.goto(shared);
+    await expect(kenny.getByText(KENNY_CODE)).toBeVisible();
+    expect(await kenny.content()).not.toContain(JACOB_CODE);
+    expect(await seriousProblems(kenny)).toEqual([]);
 
-  await jacob.goto(shared);
-  await expect(jacob.getByText(JACOB_CODE)).toBeVisible();
-  expect(await jacob.content()).not.toContain(KENNY_CODE);
+    await jacob.goto(shared);
+    await expect(jacob.getByText(JACOB_CODE)).toBeVisible();
+    expect(await jacob.content()).not.toContain(KENNY_CODE);
 
-  await lwin.goto(shared);
-  await expect(lwin.getByRole("heading", { name: /B6431/ })).toBeVisible();
-  const lwinShared = await lwin.content();
-  for (const hidden of [KENNY_CODE, JACOB_CODE, "Confirmation code", "code is kept"]) expect(lwinShared).not.toContain(hidden);
-  expect(await seriousProblems(lwin)).toEqual([]);
+    await lwin.goto(shared);
+    await expect(lwin.getByRole("heading", { name: /B6431/ })).toBeVisible();
+    const lwinShared = await lwin.content();
+    for (const hidden of [KENNY_CODE, JACOB_CODE, "Confirmation code", "code is kept"]) expect(lwinShared).not.toContain(hidden);
+    expect(await seriousProblems(lwin)).toEqual([]);
 
-  await lwin.goto(own);
-  await expect(lwin.getByText(LWIN_CODE)).toBeVisible();
-  expect(await seriousProblems(lwin)).toEqual([]);
-  await kenny.goto(own);
-  await expect(kenny.getByRole("heading", { name: /B6433/ })).toBeVisible();
-  expect(await kenny.content()).not.toContain(LWIN_CODE);
+    await lwin.goto(own);
+    await expect(lwin.getByText(LWIN_CODE)).toBeVisible();
+    expect(await seriousProblems(lwin)).toEqual([]);
+    await kenny.goto(own);
+    await expect(kenny.getByRole("heading", { name: /B6433/ })).toBeVisible();
+    expect(await kenny.content()).not.toContain(LWIN_CODE);
 
-  await kenny.goto(`${shared}/edit`);
-  const kennyDetails = kenny.getByRole("button", { name: "More details" });
-  if (await kennyDetails.isVisible()) await kennyDetails.click();
-  await expect(kenny.getByText("Jacob's code is kept. Only Jacob can see it.")).toBeVisible();
-  await kenny.getByRole("button", { name: "Save changes" }).click();
-  await jacob.goto(shared);
-  await expect(jacob.getByText(JACOB_CODE)).toBeVisible();
+    await kenny.goto(`${shared}/edit`);
+    const kennyDetails = kenny.getByRole("button", { name: "More details" });
+    if (await kennyDetails.isVisible()) await kennyDetails.click();
+    await expect(kenny.getByText("Jacob's code is kept. Only Jacob can see it.")).toBeVisible();
+    await kenny.getByRole("button", { name: "Save changes" }).click();
+    await jacob.goto(shared);
+    await expect(jacob.getByText(JACOB_CODE)).toBeVisible();
+  } finally {
+    await deleteTrip(kenny, trip, name);
+  }
 });
