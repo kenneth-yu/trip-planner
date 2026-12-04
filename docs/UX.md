@@ -116,6 +116,14 @@ Each screen answers one question. What follows is what answers it, in order, wha
 ### View link and Now for visitors (`/v/[token]`, WP-16)
 - See `.pipeline/specs/WP-16.md`. Visitors see Now, the strip and one day. They see no nav to pages they cannot open, and no controls.
 
+### No connection and slow connections (WP-62)
+- **What is on screen stays on screen.** A failed refresh, save or navigation never swaps the page for an error or a blank. The offline page ("Your trip can't load right now.") appears only on a fresh load or reload of a page not shown this session.
+- **One quiet line says so.** At the top, above the trip name, in the page's flow (it never covers content): "No connection. Showing what loaded at 3:42pm." with a "Try again" button (44px). It is `role="status"`, soft background, normal text color: not red, not a toast, no animation. The time is when the page on screen was rendered, in the device's clock, and the line names nothing else (no trip, person or place). When the connection comes back the app refreshes once on its own and the line goes away; while it is gone, it checks again after 2, 4, 8, 16 and then every 30 seconds.
+- **Pages seen this session still open.** Tapping back to a page already shown in the last 5 minutes shows it from the browser's memory, with the line. A page not yet seen keeps the current page on screen, with the line.
+- **Writes are never queued.** A form sent with no connection stays open with everything typed, and next to it says "Not saved. No connection. Your changes are still here." Every form and button that saves does this; nothing is retried behind the person's back.
+- **Slow is not offline.** A slow tap keeps the old page with a thin 3px bar at the very top after 400ms, and no line. Only a fresh load or reload gives up, after 15 seconds, with the offline page.
+- **Nothing is kept on the device.** The browser's in-memory page cache ends with the tab; no page, trip or personal data is written to storage for offline use.
+
 ## Density limits
 
 | Where | Limit |

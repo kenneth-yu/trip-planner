@@ -11,7 +11,7 @@ const hooks = vi.hoisted(() => {
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
-  return { ...actual, useActionState: () => [hooks.current, () => undefined, false] };
+  return { ...actual, useActionState: () => [{ state: hooks.current, kept: null }, () => undefined, false] };
 });
 
 vi.mock("./actions", () => ({

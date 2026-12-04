@@ -19,6 +19,11 @@ function expectedCacheName() {
 type Listener = (event: Record<string, unknown>) => void;
 
 function load(networkUp: boolean, offlineStatus = 200, stalled = false, delayMs = 0) {
+  const posted: { id: string; message: unknown }[] = [];
+  const windows = [
+    { id: "page-1", url: "https://trips.test/trips/abc/deadlines", postMessage: (message: unknown) => posted.push({ id: "page-1", message }) },
+    { id: "page-2", url: "https://trips.test/", postMessage: (message: unknown) => posted.push({ id: "page-2", message }) },
+  ];
   const listeners = new Map<string, Listener>();
   const stores = new Map<string, Map<string, string>>();
   const fetched: string[] = [];
@@ -53,8 +58,18 @@ function load(networkUp: boolean, offlineStatus = 200, stalled = false, delayMs 
     },
   };
   const context = {
-    self: { addEventListener: (type: string, fn: Listener) => listeners.set(type, fn), location: { origin: "https://trips.test" } },
+    self: {
+      addEventListener: (type: string, fn: Listener) => listeners.set(type, fn),
+      location: { origin: "https://trips.test" },
+      clients: { matchAll: async () => windows },
+    },
     caches,
+    Response: class {
+      constructor(
+        readonly body: null,
+        readonly init: { status: number },
+      ) {}
+    },
     URL,
     Promise,
     setTimeout,
@@ -90,10 +105,11 @@ function load(networkUp: boolean, offlineStatus = 200, stalled = false, delayMs 
     if (type === "install") up = networkUp;
     return responded === undefined ? undefined : { value: await responded };
   };
-  return { run, stores, fetched };
+  return { run, stores, fetched, posted };
 }
 
 const request = (url: string, mode = "cors", method = "GET") => ({ url: `https://trips.test${url}`, mode, method });
+const inApp = (url: string, from = "/trips/abc/deadlines") => ({ ...request(url, "navigate"), cache: "default", referrer: `https://trips.test${from}` });
 
 afterEach(() => {
   vi.useRealTimers();
@@ -190,6 +206,48 @@ describe("service worker", () => {
     await sw.run("install", {});
     const result = await sw.run("fetch", { request: request("/icon-192.png") });
     expect(result?.value).toBe("cached /icon-192.png");
+  });
+
+  it("treats a reload, a fresh load and a navigation from another site as hard navigations", async () => {
+    for (const hard of [
+      { ...inApp("/trips/abc"), cache: "no-cache" },
+      { ...inApp("/trips/abc"), cache: "reload" },
+      { ...inApp("/trips/abc"), referrer: "" },
+      { ...inApp("/trips/abc"), referrer: "https://mail.example/inbox" },
+    ]) {
+      const sw = load(false);
+      await sw.run("install", {});
+      const result = await sw.run("fetch", { request: hard, clientId: "" });
+      expect(result?.value).toBe("cached /offline");
+      expect(sw.posted).toEqual([]);
+    }
+  });
+
+  it("keeps the current page on screen when an in-app navigation fails, and tells only that page", async () => {
+    const sw = load(false);
+    await sw.run("install", {});
+    const result = await sw.run("fetch", { request: inApp("/trips/abc/ideas"), clientId: "page-1" });
+    expect(result?.value).toEqual({ body: null, init: { status: 204 } });
+    expect(sw.posted).toEqual([{ id: "page-1", message: "navigation-failed" }]);
+  });
+
+  it("finds the page by its address when the browser gives no client id", async () => {
+    const sw = load(false);
+    await sw.run("install", {});
+    await sw.run("fetch", { request: inApp("/trips/abc/ideas", "/"), clientId: "" });
+    expect(sw.posted).toEqual([{ id: "page-2", message: "navigation-failed" }]);
+  });
+
+  it("waits out a slow in-app navigation with no 15 second cut-off and never caches it", async () => {
+    vi.useFakeTimers();
+    const sw = load(true, 200, false, 40_000);
+    await sw.run("install", {});
+    const before = JSON.stringify([...sw.stores]);
+    const pending = sw.run("fetch", { request: inApp("/trips/abc/ideas"), clientId: "page-1" });
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect((await pending)?.value).toEqual({ ok: true, body: "network https://trips.test/trips/abc/ideas" });
+    expect(sw.posted).toEqual([]);
+    expect(JSON.stringify([...sw.stores])).toBe(before);
   });
 
   it("removes caches from older versions on activate", async () => {

@@ -7,7 +7,7 @@ import { buildTripGrid, phoneOverview } from "@/domain/timeline/trip-grid";
 import { projectTrip } from "@/domain/visibility/project";
 import { PhoneOverviewList } from "./phone-overview";
 
-vi.mock("next/link", () => ({
+vi.mock("@/app/ui/link", () => ({
   default: (props: { href: string; children?: ReactNode; className?: string }) => createElement("a", { href: props.href, className: props.className }, props.children),
 }));
 

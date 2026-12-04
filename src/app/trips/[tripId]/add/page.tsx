@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import { notFound } from "next/navigation";
 import styles from "../../../ui/page.module.css";
 import { loadTripPage } from "@/server/web";
@@ -7,6 +7,7 @@ import { listTripMembers } from "@/server/services/member-service";
 import { ItemForm } from "@/app/ui/item-form/item-form";
 import { addItem, placeHint } from "./actions";
 import { focusFromQuery, prefillFromQuery } from "./prefill";
+import { ShownAt } from "@/app/ui/connection/shown-at";
 
 export default async function AddPage({ params, searchParams }: PageProps<"/trips/[tripId]/add">) {
   const { tripId } = await params;
@@ -17,28 +18,31 @@ export default async function AddPage({ params, searchParams }: PageProps<"/trip
   if (!view.permissions.canEdit) notFound();
   const members = (await listTripMembers(ctx, tripId, requester)).filter((m) => m.userId !== view.viewerUserId);
   return (
-    <div className={styles.narrow}>
-      <h2 className={styles.sectionTitle}>Add to trip</h2>
-      <ItemForm
-        tripId={tripId}
-        travelers={view.travelers}
-        members={members}
-        initial={initial}
-        focusField={focusField}
-        resolveRoute
-        action={addItem}
-        hint={placeHint}
-        defaultBooked={view.items.some((i) => i.booked)}
-        canChangeSharing
-        submission={randomUUID()}
-        backHref={`/trips/${tripId}`}
-      />
-      <p className={styles.muted}>
-        <Link href={`/trips/${tripId}/ideas?add=1`}>Not sure when yet? Save it as an idea</Link>
-      </p>
-      <p className={styles.muted}>
-        <Link href={`/trips/${tripId}/import`}>Bring in bookings from a calendar</Link>
-      </p>
-    </div>
+    <>
+      <ShownAt />
+      <div className={styles.narrow}>
+        <h2 className={styles.sectionTitle}>Add to trip</h2>
+        <ItemForm
+          tripId={tripId}
+          travelers={view.travelers}
+          members={members}
+          initial={initial}
+          focusField={focusField}
+          resolveRoute
+          action={addItem}
+          hint={placeHint}
+          defaultBooked={view.items.some((i) => i.booked)}
+          canChangeSharing
+          submission={randomUUID()}
+          backHref={`/trips/${tripId}`}
+        />
+        <p className={styles.muted}>
+          <Link href={`/trips/${tripId}/ideas?add=1`}>Not sure when yet? Save it as an idea</Link>
+        </p>
+        <p className={styles.muted}>
+          <Link href={`/trips/${tripId}/import`}>Bring in bookings from a calendar</Link>
+        </p>
+      </div>
+    </>
   );
 }

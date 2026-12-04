@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import pageStyles from "../ui/page.module.css";
 import styles from "./sign-in.module.css";
 import { isInvitePath } from "@/domain/auth/next-path";
 import { continueWithProvider, sendEmailLink, type EmailLinkState } from "./actions";
 import type { SignInModel } from "./model";
+import { NotSaved, SendForm, useSaveAction } from "@/app/ui/connection/save";
 
 const idle: EmailLinkState = { status: "idle" };
 
@@ -17,18 +18,18 @@ const PROBLEM_COPY = {
 
 function ProviderButton({ provider, next, label, primary }: { provider: "google" | "apple"; next: string; label: string; primary: boolean }) {
   return (
-    <form action={continueWithProvider}>
+    <SendForm action={continueWithProvider}>
       <input type="hidden" name="provider" value={provider} />
       <input type="hidden" name="next" value={next} />
       <button type="submit" className={primary ? styles.primary : styles.secondary}>
         {label}
       </button>
-    </form>
+    </SendForm>
   );
 }
 
 export function SignInScreen({ providers, next, problem, demoAccounts }: SignInModel) {
-  const [state, action, pending] = useActionState(sendEmailLink, idle);
+  const [state, action, pending, kept] = useSaveAction<EmailLinkState>(sendEmailLink, idle);
   const [dismissed, setDismissed] = useState<EmailLinkState | null>(null);
   const hasGoogle = providers.includes("google");
   const hasApple = providers.includes("apple");
@@ -72,6 +73,7 @@ export function SignInScreen({ providers, next, problem, demoAccounts }: SignInM
             <button type="submit" className={hasGoogle || hasApple ? styles.secondary : styles.primary} disabled={pending}>
               Email me a link
             </button>
+            <NotSaved kept={kept} />
           </form>
         </>
       )}

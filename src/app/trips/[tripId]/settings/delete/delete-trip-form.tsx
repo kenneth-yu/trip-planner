@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import pageStyles from "../../../../ui/page.module.css";
 import styles from "../../../../account/account.module.css";
 import { deleteTripAction, type DeleteTripState } from "./actions";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 
 const COPY = {
   mismatch: (name: string) => `That does not match. Type ${name}.`,
@@ -12,7 +13,7 @@ const COPY = {
 } as const;
 
 export function DeleteTripForm({ tripId, tripName }: { tripId: string; tripName: string }) {
-  const [state, action, pending] = useActionState<DeleteTripState, FormData>(deleteTripAction, { status: "idle" });
+  const [state, action, pending, kept] = useSaveAction<DeleteTripState>(deleteTripAction, { status: "idle" });
   const [typed, setTyped] = useState("");
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -49,6 +50,7 @@ export function DeleteTripForm({ tripId, tripName }: { tripId: string; tripName:
       <button className={styles.danger} disabled={pending}>
         {pending ? "Deleting" : "Delete trip"}
       </button>
+      <NotSaved kept={kept} />
     </form>
   );
 }

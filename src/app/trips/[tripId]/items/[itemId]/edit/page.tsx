@@ -10,6 +10,7 @@ import { itemHeading } from "../item-title";
 import { editItem } from "./actions";
 import { firstEmptyRequired } from "./first-required";
 import { focusFieldFor } from "./focus-field";
+import { ShownAt } from "@/app/ui/connection/shown-at";
 
 export default async function EditItemPage({ params, searchParams }: PageProps<"/trips/[tripId]/items/[itemId]/edit">) {
   const { tripId, itemId } = await params;
@@ -23,21 +24,24 @@ export default async function EditItemPage({ params, searchParams }: PageProps<"
   const values = itemToFormValues(item, travelers);
   const initial = booked === "yes" && !item.booked ? { ...values, fields: { ...values.fields, booked: "yes" } } : values;
   return (
-    <div className={styles.narrow}>
-      <h2 className={styles.sectionTitle}>Edit {heading}</h2>
-      <ItemForm
-        tripId={tripId}
-        travelers={travelers}
-        members={[]}
-        initial={initial}
-        action={editItem}
-        hint={placeHint}
-        canChangeSharing={false}
-        submitLabel="Save changes"
-        backLabel="Cancel"
-        backHref={`/trips/${tripId}/items/${itemId}`}
-        editing={{ itemId, title: heading, focusField: (booked === "yes" && !item.booked ? firstEmptyRequired(item) : null) ?? focusFieldFor(typeof focus === "string" ? focus : undefined, item, traveler) }}
-      />
-    </div>
+    <>
+      <ShownAt />
+      <div className={styles.narrow}>
+        <h2 className={styles.sectionTitle}>Edit {heading}</h2>
+        <ItemForm
+          tripId={tripId}
+          travelers={travelers}
+          members={[]}
+          initial={initial}
+          action={editItem}
+          hint={placeHint}
+          canChangeSharing={false}
+          submitLabel="Save changes"
+          backLabel="Cancel"
+          backHref={`/trips/${tripId}/items/${itemId}`}
+          editing={{ itemId, title: heading, focusField: (booked === "yes" && !item.booked ? firstEmptyRequired(item) : null) ?? focusFieldFor(typeof focus === "string" ? focus : undefined, item, traveler) }}
+        />
+      </div>
+    </>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import { lazy, Suspense, useActionState, useState } from "react";
-import Link from "next/link";
+import { lazy, Suspense, useState } from "react";
+import Link from "@/app/ui/link";
+import { useSaveAction } from "@/app/ui/connection/save";
 import styles from "./days.module.css";
 import type { DayChoice } from "./ideas/add-to-day";
 import { ideaAction, type IdeaState } from "./ideas/actions";
@@ -26,7 +27,7 @@ export interface DayIdeaGroup {
 
 const idle: IdeaState = { status: null, error: null, undo: null, day: null };
 
-function AddToDay({ tripId, idea, day, label, action, pending }: { tripId: string; idea: DayIdeaItem; day: DayChoice; label: string; action: (form: FormData) => void; pending: boolean }) {
+function AddToDay({ tripId, idea, day, label, action, pending, kept }: { tripId: string; idea: DayIdeaItem; day: DayChoice; label: string; action: (form: FormData) => void; pending: boolean; kept: FormData | null }) {
   const [open, setOpen] = useState(false);
   return (
     <details className={styles.addIdea} onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -36,7 +37,7 @@ function AddToDay({ tripId, idea, day, label, action, pending }: { tripId: strin
       </summary>
       {open && (
         <Suspense fallback={null}>
-          <AddToDayForm tripId={tripId} idea={{ id: idea.id, onDate: idea.onDate, time: idea.time }} days={[day]} action={action} pending={pending} chooseDay={false} />
+          <AddToDayForm tripId={tripId} idea={{ id: idea.id, onDate: idea.onDate, time: idea.time }} days={[day]} action={action} pending={pending} kept={kept} chooseDay={false} />
         </Suspense>
       )}
     </details>
@@ -44,7 +45,7 @@ function AddToDay({ tripId, idea, day, label, action, pending }: { tripId: strin
 }
 
 export function DayIdeas({ tripId, addLabel, groups }: { tripId: string; addLabel: string | null; groups: DayIdeaGroup[] }) {
-  const [state, action, pending] = useActionState<IdeaState, FormData>(ideaAction, idle);
+  const [state, action, pending, kept] = useSaveAction<IdeaState>(ideaAction, idle);
   if (groups.length === 0 && !state.status && !state.error) return null;
   return (
     <section className={styles.ideas}>
@@ -70,7 +71,7 @@ export function DayIdeas({ tripId, addLabel, groups }: { tripId: string; addLabe
                   {idea.title}
                 </Link>
                 {idea.second && <span className={styles.sub}>{idea.second}</span>}
-                {addLabel !== null && group.day !== null && <AddToDay tripId={tripId} idea={idea} day={group.day} label={addLabel} action={action} pending={pending} />}
+                {addLabel !== null && group.day !== null && <AddToDay tripId={tripId} idea={idea} day={group.day} label={addLabel} action={action} pending={pending} kept={kept} />}
               </li>
             ))}
           </ul>

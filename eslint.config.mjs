@@ -55,6 +55,11 @@ const postalMimeOnlyInEml = { name: "postal-mime", message: "Import postal-mime 
 
 const luxonPath = { name: "luxon", message: "Import DateTime from src/domain/time/luxon." };
 
+const nextLinkOnlyInUiLink = {
+  name: "next/link",
+  message: "Import Link from @/app/ui/link. It tells the page a navigation is still loading, so a slow one shows the loading cue instead of nothing. See docs/ARCHITECTURE.md, Bad connections.",
+};
+
 const domainPatterns = [
   { group: outsideLayer(["server", "app"]), message: "src/domain is pure and sits at the center. Move the logic into src/domain or pass what it needs in as data. See docs/ARCHITECTURE.md, Layers." },
   { group: ["next", "next/*", "drizzle-orm", "drizzle-orm/*", "pg", "@electric-sql/*", "node:*", "react", "react-dom"], message: "src/domain does no I/O and knows no framework. Do the I/O in a service and pass the result in. See docs/ARCHITECTURE.md, Layers." },
@@ -79,6 +84,11 @@ export default defineConfig([
       "no-console": ["error", { allow: ["error"] }],
       "no-restricted-imports": ["error", { paths: [{ name: "luxon", message: "Import DateTime from src/domain/time/luxon, which turns on throwOnInvalid." }, icalOnlyInIcs, postalMimeOnlyInEml], patterns: [icalSubpaths] }],
     },
+  },
+  {
+    files: ["src/app/**/*.{ts,tsx}"],
+    ignores: ["src/app/ui/link.tsx"],
+    rules: { "no-restricted-imports": ["error", { paths: [{ name: "luxon", message: "Import DateTime from src/domain/time/luxon, which turns on throwOnInvalid." }, icalOnlyInIcs, postalMimeOnlyInEml, nextLinkOnlyInUiLink], patterns: [icalSubpaths] }] },
   },
   {
     files: ["src/app/**/*.tsx"],

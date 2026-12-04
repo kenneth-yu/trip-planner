@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import { useEffect, useRef, useState } from "react";
 import styles from "./phone-overview.module.css";
 import { DAY_PANEL_ID } from "./day-panel";

@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import { countWaiting } from "@/server/services/inbox-service";
 import { loadAttentionCounts } from "@/server/services/attention-service";
 import styles from "../../ui/page.module.css";

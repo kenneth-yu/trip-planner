@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import styles from "../../ui/page.module.css";
 import { TRIP_PAGE_LIMIT, type Attention as AttentionData } from "@/server/attention";
 import type { OpenCheck } from "@/server/services/check-service";
