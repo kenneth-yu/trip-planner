@@ -44,7 +44,7 @@ const noLabels: string[] = [];
 const noTimes: number[] = [];
 
 function pull(overrides: Record<string, unknown> = {}) {
-  const files = [{ filename: "src/server/services/foo.ts" }];
+  const files = [{ filename: "src/server/repo/trip-repo.ts" }];
   return {
     reviewerLogin: ME,
     labels: noLabels,
@@ -359,10 +359,18 @@ describe("merge gate", () => {
       [["e2e/a.spec.ts"], ["qa"]],
       [["src/app/trips/x.module.css"], ["qa", "ux"]],
       [["src/app/trips/page.tsx"], ["qa", "product", "ux"]],
-      [["src/app/trips/actions.ts"], high],
-      [["src/server/services/a.ts"], high],
+      [["src/app/trips/actions.ts"], ["qa", "security"]],
+      [["src/server/services/a.ts"], ["qa", "security"]],
+      [["src/server/services/sharing-service.ts"], ["qa", "security"]],
+      [["src/server/services/deletion-service.ts"], high],
+      [["src/server/services/export-service.ts"], high],
+      [["src/server/repo/trip-repo.ts"], high],
+      [["src/server/db/schema.ts"], high],
+      [["src/server/import/ics-import.ts"], high],
+      [["src/server/crypto/sealed.ts"], high],
+      [["src/proxy.ts"], high],
       [["src/server/auth/adapter.ts"], high],
-      [["src/server/security/headers.ts"], high],
+      [["src/server/security/headers.ts"], ["qa", "security"]],
       [["src/domain/a.ts"], ["qa"]],
       [["src/domain/checks/a.ts"], ["qa", "product"]],
       [["src/domain/import/a.ts"], ["qa", "product"]],
@@ -759,6 +767,16 @@ describe("risk tiers", () => {
     expect(riskTier(["src/server/services/feed-service.test.ts"]).tier).toBe("normal");
     expect(riskTier(["src/domain/visibility/project.property.test.ts"]).tier).toBe("high");
     expect(riskTier(["src/tools/merge-gate.test.ts"]).tier).toBe("high");
+  });
+
+  it("puts services in Normal with Security still required by path, and keeps High for the paths that need Architect and no CI skips", () => {
+    for (const path of ["src/server/services/trip-service.ts", "src/server/services/sharing-service.ts", "src/server/security/rate-limit.ts", "src/app/api/feed/route.ts", "package.json"]) {
+      expect(riskTier([path]).tier, path).toBe("normal");
+      expect(requiredReviewers([path], { lines: 20 }), path).toContain("security");
+    }
+    for (const path of ["src/server/services/deletion-service.ts", "src/server/services/export-service.ts", "src/server/repo/activity-repo.ts", "src/server/db/schema.ts", "drizzle/0009_x.sql", "src/server/import/eml.ts", "src/server/auth/session.ts", "src/proxy.ts", "src/instrumentation.ts", "src/domain/visibility/project.ts", "tools/ci/release.mjs", ".github/workflows/ci.yml"]) {
+      expect(riskTier([path]).tier, path).toBe("high");
+    }
   });
 
   it("keeps the service worker out of Low, because it is code that runs on every request", () => {

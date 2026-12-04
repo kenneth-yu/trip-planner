@@ -58,7 +58,6 @@ function tierOfPath(path) {
   const top = path.split("/")[0];
   if (!TIERS.knownTopLevel.has(top)) return { tier: "high", why: `${path} is under a new top-level path that is not mapped yet` };
   if (matchesAny(TIERS.high, path)) return { tier: "high", why: `${path} is a high-risk path` };
-  if (mappedTo("security", path)) return { tier: "high", why: `${path} is a path Security reviews` };
   if (DOCS_ONLY.some((pattern) => pattern.test(path))) return { tier: "docs", why: "" };
   if (matchesAny(TIERS.low, path) && !matchesAny(MAPPING.security.paths, path)) return { tier: "low", why: "" };
   return { tier: "normal", why: `${path} is app or tooling code` };
