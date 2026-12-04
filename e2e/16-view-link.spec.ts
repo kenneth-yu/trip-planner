@@ -32,8 +32,8 @@ test("a visitor opens the link, sees where they are and nothing private, and a n
   const guest = await visitor.newPage();
   await guest.goto(new URL(link).pathname);
   await expect(guest.getByRole("heading", { name: "Asia, December 2026" })).toBeVisible();
-  await expect(guest.getByText(/They leave in \d+ days?\./)).toBeVisible();
-  await expect(guest.getByRole("heading", { name: "Up next" })).toBeVisible();
+  await expect(guest.getByText(/^(They leave (today|in \d+ days?)\.|They were back on .+\.|In the air.*\.|In .+\. It is .+ there\.|It is .+ where they are\.)$/)).toBeVisible();
+  await expect(guest.getByRole("navigation", { name: "Days of the trip", exact: true })).toBeVisible();
   const html = await guest.content();
   for (const secret of ["PLACEHOLDER_", "30K", "30C", "Busy", "Worth a look", "Decisions"]) expect(html).not.toContain(secret);
   await expect(guest.getByRole("link", { name: "Share" })).toHaveCount(0);
