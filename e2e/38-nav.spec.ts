@@ -35,7 +35,7 @@ for (const width of WIDTHS) {
       const nameBox = await page.getByRole("heading", { level: 1 }).boundingBox();
       expect(backBox && nameBox && backBox.y + backBox.height <= nameBox.y + 1).toBe(true);
 
-      const navBox = await page.getByRole("navigation", { name: "Trip" }).boundingBox();
+      const navBox = await page.getByRole("navigation", { name: "Trip", exact: true }).boundingBox();
       expect(navBox?.height).toBeLessThan(88);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(await undersizedTargets(page)).toEqual([]);
@@ -44,16 +44,39 @@ for (const width of WIDTHS) {
   }
 }
 
-test("Inbox shows its count only on a trip with waiting entries", async ({ pageSignedInAs }) => {
-  const december = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
-  await expect(december.getByRole("navigation", { name: "Trip" }).getByRole("link", { name: /^Inbox \(\d+\)$/ })).toBeVisible();
+const TOKYO_TRIP = DEMO_TRIPS[3].id;
+
+const CALENDAR = [
+  "BEGIN:VCALENDAR",
+  "VERSION:2.0",
+  "PRODID:-//e2e//EN",
+  "BEGIN:VEVENT",
+  "UID:e2e-nav-1@example.test",
+  "DTSTART;TZID=Asia/Tokyo:20270309T190000",
+  "DTEND;TZID=Asia/Tokyo:20270309T210000",
+  "SUMMARY:Dinner in Omoide Yokocho",
+  "END:VEVENT",
+  "END:VCALENDAR",
+].join("\r\n");
+
+test("Inbox shows its count only while entries wait", async ({ pageSignedInAs }) => {
+  const kenny = await pageSignedInAs("kenny", `/trips/${TOKYO_TRIP}/import`);
+  const nav = kenny.getByRole("navigation", { name: "Trip", exact: true });
+  await expect(nav.getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
+  const file = kenny.getByRole("form", { name: "Calendar file import" });
+  await file.getByLabel("Calendar file").setInputFiles({ name: "tokyo.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
+  await file.getByRole("button", { name: "Import" }).click();
+  await expect(kenny).toHaveURL(new RegExp(`/trips/${TOKYO_TRIP}/inbox`));
+  await expect(nav.getByRole("link", { name: "Inbox (1)" })).toBeVisible();
+  await kenny.getByRole("button", { name: "Discard" }).click();
+  await expect(nav.getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
   const lisbon = await pageSignedInAs("kenny", `/trips/${LISBON_TRIP}`);
-  await expect(lisbon.getByRole("navigation", { name: "Trip" }).getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
+  await expect(lisbon.getByRole("navigation", { name: "Trip", exact: true }).getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
 });
 
 test("Activity, Connect and Share are under More, which shows as current on Connect", async ({ pageSignedInAs }) => {
   const page = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
-  const nav = page.getByRole("navigation", { name: "Trip" });
+  const nav = page.getByRole("navigation", { name: "Trip", exact: true });
   await nav.getByText("More", { exact: true }).click();
   for (const name of ["Activity", "Connect", "Share"]) await expect(nav.getByRole("link", { name })).toBeVisible();
   expect(await undersizedTargets(page)).toEqual([]);

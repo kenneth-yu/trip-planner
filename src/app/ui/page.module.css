@@ -293,3 +293,9 @@
   padding-block: 10px;
   box-sizing: border-box;
 }
+
+@media (max-width: 359px) {
+  .nav {
+    column-gap: 8px;
+  }
+}
