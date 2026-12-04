@@ -322,6 +322,16 @@ describe("removing a traveler", () => {
     await planFor(world, [], { title: "Seat only", private: [{ travelerId: maya, seat: "12A" }] });
     expect((await removeTraveler(world.ctx, TRIP_ID, kenny, maya)).status).toBe("refused");
   });
+
+  it("a code left behind after untagging does not block removal or name the item, and goes with the traveler", async () => {
+    const world = await setup();
+    const maya = await freshTraveler(world);
+    const item = await planFor(world, [], { title: "Untagged", private: [{ travelerId: maya, confirmationCode: "PLACEHOLDER_KEPT", addedBy: USERS.jacob.id }] });
+    const outcome = await removeTraveler(world.ctx, TRIP_ID, kenny, maya);
+    expect(outcome.status).toBe("removed");
+    const after = present(present(await loadTripAggregate(world.db, TRIP_ID)).items.find((i) => i.id === item.id));
+    expect(JSON.stringify(after)).not.toContain("PLACEHOLDER_KEPT");
+  });
 });
 
 describe("races with item edits", () => {

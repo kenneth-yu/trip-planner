@@ -130,6 +130,7 @@ export function ItemForm(props: ItemFormProps): React.JSX.Element {
 
 function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element {
   const { id, tripId, travelers, members, initial, defaultBooked, action, hint, canChangeSharing, backHref, submission, editing, extraFields, onCancel, typeLegend, focusType } = props;
+  const keptCodes = initial?.kept;
   const focusField = props.focusField ?? editing?.focusField ?? null;
   const [state, formAction, pending, kept] = useSaveAction<FormState>(action, emptyFormState);
   const send = useSend();
@@ -474,13 +475,18 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
           {!booked ? null : editing && travelers.length > 1 ? (
             <fieldset className={styles.group}>
               <legend>Confirmation code</legend>
-              <p className={styles.note}>Fill in one if you share a code.</p>
-              {travelers.map((t) => (
+              {keptCodes ? keptCodes.lines.map((line) => <p key={line} className={styles.note}>{line}</p>) : <p className={styles.note}>Each code is seen only by its traveler. Put the same code in every field if you share one.</p>}
+              {travelers.filter((t) => !keptCodes?.travelerIds.includes(t.id)).map((t) => (
                 <Field key={t.id} label={firstName(t.name)} name={`code:${t.id}`} error={errors[`code:${t.id}`]}>
                   <input {...control(`code:${t.id}`)} autoComplete="off" autoCapitalize="characters" spellCheck={false} inputMode="text" />
                 </Field>
               ))}
             </fieldset>
+          ) : keptCodes ? (
+            <div className={styles.field}>
+              <p className={styles.keptLabel}>Confirmation code</p>
+              {keptCodes.lines.map((line) => <p key={line} className={styles.note}>{line}</p>)}
+            </div>
           ) : (
             <Field label="Confirmation code" name="confirmationCode" error={errors.confirmationCode}>
               <input {...control("confirmationCode")} autoComplete="off" autoCapitalize="characters" spellCheck={false} inputMode="text" />
@@ -496,7 +502,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
               ))}
             </fieldset>
           )}
-          {booked && editing && (
+          {booked && editing && !(keptCodes && (keptCodes.shared || travelers.length <= 1)) && (
             <Field label="Booking reference" name="bookingReference" error={errors.bookingReference}>
               <input {...control("bookingReference")} autoComplete="off" autoCapitalize="characters" spellCheck={false} inputMode="text" />
             </Field>

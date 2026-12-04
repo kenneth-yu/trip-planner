@@ -2,7 +2,8 @@ import { DateTime } from "../time/luxon";
 import type { ItemPrivate, ItemType, Visibility, Zone, ZonedTime } from "../types";
 import type { ItemPatch } from "../item-patch";
 import type { ProposedItem } from "./proposal";
-import type { VisibleItem } from "../visibility/project";
+import type { KeptCodes, VisibleItem } from "../visibility/project";
+import { firstName } from "../people/first-name";
 import { toLocal } from "../time/format";
 import { airportByCode, airportsInCity } from "../time/places";
 import { resolvePlace, type PlaceQuery } from "../time/resolve-place";
@@ -22,6 +23,29 @@ export interface ItemFormValues {
   visibleToUserIds: string[];
   showAsBusy: boolean;
   losesOnNotYet?: boolean;
+  kept?: KeptCodeForm;
+}
+
+export interface KeptCodeForm {
+  travelerIds: string[];
+  shared: boolean;
+  lines: string[];
+}
+
+export const SHARED_CODE_KEPT = "The shared code is kept. Only the people on this booking can see it.";
+
+export function keptCodeForm(kept: KeptCodes, travelers: { id: string; name: string }[]): KeptCodeForm | undefined {
+  if (!kept.shared && kept.travelers.length === 0) return undefined;
+  const lines = kept.travelers.map(({ id, linked }) => {
+    const name = firstName(travelers.find((t) => t.id === id)?.name ?? "") || "Someone";
+    return `${name}'s code is kept. Only ${linked ? name : "the person who added it"} can see it.`;
+  });
+  return { travelerIds: kept.travelers.map((t) => t.id), shared: kept.shared, lines: kept.shared ? [...lines, SHARED_CODE_KEPT] : lines };
+}
+
+export function hasCodeField(kept: KeptCodes, travelerIds: readonly string[]): boolean {
+  if (travelerIds.length > 1) return travelerIds.some((id) => !kept.travelers.some((t) => t.id === id));
+  return !kept.shared && kept.travelers.length === 0;
 }
 
 export interface FormSharing {
@@ -487,25 +511,26 @@ function firstOf(rows: ItemPrivate[], pick: (row: ItemPrivate) => string | undef
 function privateFields(item: VisibleItem, travelers: { id: string }[]): Record<string, string> {
   const rows = item.private;
   const price = rows.find((r) => r.price)?.price;
-  const notes = [...rows.flatMap((r) => (r.notes ? [r.notes] : [])), ...(item.notes ? [item.notes] : [])].join("\n\n");
-  const shared = rows.find((r) => r.travelerId === null || !travelers.some((t) => t.id === r.travelerId));
+  const notes = [...rows.flatMap((r) => (r.notes && (r.travelerId === null || travelers.length === 0 || travelers.some((t) => t.id === r.travelerId)) ? [r.notes] : [])), ...(item.notes ? [item.notes] : [])].join("\n\n");
+  const onItem = rows.filter((r) => r.travelerId === null || travelers.length === 0 || travelers.some((t) => t.id === r.travelerId));
+  const shared = rows.find((r) => r.travelerId === null && r.confirmationCode);
   const codes: Record<string, string> =
     travelers.length <= 1
-      ? { confirmationCode: firstOf(rows, (r) => r.confirmationCode) }
-      : Object.fromEntries(travelers.map((t) => [`code:${t.id}`, rows.find((r) => r.travelerId === t.id)?.confirmationCode ?? shared?.confirmationCode ?? ""]));
+      ? { confirmationCode: firstOf(onItem, (r) => r.confirmationCode) }
+      : Object.fromEntries(travelers.map((t) => [`code:${t.id}`, rows.find((r) => r.travelerId === t.id && r.confirmationCode)?.confirmationCode ?? shared?.confirmationCode ?? ""]));
   return {
     ...codes,
-    bookingReference: firstOf(rows, (r) => r.bookingReference),
+    bookingReference: firstOf(onItem, (r) => r.bookingReference),
     phone: firstOf(rows, (r) => r.phone),
     price: price ? priceText(price) : "",
     notes,
   };
 }
 
-export function itemToFormValues(item: VisibleItem, travelers: { id: string; name: string }[]): ItemFormValues {
+export function itemToFormValues(item: VisibleItem, travelers: { id: string; name: string }[], kept?: KeptCodes): ItemFormValues {
   const fields = { ...typeFields(item), ...privateFields(item, travelers), booked: item.booked ? "yes" : "no" };
   const seats = travelers.flatMap((t) => {
-    const seat = item.private.find((r) => r.travelerId === t.id)?.seat;
+    const seat = item.private.find((r) => r.travelerId === t.id && r.seat)?.seat;
     return seat ? [{ traveler: t.id, seat }] : [];
   });
   return {
@@ -516,6 +541,7 @@ export function itemToFormValues(item: VisibleItem, travelers: { id: string; nam
     visibleToUserIds: item.visibleToUserIds,
     showAsBusy: item.showAsBusy,
     losesOnNotYet: hasBookedOnly(item.private),
+    ...(kept && keptCodeForm(kept, travelers) ? { kept: keptCodeForm(kept, travelers) } : {}),
   };
 }
 
@@ -531,6 +557,7 @@ export interface EditOptions extends ParseOptions {
   travelerIds: readonly string[];
   previous: readonly ItemPrivate[];
   wasBooked?: boolean;
+  codesKept?: boolean;
 }
 
 const CODE_MAX = 60;
@@ -563,7 +590,9 @@ export function parseEditForm(entries: FormEntries, options: EditOptions): EditF
   const booked = parsed.sharing.booked;
   const perTraveler = ids.map((id) => ({ id, seat: booked ? upper(e.get(`seat:${id}`) || undefined) : undefined, code: single || !booked ? undefined : upper(e.get(`code:${id}`) || undefined) }));
   const distinctCodes = [...new Set(perTraveler.flatMap((p) => (p.code ? [p.code] : [])))];
-  const sharedCode = single ? upper(input.confirmationCode) : distinctCodes.length === 1 ? distinctCodes[0] : undefined;
+  const everyoneSame = distinctCodes.length === 1 && perTraveler.every((p) => p.code === distinctCodes[0]);
+  const perPerson = distinctCodes.length > 0 && (options.codesKept === true || !everyoneSame);
+  const sharedCode = single ? upper(input.confirmationCode) : perPerson ? undefined : distinctCodes[0];
   const sharedRow: ItemPrivate = {
     travelerId: single ? ids[0] : null,
     confirmationCode: sharedCode,
@@ -575,7 +604,7 @@ export function parseEditForm(entries: FormEntries, options: EditOptions): EditF
   };
   const done = { booked, endEstimated: parsed.endEstimated };
   if (single) return { ok: true, input, private: compact({ ...sharedRow, seat: perTraveler[0].seat }), ...done };
-  const rows = perTraveler.flatMap((p) => compact({ travelerId: p.id, seat: p.seat, confirmationCode: distinctCodes.length > 1 ? p.code : undefined }));
+  const rows = perTraveler.flatMap((p) => compact({ travelerId: p.id, seat: p.seat, confirmationCode: perPerson ? p.code : undefined }));
   return { ok: true, input, private: [...rows, ...compact(sharedRow)], ...done };
 }
 

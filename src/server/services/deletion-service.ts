@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import * as t from "../db/schema";
 import type { ServiceContext } from "./context";
+import { dropOwnCodes } from "./leaving-codes";
 import { syncTripMirrors, teardownMirror } from "./mirror-service";
 import { NotFound, requireAggregate } from "./trip-service";
 import { AccessDenied, permissionsFor } from "@/domain/visibility/project";
@@ -151,6 +152,8 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
     const ownedNow = await tx.select({ id: t.trips.id }).from(t.trips).where(eq(t.trips.ownerId, userId));
     for (const trip of ownedNow) await deleteTripRows(tx, trip.id);
 
+    const joined = await tx.select({ tripId: t.memberships.tripId }).from(t.memberships).where(eq(t.memberships.userId, userId));
+    for (const { tripId } of joined) await dropOwnCodes(tx, tripId, userId);
     for (const tripId of await settleHiddenItems(tx, userId, opts.removeHiddenItemsInSharedTrips)) settled.add(tripId);
     await settleHiddenIdeas(tx, userId, opts.removeHiddenItemsInSharedTrips);
     const visibleToUser = await tx
@@ -163,6 +166,10 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
 
     await tx.update(t.items).set({ createdBy: ownerOfTrip(t.items.tripId) }).where(eq(t.items.createdBy, userId));
     await tx.update(t.items).set({ updatedBy: ownerOfTrip(t.items.tripId) }).where(eq(t.items.updatedBy, userId));
+    await tx
+      .update(t.itemPrivate)
+      .set({ addedBy: sql`(select ${t.trips.ownerId} from ${t.items} join ${t.trips} on ${t.trips.id} = ${t.items.tripId} where ${t.items.id} = ${t.itemPrivate.itemId})` })
+      .where(eq(t.itemPrivate.addedBy, userId));
     await tx.update(t.importBatches).set({ userId: ownerOfTrip(t.importBatches.tripId) }).where(eq(t.importBatches.userId, userId));
     await tx.update(t.checkDismissals).set({ dismissedBy: ownerOfTrip(t.checkDismissals.tripId) }).where(eq(t.checkDismissals.dismissedBy, userId));
     await tx.update(t.activity).set({ actorId: ownerOfTrip(t.activity.tripId) }).where(eq(t.activity.actorId, userId));

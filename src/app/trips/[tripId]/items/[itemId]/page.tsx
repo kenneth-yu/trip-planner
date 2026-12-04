@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import styles from "../../../../ui/page.module.css";
 import itemStyles from "./item.module.css";
 import { loadTripPage } from "@/server/web";
-import { viewerTravelerId } from "@/server/services/trip-service";
+import { keptCodesOn, viewerTravelerId } from "@/server/services/trip-service";
+import { hasCodeField } from "@/domain/import/item-form";
 import { ItemDetails } from "./item-details";
 import { ItemActions } from "./item-actions";
 import { deleteItem } from "./actions";
@@ -23,6 +24,7 @@ export default async function ItemPage({ params }: PageProps<"/trips/[tripId]/it
   const item = itemOf(view, itemId);
   if (!item) notFound();
   const travelerId = await viewerTravelerId(ctx, tripId, requester);
+  const kept = view.permissions.canEdit ? await keptCodesOn(ctx, tripId, requester, itemId) : null;
   const attention = await loadAttention(ctx, view, requester);
   const shownTips = await loadTipsForPage(ctx, view, requester);
   const smart = { rows: arrangeRows([...checkSources(attention.findings), ...tipSources(shownTips.tips)]), showIntro: false };
@@ -40,7 +42,7 @@ export default async function ItemPage({ params }: PageProps<"/trips/[tripId]/it
         </p>
         <FlashStatus kind="saved" tripId={tripId} focusId="item-title" />
         <SmartFlashes tripId={tripId} />
-        <ItemDetails view={view} item={item} nowMs={ctx.now().getTime()} viewerTravelerId={travelerId} smart={smart} />
+        <ItemDetails view={view} item={item} nowMs={ctx.now().getTime()} viewerTravelerId={travelerId} smart={smart} codeField={kept === null || hasCodeField(kept, item.travelerIds)} />
         {view.permissions.canEdit && (
           <ItemActions tripId={tripId} itemId={itemId} heading={promptName} editHref={`/trips/${tripId}/items/${itemId}/edit`} markBookedHref={item.booked ? undefined : `/trips/${tripId}/items/${itemId}/edit?booked=yes&focus=code`} remove={deleteItem} />
         )}

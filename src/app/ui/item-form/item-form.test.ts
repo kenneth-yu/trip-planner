@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { buildFixtureTrip, TRAVELERS, USERS } from "@/fixtures/december-trip";
 import { itemToFormValues } from "@/domain/import/item-form";
-import { projectTrip } from "@/domain/visibility/project";
+import { keptCodes, projectTrip, type KeptCodes } from "@/domain/visibility/project";
 import { present } from "@/testing/present";
 import { ItemForm } from "./item-form";
 import { parseFlash, StatusLine } from "./flash-status";
@@ -11,16 +11,18 @@ import { FLASH_COOKIE, FLASH_TEXT } from "./flash";
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
-const view = projectTrip(buildFixtureTrip(), { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" });
+const trip = buildFixtureTrip();
+const kenny = { kind: "member" as const, userId: USERS.kenny.id, homeZone: "America/New_York" };
+const view = projectTrip(trip, kenny);
 const nh159 = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
 
-function editForm(travelers: { id: string; name: string }[], focusField: string | null = null): string {
+function editForm(travelers: { id: string; name: string }[], focusField: string | null = null, kept?: KeptCodes): string {
   return renderToStaticMarkup(
     createElement(ItemForm, {
       tripId: view.trip.id,
       travelers,
       members: [],
-      initial: itemToFormValues(nh159, travelers),
+      initial: itemToFormValues(nh159, travelers, kept),
       action: async () => ({ errors: {}, message: null, values: [] }),
       hint: async () => ({ status: "empty" as const }),
       canChangeSharing: false,
@@ -33,10 +35,26 @@ function editForm(travelers: { id: string; name: string }[], focusField: string 
 }
 
 describe("edit form", () => {
+  it("names the code it keeps instead of offering a field for it, and keeps the booking reference for a one traveler item", () => {
+    const stored = present(trip.items.find((i) => i.id === nh159.id));
+    const html = editForm(view.travelers, null, keptCodes(trip, kenny, stored));
+    expect(html).toContain("Jacob&#x27;s code is kept. Only Jacob can see it.");
+    expect(html).toContain(`name="code:${TRAVELERS.kenny}"`);
+    expect(html).not.toContain(`name="code:${TRAVELERS.jacob}"`);
+    expect(html).not.toContain("PLACEHOLDER_B");
+    expect(html).toContain('name="bookingReference"');
+    const alone = editForm(view.travelers.slice(1), null, { travelers: [{ id: TRAVELERS.jacob, linked: true }], shared: false });
+    expect(alone).toContain("Jacob&#x27;s code is kept. Only Jacob can see it.");
+    expect(alone).not.toContain('name="confirmationCode"');
+    expect(alone).not.toContain('name="bookingReference"');
+    expect(alone).not.toContain("<legend>Confirmation code</legend>");
+    expect(alone).toContain(">Confirmation code</p>");
+  });
+
   it("shows one confirmation code field per traveler under one legend when two are flying", () => {
     const html = editForm(view.travelers);
     expect(html).toContain("<legend>Confirmation code</legend>");
-    expect(html).toContain("Fill in one if you share a code.");
+    expect(html).toContain("Each code is seen only by its traveler. Put the same code in every field if you share one.");
     expect(html).toContain(`name="code:${TRAVELERS.kenny}"`);
     expect(html).toContain(`name="code:${TRAVELERS.jacob}"`);
     expect(html).toContain(">Kenneth<");

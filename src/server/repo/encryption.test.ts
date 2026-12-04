@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { present } from "@/testing/present";
-import { fixture, TRAVELERS, TRIP_ID } from "@/fixtures/december-trip";
+import { fixture, TRAVELERS, TRIP_ID, USERS } from "@/fixtures/december-trip";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
 import * as t from "../db/schema";
 import type { Db } from "../db/client";
@@ -78,7 +78,7 @@ async function exercise() {
     [{ ...events[0], description: "Free cancellation until sometime. Confirmation: ZZTOP99 seat 12A. Call +1 212 555 0100." }],
     { source: "google_calendar", label: "Jacob" },
   );
-  const first = present((await listInbox(ctx, TRIP_ID, kenny)).find((e) => e.proposed.private.some((p) => p.notes?.includes("Confirmation"))));
+  const first = present((await listInbox(ctx, TRIP_ID, jacob)).find((e) => e.proposed.private.some((p) => p.notes?.includes("Confirmation"))));
   await approveEntry(ctx, TRIP_ID, first.id, kenny);
   await importCalendarEvents(
     ctx,
@@ -119,7 +119,7 @@ describe("sensitive data is sealed at rest", () => {
 
   it("an approved import keeps the whole description as a private note and leaves the shared notes empty", async () => {
     const { ctx } = await exercise();
-    const view = await getTripView(ctx, TRIP_ID, kenny);
+    const view = await getTripView(ctx, TRIP_ID, jacob);
     const item = present(view.items.find((i) => i.private.some((p) => p.notes?.includes("Free cancellation until sometime"))));
     expect(item.notes).toBe("");
     expect(item.private.map((p) => [p.confirmationCode, p.seat])).toContainEqual(["ZZTOP99", "12A"]);
@@ -138,7 +138,10 @@ describe("sensitive data is sealed at rest", () => {
       [TRAVELERS.jacob, "30C"],
     ]);
     const aggregate = present(await loadTripAggregate(db, TRIP_ID));
-    expect(aggregate.items.find((i) => i.id === nh159.id)?.private).toEqual(nh159.private);
+    expect(aggregate.items.find((i) => i.id === nh159.id)?.private).toEqual([
+      { travelerId: TRAVELERS.kenny, addedBy: USERS.kenny.id, seat: "30K", confirmationCode: "PLACEHOLDER_A" },
+      { travelerId: TRAVELERS.jacob, addedBy: USERS.kenny.id, seat: "30C", confirmationCode: "PLACEHOLDER_B" },
+    ]);
   });
 
   it("activity snapshots and inbox proposals open back to the original values", async () => {

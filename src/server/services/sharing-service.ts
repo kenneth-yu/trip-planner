@@ -4,6 +4,7 @@ import * as t from "../db/schema";
 import { generateToken, hashToken } from "../auth/tokens";
 import type { DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
+import { dropOwnCodes } from "./leaving-codes";
 import { listTripMembers } from "./member-service";
 import { NotFound, requireAggregate } from "./trip-service";
 import { InputProblem } from "@/domain/import/quick-add";
@@ -248,6 +249,7 @@ export async function hiddenItemCount(ctx: ServiceContext, tripId: string, reque
 export async function removeMember(ctx: ServiceContext, tripId: string, requester: Requester, userId: string): Promise<{ removedHiddenItems: number }> {
   const removed = await ctx.db.transaction(async (tx) => {
     const agg = await requireRemovable(tx, tripId, requester, userId);
+    await dropOwnCodes(tx, tripId, userId);
     const hidden = await tx
       .delete(t.items)
       .where(and(eq(t.items.tripId, tripId), eq(t.items.createdBy, userId), ne(t.items.visibility, "everyone")))
@@ -261,6 +263,8 @@ export async function removeMember(ctx: ServiceContext, tripId: string, requeste
         .where(eq(t.items.id, item.id));
     }
     await tx.update(t.travelers).set({ userId: null }).where(and(eq(t.travelers.tripId, tripId), eq(t.travelers.userId, userId)));
+    const tripItems = tx.select({ id: t.items.id }).from(t.items).where(eq(t.items.tripId, tripId));
+    await tx.update(t.itemPrivate).set({ addedBy: agg.trip.ownerId }).where(and(eq(t.itemPrivate.addedBy, userId), inArray(t.itemPrivate.itemId, tripItems)));
     await tx.delete(t.attentionSeen).where(and(eq(t.attentionSeen.tripId, tripId), eq(t.attentionSeen.userId, userId)));
     await tx.delete(t.memberships).where(and(eq(t.memberships.tripId, tripId), eq(t.memberships.userId, userId)));
     return hiddenIds.length;
