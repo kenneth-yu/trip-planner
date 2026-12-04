@@ -14,10 +14,12 @@ import type { Item, Requester, TripAggregate } from "@/domain/types";
 
 export const ACTIVITY_PAGE = 50;
 
-const ACTIVITY_KIND = z.enum(["created", "updated", "deleted", "merged", "imported", "undone", "idea_scheduled", "idea_done", "idea_dropped", "idea_reopened"]);
+const ACTIVITY_KIND = z.enum(["created", "updated", "deleted", "merged", "imported", "kept", "discarded", "undone", "idea_scheduled", "idea_done", "idea_dropped", "idea_reopened"]);
 export type ActivityKind = z.infer<typeof ACTIVITY_KIND>;
 const KINDS: readonly string[] = ACTIVITY_KIND.options;
 const IdeaActivity = z.object({ ideaId: z.string(), title: z.string(), visibility: z.enum(["everyone", "only_me", "specific"]), createdBy: z.string().nullable(), visibleToUserIds: z.array(z.string()) });
+const INBOX_DECISIONS: readonly string[] = ["kept", "discarded"];
+const DecisionTitle = z.object({ title: z.string() });
 const UNDOABLE: readonly string[] = ["created", "updated", "deleted", "undone"];
 const UNNAMED = "A trip member";
 
@@ -138,7 +140,7 @@ function requireMember(agg: TripAggregate, requester: Requester): string {
 }
 
 function undone(entry: StoredActivity, entries: StoredActivity[], names: Map<string, string>, me: string): { kind: ActivityKind; by: string } | null {
-  const older = entries.slice(entries.indexOf(entry) + 1).find((x) => x.itemId === entry.itemId);
+  const older = entries.slice(entries.indexOf(entry) + 1).find((x) => x.itemId === entry.itemId && !INBOX_DECISIONS.includes(x.action));
   if (!older) return null;
   return { kind: ACTIVITY_KIND.parse(older.action), by: older.actorId === me ? "You" : (names.get(older.actorId) ?? UNNAMED) };
 }
@@ -150,7 +152,7 @@ export async function listActivityLines(ctx: ServiceContext, tripId: string, req
   const entries = (await listActivity(ctx.db, tripId)).filter((e) => KINDS.includes(e.action));
   const names = await actorNames(ctx, [...new Set(entries.map((e) => e.actorId))]);
   const latestFor = new Map<string, string>();
-  for (const e of entries) if (e.itemId && !latestFor.has(e.itemId)) latestFor.set(e.itemId, e.id);
+  for (const e of entries) if (e.itemId && !INBOX_DECISIONS.includes(e.action) && !latestFor.has(e.itemId)) latestFor.set(e.itemId, e.id);
 
   const judge = (e: StoredActivity): { before: Snapshot; after: Snapshot; ref: Item | null; visible: boolean } => {
     const before = readEntry(e.id, e.before);
@@ -182,6 +184,14 @@ export async function listActivityLines(ctx: ServiceContext, tripId: string, req
       const count = payload.count - (hiddenFromBatch.get(e.via) ?? 0);
       if (count <= 0) continue;
       lines.push({ id: e.id, at: e.at, kind, by, title: null, itemId: null, changed: [], via: null, count, source: SOURCE_WORDS[payload.source] ?? "somewhere else", canUndo: false, undid: null });
+      continue;
+    }
+    if (INBOX_DECISIONS.includes(kind)) {
+      if (!perms.canEdit) continue;
+      const matched = e.itemId ? currentItem(agg, e.itemId) : null;
+      if (e.itemId && (!matched || !canSeeItem(matched, requester))) continue;
+      const { title } = DecisionTitle.parse(e.after);
+      lines.push({ id: e.id, at: e.at, kind, by, title, itemId: matched?.id ?? null, changed: [], via: null, count: null, source: null, canUndo: false, undid: null });
       continue;
     }
     if (kind.startsWith("idea_")) {
@@ -244,7 +254,7 @@ export async function undoActivity(ctx: ServiceContext, tripId: string, requeste
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${entry.itemId}))`);
     await lockItemRow(tx, tripId, entry.itemId);
     const agg = await requireAggregate(tx, tripId);
-    const fresh = (await listActivity(tx, tripId)).filter((e) => e.itemId === entry.itemId);
+    const fresh = (await listActivity(tx, tripId)).filter((e) => e.itemId === entry.itemId && !INBOX_DECISIONS.includes(e.action));
     const beforeRead = readEntry(entry.id, entry.before);
     const afterRead = readEntry(entry.id, entry.after);
     if (!beforeRead.readable || !afterRead.readable) throw new UndoRefused("missing", NOT_AN_ENTRY, null);

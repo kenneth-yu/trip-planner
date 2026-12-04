@@ -94,17 +94,36 @@ describe("a changed booking", () => {
     expect((await flightItem(ctx)).start.at).toBe(before.start.at);
   });
 
-  it("Keep it as it is changes nothing on the item and writes no activity", async () => {
+  it("Keep it as it is changes nothing on the item and logs who kept it, without Undo", async () => {
     const { ctx, db, entry } = await worldWith(CX509_FROM_GMAIL);
     const before = await flightItem(ctx);
-    const activityBefore = await db.select().from(t.activity).where(eq(t.activity.tripId, TRIP_ID));
     const result = await decideEntry(form(entry.id, "keep"));
     expect(result).toEqual({ kind: "done", outcome: { text: `Kept ${before.title} as it is.`, role: "status" } });
     expect(await flightItem(ctx)).toEqual(before);
-    expect(await db.select().from(t.activity).where(eq(t.activity.tripId, TRIP_ID))).toHaveLength(activityBefore.length);
     const [row] = await db.select().from(t.importedItems).where(eq(t.importedItems.id, entry.id));
     expect(row.state).toBe("discarded");
     expect(row.resultItemId).toBeNull();
+    const { lines } = await listActivityLines(ctx, TRIP_ID, jacob);
+    expect(lines.find((l) => l.kind === "kept")).toMatchObject({ kind: "kept", by: "Kenneth", title: before.title, itemId: before.id, canUndo: false });
+  });
+
+  it("Discard logs who discarded it, with the imported title", async () => {
+    const { ctx, entry } = await worldWith(HEAD_SPA);
+    await decideEntry(form(entry.id, "discard"));
+    const { lines } = await listActivityLines(ctx, TRIP_ID, jacob);
+    expect(lines.find((l) => l.kind === "discarded")).toMatchObject({ kind: "discarded", by: "Kenneth", title: entry.proposed.title, canUndo: false });
+  });
+
+  it("a Keep after an Update leaves that Update undoable", async () => {
+    const { ctx, entry } = await worldWith(CX509_FROM_GMAIL);
+    await decideEntry(form(entry.id, "update", [["use:start", "1"]]));
+    await importCalendarEvents(ctx, TRIP_ID, kenny, [events[CX509_FROM_GMAIL]], { source: "google_calendar", label: "again" });
+    const [again] = await listInbox(ctx, TRIP_ID, kenny);
+    await decideEntry(form(again.id, "keep"));
+    const { lines } = await listActivityLines(ctx, TRIP_ID, kenny);
+    const updated = present(lines.find((l) => l.kind === "updated"));
+    expect(updated.canUndo).toBe(true);
+    await undoActivity(ctx, TRIP_ID, kenny, updated.id);
   });
 
   it("an unchecked change is not applied even when Update is sent", async () => {

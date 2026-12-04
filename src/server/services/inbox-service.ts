@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import * as t from "../db/schema";
 import { saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
@@ -306,14 +306,8 @@ async function mergeOnce(
     await touchTrip(tx, tripId);
     const action = decision.activity ?? "merged";
     const via = `import:${row.batchId}`;
-    await insertActivity(tx, { tripId, actorId: requester.userId, action, itemId: target.id, via, before: target, after });
-    const [logged] = await tx
-      .select({ id: t.activity.id })
-      .from(t.activity)
-      .where(and(eq(t.activity.tripId, tripId), eq(t.activity.itemId, target.id), eq(t.activity.action, action), eq(t.activity.via, via)))
-      .orderBy(desc(t.activity.at))
-      .limit(1);
-    return { itemId: target.id, withoutRemovedTraveler: dropped, proposed: row.proposed, intoTitle: target.title, activityId: logged?.id ?? null };
+    const activityId = await insertActivity(tx, { tripId, actorId: requester.userId, action, itemId: target.id, via, before: target, after });
+    return { itemId: target.id, withoutRemovedTraveler: dropped, proposed: row.proposed, intoTitle: target.title, activityId };
   });
   await ctx.onTripChanged(tripId);
   return saved;
@@ -389,7 +383,10 @@ export async function keepEntry(ctx: ServiceContext, tripId: string, entryId: st
   const row = await loadEntry(ctx.db, tripId, entryId, "discard");
   const target = row.matchItemId ? agg.items.find((i) => i.id === row.matchItemId) : undefined;
   if (!target || !canSeeItem(target, requester)) throw new NotFound("There is nothing to keep this against.");
-  await claimEntry(ctx.db, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
+  await ctx.db.transaction(async (tx) => {
+    await claimEntry(tx, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
+    await insertActivity(tx, { tripId, actorId: requester.userId, action: "kept", itemId: target.id, via: `import:${row.batchId}`, after: { title: target.title } });
+  });
   return { proposed: row.proposed, keptTitle: target.title };
 }
 
@@ -398,7 +395,11 @@ export async function discardEntry(ctx: ServiceContext, tripId: string, entryId:
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
   const row = await loadEntry(ctx.db, tripId, entryId, "discard");
-  await claimEntry(ctx.db, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
+  const matched = row.matchItemId && agg.items.some((i) => i.id === row.matchItemId) ? row.matchItemId : null;
+  await ctx.db.transaction(async (tx) => {
+    await claimEntry(tx, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
+    await insertActivity(tx, { tripId, actorId: requester.userId, action: "discarded", itemId: matched, via: `import:${row.batchId}`, after: { title: row.proposed.title } });
+  });
   return row.proposed;
 }
 
