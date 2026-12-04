@@ -47,7 +47,7 @@ Each screen answers one question. What follows is what answers it, in order, wha
 
 ### Trip, phone (`/trips/[id]`, under 1000px)
 - **Question:** what's next, and what does my day look like?
-- **Order:** trip name, one line of dates and countdown; the nav; the "You need a place to stay" summary, only while a night has no stay, with "Night by night" folded under it; at most one alert; Up next (three rows); the day strip; the chosen day in its panel.
+- **Order:** "Your trips" link; trip name, one line of dates and countdown; the nav; the "You need a place to stay" summary, only while a night has no stay, with "Night by night" folded under it; at most one alert; Up next (three rows); the day strip; the chosen day in its panel.
 - **Where you'll sleep:** an unbooked night outranks every alert, because everything else on the trip depends on a bed (owner decision, Nov 28; `.pipeline/specs/planning-mode.md`). On desktop it heads the attention column, with "Night by night" open.
 - **Alert:** when something is pending, one alert. Order of precedence: deadlines within 3 days, then inbox entries, then checks in the next 14 days. It shows the most urgent sentence and "and 2 more" beneath. The warning tint is used only for deadlines within 3 days. Inbox entries and checks use the neutral soft panel.
 - **Day strip:** choosing a chip shows the chosen day without leaving the scroll position. It scrolls the day panel into view, or swaps the day in place and keeps the strip pinned. A chip's "needs a look" marker is a shape (a ring) as well as a color (WCAG 1.4.1).
@@ -56,7 +56,7 @@ Each screen answers one question. What follows is what answers it, in order, wha
 
 ### Trip, desktop (1000px and wider)
 - **Question:** where am I, and when?
-- **Order:** trip name with dates and countdown; nav; the grid at full content width; below it, the chosen day (left, wider column) and the attention panel (right, narrower).
+- **Order:** "Your trips" link; trip name with dates and countdown; nav; the grid at full content width; below it, the chosen day (left, wider column) and the attention panel (right, narrower).
 - **Grid:** fits the trip without sideways scrolling whenever the window can hold every day at the minimum day width. The content cap widens to the window for the grid only. Text in cells is never under 13px (DESIGN.md type floor).
 - **Attention panel:** at most five lines: deadlines within 3 days, then checks in the next 14 days, then "See 6 more" to Deadlines. A check that the grid already shows as a bubble (a missing transfer, a second booking) is not repeated here (rule 3). The bubble is where it belongs, and it links to the check.
 - **Left out:** the route line under the title (the Sleeping in row is the route).
@@ -135,7 +135,7 @@ Each was seen in the running app on Nov 27 (screenshots in `.pipeline/scratch/ux
 11. **A time without its meaning.** Chicago shows "4:00pm Check in: Thompson Chicago" after a flight that departs at 5:00pm, as if you check in before you leave. Deadlines say "Sat Dec 5, 12:00am Shenzhen". **Instead:** "Check in from 4:00pm" placed after the landing on that day; "by the end of Fri Dec 4".
 12. **Copy built from data without care.** "Your omoide Yokocho ends at 10:30pm" lowercases a proper name. "'Stay at Total (USD) $1,183.22'" is quoted while the stay next to it is not. **Instead:** never change the case of a title, and quote titles consistently or not at all.
 13. **Meaning carried by color alone.** On the day strip, "needs a look" is a red dot next to a grey "something planned" dot, the same size and shape. **Instead:** a ring or a different shape, as well as color.
-14. **Setup screens in the main nav.** "Connect" sits beside "Day by day" and wraps alone onto a second nav line on every phone screen. "Review inbox" stays in the nav when there is nothing to review. **Instead:** primary nav is Trip, Add, Deadlines; the inbox appears with its count when it has entries; Connect and Share go under "More".
+14. **Setup screens in the main nav.** "Connect" sits beside "Day by day" and wraps alone onto a second nav line on every phone screen. "Review inbox" stays in the nav when there is nothing to review. **Instead:** primary nav is Trip, Ideas, Add, Deadlines (Add for editors only); "Inbox (3)" appears with its count only while entries wait; Activity, Connect and Share go under "More". A quiet "Your trips" link above the trip name goes back to `/`. Six 44px targets do not fit one line under 381px, so there "Inbox (3)" is the first link in the More panel instead of in the row (the nav never wraps, and the trip page's alert still leads with waiting entries).
 
 ## Owner decisions (Nov 27)
 
