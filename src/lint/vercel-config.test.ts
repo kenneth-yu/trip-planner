@@ -31,6 +31,15 @@ describe("deploys happen only when the owner asks", () => {
     expect(workflow).toContain("node tools/ci/deploy-needed.mjs");
     expect(workflow).toContain("git diff --name-only --no-renames origin/production");
     expect(workflow).toContain('"${head}:refs/heads/production"');
+    expect(workflow).not.toMatch(/^\s*environment:/m);
+  });
+
+  it("prod-smoke runs on Vercel's own success status for the production commit, not on GitHub deployment records", () => {
+    const workflow = readFileSync(path.join(root, ".github", "workflows", "prod-smoke.yml"), "utf8");
+    const triggers = workflow.slice(workflow.indexOf("\non:\n") + 5, workflow.indexOf("\npermissions:"));
+    expect(triggers.trim()).toBe("status:\n  workflow_dispatch:");
+    expect(workflow).toContain("github.event.context == 'Vercel' && github.event.state == 'success' && contains(github.event.branches.*.name, 'production')");
+    expect(workflow).not.toContain("deployment_status");
   });
 
   it.each([
