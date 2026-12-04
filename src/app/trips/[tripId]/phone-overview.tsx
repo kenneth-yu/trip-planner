@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import styles from "./phone-overview.module.css";
 import { DAY_PANEL_ID } from "./day-panel";
+import { PlaneIcon } from "@/app/ui/plane-icon";
 import type { OverviewRow, PhoneOverview } from "@/domain/timeline/trip-grid";
 
 const CITY = [styles.city1, styles.city2, styles.city3, styles.city4, styles.city5];
@@ -95,6 +96,7 @@ export function PhoneOverviewList({ overview, selectedKey }: { overview: PhoneOv
                     <span className={`${styles.line} ${row.line.kind === "free" ? styles.muted : ""}`}>
                       {row.today && <b className={styles.todayWord}>Today · </b>}
                       {row.line.kind === "check" && <Ring />}
+                      {row.line.kind === "travel" && <PlaneIcon className={styles.plane} />}
                       {row.line.text}
                       {row.line.clocks && <span className={styles.clocks}>{` · clocks ${row.line.clocks}`}</span>}
                       {row.more > 0 && <span className={styles.more}>+{row.more}</span>}
