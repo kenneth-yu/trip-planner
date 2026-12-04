@@ -96,7 +96,7 @@ describe("the Google import page", () => {
   it("says what Google will be asked, that nothing is kept and that the inbox comes first, before anything is connected", async () => {
     const html = await render();
     expect(html).toContain(">Import from Google Calendar</h2>");
-    expect(html).toContain("Google will ask to let Trip planner see your calendars. The app reads the calendars and dates you pick, once, and does not keep that permission.");
+    expect(html).toContain("Google will ask to let Seecha see your calendars. The app reads the calendars and dates you pick, once, and does not keep that permission.");
     expect(html).toContain("Everything comes into your review inbox first. Nothing is added until you say so.");
     expect(html).toMatch(/<a class="[^"]*" href="\/api\/google\/import\/connect\?trip=[^"]+">Continue to Google<\/a>/);
     expect(html).not.toContain("Connect Google Calendar");

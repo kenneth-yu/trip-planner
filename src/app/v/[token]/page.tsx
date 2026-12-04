@@ -10,7 +10,8 @@ import { buildDays } from "@/domain/time/days";
 import { parseZoneHint } from "@/domain/time/zone-hint";
 import { buildTripGrid, dayStrip, pickDay, tripSpan, upNext } from "@/domain/timeline/trip-grid";
 import { visitorStatus } from "@/domain/timeline/visitor-status";
-import { buildDeadlineLines } from "@/domain/deadlines/deadlines";
+import { openDeadlines } from "@/domain/attention/counts";
+import { listDeadlines } from "@/server/services/deadline-service";
 import { DayView } from "../../trips/[tripId]/day-view";
 import { DayStrip } from "../../trips/[tripId]/day-strip";
 import { TripGridView } from "../../trips/[tripId]/trip-grid";
@@ -42,7 +43,7 @@ export default async function VisitorPage({ params, searchParams }: PageProps<"/
   const todayKey = DateTime.fromMillis(nowMs, { zone: view.homeZone }).toISODate();
   const status = visitorStatus(view, nowMs, zoneKnown);
   const span = tripSpan(view, nowMs);
-  const decisions = buildDeadlineLines(view, nowMs).filter((d) => !d.passed);
+  const decisions = openDeadlines(await listDeadlines(ctx, view));
   const here = `/v/${token}`;
 
   return (

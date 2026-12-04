@@ -15,6 +15,7 @@ export const TRIP_DATA_TABLES: readonly (PgTable & { tripId: AnyPgColumn })[] = 
   t.importBatches,
   t.activity,
   t.checkDismissals,
+  t.attentionSeen,
   t.assistantTokens,
   t.invites,
   t.shareLinks,
@@ -170,6 +171,7 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
     await tx.update(t.invites).set({ acceptedBy: null }).where(eq(t.invites.acceptedBy, userId));
     await tx.delete(t.invites).where(eq(t.invites.createdBy, userId));
 
+    await tx.delete(t.attentionSeen).where(eq(t.attentionSeen.userId, userId));
     await tx.delete(t.memberships).where(eq(t.memberships.userId, userId));
     await tx.delete(t.googleConnections).where(eq(t.googleConnections.userId, userId));
     await tx.delete(t.authSessions).where(eq(t.authSessions.userId, userId));

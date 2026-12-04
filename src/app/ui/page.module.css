@@ -55,6 +55,7 @@
 }
 
 .more summary {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -110,6 +111,21 @@
   white-space: nowrap;
 }
 
+.nav .navCount {
+  margin-left: 4px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.nav .navCountUrgent {
+  color: var(--warning);
+}
+
 .nav a[aria-current="page"] {
   color: var(--text);
   font-weight: 700;
@@ -142,6 +158,13 @@
   font-size: var(--size-body);
   font-weight: 700;
   margin: 0 0 8px;
+}
+
+.count {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: var(--size-small);
+  font-weight: 400;
 }
 
 .row {
@@ -315,7 +338,8 @@
   box-sizing: border-box;
 }
 
-.nav .inboxMore {
+.nav .inboxMore,
+.more .moreInbox {
   display: none;
 }
 
@@ -325,7 +349,19 @@
   }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 360px) {
+  .nav {
+    column-gap: 4px;
+  }
+}
+
+@media (max-width: 340px) {
+  .nav {
+    column-gap: 2px;
+  }
+}
+
+@media (max-width: 559px) {
   .nav .inboxRow {
     display: none;
   }
@@ -337,5 +373,26 @@
   .more summary[data-inbox-here] {
     color: var(--text);
     font-weight: 700;
+  }
+
+  .more summary[data-inbox]::after {
+    content: "";
+    position: absolute;
+    top: 9px;
+    right: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text);
+  }
+
+  .more .moreInbox {
+    display: inline-block;
+    width: 1px;
+    margin: -1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

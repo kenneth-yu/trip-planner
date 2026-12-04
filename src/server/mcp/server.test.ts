@@ -7,6 +7,9 @@ import { testContext, kenny } from "../testing";
 import { createAssistantToken, resolveAssistantToken, revokeAssistantToken } from "../services/assistant-service";
 import { getTripView } from "../services/trip-service";
 import { listInbox } from "../services/inbox-service";
+import { markDeadlineDone } from "../services/deadline-service";
+import { buildDeadlineLines } from "@/domain/deadlines/deadlines";
+import { present } from "@/testing/present";
 import { InvalidTransition } from "@/domain/state/machine";
 import { createMcpServer } from "./server";
 import type { ServiceContext } from "../services/context";
@@ -40,6 +43,18 @@ describe("MCP server for AI assistants", () => {
     expect(out).toContain("12:55am NH159 ANA: New York, JFK to Tokyo, Haneda, lands 5:25am (Wed), 14h 30m");
     expect(out).toContain("Hotel Resol Ueno becomes non refundable in 2 days");
     expect(out).toContain("You land at Haneda on Dec 2 but fly out of Narita on Dec 5.");
+  });
+
+  it("get_trip says a deadline marked decided is handled, not open", async () => {
+    const { ctx } = await testContext();
+    const line = present(buildDeadlineLines(await getTripView(ctx, TRIP_ID, kenny), ctx.now().getTime()).find((l) => l.sentence.startsWith("Hotel Resol Ueno becomes non refundable")));
+    await markDeadlineDone(ctx, TRIP_ID, kenny, line.id);
+    const { token } = await createAssistantToken(ctx, USERS.jacob.id, { label: "Jacob's Claude" });
+    const out = textOf(await (await connect(ctx, token)).callTool({ name: "get_trip", arguments: { trip_id: TRIP_ID } }));
+    const handled = out.indexOf("Deadlines already handled, nothing to do:");
+    expect(handled).toBeGreaterThan(-1);
+    expect(out.slice(handled)).toContain(`${line.sentence}. Marked as decided.`);
+    expect(out.slice(0, handled)).not.toContain(line.sentence);
   });
 
   it("add_items lands in the review inbox and never touches the trip", async () => {

@@ -15,8 +15,8 @@ describe("manifest", () => {
   const m = manifest();
   const icons = m.icons ?? [];
 
-  it("identifies the app and installs it standalone", () => {
-    expect(m).toMatchObject({ id: "/", scope: "/", start_url: "/", display: "standalone", name: "Trip planner", short_name: "Trips" });
+  it("identifies the app as Seecha and installs it standalone", () => {
+    expect(m).toMatchObject({ id: "/", scope: "/", start_url: "/", display: "standalone", name: "Seecha", short_name: "Seecha" });
     expect(m.short_name?.length).toBeLessThanOrEqual(12);
   });
 

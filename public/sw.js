@@ -1,4 +1,4 @@
-const CACHE = "trips-offline-4418413571ef";
+const CACHE = "trips-offline-d9977effcdeb";
 const NAVIGATION_TIMEOUT_MS = 15000;
 const OFFLINE_PATH = "/offline";
 const ICON_PATHS = ["/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png", "/icon.svg", "/favicon.svg", "/favicon-32.png"];

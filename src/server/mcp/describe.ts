@@ -1,6 +1,7 @@
 import { ideaCity, type Idea } from "@/domain/ideas/ideas";
 import { buildDays, type DayEntry } from "@/domain/time/days";
-import type { DeadlineLine } from "@/domain/deadlines/deadlines";
+import type { ListedDeadline } from "@/domain/deadlines/deadlines";
+import { deadlineDoneLabel } from "@/domain/deadlines/done-label";
 import type { Finding } from "@/domain/checks/checks";
 import type { TripView } from "@/domain/visibility/project";
 import type { InboxEntry } from "../services/inbox-service";
@@ -36,7 +37,7 @@ export function describeIdeas(ideas: Idea[]): string {
   return `\n\nIdeas, things to do with no time yet. They are not on the schedule:\n${lines.join("\n")}`;
 }
 
-export function describeTrip(view: TripView, deadlines: DeadlineLine[], findings: Finding[]): string {
+export function describeTrip(view: TripView, deadlines: ListedDeadline[], findings: Finding[]): string {
   const lines = [`Trip: ${view.trip.name} (id ${view.trip.id})`, `Travelers: ${view.travelers.map((t) => t.name).join(", ")}`, "All times are local to where each thing happens.", ""];
   const drafts = new Set(view.items.filter((i) => !i.booked).map((i) => i.id));
   for (const day of buildDays(view)) {
@@ -44,9 +45,15 @@ export function describeTrip(view: TripView, deadlines: DeadlineLine[], findings
     if (day.isFree) lines.push("  Free day");
     for (const e of day.entries) lines.push(`  ${entryLine(e)}${"itemId" in e && drafts.has(e.itemId) ? " [booked: false]" : ""}`);
   }
-  if (deadlines.length) {
+  const open = deadlines.filter((d) => !d.done);
+  const settled = deadlines.filter((d) => d.done);
+  if (open.length) {
     lines.push("", "Deadlines:");
-    for (const d of deadlines) lines.push(`  ${d.sentence}. ${d.exact}${d.needsConfirming ? " (check the booking terms)" : ""}`);
+    for (const d of open) lines.push(`  ${d.sentence}. ${d.exact}${d.needsConfirming ? " (check the booking terms)" : ""}`);
+  }
+  if (settled.length) {
+    lines.push("", "Deadlines already handled, nothing to do:");
+    for (const d of settled) lines.push(`  ${d.sentence}. Marked as ${deadlineDoneLabel(d.kind).toLowerCase()}.`);
   }
   if (findings.length) {
     lines.push("", "Things to check:");

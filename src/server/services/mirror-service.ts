@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import * as t from "../db/schema";
-import { GoogleApiError, GoogleAuthorizationError, type GoogleCalendarApi } from "../google/calendar-api";
+import { GoogleApiError, GoogleAuthorizationError, MIRROR_SUFFIX, type GoogleCalendarApi } from "../google/calendar-api";
 import type { ServiceContext } from "./context";
 import { requireAggregate } from "./trip-service";
 import { buildMirrorEvents, planMirrorSync } from "@/domain/mirror/calendar-mirror";
@@ -100,7 +100,7 @@ export async function syncMirror(ctx: ServiceContext, tripId: string, userId: st
     let calendarId = mirror.googleCalendarId;
     if (!calendarId) {
       if (!stillMember) throw new MirrorUnavailable("You are no longer on this trip.");
-      calendarId = (await google.createCalendar(`${agg.trip.name} (Trip planner)`, user?.homeZone ?? "UTC")).id;
+      calendarId = (await google.createCalendar(`${agg.trip.name}${MIRROR_SUFFIX}`, user?.homeZone ?? "UTC")).id;
       await ctx.db.update(t.calendarMirrors).set({ googleCalendarId: calendarId }).where(eq(t.calendarMirrors.id, mirror.id));
     }
     const mirrored = await ctx.db.select().from(t.mirrorEvents).where(eq(t.mirrorEvents.mirrorId, mirror.id));

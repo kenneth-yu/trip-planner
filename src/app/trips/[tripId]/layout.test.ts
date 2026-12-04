@@ -2,11 +2,17 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { TRIP_ID } from "@/fixtures/december-trip";
-import TripLayout from "./layout";
+import TripLayout, { generateMetadata } from "./layout";
 
-const state = vi.hoisted(() => ({ waiting: 0 }));
+interface Fresh {
+  fresh: number;
+  freshIsUrgent: boolean;
+}
+
+const state: { waiting: number; counts: Fresh | null } = vi.hoisted(() => ({ waiting: 0, counts: null }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => `/trips/${TRIP_ID}` }));
+vi.mock("@/server/services/attention-service", () => ({ loadAttentionCounts: async () => state.counts }));
 vi.mock("@/app/invite/joined-notice", () => ({ JoinedNotice: () => null }));
 vi.mock("@/server/services/inbox-service", () => ({ countWaiting: async () => state.waiting }));
 vi.mock("@/server/web", async () => {
@@ -22,8 +28,9 @@ vi.mock("@/server/web", async () => {
   };
 });
 
-async function render(waiting: number): Promise<string> {
+async function render(waiting: number, counts: Fresh | null = null): Promise<string> {
   state.waiting = waiting;
+  state.counts = counts;
   const page = await TripLayout({ children: null, params: Promise.resolve({ tripId: TRIP_ID }) });
   return renderToStaticMarkup(createElement("div", null, page));
 }
@@ -40,5 +47,15 @@ describe("trip layout", () => {
   it("shows the inbox count in the nav only while entries wait", async () => {
     expect(await render(3)).toContain("Inbox (3)");
     expect(await render(0)).not.toContain("Inbox");
+  });
+
+  it("titles every trip page with the trip's name, which the root template turns into {name} · Seecha", async () => {
+    expect(await generateMetadata({ params: Promise.resolve({ tripId: TRIP_ID }) })).toEqual({ title: "Asia, December 2026" });
+  });
+
+  it("puts the new count on Deadlines when the person has things they have not seen, and nothing otherwise", async () => {
+    expect(await render(0, { fresh: 4, freshIsUrgent: false })).toContain('aria-label="Deadlines, 4 new"');
+    expect(await render(0, { fresh: 0, freshIsUrgent: false })).not.toContain("Deadlines, ");
+    expect(await render(0, null)).not.toContain("Deadlines, ");
   });
 });

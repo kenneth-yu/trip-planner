@@ -19,7 +19,7 @@ Every element must have a reason to exist. When writing a component, be able to 
 * Rows of big number stat tiles ("4 flights", "13 nights")
 * Gradients, glows, heavy shadows, glassy blur
 * Emoji, or an icon in front of every heading or label
-* Badges and pills on everything
+* Badges and pills on everything. There are two exceptions. One is the small neutral count on the Deadlines nav item and on section headings (WP-56): `--soft` background and normal text color, no animation, not red, gone at 0, 13px text (the type floor), capped at "9+", and in the warning color only for something due within 3 days. The other is a 6px dot in the text color on the nav's "More" while Inbox entries wait and Inbox sits under More (below 560px): no number, no animation, and it takes no width in the row
 * Cards inside cards, or every item in its own identical rounded box
 * A centered hero with a slogan
 * A purple or indigo accent by default
@@ -50,6 +50,13 @@ Every element must have a reason to exist. When writing a component, be able to 
 * Warning: one color, used only for things that need action soon.
 * Caution: a warm yellow (`--caution` for the bar and icon, `--caution-soft` for the background) used only for travel tip callouts. Yellow means "heads up"; red still means a problem. Text in a callout stays the text color, never yellow.
 * Gaps: a light hatch, never a solid fill.
+
+### Name and wordmark
+* The app is called Seecha, from 時差 (Cantonese for the time difference, jet lag). The name is international; the meaning is a small shoutout, not branding.
+* The wordmark is live text, "Seecha", in the app's sans serif at the large size, bold. It is never an image and never contains Chinese.
+* It appears on the sign in screen, above "Sign in". The last line of that screen, small and in the secondary text color, says where the name comes from, with 時差 marked `lang="yue-Hant"`. That line is the only Chinese in the app (`site.test.ts` fails on any other).
+* Tab titles: "{trip name} · Seecha" on a trip's pages, "{page} · Seecha" on pages with their own title, "Seecha" otherwise. The installed app's name and short name are both "Seecha".
+* The icon is the Seecha mark (see App icon below).
 
 ### Layout
 * Phone first. Single column. Generous line height.
