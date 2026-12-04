@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import styles from "./item-form.module.css";
+import styles from "./marks.module.css";
 
 export function AddedMarker({ itemId }: { itemId: string }) {
   const added = useSearchParams().get("added");

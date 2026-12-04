@@ -6,6 +6,7 @@ import pageStyles from "../ui/page.module.css";
 import styles from "./account.module.css";
 import { deleteAccountAction, type DeleteAccountState } from "./actions";
 import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
+import { changingAccount } from "@/app/sign-out/sign-out-form";
 
 type Blocking = { tripId: string; name: string }[];
 
@@ -36,7 +37,7 @@ function BlockedList({ trips, raced }: { trips: Blocking; raced: boolean }) {
 }
 
 export function DeleteAccountSection({ blocking, hasSharedSpecificItems }: { blocking: Blocking; hasSharedSpecificItems: boolean }) {
-  const [state, action, pending, kept] = useSaveAction<DeleteAccountState>(deleteAccountAction, { status: "idle", blockedBy: [] });
+  const [state, action, pending, kept] = useSaveAction<DeleteAccountState>((previous, data) => changingAccount(() => deleteAccountAction(previous, data)), { status: "idle", blockedBy: [] });
   const [typed, setTyped] = useState("");
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {

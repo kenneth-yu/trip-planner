@@ -60,10 +60,12 @@ describe("checking for the connection", () => {
 
 describe("a write with no connection", () => {
   it("counts only the browser's network errors as a lost connection", () => {
-    for (const message of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource.", "fetch failed"]) {
+    for (const message of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."]) {
       expect(isConnectionFailure(new TypeError(message))).toBe(true);
     }
     expect(isConnectionFailure(new TypeError("x is not a function"))).toBe(false);
+    expect(isConnectionFailure(new TypeError("Cannot read properties of undefined (reading 'fetch')"))).toBe(false);
+    expect(isConnectionFailure(new TypeError("fetch is not a function"))).toBe(false);
     expect(isConnectionFailure(new Error("Failed to fetch"))).toBe(false);
     expect(isConnectionFailure("Failed to fetch")).toBe(false);
   });
@@ -112,7 +114,7 @@ describe("a write with no connection", () => {
   });
 
   it("shows the exact words only on the form that failed", () => {
-    expect(NOT_SAVED).toBe("Not saved. No connection. Your changes are still here.");
+    expect(NOT_SAVED).toBe("May not have saved. No connection. Your changes are still here.");
     const other = renderToStaticMarkup(createElement(NotSaved, { kept: formOf([[KEEP_FIELD, "another form"]]) }));
     expect(other).not.toContain(NOT_SAVED);
     expect(renderToStaticMarkup(createElement(NotSaved, { kept: null }))).toMatch(/^<input type="hidden" name="keep:form" value="[^"]+"\/>$/);

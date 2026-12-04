@@ -1,7 +1,7 @@
 import Link from "@/app/ui/link";
 import pageStyles from "../ui/page.module.css";
 import styles from "../sign-in/sign-in.module.css";
-import { SendForm } from "@/app/ui/connection/save";
+import { SignOutForm } from "@/app/sign-out/sign-out-form";
 
 export function NotOnYourAccount({ signOut }: { signOut: () => Promise<void> }) {
   return (
@@ -9,11 +9,11 @@ export function NotOnYourAccount({ signOut }: { signOut: () => Promise<void> }) 
       <h1 className={pageStyles.title}>This trip is not on your account.</h1>
       <p>Sign in with the email your travel partner uses, or ask them to invite you.</p>
       <div className={styles.stack}>
-        <SendForm action={signOut}>
+        <SignOutForm signOut={signOut}>
           <button type="submit" className={styles.primary}>
             Sign out
           </button>
-        </SendForm>
+        </SignOutForm>
         <Link href="/" className={styles.secondary}>
           Your trips
         </Link>

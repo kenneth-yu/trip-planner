@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { clockText } from "@/domain/time/clock";
 import styles from "./connection.module.css";
 
@@ -30,6 +30,17 @@ const ConnectionContext = createContext<Connection>({
   hold: () => () => undefined,
 });
 
+let channel: BroadcastChannel | null | undefined;
+
+export function accountChannel(): BroadcastChannel | null {
+  if (channel === undefined) channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("account");
+  return channel;
+}
+
+export function announceAccountChange(): void {
+  accountChannel()?.postMessage(1);
+}
+
 export function useConnection(): Connection {
   return useContext(ConnectionContext);
 }
@@ -51,13 +62,21 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   const [holds, setHolds] = useState(0);
   const [cue, setCue] = useState(false);
 
-  const lost = useCallback(() => setOffline(true), []);
+  const back = useRef(false);
+
+  const lost = useCallback(() => {
+    back.current = false;
+    setOffline(true);
+  }, []);
 
   const check = useCallback(async () => {
+    if (back.current) return;
+    back.current = true;
     if (await reachable()) {
       setOffline(false);
       router.refresh();
     } else {
+      back.current = false;
       setAttempt((n) => n + 1);
     }
   }, [router]);
@@ -69,10 +88,11 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     const listening = new AbortController();
     const { signal } = listening;
     window.addEventListener("offline", lost, { signal });
-    window.addEventListener("online", () => void check(), { signal });
+    window.addEventListener("online", () => setAttempt(-1), { signal });
     navigator.serviceWorker?.addEventListener("message", onMessage, { signal });
+    accountChannel()?.addEventListener("message", () => location.reload(), { signal });
     return () => listening.abort();
-  }, [lost, check]);
+  }, [lost]);
 
   useEffect(() => {
     if (!offline) {

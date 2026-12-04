@@ -2,7 +2,7 @@ import Link from "@/app/ui/link";
 import styles from "../ui/page.module.css";
 import signInStyles from "./sign-in.module.css";
 import accountStyles from "../account/account.module.css";
-import { SendForm } from "@/app/ui/connection/save";
+import { SignOutForm } from "@/app/sign-out/sign-out-form";
 
 export function TripList({ trips, signOut }: { trips: { id: string; name: string; role: "owner" | "editor" | "viewer" }[]; signOut: () => Promise<void> }) {
   return (
@@ -41,11 +41,11 @@ export function TripList({ trips, signOut }: { trips: { id: string; name: string
           Your account
         </Link>
       </p>
-      <SendForm action={signOut}>
+      <SignOutForm signOut={signOut}>
         <button type="submit" className={accountStyles.signOut}>
           Sign out
         </button>
-      </SendForm>
+      </SignOutForm>
     </main>
   );
 }

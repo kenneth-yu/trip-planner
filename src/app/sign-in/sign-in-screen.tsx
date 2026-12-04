@@ -8,6 +8,8 @@ import { APP_NAME } from "@/domain/site";
 import { continueWithProvider, sendEmailLink, type EmailLinkState } from "./actions";
 import type { SignInModel } from "./model";
 import { NotSaved, SendForm, useSaveAction } from "@/app/ui/connection/save";
+import { announceAccountChange } from "@/app/ui/connection/connection";
+import { changingAccount } from "@/app/sign-out/sign-out-form";
 
 const idle: EmailLinkState = { status: "idle" };
 
@@ -19,7 +21,7 @@ const PROBLEM_COPY = {
 
 function ProviderButton({ provider, next, label, primary }: { provider: "google" | "apple"; next: string; label: string; primary: boolean }) {
   return (
-    <SendForm action={continueWithProvider}>
+    <SendForm action={(data) => changingAccount(() => continueWithProvider(data))}>
       <input type="hidden" name="provider" value={provider} />
       <input type="hidden" name="next" value={next} />
       <button type="submit" className={primary ? styles.primary : styles.secondary}>
@@ -90,7 +92,7 @@ export function SignInScreen({ providers, next, problem, demoAccounts }: SignInM
           <ul className={pageStyles.list}>
             {demoAccounts.map((account) => (
               <li key={account.key}>
-                <a href={`/api/dev/sign-in?as=${account.key}&next=${encodeURIComponent(next)}`}>Continue as {account.name}</a>
+                <a href={`/api/dev/sign-in?as=${account.key}&next=${encodeURIComponent(next)}`} onClick={announceAccountChange}>Continue as {account.name}</a>
               </li>
             ))}
           </ul>

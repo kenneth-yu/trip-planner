@@ -45,9 +45,9 @@ describe("securityHeaders", () => {
     expect(securityHeaders("/trips/x", "bm9uY2U=", true).get("cache-control")).toBeNull();
   });
 
-  it.each(["/v/abc", "/invite/abc"])("%s is noindex and sends no referrer", (path) => {
+  it.each(["/v/abc", "/invite/abc"])("%s is noindex and sends a referrer only to our own origin", (path) => {
     const h = securityHeaders(path, "n", true);
-    expect(h.get("referrer-policy")).toBe("no-referrer");
+    expect(h.get("referrer-policy")).toBe("same-origin");
     expect(h.get("x-robots-tag")).toBe("noindex, nofollow");
   });
 

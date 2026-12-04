@@ -4,10 +4,10 @@ import { useActionState, useCallback, useId, useLayoutEffect, useRef, type CSSPr
 import { useConnection } from "./connection";
 import styles from "./connection.module.css";
 
-export const NOT_SAVED = "Not saved. No connection. Your changes are still here.";
+export const NOT_SAVED = "May not have saved. No connection. Your changes are still here.";
 export const KEEP_FIELD = "keep:form";
 
-const NETWORK_FAILURE = /fetch|Load failed/;
+const NETWORK_FAILURE = /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.)$/;
 
 export function isConnectionFailure(error: unknown): boolean {
   if (!(error instanceof TypeError)) return false;
