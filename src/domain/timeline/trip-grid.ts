@@ -31,6 +31,9 @@ export interface TravelEntry {
   kind: "departs" | "lands" | "transfer" | "missing";
   title: string;
   time: string | null;
+  headline: string;
+  clocks: string | null;
+  clockWords: string | null;
   draft?: boolean;
 }
 
@@ -141,25 +144,36 @@ function clockChange(item: VisibleItem): string | null {
   return `clocks ${minutes > 0 ? "+" : "-"}${n}h`;
 }
 
+function clockParts(item: VisibleItem): { short: string; words: string } | null {
+  const minutes = offsetAt(item.end.zone, item.end.at) - offsetAt(item.start.zone, item.start.at);
+  if (minutes === 0) return null;
+  const hours = Math.abs(minutes) / 60;
+  const n = Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
+  return { short: `${minutes > 0 ? "+" : "\u2212"}${n}h`, words: `${minutes > 0 ? "forward" : "back"} ${n} ${n === "1" ? "hour" : "hours"}` };
+}
+
 function travelOn(key: string, items: VisibleItem[], gaps: { dayKey: string; to: string }[]): TravelEntry[] {
   const out: TravelEntry[] = [];
   for (const i of items) {
     if (i.type === "flight") {
       const to = flightCities(i).to ?? i.flight?.toAirport ?? "";
+      const number = i.flight?.flightNumber || "Flight";
+      const clock = clockParts(i);
       if (localDateKey(i.start) === key) {
-        out.push({ key: `dep:${i.id}`, itemId: i.id, kind: "departs", title: `${i.flight?.flightNumber || "Flight"} to ${to}`, time: `leaves ${formatClock(toLocal(i.start))}`, draft: !i.booked });
+        out.push({ key: `dep:${i.id}`, itemId: i.id, kind: "departs", title: `${number} to ${to}`, time: `leaves ${formatClock(toLocal(i.start))}`, headline: `${number} departs ${formatClock(toLocal(i.start))}`, clocks: null, clockWords: null, draft: !i.booked });
       }
       if (localDateKey(i.end) === key) {
         const clocks = clockChange(i);
-        out.push({ key: `arr:${i.id}`, itemId: i.id, kind: "lands", title: `Land in ${to}`, time: [formatClock(toLocal(i.end)), clocks].filter(Boolean).join(", "), draft: !i.booked });
+        out.push({ key: `arr:${i.id}`, itemId: i.id, kind: "lands", title: `Land in ${to}`, time: [formatClock(toLocal(i.end)), clocks].filter(Boolean).join(", "), headline: `${number} lands ${formatClock(toLocal(i.end))}`, clocks: clock?.short ?? null, clockWords: clock?.words ?? null, draft: !i.booked });
       }
     }
     if (i.type === "transfer" && isConfirmed(i) && localDateKey(i.start) === key) {
-      out.push({ key: `tr:${i.id}`, itemId: i.id, kind: "transfer", title: i.title, time: formatClock(toLocal(i.start)), draft: !i.booked });
+      out.push({ key: `tr:${i.id}`, itemId: i.id, kind: "transfer", title: i.title, time: formatClock(toLocal(i.start)), headline: `${i.title} ${formatClock(toLocal(i.start))}`, clocks: null, clockWords: null, draft: !i.booked });
     }
   }
   for (const g of gaps.filter((g) => g.dayKey === key)) {
-    out.push({ key: `gap:${key}:${g.to}`, itemId: null, kind: "missing", title: `No way to ${g.to} booked`, time: null });
+    const title = `No way to ${g.to} booked`;
+    out.push({ key: `gap:${key}:${g.to}`, itemId: null, kind: "missing", title, time: null, headline: title, clocks: null, clockWords: null });
   }
   return out;
 }
@@ -337,4 +351,119 @@ export function upNext(view: TripView, nowMs: number, count = 3): UpNextEntry[] 
     .sort((a, b) => a.ms - b.ms)
     .slice(0, count);
   return entries.map(({ ms, ...e }) => ({ ...e, inHowLong: formatTimeUntil(nowMs, ms) }));
+}
+
+export interface PhoneCheck {
+  anchor: string;
+  sentence: string;
+  dayKey: string;
+}
+
+const NOT_ON_A_DAY: ReadonlySet<string> = new Set(["city_change_no_transport", "nowhere_to_sleep"]);
+
+export function phoneChecks(view: Pick<TripView, "items">, findings: { anchor: string; kind: string; sentence: string; itemIds: string[] }[]): PhoneCheck[] {
+  const out: PhoneCheck[] = [];
+  for (const f of findings) {
+    if (NOT_ON_A_DAY.has(f.kind)) continue;
+    const days = f.itemIds.flatMap((id) => view.items.filter((i) => i.id === id).map((i) => localDateKey(i.start))).sort();
+    const dayKey = f.kind === "overlapping_stays" ? days.at(-1) : days[0];
+    if (dayKey) out.push({ anchor: f.anchor, sentence: f.sentence, dayKey });
+  }
+  return out;
+}
+
+export function firstClause(sentence: string): string {
+  return (sentence.split(/[.:;]\s|[.:;]$/)[0] ?? sentence).trim();
+}
+
+export type OverviewNight = "city" | "plane" | "unbooked" | "none";
+
+export interface OverviewLine {
+  kind: "travel" | "transfer" | "check" | "plans" | "free";
+  text: string;
+  clocks: string | null;
+}
+
+export interface OverviewRow {
+  key: string;
+  date: string;
+  today: boolean;
+  night: OverviewNight;
+  city: string | null;
+  cityIndex: number | null;
+  line: OverviewLine;
+  more: number;
+  checkAnchor: string | null;
+  label: string;
+}
+
+export type OverviewPhase = "before" | "during" | "after";
+
+export interface PhoneOverview {
+  rows: OverviewRow[];
+  phase: OverviewPhase;
+  start: number;
+  visible: number;
+}
+
+export const OVERVIEW_DAYS = 7;
+
+const plansText = (n: number) => (n === 0 ? "Free day" : n === 1 ? "1 plan" : `${n} plans`);
+
+interface Candidate {
+  line: OverviewLine;
+  words: string | null;
+  anchor: string | null;
+}
+
+function candidatesFor(grid: TripGrid, i: number, checks: PhoneCheck[], gapAnchors: Record<string, string>): Candidate[] {
+  const travel = grid.travel[i];
+  const flights = travel.filter((t) => t.kind === "departs" || t.kind === "lands");
+  const landed = new Set(flights.filter((t) => t.kind === "lands").map((t) => t.itemId));
+  const flightLines: Candidate[] = flights
+    .filter((t) => !(t.kind === "departs" && landed.has(t.itemId)))
+    .map((t) => {
+      const lands = flights.find((l) => l.kind === "lands" && l.itemId === t.itemId);
+      return { line: { kind: "travel" as const, text: t.headline, clocks: lands?.clocks ?? t.clocks }, words: lands?.clockWords ?? t.clockWords, anchor: null };
+    });
+  const transfers: Candidate[] = travel.filter((t) => t.kind === "transfer").map((t) => ({ line: { kind: "transfer" as const, text: t.headline, clocks: null }, words: null, anchor: null }));
+  const gaps: Candidate[] = travel.filter((t) => t.kind === "missing").map((t) => ({ line: { kind: "check" as const, text: t.headline, clocks: null }, words: null, anchor: gapAnchors[t.key] ?? null }));
+  const found: Candidate[] = checks.filter((c) => c.dayKey === grid.days[i].key).map((c) => ({ line: { kind: "check" as const, text: firstClause(c.sentence), clocks: null }, words: null, anchor: c.anchor }));
+  return [...flightLines, ...transfers, ...gaps, ...found];
+}
+
+export function phoneOverview(grid: TripGrid, checks: PhoneCheck[], todayKey: string, gapAnchors: Record<string, string> = {}): PhoneOverview {
+  const lastIndex = grid.days.length - 1;
+  const rows = grid.days.map((d, i): OverviewRow => {
+    const span = grid.sleep.find((s) => s.from <= i && i < s.to) ?? null;
+    const night: OverviewNight = span ? "city" : grid.nights[i] === "plane" ? "plane" : grid.nights[i] === "bed" && i < lastIndex ? "unbooked" : "none";
+    const candidates = candidatesFor(grid, i, checks, gapAnchors);
+    const first = candidates[0];
+    const line: OverviewLine = first ? first.line : { kind: grid.plans[i].length ? "plans" : "free", text: plansText(grid.plans[i].length), clocks: null };
+    const date = DateTime.fromISO(d.key).toFormat("ccc LLL d", { locale: "en-US" });
+    const sleeping = night === "city" && span ? `sleeping in ${span.city}` : night === "plane" ? "night on the plane" : night === "unbooked" ? "nowhere booked to sleep" : null;
+    const spoken = [first ? first.line.text : line.text, first?.words ? `clocks ${first.words}` : null].filter(Boolean).join(", ");
+    return {
+      key: d.key,
+      date,
+      today: d.today,
+      night,
+      city: span ? span.city : null,
+      cityIndex: span ? span.cityIndex : null,
+      line,
+      more: Math.max(0, candidates.length - 1),
+      checkAnchor: first?.line.kind === "check" ? first.anchor : null,
+      label: [date, d.today ? "today" : null, sleeping, spoken, candidates.length > 1 ? `and ${candidates.length - 1} more` : null].filter(Boolean).join(", "),
+    };
+  });
+  const todayIndex = grid.days.findIndex((d) => d.today);
+  if (todayIndex >= 0) return { rows, phase: "during", start: todayIndex, visible: Math.min(OVERVIEW_DAYS, rows.length - todayIndex) };
+  if (todayKey > grid.days[lastIndex].key) return { rows, phase: "after", start: 0, visible: 0 };
+  return { rows, phase: "before", start: 0, visible: Math.min(OVERVIEW_DAYS, rows.length) };
+}
+
+export function drawnOnOverview(overview: PhoneOverview): Set<string> {
+  const drawn = new Set<string>();
+  for (const row of overview.rows.slice(overview.start, overview.start + overview.visible)) if (row.checkAnchor) drawn.add(row.checkAnchor);
+  return drawn;
 }
