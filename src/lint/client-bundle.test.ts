@@ -19,17 +19,21 @@ function walk(dir: string): string[] {
   });
 }
 
-function valueImports(file: string): string[] {
-  const text = readFileSync(file, "utf8");
+function importedSpecifiers(text: string): string[] {
   const found: string[] = [];
-  const pattern = /^\s*(?:import|export)\s+(?!type\b)([^;]*?)\s+from\s+"([^"]+)"/gms;
+  const pattern = /^\s*(?:import|export)\s+(?!type\b)([^;]*?)\s+from\s+(["'])([^"']+)\2/gms;
   for (const match of text.matchAll(pattern)) {
     const names = match[1].trim();
     const onlyTypes = /^\{[^}]*\}$/.test(names) && names.slice(1, -1).split(",").map((n) => n.trim()).filter((n) => n.length > 0).every((n) => n.startsWith("type "));
-    if (!onlyTypes) found.push(match[2]);
+    if (!onlyTypes) found.push(match[3]);
   }
-  for (const match of text.matchAll(/^\s*import\s+"([^"]+)"/gm)) found.push(match[1]);
+  for (const match of text.matchAll(/^\s*import\s+(["'])([^"']+)\1/gm)) found.push(match[2]);
+  for (const match of text.matchAll(/(?<![.\w])(?<!typeof\s)import\s*\(\s*(["'])([^"']+)\1\s*\)/g)) found.push(match[2]);
   return found;
+}
+
+function valueImports(file: string): string[] {
+  return importedSpecifiers(readFileSync(file, "utf8"));
 }
 
 function resolve(from: string, spec: string): string | null {
@@ -90,5 +94,42 @@ describe("client components stay light", () => {
   it("follows imports into a forbidden folder", () => {
     const probe = path.join(src, "app", "ui", "item-form", "item-form.tsx");
     expect(forbiddenPath(probe, { packages: EMAIL_PACKAGES, dirs: [path.join(src, "domain", "import")] })).not.toBeNull();
+  });
+});
+
+describe("the import parser the guard relies on", () => {
+  const fixture = [
+    'import a from "double-default";',
+    "import b from 'single-default';",
+    "import { c, type D } from 'single-named';",
+    "import { type E, type F } from 'types-only-single';",
+    'import type { G } from "types-only-double";',
+    'import "side-effect-double";',
+    "import 'side-effect-single';",
+    'export { h } from "re-export-double";',
+    "export * from 'star-single';",
+    "const lazy = () => import('dynamic-single');",
+    'const more = await import( "dynamic-double" );',
+    "import {",
+    "  i,",
+    "  j,",
+    '} from "multi-line";',
+    'type Loaded = typeof import("type-query");',
+    'const viaMember = loader.import("member-call");',
+  ].join("\n");
+
+  it("follows static, side effect, re-export and dynamic imports in either quote style, and skips type only ones, type queries and member calls", () => {
+    expect(importedSpecifiers(fixture).sort()).toEqual([
+      "double-default",
+      "dynamic-double",
+      "dynamic-single",
+      "multi-line",
+      "re-export-double",
+      "side-effect-double",
+      "side-effect-single",
+      "single-default",
+      "single-named",
+      "star-single",
+    ]);
   });
 });
