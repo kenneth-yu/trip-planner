@@ -29,6 +29,7 @@ describe("deploys happen only when the owner asks", () => {
     expect(workflow).toContain("cancel-in-progress: true");
     expect(workflow).toMatch(/sleep 900/);
     expect(workflow).toContain("node tools/ci/deploy-needed.mjs");
+    expect(workflow).toContain("git diff --name-only --no-renames origin/production");
     expect(workflow).toContain('"${head}:refs/heads/production"');
   });
 
