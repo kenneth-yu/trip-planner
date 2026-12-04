@@ -61,12 +61,20 @@ describe("sign in screen", () => {
     expect(html).toContain("Email</label>");
   });
 
-  it("uses the exact copy: title Sign in, no tagline, no logo, no extras", () => {
+  it("uses the exact copy: the Seecha wordmark as text, title Sign in, no tagline, no logo, no extras", () => {
     const html = render({ NODE_ENV: "production", ...google });
-    expect(html).toContain("<h1");
+    expect(html).toMatch(/<p class="[^"]*">Seecha<\/p><h1/);
     expect(html).toContain(">Sign in</h1>");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<svg");
     expect(html).not.toMatch(/remember me|password|terms|privacy|welcome/i);
     expect(html).not.toContain("Sign in to join this trip. New here? Signing in creates your account.");
+  });
+
+  it("ends with one quiet line on where the name comes from, the characters marked as Cantonese", () => {
+    const html = render({ NODE_ENV: "development", DEV_SIGN_IN: "1", ...google });
+    expect(html).toMatch(/<p class="[^"]*">Seecha comes from <span lang="yue-Hant">時差<\/span>, Cantonese for the time difference\.<\/p><\/main>/);
+    expect(html.match(/\p{Script=Han}/gu)).toEqual(["時", "差"]);
   });
 
   it("says why to sign in when arriving from a shared trip link", () => {

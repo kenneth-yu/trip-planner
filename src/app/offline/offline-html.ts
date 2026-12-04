@@ -1,3 +1,5 @@
+import { APP_NAME } from "@/domain/site";
+
 export const OFFLINE_COPY = {
   heading: "Your trip can't load right now.",
   reconnect: "You may be offline, or the connection is too slow. Try again in a moment.",
@@ -30,7 +32,7 @@ export function offlineHtml(nonce: string | null): string {
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1113" media="(prefers-color-scheme: dark)">
-<title>Offline</title>
+<title>Offline · ${APP_NAME}</title>
 <style>${STYLES}</style>
 </head>
 <body>

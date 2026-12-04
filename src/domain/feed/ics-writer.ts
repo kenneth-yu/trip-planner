@@ -14,7 +14,7 @@ export interface FeedOptions {
 
 const DEADLINE_MINUTES = 15;
 const DAY_MS = 86_400_000;
-const PRODUCT = "-//Trip planner//Calendar subscription//EN";
+const PRODUCT = "-//Seecha//Calendar subscription//EN";
 const UID_DOMAIN = "trip-planner";
 
 function escapeText(text: string): string {
@@ -131,7 +131,7 @@ function placeText(item: VisibleItem): string | undefined {
 }
 
 function itemLink(item: VisibleItem, appUrl: string): string {
-  return `Open in Trip planner: ${appUrl}/trips/${item.tripId}/items/${item.id}`;
+  return `Open in Seecha: ${appUrl}/trips/${item.tripId}/items/${item.id}`;
 }
 
 function clockOf(time: ZonedTime): string {
@@ -187,7 +187,7 @@ function eventsFor(view: TripView, opts: FeedOptions): Event[] {
           summary: `${item.stay?.propertyName ?? item.title} ${DEADLINE_PHRASE[deadline.kind]}`,
           start: deadline.at,
           end,
-          description: `Open in Trip planner: ${opts.appUrl}/trips/${item.tripId}/deadlines`,
+          description: `Open in Seecha: ${opts.appUrl}/trips/${item.tripId}/deadlines`,
         });
       }
     }

@@ -45,7 +45,7 @@ const PUBLIC = "93.184.216.34";
 const PUBLIC_V6 = "2606:2800:220:1:248:1893:25c8:1946";
 
 function ask(url: string, address = PUBLIC, family: 4 | 6 = 4) {
-  return httpsTransport({ url: new URL(url), address, family, headers: { accept: "text/calendar", "user-agent": "trip-planner-calendar-import" }, signal: new AbortController().signal });
+  return httpsTransport({ url: new URL(url), address, family, headers: { accept: "text/calendar", "user-agent": "seecha-calendar-import" }, signal: new AbortController().signal });
 }
 
 function lookupOf(options: RequestOptions | null) {

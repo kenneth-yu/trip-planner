@@ -8,7 +8,7 @@ const FAILURE = "Your file could not be made. Try again.";
 
 function fileNameFrom(header: string | null): string {
   const match = header?.match(/filename="([^"]+)"/);
-  return match?.[1] ?? "trip-planner-export.json";
+  return match?.[1] ?? "seecha-export.json";
 }
 
 export function ExportButton() {

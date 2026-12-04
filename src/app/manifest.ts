@@ -1,12 +1,13 @@
 import type { MetadataRoute } from "next";
+import { APP_NAME } from "@/domain/site";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
     scope: "/",
     start_url: "/",
-    name: "Trip planner",
-    short_name: "Trips",
+    name: APP_NAME,
+    short_name: APP_NAME,
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#ffffff",

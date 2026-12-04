@@ -1,6 +1,6 @@
-# Trip planner
+# Seecha (repository: trip-planner)
 
-A website for putting a trip's flights, stays and plans in one place, seeing them on a timeline that handles time zones honestly, catching problems (overlapping bookings, closing cancellation windows), and sharing the trip with the people on it.
+Seecha is a website for putting a trip's flights, stays and plans in one place, seeing them on a timeline that handles time zones honestly, catching problems (overlapping bookings, closing cancellation windows), and sharing the trip with the people on it.
 
 The first real user is a two person trip: New York, Tokyo, Hong Kong, Shenzhen and back, Dec 1 to 15, 2026. That trip is in `src/fixtures/december-trip.json` and is the main test case for everything.
 

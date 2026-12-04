@@ -341,7 +341,7 @@ describe("the calendars on offer", () => {
     const { ctx } = await testContext({ withItems: false });
     const google = new FakeGoogleCalendar();
     const mine = google.seedCalendar("Mine", []);
-    const mirror = google.seedCalendar("Asia, December 2026 (Trip planner)", []);
+    const mirror = google.seedCalendar("Asia, December 2026 (Seecha)", []);
     expect((await google.listCalendars()).map((c) => c.id)).toEqual([mine]);
     await expect(importFromGoogle(ctx, google, TRIP_ID, kenny, { calendarIds: [mirror], ...december })).rejects.toThrow(InputProblem);
     expect(google.reads).toEqual(["listCalendars", "listCalendars"]);

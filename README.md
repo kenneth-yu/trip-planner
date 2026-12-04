@@ -1,6 +1,8 @@
-# Trip planner
+# Seecha
 
-Flights, stays and plans for a trip in one place, shown in local time, with problems and deadlines pointed out. The product spec is in `CLAUDE.md` and `docs/`. How the code is put together, with diagrams and state charts, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Flights, stays and plans for a trip in one place, shown in local time, with problems and deadlines pointed out. It runs at https://seecha.grimdots.com.
+
+The name comes from 時差 (Cantonese *si cha*, "time difference", the word for jet lag), read in English as "see-cha". The repository and package keep the old working name, `trip-planner`. The product spec is in `CLAUDE.md` and `docs/`. How the code is put together, with diagrams and state charts, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Run it
 
@@ -65,7 +67,7 @@ One time setup in Google Cloud Console:
 1. Create a project and enable the **Google Calendar API**.
 2. Under OAuth consent screen, choose External, keep it in **Testing**, and add each person's Google account as a test user. This avoids Google's verification review while only a few people use the app.
 3. Add the scope `https://www.googleapis.com/auth/calendar.app.created`.
-4. Create an OAuth client (Web application) with the redirect URIs `<APP_URL>/api/google/callback` and `<APP_URL>/api/auth/callback/google`.
+4. Create an OAuth client (Web application) with the redirect URIs `<APP_URL>/api/google/callback` and `<APP_URL>/api/auth/callback/google` (in production `https://seecha.grimdots.com/api/google/callback` and `https://seecha.grimdots.com/api/auth/callback/google`).
 5. Put the client id and secret in `.env.local`.
 
 Then on a trip: **Connect**, then **Mirror to Google Calendar**.

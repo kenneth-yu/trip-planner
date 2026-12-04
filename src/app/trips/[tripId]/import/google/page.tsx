@@ -81,7 +81,7 @@ export default async function GoogleImportPage({ params, searchParams }: PagePro
       )}
       {listing.kind === "connect" && (
         <>
-          <p className={styles.muted}>Google will ask to let Trip planner see your calendars. The app reads the calendars and dates you pick, once, and does not keep that permission.</p>
+          <p className={styles.muted}>Google will ask to let Seecha see your calendars. The app reads the calendars and dates you pick, once, and does not keep that permission.</p>
           <p className={styles.muted}>Everything comes into your review inbox first. Nothing is added until you say so.</p>
           {mirror && <p className={styles.muted}>This is separate from mirroring the trip to Google Calendar on the Connect page.</p>}
           <a className={local.continue} href={`${IMPORT_CONNECT_PATH}?trip=${tripId}`}>

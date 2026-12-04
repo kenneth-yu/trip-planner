@@ -26,15 +26,17 @@ describe("the pinned production address", () => {
   });
 
   it.each([
-    ["https://vercel.app", "pinned"],
-    ["https://trip-planner-lilac-six.vercel.app.", "pinned"],
-    ["https://trip-planner-lilac-seven.vercel.app", "pinned"],
-    ["https://a-trip-planner-lilac-six.vercel.app", "pinned"],
-    ["https://trip-planner-lilac-six.vercel.app.evil.com", "pinned"],
-    ["https://trip-planner-lilac-six.vercel.app@evil.com", "credentials"],
-    ["https://user:pw@trip-planner-lilac-six.vercel.app", "credentials"],
-    ["https://trip-planner-lilac-six.vercel.app:8443", "credentials or a port"],
-    ["http://trip-planner-lilac-six.vercel.app", "not https"],
+    ["https://grimdots.com", "pinned"],
+    ["https://trip-planner-lilac-six.vercel.app", "pinned"],
+    ["https://seecha.grimdots.com.", "pinned"],
+    ["https://seecha2.grimdots.com", "pinned"],
+    ["https://a-seecha.grimdots.com", "pinned"],
+    ["https://in.seecha.grimdots.com", "pinned"],
+    ["https://seecha.grimdots.com.evil.com", "pinned"],
+    ["https://seecha.grimdots.com@evil.com", "credentials"],
+    ["https://user:pw@seecha.grimdots.com", "credentials"],
+    ["https://seecha.grimdots.com:8443", "credentials or a port"],
+    ["http://seecha.grimdots.com", "not https"],
     ["file:///etc/passwd", "not https"],
     ["javascript:alert(1)", "not https"],
     ["https://169.254.169.254", "pinned"],
@@ -205,7 +207,7 @@ describe("the command line step", () => {
     }
   }
 
-  it.each([["an address that is not the pinned one", "https://example.com"], ["no address at all", ""], ["a plain http address", "http://trip-planner-lilac-six.vercel.app"]])("refuses %s, exits 2 and still writes the report", async (_name, url) => {
+  it.each([["an address that is not the pinned one", "https://example.com"], ["no address at all", ""], ["a plain http address", "http://seecha.grimdots.com"]])("refuses %s, exits 2 and still writes the report", async (_name, url) => {
     const result = await smoke({ SMOKE_URL: url });
     expect(result.status).toBe(2);
     expect(result.report).toContain("did not run: the address was refused");
