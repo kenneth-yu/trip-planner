@@ -51,6 +51,13 @@ Every element must have a reason to exist. When writing a component, be able to 
 * Caution: a warm yellow (`--caution` for the bar and icon, `--caution-soft` for the background) used only for travel tip callouts. Yellow means "heads up"; red still means a problem. Text in a callout stays the text color, never yellow.
 * Gaps: a light hatch, never a solid fill.
 
+### Name and wordmark
+* The app is called Seecha, from 時差 (Cantonese for the time difference, jet lag). The name is international; the meaning is a small shoutout, not branding.
+* The wordmark is live text, "Seecha", in the app's sans serif at the large size, bold. It is never an image and never contains Chinese.
+* It appears on the sign in screen, above "Sign in". The last line of that screen, small and in the secondary text color, says where the name comes from, with 時差 marked `lang="yue-Hant"`. That line is the only Chinese in the app (`site.test.ts` fails on any other).
+* Tab titles: "{trip name} · Seecha" on a trip's pages, "{page} · Seecha" on pages with their own title, "Seecha" otherwise. The installed app's name and short name are both "Seecha".
+* The icon is unchanged until the owner picks a mark (WP-61 follow-up).
+
 ### Layout
 * Phone first. Single column. Generous line height.
 * Desktop: the day view stays a readable column; the timeline uses the full width.

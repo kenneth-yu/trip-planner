@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { countWaiting } from "@/server/services/inbox-service";
 import styles from "../../ui/page.module.css";
@@ -9,6 +10,12 @@ import { JoinedNotice } from "@/app/invite/joined-notice";
 
 function listOf(names: string[]): string {
   return names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+export async function generateMetadata({ params }: Pick<LayoutProps<"/trips/[tripId]">, "params">): Promise<Metadata> {
+  const { tripId } = await params;
+  const { view } = await loadTripPage(tripId);
+  return { title: view.trip.name };
 }
 
 export default async function TripLayout({ children, params }: LayoutProps<"/trips/[tripId]">) {

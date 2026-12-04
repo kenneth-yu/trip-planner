@@ -1,4 +1,4 @@
-export const PRODUCTION_ORIGIN = "https://trip-planner-lilac-six.vercel.app";
+export const PRODUCTION_ORIGIN = "https://seecha.grimdots.com";
 
 export const CHECKS = [
   { path: "/sign-in", expected: 200 },
@@ -39,7 +39,7 @@ function causeOf(error) {
 
 export async function ask(base, path, { timeoutMs = 20000, fetchImpl = fetch } = {}) {
   try {
-    const response = await fetchImpl(`${base}${path}`, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs), headers: { "user-agent": "trip-planner-prod-smoke" } });
+    const response = await fetchImpl(`${base}${path}`, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs), headers: { "user-agent": "seecha-prod-smoke" } });
     await response.arrayBuffer();
     return { path, status: response.status, cause: null };
   } catch (error) {

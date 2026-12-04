@@ -54,7 +54,7 @@ test("download your data as Jacob: a dated file with his own trips and none of K
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download your data" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^trip-planner-export-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(file.suggestedFilename()).toMatch(/^seecha-export-\d{4}-\d{2}-\d{2}\.json$/);
   const text = await readFile(await file.path(), "utf8");
   const data = JSON.parse(text);
   expect(data).toMatchObject({ you: { name: "Jacob Feldman" } });

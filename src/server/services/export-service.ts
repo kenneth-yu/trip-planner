@@ -55,7 +55,7 @@ export interface UserExport {
 }
 
 export function exportFileName(now: Date): string {
-  return `trip-planner-export-${now.toISOString().slice(0, 10)}.json`;
+  return `seecha-export-${now.toISOString().slice(0, 10)}.json`;
 }
 
 function exportedPrivate(row: ItemPrivate, travelerNames: Map<string, string>): ExportedPrivate {

@@ -122,7 +122,7 @@ describe("text a person typed", () => {
   it("leaves a trailing slash on the app address out of every link", () => {
     for (const appUrl of ["https://trips.test/", "https://trips.test///"]) {
       const text = unfolded(buildFeed(projectTrip(buildFixtureTrip(), jacob), { ...opts, appUrl }));
-      expect(text).toContain(`Open in Trip planner: https://trips.test/trips/${TRIP_ID}/items/`);
+      expect(text).toContain(`Open in Seecha: https://trips.test/trips/${TRIP_ID}/items/`);
       expect(text).not.toContain("trips.test//");
     }
   });
@@ -136,7 +136,7 @@ describe("what each kind of item looks like", () => {
     expect(flight).toContain("DTSTART;TZID=America/New_York:20261201T005500\r\n");
     expect(flight).toContain("DTEND;TZID=Asia/Tokyo:20261202T052500\r\n");
     expect(flight).toContain("LOCATION:New York\\, JFK\r\n");
-    expect(flight).toContain(`DESCRIPTION:Lands 5:25am Tokyo time\\, Haneda.\\nOpen in Trip planner: https://trips.test/trips/${TRIP_ID}/items/`);
+    expect(flight).toContain(`DESCRIPTION:Lands 5:25am Tokyo time\\, Haneda.\\nOpen in Seecha: https://trips.test/trips/${TRIP_ID}/items/`);
     expect(flight).toContain("TRANSP:OPAQUE\r\n");
   });
 
@@ -280,7 +280,7 @@ describe("deadlines", () => {
     const deadline = eventNamed(text, "Hotel Resol Ueno becomes non refundable");
     expect(deadline).toContain("DTSTART;TZID=Asia/Tokyo:20261128T235900\r\n");
     expect(deadline).toContain("DTEND;TZID=Asia/Tokyo:20261129T001400\r\n");
-    expect(deadline).toContain(`DESCRIPTION:Open in Trip planner: https://trips.test/trips/${TRIP_ID}/deadlines\r\n`);
+    expect(deadline).toContain(`DESCRIPTION:Open in Seecha: https://trips.test/trips/${TRIP_ID}/deadlines\r\n`);
     expect(deadline).not.toMatch(/in \d|ago|days?\b/);
   });
 

@@ -27,6 +27,10 @@ function ProviderButton({ provider, next, label, primary }: { provider: "google"
   );
 }
 
+function Wordmark() {
+  return <p className={styles.wordmark}>Seecha</p>;
+}
+
 export function SignInScreen({ providers, next, problem, demoAccounts }: SignInModel) {
   const [state, action, pending] = useActionState(sendEmailLink, idle);
   const [dismissed, setDismissed] = useState<EmailLinkState | null>(null);
@@ -37,6 +41,7 @@ export function SignInScreen({ providers, next, problem, demoAccounts }: SignInM
   if (state.status === "sent" && state !== dismissed) {
     return (
       <main className={pageStyles.page}>
+        <Wordmark />
         <h1 className={pageStyles.title}>Check your email</h1>
         <p>We sent a sign in link to {state.email}. It works once and expires in 15 minutes.</p>
         <button type="button" className={styles.secondary} onClick={() => setDismissed(state)}>
@@ -50,6 +55,7 @@ export function SignInScreen({ providers, next, problem, demoAccounts }: SignInM
 
   return (
     <main className={pageStyles.page}>
+      <Wordmark />
       <h1 className={pageStyles.title}>Sign in</h1>
       {isInvitePath(next) && <p className={pageStyles.muted}>Sign in to join this trip. New here? Signing in creates your account.</p>}
       {next.startsWith("/trips/") && <p className={pageStyles.muted}>Sign in to see this trip.</p>}
@@ -87,6 +93,9 @@ export function SignInScreen({ providers, next, problem, demoAccounts }: SignInM
           </ul>
         </section>
       )}
+      <p className={styles.meaning}>
+        Seecha comes from <span lang="yue-Hant">時差</span>, Cantonese for the time difference.
+      </p>
     </main>
   );
 }

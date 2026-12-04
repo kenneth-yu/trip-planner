@@ -54,7 +54,7 @@ describe("the export download", () => {
     const res = await exportRoute.POST(post(sameSite));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")).toBe(`attachment; filename="${exportFileName(present(world.ctx).now())}"`);
-    expect(present(res.headers.get("content-disposition"))).toMatch(/filename="trip-planner-export-\d{4}-\d{2}-\d{2}\.json"/);
+    expect(present(res.headers.get("content-disposition"))).toMatch(/filename="seecha-export-\d{4}-\d{2}-\d{2}\.json"/);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(res.headers.get("content-type")).toContain("application/json");
     const name = present(res.headers.get("content-disposition"));

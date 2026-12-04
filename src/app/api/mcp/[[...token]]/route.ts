@@ -20,7 +20,7 @@ async function handle(request: Request, { params }: { params: Promise<{ token?: 
   if (!who) {
     return Response.json(
       { jsonrpc: "2.0", error: { code: -32001, message: "This connection link is not valid. Make a new one in the trip's Connect page." }, id: null },
-      { status: 401, headers: { "www-authenticate": 'Bearer realm="trip-planner"' } },
+      { status: 401, headers: { "www-authenticate": 'Bearer realm="seecha"' } },
     );
   }
   const declared = Number(request.headers.get("content-length") ?? 0);
