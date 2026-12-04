@@ -136,10 +136,10 @@ Runner minutes are spent only where they can change a merge. The triggers, and w
 
 | Workflow | Runs on | Skips |
 |---|---|---|
-| `ci`: `changes`, `test` (lint, typecheck, statecharts, audit, migrations, branch-current, unit tests with coverage), `postgres`, `prod-build` | every push to a pull request; nightly on main; by hand | Drafts run `test` only (`postgres` and `prod-build` are skipped under their unevaluated name expression, so they never count). On a ready pull request, documentation-only changes skip `test`, and `postgres` and `prod-build` pass in one step that says why; `postgres` does the same when `tools/ci/changed-paths.mjs postgres` says nothing that can reach the database changed. No run on a push to main: the gate merges only an up to date, green head |
+| `ci`: `changes`, `test` (lint, typecheck, statecharts, audit, migrations, branch-current, unit tests with coverage), `static` (passes only when `test` passed; keeps the name the ruleset requires), `postgres`, `prod-build` | every push to a pull request; nightly on main; by hand | Drafts run `test` and `static` only (`postgres` and `prod-build` are skipped under their unevaluated name expression, so they never count). On a ready pull request, documentation-only changes skip `test`, and `postgres` and `prod-build` pass in one step that says why; `postgres` does the same when `tools/ci/changed-paths.mjs postgres` says nothing that can reach the database changed. No run on a push to main: the gate merges only an up to date, green head |
 | `security` (gitleaks) | every pull request push, drafts included; nightly on main | pushes to main |
-| `perf` | ready pull requests that change client, server or bundle code (the workflow's `paths` filter, test files excluded); the `perf` label measures again; nightly on main | drafts, other labels, pushes to main, pull requests outside its paths (no run at all) |
-| `merge-gate` | a successful ci run of a pull request, a verdict or reply comment, hourly, by hand | everything else, before a runner starts |
+| `perf` | ready pull requests that change client, server or bundle code (the workflow's `paths` filter, test files excluded); the `perf` label measures again, only within those paths (the filter applies to label events too); nightly on main | drafts, other labels, pushes to main, pull requests outside its paths (no run at all) |
+| `merge-gate` | a completed ci run of a pull request that was not cancelled, a verdict or reply comment, hourly, by hand | everything else, before a runner starts |
 | `deploy-on-merge` | push to main, then the `production-batch` environment's 15 minute wait timer, which holds no runner | |
 | `mutation` | weekly (Sunday) and by hand | |
 

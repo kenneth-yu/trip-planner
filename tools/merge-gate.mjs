@@ -86,6 +86,16 @@ function isAncestorOfMain(sha) {
   }
 }
 
+function isCleanMerge(sha, first, second) {
+  try {
+    const merged = git(["merge-tree", "--write-tree", "--no-messages", first, second]).split("\n")[0];
+    return /^[0-9a-f]{40,64}$/.test(merged) && merged === git(["rev-parse", `${sha}^{tree}`]);
+  } catch (error) {
+    if (error instanceof Error && "status" in error) return false;
+    throw error;
+  }
+}
+
 const ownDiffs = new Map();
 
 function ownDiff(sha) {
@@ -132,6 +142,7 @@ function gather(number) {
   const verifiedMerges = new Set();
   for (const commit of commits.filter((c) => c.parents.length === 2)) {
     if (!isAncestorOfMain(commit.parents[1].sha)) continue;
+    if (!isCleanMerge(commit.sha, commit.parents[0].sha, commit.parents[1].sha)) continue;
     const own = ownDiff(commit.sha);
     if (own !== null && own === ownDiff(commit.parents[0].sha)) verifiedMerges.add(commit.sha);
   }

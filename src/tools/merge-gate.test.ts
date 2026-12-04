@@ -210,8 +210,8 @@ describe("merge gate", () => {
       }
     });
 
-    it("requires test, postgres, prod-build and gitleaks; static now runs inside test", () => {
-      expect(REQUIRED_CHECKS).toEqual(["test", "postgres", "prod-build", "gitleaks"]);
+    it("requires exactly the checks the main ruleset requires: static, test, postgres, prod-build and gitleaks", () => {
+      expect(REQUIRED_CHECKS).toEqual(["static", "test", "postgres", "prod-build", "gitleaks"]);
     });
 
     it("does not count a check that a draft run skipped, which GitHub reports under the unevaluated name expression, so a draft run never stands in for the full checks", () => {
