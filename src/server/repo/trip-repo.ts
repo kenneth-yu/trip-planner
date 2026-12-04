@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import * as t from "../db/schema";
 import { openJson, SealError, sealJson } from "../crypto/sealed";
 import { itemPrivateSchema } from "../crypto/schemas";
-import type { Deadline, Item, ItemPrivate, TripAggregate } from "@/domain/types";
+import type { Deadline, Item, ItemPrivate, Role, TripAggregate } from "@/domain/types";
 import { InputProblem } from "@/domain/import/problem";
 
 const iso = (d: Date) => d.toISOString();
@@ -184,5 +184,83 @@ export async function tripsForUser(db: DbOrTx, userId: string) {
     .select({ id: t.trips.id, name: t.trips.name, role: t.memberships.role })
     .from(t.memberships)
     .innerJoin(t.trips, eq(t.trips.id, t.memberships.tripId))
+    .where(eq(t.memberships.userId, userId))
+    .orderBy(asc(t.trips.name), asc(t.trips.id));
+}
+
+const ITEM_COLUMNS_FOR_VISIBILITY_AND_DATES = {
+  id: t.items.id,
+  tripId: t.items.tripId,
+  type: t.items.type,
+  startAt: t.items.startAt,
+  startZone: t.items.startZone,
+  endAt: t.items.endAt,
+  endZone: t.items.endZone,
+  visibility: t.items.visibility,
+  visibleToUserIds: t.items.visibleToUserIds,
+  showAsBusy: t.items.showAsBusy,
+  booked: t.items.booked,
+  createdBy: t.items.createdBy,
+};
+
+type OutlineItemRow = { [K in keyof typeof ITEM_COLUMNS_FOR_VISIBILITY_AND_DATES]: (typeof t.items.$inferSelect)[K] };
+
+function outlineItem(r: OutlineItemRow): Item {
+  const start = { at: iso(r.startAt), zone: r.startZone };
+  const end = { at: iso(r.endAt), zone: r.endZone };
+  return {
+    id: r.id,
+    tripId: r.tripId,
+    type: r.type,
+    title: "",
+    start,
+    end,
+    startIsEstimated: false,
+    endIsEstimated: false,
+    location: null,
+    travelerIds: [],
+    visibility: r.visibility,
+    visibleToUserIds: r.visibleToUserIds,
+    showAsBusy: r.showAsBusy,
+    booked: r.booked,
+    status: "confirmed",
+    notes: "",
+    flags: [],
+    private: [],
+    deadlines: [],
+    createdBy: r.createdBy,
+    updatedBy: r.createdBy,
+    createdAt: start.at,
+    updatedAt: start.at,
+  };
+}
+
+export async function tripOutlinesForUser(db: DbOrTx, userId: string): Promise<{ outline: TripAggregate; role: Role }[]> {
+  const trips = await db
+    .select({ trip: t.trips, role: t.memberships.role })
+    .from(t.memberships)
+    .innerJoin(t.trips, eq(t.trips.id, t.memberships.tripId))
     .where(eq(t.memberships.userId, userId));
+  if (trips.length === 0) return [];
+  const rows = await db
+    .select(ITEM_COLUMNS_FOR_VISIBILITY_AND_DATES)
+    .from(t.items)
+    .where(inArray(t.items.tripId, trips.map((r) => r.trip.id)));
+  return trips.map(({ trip, role }) => ({
+    role,
+    outline: {
+      trip: {
+        id: trip.id,
+        name: trip.name,
+        ownerId: trip.ownerId,
+        viewersSeeDeadlines: trip.viewersSeeDeadlines,
+        createdAt: iso(trip.createdAt),
+        updatedAt: iso(trip.updatedAt),
+      },
+      memberships: [{ tripId: trip.id, userId, role }],
+      travelers: [],
+      items: rows.filter((r) => r.tripId === trip.id).map(outlineItem),
+      shareLink: null,
+    },
+  }));
 }
