@@ -170,6 +170,16 @@ describe("the Ideas page actions", () => {
     expect(localDateKey(plan.start)).toBe("2026-12-09");
   });
 
+  it("makes the plan from the stored idea, not from title, note, city or place fields posted with the form", async () => {
+    await ideaAction(idle, form({ intent: "add", title: "Massage", where: "Tianyuan Foot Spa, Luohu, Shenzhen", note: "Ask for Ms Lin" }));
+    const idea = present((await listIdeas(ctx(), TRIP_ID, kenny))[0]);
+    const result = await ideaAction(idle, form({ intent: "schedule", ideaId: idea.id, title: "Changed", note: "Changed note", city: "Tokyo", place: "Elsewhere", date: "2026-12-09", startTime: "10:00" }));
+    expect(result.status).toBe("Added Massage to Wed Dec 9, 10:00am.");
+    const plan = present((await getTripView(ctx(), TRIP_ID, kenny)).items[0]);
+    expect(plan).toMatchObject({ title: "Massage", location: { name: "Tianyuan Foot Spa, Luohu, Shenzhen", city: "Shenzhen" } });
+    expect(plan.notes).toContain("Ask for Ms Lin");
+  });
+
   it("asks for a day and a start time, and writes nothing, when either is missing or not a date and time", async () => {
     const idea = await add("Buy gold");
     const bad: Record<string, string>[] = [{ startTime: "09:00" }, { date: "2026-12-09" }, { date: "next week", startTime: "09:00" }, { date: "2026-12-09", startTime: "9am" }, { date: "2026-12-09", startTime: "09:00", endTime: "late" }];

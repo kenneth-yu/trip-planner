@@ -69,15 +69,7 @@ export async function ideaAction(_previous: IdeaState, form: FormData): Promise<
       const endText = text(form, "endTime");
       const end = endText === undefined ? null : SCHEDULE_TIME.safeParse(endText);
       if (!date.success || !start.success || (end !== null && !end.success)) throw new InputProblem(NEEDS_DAY);
-      const item = await scheduleIdea(ctx, tripId, id, requester, {
-        type: "plan",
-        title: fields.title,
-        city: text(form, "city"),
-        place: text(form, "place"),
-        startLocal: `${date.data}T${start.data}`,
-        endLocal: end === null ? undefined : `${date.data}T${end.data}`,
-        notes: fields.note,
-      });
+      const item = await scheduleIdea(ctx, tripId, id, requester, { startLocal: `${date.data}T${start.data}`, endLocal: end === null ? undefined : `${date.data}T${end.data}` });
       const local = toLocal(item.start);
       state = { ...NOTHING, status: `Added ${item.title} to ${formatDayHeader(local)}, ${formatClock(local)}.`, day: localDateKey(item.start) };
     }

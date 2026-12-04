@@ -12,13 +12,10 @@ export interface IdeaRow {
   id: string;
   title: string;
   second: string | null;
-  city: string | null;
-  place: string | null;
   note: string;
   where: string;
   onDate: string | null;
   time: string | null;
-  startLocal: string | null;
   zoneName: string | null;
   visibility: "everyone" | "only_me" | "specific";
   visibleTo: string[];
@@ -227,7 +224,7 @@ function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, e
           {canEdit && mode === "schedule" && (
             <AddToDayForm
               tripId={tripId}
-              idea={{ id: idea.id, title: idea.title, note: idea.note, city: idea.city, place: idea.place, onDate: idea.onDate, time: idea.time }}
+              idea={{ id: idea.id, onDate: idea.onDate, time: idea.time }}
               days={idea.days}
               action={action}
               pending={pending}

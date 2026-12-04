@@ -32,10 +32,11 @@ export default async function IdeasPage({ params, searchParams }: PageProps<"/tr
   const days = buildDays(view);
   const open = all.filter((idea) => idea.state === "open");
   const finished = all.filter((idea) => idea.state === "done");
+  const todayKey = DateTime.fromMillis(ctx.now().getTime(), { zone: view.homeZone }).toISODate();
   const choices = new Map<string, ReturnType<typeof dayChoicesFor>>();
   const choicesFor = (city: string | null) => {
-    if (city === null) return [];
-    const known = choices.get(city) ?? dayChoicesFor(view, days, city);
+    if (city === null || !view.permissions.canEdit) return [];
+    const known = choices.get(city) ?? dayChoicesFor(view, days, city, todayKey);
     choices.set(city, known);
     return known;
   };
@@ -45,13 +46,10 @@ export default async function IdeasPage({ params, searchParams }: PageProps<"/tr
       id: idea.id,
       title: idea.title,
       second: secondLine(idea),
-      city,
-      place: idea.location?.name ?? null,
       note: idea.note,
       where: idea.location?.name ?? city ?? "",
       onDate: idea.onDate,
       time: idea.startsAt && idea.whenZone ? DateTime.fromISO(idea.startsAt, { zone: "utc" }).setZone(idea.whenZone).toFormat("HH:mm") : null,
-      startLocal: idea.startsAt && idea.whenZone ? DateTime.fromISO(idea.startsAt, { zone: "utc" }).setZone(idea.whenZone).toFormat("yyyy-LL-dd'T'HH:mm") : null,
       zoneName: city && idea.whenZone ? city : null,
       visibility: idea.visibility,
       visibleTo: idea.visibleToUserIds,

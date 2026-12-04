@@ -1,9 +1,8 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
-import { canSeeIdea, type Idea } from "@/domain/ideas/ideas";
+import { canSeeIdea, ideaCity, ideaPlace, tripCities, type Idea, type IdeaPlace } from "@/domain/ideas/ideas";
 import { InputProblem } from "@/domain/import/problem";
-import { resolvePlace } from "@/domain/time/resolve-place";
-import { whereAt } from "@/domain/time/days";
+import { buildDays, whereAt } from "@/domain/time/days";
 import { DateTime } from "@/domain/time/luxon";
 import { cityZone } from "@/domain/time/places";
 import type { Item, Requester } from "@/domain/types";
@@ -57,12 +56,10 @@ function memberId(requester: Requester): string {
   return requester.userId;
 }
 
-function placeOf(where: string | undefined): { city: string | null; location: Idea["location"] } {
+async function placeOf(ctx: ServiceContext, tripId: string, requester: Requester, where: string | undefined): Promise<IdeaPlace> {
   if (!where) return { city: null, location: null };
-  const resolved = resolvePlace({ address: where });
-  const city = resolved.status !== "unknown" && resolved.city ? resolved.city : where.includes(",") || /\d/.test(where) ? null : where;
-  const isCity = city !== null && city.toLowerCase() === where.toLowerCase();
-  return { city, location: isCity ? null : { name: where, ...(city ? { city } : {}) } };
+  const view = projectTrip(await requireAggregate(ctx.db, tripId), requester);
+  return ideaPlace(where, tripCities(view, buildDays(view)));
 }
 
 function isRealDate(date: string): boolean {
@@ -127,7 +124,7 @@ function parse(input: unknown): z.infer<typeof IdeaInput> {
 export async function createIdea(ctx: ServiceContext, tripId: string, requester: Requester, raw: unknown): Promise<Idea> {
   const userId = await requireEditor(ctx, tripId, requester);
   const input = parse(raw);
-  const place = placeOf(input.where);
+  const place = await placeOf(ctx, tripId, requester, input.where);
   const sharing = await sharingFor(ctx, tripId, input);
   const when = await whenOf(ctx, tripId, requester, place.city, input.date, input.time);
   const [row] = await ctx.db
@@ -144,7 +141,7 @@ export async function editIdea(ctx: ServiceContext, tripId: string, ideaId: stri
   const input = parse(raw);
   const changesSharing = input.visibility !== undefined || input.visibleToUserIds !== undefined;
   if (changesSharing && before.createdBy !== userId) throw new AccessDenied("Only the person who added this can change who sees it.");
-  const place = input.where === undefined ? { city: before.city, location: before.location } : placeOf(input.where);
+  const place = input.where === undefined ? { city: before.city, location: before.location } : await placeOf(ctx, tripId, requester, input.where);
   const when = input.date === undefined && input.time === undefined ? {} : await whenOf(ctx, tripId, requester, place.city, input.date, input.time);
   const sharing = changesSharing ? await sharingFor(ctx, tripId, { ...input, visibility: input.visibility ?? before.visibility, visibleToUserIds: input.visibleToUserIds ?? before.visibleToUserIds }) : {};
   const [row] = await ctx.db
@@ -199,14 +196,22 @@ export async function restoreIdea(ctx: ServiceContext, tripId: string, ideaId: s
   });
 }
 
-export async function scheduleIdea(ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester, plan: unknown): Promise<Item> {
+export interface ScheduleWhen {
+  startLocal: string;
+  endLocal?: string;
+}
+
+const STALE = "That changed since. Nothing was done.";
+
+export async function scheduleIdea(ctx: ServiceContext, tripId: string, ideaId: string, requester: Requester, when: ScheduleWhen): Promise<Item> {
   const userId = await requireEditor(ctx, tripId, requester);
-  await load(ctx, tripId, ideaId, requester);
+  const seen = await load(ctx, tripId, ideaId, requester);
+  const plan = { type: "plan", title: seen.title, city: ideaCity(seen) ?? undefined, place: seen.location?.name, startLocal: when.startLocal, endLocal: when.endLocal, notes: seen.note || undefined };
   const places = await placeContextFor(ctx, projectTrip(await requireAggregate(ctx.db, tripId), requester).items, requester.homeZone, placeQueries(plan));
   const item = await ctx.db.transaction(async (tx) => {
     const [row] = await tx.select().from(t.ideas).where(and(eq(t.ideas.id, ideaId), eq(t.ideas.tripId, tripId))).for("update");
     const idea = row ? toIdea(row) : null;
-    if (!idea || !canSeeIdea(idea, requester) || idea.state !== "open") throw new InputProblem("That changed since. Nothing was done.");
+    if (!idea || !canSeeIdea(idea, requester) || idea.state !== "open" || idea.updatedAt !== seen.updatedAt) throw new InputProblem(STALE);
     const sharing = idea.visibility === "everyone" ? {} : { visibility: idea.visibility, visibleToUserIds: idea.visibility === "specific" && idea.createdBy ? [...new Set([...idea.visibleToUserIds, idea.createdBy])] : idea.visibleToUserIds };
     const created = await quickAddItem(ctx, tripId, requester, plan, sharing, { within: tx, places, idempotencyKey: `idea:${ideaId}` });
     await record(tx, tripId, userId, "idea_scheduled", idea);

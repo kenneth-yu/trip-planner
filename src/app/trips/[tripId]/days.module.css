@@ -327,11 +327,18 @@
   align-items: center;
   min-height: 44px;
   box-sizing: border-box;
-  padding: 8px 14px;
-  border: 1px solid var(--field-border);
-  border-radius: 6px;
-  font-weight: 700;
+  padding: 0;
+  color: var(--link);
+  font-size: var(--size-small);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
+}
+
+.addIdea[open] {
+  margin-top: 4px;
+  padding-left: 12px;
+  border-left: 3px solid var(--field-border);
 }
 
 .addIdea > summary::-webkit-details-marker {
@@ -339,7 +346,7 @@
 }
 
 .addIdea[open] > summary {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .hiddenText {

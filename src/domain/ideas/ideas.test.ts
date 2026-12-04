@@ -5,7 +5,7 @@ import { buildDays } from "../time/days";
 import { DateTime } from "../time/luxon";
 import type { Requester } from "../types";
 import { projectTrip } from "../visibility/project";
-import { ANYWHERE, canSeeIdea, cityDays, cutForDay, freeTime, groupIdeas, ideaCity, ideasForDay, ideaSecondLine, localTime, otherCity, sleepCity, type Idea } from "./ideas";
+import { ANYWHERE, canSeeIdea, cityDays, cutForDay, freeTime, groupIdeas, ideaCity, ideasForDay, ideaPlace, ideaSecondLine, isTravelDay, localTime, otherCity, sleepCity, tripCities, type Idea } from "./ideas";
 
 const NY = "America/New_York";
 const kenny: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: NY };
@@ -144,13 +144,13 @@ describe("the Ideas page groups", () => {
 });
 
 describe("free time on a city's days", () => {
-  it("offers whole free days first as all day, on that city's days only, earliest first, at most four", () => {
+  it("offers whole free days first as from 9:00am, on that city's days only, earliest first, at most four", () => {
     const found = freeTime(view, days, "Shenzhen");
     expect(found.length).toBeLessThanOrEqual(4);
     expect(found.length).toBeGreaterThan(0);
     expect(found.every((f) => f.dayKey >= "2026-12-06" && f.dayKey <= "2026-12-10")).toBe(true);
     expect([...found].sort((a, b) => a.startLocal.localeCompare(b.startLocal))).toEqual(found);
-    expect(found.find((f) => f.dayKey === "2026-12-08")).toMatchObject({ startLocal: "2026-12-08T09:00", endLocal: null, label: "Tue Dec 8, all day" });
+    expect(found.find((f) => f.dayKey === "2026-12-08")).toMatchObject({ startLocal: "2026-12-08T09:00", endLocal: null, span: "From 9:00am, free all day" });
   });
 
   it("never offers a time inside a plan, a flight or a busy block, and needs two hours", () => {
@@ -171,7 +171,7 @@ describe("free time on a city's days", () => {
       ["2026-12-08T09:00", "2026-12-08T11:00"],
       ["2026-12-08T17:30", "2026-12-08T21:00"],
     ]);
-    expect(found.map((f) => f.label)).toEqual(["Tue Dec 8, 9:00am to 11:00am", "Tue Dec 8, 5:30pm to 9:00pm"]);
+    expect(found.map((f) => f.span)).toEqual(["9:00am to 11:00am", "5:30pm to 9:00pm"]);
   });
 
   it("offers nothing for a city that is not on the trip's days", () => {
@@ -218,22 +218,25 @@ describe("the ideas listed under a day", () => {
     expect(cutForDay(ideasForDay(day("2026-12-08"), many.slice(0, 3)))[0]).toMatchObject({ total: 3 });
   });
 
-  it("never lists an idea the caller could not see, because the server filters before the page", () => {
-    const hidden = idea("Surprise", { city: "Shenzhen", visibility: "only_me", createdBy: USERS.jacob.id });
-    const visible = [hidden].filter((i) => canSeeIdea(i, kenny));
-    expect(ideasForDay(day("2026-12-08"), visible)).toEqual([]);
-    expect(ideasForDay(day("2026-12-08"), [hidden].filter((i) => canSeeIdea(i, jacob))).length).toBe(1);
-  });
-
   it("finds the days in a city, a travel day counting for both of its cities", () => {
     expect(cityDays(days, "Shenzhen").map((d) => d.key)).toContain("2026-12-08");
     expect(cityDays(days, otherCity(travel) ?? "").map((d) => d.key)).toContain(travel.key);
     expect(cityDays(days, "Macau")).toEqual([]);
   });
 
+  it("finds only the days from a given date on, so a past day is never offered", () => {
+    expect(cityDays(days, "Shenzhen", "2026-12-08").map((d) => d.key)).not.toContain("2026-12-07");
+    expect(cityDays(days, "Shenzhen", "2026-12-08").map((d) => d.key)).toContain("2026-12-08");
+  });
+
+  it("knows a travel day by its route", () => {
+    expect(isTravelDay(travel)).toBe(true);
+    expect(isTravelDay(day("2026-12-08"))).toBe(false);
+  });
+
   it("offers one day's free times alone, not the first four of the whole city", () => {
     expect(freeTime(view, days, "Shenzhen", "2026-12-09").map((f) => f.dayKey)).toEqual(["2026-12-09"]);
-    expect(freeTime(view, days, "Shenzhen", "2026-12-08")[0]).toMatchObject({ span: "all day", label: "Tue Dec 8, all day" });
+    expect(freeTime(view, days, "Shenzhen", "2026-12-08")[0]).toMatchObject({ span: "From 9:00am, free all day" });
   });
 
   it("writes the second line from the place, the local time and the first line of the note, cut at 60 characters", () => {
@@ -242,5 +245,32 @@ describe("the ideas listed under a day", () => {
     expect(ideaSecondLine(timed)).toBe(`Tianyuan Foot Spa · 2:00pm · ${"x".repeat(59)}…`);
     expect(ideaSecondLine(idea("Plain", { note: "Ask for Ms Lin" }))).toBe("Ask for Ms Lin");
     expect(ideaSecondLine(idea("Bare"))).toBeNull();
+  });
+});
+
+describe("the city an idea's place belongs to", () => {
+  const cities = tripCities(view, days);
+
+  it("knows every city the trip sleeps in or travels from", () => {
+    expect(cities).toEqual(expect.arrayContaining(["Tokyo", "Hong Kong", "Shenzhen"]));
+  });
+
+  it("matches a city the trip visits whatever the case, using the trip's spelling and no separate place", () => {
+    expect(ideaPlace("hong kong", cities)).toEqual({ city: "Hong Kong", location: null });
+    expect(ideaPlace("  TOKYO ", cities)).toEqual({ city: "Tokyo", location: null });
+  });
+
+  it("finds the city in an address, and keeps the address as the place", () => {
+    expect(ideaPlace("Tianyuan Foot Spa, Luohu, Shenzhen", cities)).toEqual({ city: "Shenzhen", location: { name: "Tianyuan Foot Spa, Luohu, Shenzhen", city: "Shenzhen" } });
+  });
+
+  it("leaves a country, or a name for a city the trip does not visit by that name, in Anywhere", () => {
+    expect(ideaPlace("Japan", cities)).toEqual({ city: null, location: { name: "Japan" } });
+    expect(ideaPlace("Hong Kong SAR", cities)).toEqual({ city: null, location: { name: "Hong Kong SAR" } });
+  });
+
+  it("has no place for nothing typed", () => {
+    expect(ideaPlace(undefined, cities)).toEqual({ city: null, location: null });
+    expect(ideaPlace("  ", cities)).toEqual({ city: null, location: null });
   });
 });

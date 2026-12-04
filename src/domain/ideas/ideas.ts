@@ -1,5 +1,5 @@
 import { itemCity, whereAt, type Day } from "../time/days";
-import { formatClock, formatDayHeader, formatShortDate, instantMs, localDateKey } from "../time/format";
+import { formatClock, formatShortDate, instantMs, localDateKey } from "../time/format";
 import { DateTime } from "../time/luxon";
 import { cityZone } from "../time/places";
 import { resolvePlace } from "../time/resolve-place";
@@ -50,6 +50,31 @@ export function ideaCity(idea: Pick<Idea, "city" | "location">): string | null {
   if (!text) return null;
   const resolved = resolvePlace({ address: text });
   return resolved.status === "unknown" ? null : resolved.city;
+}
+
+export interface IdeaPlace {
+  city: string | null;
+  location: Location | null;
+}
+
+function tripSpelling(text: string, tripCities: readonly string[]): string | null {
+  const wanted = text.trim().toLowerCase();
+  return tripCities.find((city) => city.toLowerCase() === wanted) ?? null;
+}
+
+export function ideaPlace(where: string | undefined, tripCities: readonly string[]): IdeaPlace {
+  const text = where?.trim();
+  if (!text) return { city: null, location: null };
+  const resolved = resolvePlace({ address: text });
+  const known = resolved.status === "unknown" ? null : resolved.city;
+  const city = tripSpelling(text, tripCities) ?? (known ? (tripSpelling(known, tripCities) ?? known) : resolved.status === "unknown" && !text.includes(",") && !/\d/.test(text) ? text : null);
+  const isCity = city !== null && city.toLowerCase() === text.toLowerCase();
+  return { city, location: isCity ? null : { name: text, ...(city ? { city } : {}) } };
+}
+
+export function tripCities(view: TripView, days: Day[]): string[] {
+  const other = days.map(otherCity).filter((city): city is string => city !== null);
+  return [...new Set([...dayCities(view, days).keys(), ...other])];
 }
 
 export interface IdeaGroup {
@@ -148,8 +173,12 @@ export function cutForDay(found: DayIdeas[], max: number = MAX_IDEAS_PER_CITY): 
   return found.map((group) => ({ city: group.city, shown: group.ideas.slice(0, max), total: group.ideas.length }));
 }
 
-export function cityDays(days: Day[], city: string): Day[] {
-  return days.filter((day) => sleepCity(day) === city || otherCity(day) === city);
+export function cityDays(days: Day[], city: string, fromKey?: string): Day[] {
+  return days.filter((day) => (sleepCity(day) === city || otherCity(day) === city) && (fromKey === undefined || day.key >= fromKey));
+}
+
+export function isTravelDay(day: Pick<Day, "place">): boolean {
+  return day.place?.includes(" to ") ?? false;
 }
 
 export function ideaSecondLine(idea: Idea): string | null {
@@ -163,7 +192,6 @@ export interface FreeTime {
   dayKey: string;
   startLocal: string;
   endLocal: string | null;
-  label: string;
   span: string;
 }
 
@@ -175,7 +203,7 @@ export function freeTime(view: TripView, days: Day[], city: string, onlyDay?: st
   const found: FreeTime[] = [];
   const taken = [...view.items.filter((item) => item.type !== "stay").map((item) => [instantMs(item.start), instantMs(item.end)] as const), ...view.busy.map((block) => [instantMs(block.start), instantMs(block.end)] as const)];
   for (const day of days) {
-    if (sleepCity(day) !== city || day.place?.includes(" to ") || (onlyDay !== undefined && day.key !== onlyDay)) continue;
+    if (sleepCity(day) !== city || isTravelDay(day) || (onlyDay !== undefined && day.key !== onlyDay)) continue;
     const zone = cityZoneOf(view, city, DateTime.fromISO(`${day.key}T12:00`, { zone: view.homeZone }).toMillis());
     const open = DateTime.fromISO(`${day.key}T${String(DAY_STARTS).padStart(2, "0")}:00`, { zone });
     const close = DateTime.fromISO(`${day.key}T${String(DAY_ENDS).padStart(2, "0")}:00`, { zone });
@@ -195,13 +223,11 @@ export function freeTime(view: TripView, days: Day[], city: string, onlyDay?: st
       const from = DateTime.fromMillis(start, { zone });
       const to = DateTime.fromMillis(end, { zone });
       const wholeDay = start === open.toMillis() && end === close.toMillis();
-      const span = wholeDay ? "all day" : `${formatClock(from)} to ${formatClock(to)}`;
       found.push({
         dayKey: day.key,
-        span,
+        span: wholeDay ? `From ${formatClock(from)}, free all day` : `${formatClock(from)} to ${formatClock(to)}`,
         startLocal: from.toFormat("yyyy-LL-dd'T'HH:mm"),
         endLocal: wholeDay ? null : to.toFormat("yyyy-LL-dd'T'HH:mm"),
-        label: `${formatDayHeader(from)}, ${span}`,
       });
     }
   }

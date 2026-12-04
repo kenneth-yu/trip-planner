@@ -12,15 +12,12 @@ export interface TimeChoice {
 export interface DayChoice {
   key: string;
   label: string;
+  travel: boolean;
   times: TimeChoice[];
 }
 
 export interface AddToDayIdea {
   id: string;
-  title: string;
-  note: string;
-  city: string | null;
-  place: string | null;
   onDate: string | null;
   time: string | null;
 }
@@ -44,10 +41,6 @@ export function AddToDayForm({ tripId, idea, days, action, pending, chooseDay }:
       <input type="hidden" name="tripId" value={tripId} />
       <input type="hidden" name="ideaId" value={idea.id} />
       <input type="hidden" name="intent" value="schedule" />
-      <input type="hidden" name="title" value={idea.title} />
-      <input type="hidden" name="note" value={idea.note} />
-      <input type="hidden" name="city" value={idea.city ?? ""} />
-      <input type="hidden" name="place" value={idea.place ?? ""} />
       <input type="hidden" name="date" value={date} />
       {chooseDay && (
         <fieldset className={styles.group}>
@@ -71,7 +64,7 @@ export function AddToDayForm({ tripId, idea, days, action, pending, chooseDay }:
       {chosen && (
         <fieldset className={styles.group}>
           <legend>Free time on {chosen.label}</legend>
-          {chosen.times.length === 0 && <span className={styles.hint}>Nothing free for two hours in a row. Pick a time.</span>}
+          {chosen.times.length === 0 && <span className={styles.hint}>{chosen.travel ? "You're travelling this day, so there are no times to suggest. Pick a time." : "Nothing free for two hours in a row. Pick a time."}</span>}
           {chosen.times.map((choice) => {
             const startTime = choice.start.slice(11);
             const endTime = choice.end ? choice.end.slice(11) : "";

@@ -148,23 +148,30 @@ function Entry({ entry, view, colors, smart }: { entry: DayEntry; view: TripView
   );
 }
 
-function dayIdeaGroups(view: TripView, allDays: Day[], day: Pick<Day, "place" | "key"> & { keys: string[] }, ideas: Idea[]): DayIdeaGroup[] {
-  const key = day.keys[0] ?? day.key;
+function addTarget(view: TripView, day: { key: string; keys: string[] }, todayKey: string): string | null {
+  if (!view.permissions.canEdit) return null;
+  return [...day.keys, day.key].find((key) => key >= todayKey) ?? null;
+}
+
+function dayIdeaGroups(view: TripView, allDays: Day[], day: Pick<Day, "place" | "key"> & { keys: string[] }, ideas: Idea[], target: string | null): DayIdeaGroup[] {
   return cutForDay(ideasForDay(day, ideas)).map((group) => ({
     city: group.city,
     anchor: ideaGroupAnchor(group.city),
-    day: dayChoice(view, allDays, group.city, key),
+    day: target === null ? null : dayChoice(view, allDays, group.city, target),
     total: group.total,
     shown: group.shown.map((idea) => ({
       id: idea.id,
       title: idea.title,
       second: ideaSecondLine(idea),
-      note: idea.note,
-      place: idea.location?.name ?? null,
       onDate: idea.onDate,
       time: idea.startsAt && idea.whenZone ? DateTime.fromISO(idea.startsAt, { zone: "utc" }).setZone(idea.whenZone).toFormat("HH:mm") : null,
     })),
   }));
+}
+
+function DayIdeasFor({ view, days, day, ideas, todayKey }: { view: TripView; days: Day[]; day: Pick<Day, "place" | "key"> & { keys: string[] }; ideas: Idea[]; todayKey: string }) {
+  const target = addTarget(view, day, todayKey);
+  return <DayIdeas tripId={view.trip.id} addLabel={target === null ? null : formatShortDate(DateTime.fromISO(target))} groups={dayIdeaGroups(view, days, day, ideas, target)} />;
 }
 
 export function DayView({ view, days, todayKey, only, anchors = true, smart, ideas = [] }: { view: TripView; days: Day[]; todayKey: string; only?: string; anchors?: boolean; smart?: SmartRows; ideas?: Idea[] }) {
@@ -211,12 +218,7 @@ export function DayView({ view, days, todayKey, only, anchors = true, smart, ide
               ))}
             </ul>
           )}
-          <DayIdeas
-            tripId={view.trip.id}
-            dateLabel={formatShortDate(DateTime.fromISO(day.keys[0] ?? day.key))}
-            groups={dayIdeaGroups(view, days, day, ideas)}
-            canEdit={view.permissions.canEdit}
-          />
+          <DayIdeasFor view={view} days={days} day={day} ideas={ideas} todayKey={todayKey} />
         </details>
       ))}
     </>
