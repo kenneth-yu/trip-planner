@@ -139,6 +139,17 @@
   min-width: 44px;
 }
 
+.backLink::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 8px 0 3px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
 .prompt {
   display: flex;
   align-items: center;
