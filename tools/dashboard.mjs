@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { changesApp } from "./merge-gate-lib.mjs";
-import { agentState, gateNote, packageIdOf, packageRows, parseCwds, parsePlan, parseProcesses, parseWorktrees, processesIn, deployStatus, prStage, readyToDeploy, summarizeChecks, summarizeVerdicts, toolOf } from "./dashboard-lib.mjs";
+import { agentState, gateNote, packageIdOf, packageRows, parseCwds, parsePlan, parseProcesses, parseWorktrees, processesIn, deployStatus, isLocalHost, prStage, readyToDeploy, summarizeChecks, summarizeVerdicts, toolOf } from "./dashboard-lib.mjs";
 
 const run = promisify(execFile);
 const REPO = "kenneth-yu/trip-planner";
@@ -138,7 +138,7 @@ async function collectGithub() {
     ghJson(["run", "list", "-R", REPO, "--workflow", "deploy-on-merge.yml", "--limit", "5", "--json", "status,conclusion,createdAt,url"]),
     ghJson(["run", "list", "-R", REPO, "--workflow", "deploy-prod.yml", "--limit", "3", "--json", "status,conclusion,createdAt,url"]),
     ghJsonOrNull(["api", `repos/${REPO}/branches/production`]),
-    ghJsonOrNull(["api", `repos/${REPO}/compare/production...main`]),
+    ghJsonOrNull(["api", `repos/${REPO}/compare/production...main?per_page=100`]),
     ghJson(["release", "list", "-R", REPO, "--limit", "1", "--json", "tagName,publishedAt"]),
     ghJson(["api", "rate_limit"]),
   ]);
@@ -151,7 +151,8 @@ async function collectGithub() {
     return { ...base, checks, verdicts, gate: gateNote(pr.comments), stage: prStage({ isDraft: pr.isDraft, labels }, checks, verdicts), packageId: packageIdOf(pr.headRefName) };
   });
   const lastDeploy = production ? { sha: production.commit.sha.slice(0, 7), mergedAt: production.commit.commit.committer.date } : null;
-  const aheadShas = ahead ? new Set(ahead.commits.map((c) => c.sha)) : null;
+  const aheadComplete = ahead !== null && ahead.commits.length >= ahead.ahead_by;
+  const aheadShas = aheadComplete ? new Set(ahead.commits.map((c) => c.sha)) : null;
   const deployNeeded = ahead ? changesApp((ahead.files ?? []).map((f) => f.filename)) : true;
   const mergedRows = merged.map((m) => ({ number: m.number, title: m.title, headRefName: m.headRefName, mergedAt: m.mergedAt, mergeSha: m.mergeCommit?.oid ?? null, url: m.url, changesApp: changesApp((m.files ?? []).map((f) => f.path)) }));
   state.github = {
@@ -171,6 +172,10 @@ async function collectGithub() {
   };
 }
 
+function publicTree(tree) {
+  return Object.fromEntries(Object.entries(tree).filter(([key]) => key !== "path"));
+}
+
 function snapshot() {
   const local = state.local;
   const github = state.github;
@@ -178,8 +183,8 @@ function snapshot() {
   const branches = [...(local?.trees ?? []).map((t) => t.branch).filter(Boolean), ...prsByBranch.keys()];
   const packages = local ? packageRows(local.plan, { prsByBranch, merged: github?.mergedAll ?? [], branches }).map((row) => ({ ...row, spec: local.specs.includes(row.id) })) : [];
   const nowMs = Date.now();
-  const agents = (local?.trees ?? []).map((t) => ({ ...t, state: t.path === MAIN ? (t.tools.length > 0 ? "working" : "idle") : agentState({ processes: t.tools, lastChangeMs: t.lastChangeMs, nowMs, pr: prsByBranch.get(t.branch) ?? null }), pr: prsByBranch.get(t.branch)?.number ?? null }));
-  const ready = github ? readyToDeploy(github.mergedAll, github.aheadShas ? new Set(github.aheadShas) : null) : [];
+  const agents = (local?.trees ?? []).map((t) => ({ ...publicTree(t), state: t.path === MAIN ? (t.tools.length > 0 ? "working" : "idle") : agentState({ processes: t.tools, lastChangeMs: t.lastChangeMs, nowMs, pr: prsByBranch.get(t.branch) ?? null }), pr: prsByBranch.get(t.branch)?.number ?? null }));
+  const ready = github ? readyToDeploy(github.mergedAll, github.aheadShas ? new Set(github.aheadShas) : null, github.lastDeploy?.mergedAt ?? "") : [];
   const deployState = github ? deployStatus({ needed: github.deployNeeded, onMergeRuns: github.onMergeRuns, manualRuns: github.manualRuns, nowMs }) : { state: "current", minutes: 0 };
   return {
     now: new Date(nowMs).toISOString(),
@@ -227,6 +232,11 @@ const HEADERS = {
 };
 
 const server = createServer((req, res) => {
+  if (!isLocalHost(req.headers.host, PORT)) {
+    res.writeHead(421, HEADERS);
+    res.end("Misdirected request");
+    return;
+  }
   if (req.url === "/events") {
     res.writeHead(200, { ...HEADERS, "Content-Type": "text/event-stream", Connection: "keep-alive" });
     res.write(`data: ${JSON.stringify(snapshot())}\n\n`);

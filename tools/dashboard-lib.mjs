@@ -165,8 +165,12 @@ export function packageRows(plan, { prsByBranch, merged, branches }) {
 
 export const DEPLOY_WAIT_MIN = 15;
 
-export function readyToDeploy(merged, aheadShas) {
-  return merged.filter((m) => m.changesApp && (aheadShas === null || aheadShas.has(m.mergeSha)));
+export function readyToDeploy(merged, aheadShas, productionAt = "") {
+  return merged.filter((m) => m.changesApp && (aheadShas ? aheadShas.has(m.mergeSha) : !productionAt || m.mergedAt > productionAt));
+}
+
+export function isLocalHost(host, port) {
+  return typeof host === "string" && [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`].includes(host.toLowerCase());
 }
 
 export function deployStatus({ needed, onMergeRuns, manualRuns, nowMs }) {

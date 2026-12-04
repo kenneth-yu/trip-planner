@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentState, gateNote, deployStatus, GATE_MARKER, packageIdOf, packageRows, parseCwds, parsePlan, parseProcesses, parseWorktrees, processesIn, prStage, readyToDeploy, summarizeChecks, summarizeVerdicts, toolOf } from "../../tools/dashboard-lib.mjs";
+import { agentState, gateNote, deployStatus, GATE_MARKER, DEPLOY_WAIT_MIN, isLocalHost, packageIdOf, packageRows, parseCwds, parsePlan, parseProcesses, parseWorktrees, processesIn, prStage, readyToDeploy, summarizeChecks, summarizeVerdicts, toolOf } from "../../tools/dashboard-lib.mjs";
 
 const NOW = Date.parse("2026-12-04T12:00:00Z");
 
@@ -133,6 +135,14 @@ describe("packages and deploys", () => {
     expect(readyToDeploy(merged, new Set()).length).toBe(0);
     expect(readyToDeploy(merged, null).map((m: { number: number }) => m.number)).toEqual([4, 2, 1]);
   });
+
+  it("falls back to the production commit's date when the compare listing was cut short", () => {
+    const merged = [
+      { number: 3, mergeSha: "c", mergedAt: "2026-12-04T10:00:00Z", changesApp: true },
+      { number: 2, mergeSha: "b", mergedAt: "2026-12-03T10:00:00Z", changesApp: true },
+    ];
+    expect(readyToDeploy(merged, null, "2026-12-03T12:00:00Z").map((m: { number: number }) => m.number)).toEqual([3]);
+  });
 });
 
 describe("deploy status (deploy-on-merge waits 15 minutes)", () => {
@@ -156,5 +166,22 @@ describe("deploy status (deploy-on-merge waits 15 minutes)", () => {
 
   it("flags app changes that no run is waiting to deploy", () => {
     expect(deployStatus({ needed: true, onMergeRuns: [done], manualRuns: [], nowMs: NOW }).state).toBe("pending");
+  });
+});
+
+describe("deploy wait and local host", () => {
+  it("the dashboard's wait matches the sleep in deploy-on-merge", () => {
+    const workflow = readFileSync(path.join(process.cwd(), ".github", "workflows", "deploy-on-merge.yml"), "utf8");
+    expect(workflow).toContain(`sleep ${DEPLOY_WAIT_MIN * 60}`);
+  });
+
+  it("answers only requests addressed to this machine on its own port, so a rebound DNS name cannot read the state", () => {
+    expect(isLocalHost("localhost:8790", 8790)).toBe(true);
+    expect(isLocalHost("127.0.0.1:8790", 8790)).toBe(true);
+    expect(isLocalHost("[::1]:8790", 8790)).toBe(true);
+    expect(isLocalHost("evil.example:8790", 8790)).toBe(false);
+    expect(isLocalHost("localhost.evil.example:8790", 8790)).toBe(false);
+    expect(isLocalHost("localhost", 8790)).toBe(false);
+    expect(isLocalHost(undefined, 8790)).toBe(false);
   });
 });
