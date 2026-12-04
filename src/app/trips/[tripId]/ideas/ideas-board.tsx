@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "@/app/ui/link";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 import pageStyles from "../../../ui/page.module.css";
 import styles from "./ideas.module.css";
 import { ideaAction, type IdeaState } from "./actions";
@@ -138,7 +139,7 @@ function Dots() {
   );
 }
 
-function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, error }: { tripId: string; idea: IdeaRow; people: Person[]; canEdit: boolean; open: boolean; onToggle: () => void; action: (form: FormData) => void; pending: boolean; error: string | null }) {
+function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, error, kept }: { tripId: string; idea: IdeaRow; people: Person[]; canEdit: boolean; open: boolean; onToggle: () => void; action: (form: FormData) => void; pending: boolean; error: string | null; kept: FormData | null }) {
   const [mode, setMode] = useState<Mode>("menu");
   const menuButton = useRef<HTMLButtonElement>(null);
   const panel = `idea-${idea.id}`;
@@ -168,6 +169,7 @@ function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, e
             <button className={styles.iconButton} aria-label={`Mark ${idea.title} as done`} disabled={pending}>
               <span className={styles.box} />
             </button>
+            <NotSaved kept={kept} />
           </form>
         )}
         <div className={styles.text}>
@@ -211,6 +213,7 @@ function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, e
                 <button className={`quiet ${styles.deleteButton}`} disabled={pending}>
                   Delete
                 </button>
+                <NotSaved kept={kept} />
               </form>
             </div>
           )}
@@ -219,6 +222,7 @@ function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, e
               <Hidden tripId={tripId} ideaId={idea.id} intent="edit" />
               <Fields idea={idea} people={people} sharing={idea.mine} error={error} />
               <button disabled={pending}>Save changes</button>
+              <NotSaved kept={kept} />
             </form>
           )}
           {canEdit && mode === "schedule" && (
@@ -228,6 +232,7 @@ function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, e
               days={idea.days}
               action={action}
               pending={pending}
+              kept={kept}
               chooseDay
             />
           )}
@@ -238,7 +243,7 @@ function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, e
 }
 
 export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding = false }: { tripId: string; groups: IdeaGroupData[]; done: DoneRow[]; canEdit: boolean; people: Person[]; startAdding?: boolean }) {
-  const [state, action, pending] = useActionState<IdeaState, FormData>(ideaAction, idle);
+  const [state, action, pending, kept] = useSaveAction<IdeaState>(ideaAction, idle);
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(startAdding && canEdit);
   const toggle = (id: string) => setOpenId((now) => (now === id ? null : id));
@@ -271,6 +276,7 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
           <button ref={undoButton} className="quiet" disabled={pending}>
             Undo
           </button>
+          <NotSaved kept={kept} />
         </form>
       </>
     );
@@ -287,7 +293,7 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
           <h3 className={pageStyles.sectionTitle}>{group.title}</h3>
           <ul className={styles.list}>
             {group.ideas.map((idea) => (
-              <Row key={idea.id} tripId={tripId} idea={idea} people={people} canEdit={canEdit} open={openId === idea.id} onToggle={() => toggle(idea.id)} action={action} pending={pending} error={state.error} />
+              <Row key={idea.id} tripId={tripId} idea={idea} people={people} canEdit={canEdit} open={openId === idea.id} onToggle={() => toggle(idea.id)} action={action} pending={pending} error={state.error} kept={kept} />
             ))}
           </ul>
         </section>
@@ -299,6 +305,7 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
               <Hidden tripId={tripId} intent="add" />
               <Fields people={people} sharing focus error={state.error} />
               <button disabled={pending}>Add idea</button>
+              <NotSaved kept={kept} />
             </form>
           ) : (
             <button type="button" className="quiet" onClick={() => setAdding(true)}>
@@ -323,12 +330,14 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
                       <button className="quiet" disabled={pending}>
                         Not done
                       </button>
+                      <NotSaved kept={kept} />
                     </form>
                     <form action={action}>
                       <Hidden tripId={tripId} ideaId={row.id} intent="drop" />
                       <button className={`quiet ${styles.deleteButton}`} disabled={pending}>
                         Delete
                       </button>
+                      <NotSaved kept={kept} />
                     </form>
                   </div>
                 )}

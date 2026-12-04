@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import styles from "../../../ui/page.module.css";
 import { loadTripPage } from "@/server/web";
 import { listInbox } from "@/server/services/inbox-service";
@@ -9,6 +9,7 @@ import { EntryForm } from "./entry-form";
 import { importedOutcome } from "./messages";
 import { proposalToFormValues } from "./prefill";
 import { InboxResults } from "./result";
+import { ShownAt } from "@/app/ui/connection/shown-at";
 
 const SOURCE: Record<string, string> = {
   google_calendar: "Google Calendar",
@@ -26,42 +27,45 @@ export default async function InboxPage({ params, searchParams }: PageProps<"/tr
   const entries = await listInbox(ctx, tripId, requester);
   const clean = entries.filter((e) => e.clean).map((e) => e.id);
   return (
-    <div className={styles.narrow}>
-      <InboxResults initial={importedOutcome(imported, matched, left)}>
-        {clean.length > 0 && <AddAllForm tripId={tripId} entryIds={clean} />}
-        {!entries.length && (
-          <p className={styles.muted}>
-            Nothing to review. Items from calendars and assistants arrive here first.
+    <>
+      <ShownAt />
+      <div className={styles.narrow}>
+        <InboxResults initial={importedOutcome(imported, matched, left)}>
+          {clean.length > 0 && <AddAllForm tripId={tripId} entryIds={clean} />}
+          {!entries.length && (
+            <p className={styles.muted}>
+              Nothing to review. Items from calendars and assistants arrive here first.
+            </p>
+          )}
+          <p>
+            <Link href={`/trips/${tripId}/import`} className={styles.tapLink}>
+              Import bookings
+            </Link>
           </p>
-        )}
-        <p>
-          <Link href={`/trips/${tripId}/import`} className={styles.tapLink}>
-            Import bookings
-          </Link>
-        </p>
-      <ul className={styles.list}>
-        {entries.map((e) => {
-          const p = e.proposed;
-          const start = toLocal(p.start);
-          const card = p.type === "flight" && p.flight?.fromAirport && p.flight.toAirport ? buildFlightCard({ id: e.id, ...p }, requester.homeZone) : null;
-          return (
-            <li key={e.id} id={`entry-${e.id}`}>
-              <div>
-                <strong>{p.title}</strong> <span className={styles.muted}>{p.type}</span>
-              </div>
-              <div className={styles.muted}>
-                {card
-                  ? `${formatDayHeader(start)}, ${card.depart.time} ${card.depart.place} to ${card.arrive.time} ${card.arrive.place}`
-                  : `${formatDayHeader(start)}, ${p.startIsEstimated ? "from " : ""}${formatClock(start)}`}
-              </div>
-              <div className={styles.muted}>From {e.label || SOURCE[e.source]}</div>
-              {e.namesRemovedTraveler && <div className={styles.warning}>Someone on this was removed from the trip. They will be left off.</div>}
-              <EntryForm tripId={tripId} entry={e} travelers={view.travelers} initial={proposalToFormValues(p, e.id, tripId, view.travelers)} />
-            </li>
-          );
-        })}
-      </ul>
-      </InboxResults>
-    </div>
+        <ul className={styles.list}>
+          {entries.map((e) => {
+            const p = e.proposed;
+            const start = toLocal(p.start);
+            const card = p.type === "flight" && p.flight?.fromAirport && p.flight.toAirport ? buildFlightCard({ id: e.id, ...p }, requester.homeZone) : null;
+            return (
+              <li key={e.id} id={`entry-${e.id}`}>
+                <div>
+                  <strong>{p.title}</strong> <span className={styles.muted}>{p.type}</span>
+                </div>
+                <div className={styles.muted}>
+                  {card
+                    ? `${formatDayHeader(start)}, ${card.depart.time} ${card.depart.place} to ${card.arrive.time} ${card.arrive.place}`
+                    : `${formatDayHeader(start)}, ${p.startIsEstimated ? "from " : ""}${formatClock(start)}`}
+                </div>
+                <div className={styles.muted}>From {e.label || SOURCE[e.source]}</div>
+                {e.namesRemovedTraveler && <div className={styles.warning}>Someone on this was removed from the trip. They will be left off.</div>}
+                <EntryForm tripId={tripId} entry={e} travelers={view.travelers} initial={proposalToFormValues(p, e.id, tripId, view.travelers)} />
+              </li>
+            );
+          })}
+        </ul>
+        </InboxResults>
+      </div>
+    </>
   );
 }

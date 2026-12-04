@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import pageStyles from "../../../ui/page.module.css";
 import styles from "../share/share.module.css";
 import { calendarLinkAction } from "./calendar-link-actions";
 import { noCalendarLink, subscribeUrl, type CalendarLinkState } from "./calendar-link-text";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 
 export interface CalendarLinkStatus {
   madeOn: string;
@@ -64,7 +65,7 @@ export function ShownOnce({ url }: { url: string }) {
 }
 
 export function CalendarLink({ tripId, status }: { tripId: string; status: CalendarLinkStatus | null }) {
-  const [state, action, pending] = useActionState<CalendarLinkState, FormData>(calendarLinkAction, noCalendarLink);
+  const [state, action, pending, kept] = useSaveAction<CalendarLinkState>(calendarLinkAction, noCalendarLink);
   const [confirming, setConfirming] = useState<"rotate" | "off" | null>(null);
   const hidden = (intent: string) => (
     <>
@@ -90,6 +91,7 @@ export function CalendarLink({ tripId, status }: { tripId: string; status: Calen
           <button className="quiet" disabled={pending}>
             {pending ? "Making link" : "Make a calendar link"}
           </button>
+          <NotSaved kept={kept} />
         </form>
         <p role="status" className={pageStyles.muted}>
           {state.turnedOff ? "Calendar link turned off." : ""}
@@ -113,6 +115,7 @@ export function CalendarLink({ tripId, status }: { tripId: string; status: Calen
           <button className={`quiet ${styles.danger}`} disabled={pending}>
             Make new link
           </button>
+          <NotSaved kept={kept} />
         </form>
       )}
       {confirming === "off" && (
@@ -125,6 +128,7 @@ export function CalendarLink({ tripId, status }: { tripId: string; status: Calen
           <button className={`quiet ${styles.danger}`} disabled={pending}>
             Turn off
           </button>
+          <NotSaved kept={kept} />
         </form>
       )}
       {confirming === null && (

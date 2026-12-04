@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import pageStyles from "../../ui/page.module.css";
@@ -17,6 +17,7 @@ import { DayStrip } from "../../trips/[tripId]/day-strip";
 import { TripGridView } from "../../trips/[tripId]/trip-grid";
 import { UpNext } from "../../trips/[tripId]/up-next";
 import { ZONE_COOKIE, ZoneHint } from "./zone-hint";
+import { ShownAt } from "@/app/ui/connection/shown-at";
 
 export async function generateMetadata({ params }: PageProps<"/v/[token]">): Promise<Metadata> {
   const { token } = await params;
@@ -47,49 +48,52 @@ export default async function VisitorPage({ params, searchParams }: PageProps<"/
   const here = `/v/${token}`;
 
   return (
-    <main className={pageStyles.page}>
-      {!hint && <ZoneHint />}
-      <h1 className={pageStyles.title}>{view.trip.name}</h1>
-      {days.length === 0 || !grid ? (
-        <p>Nothing planned yet.</p>
-      ) : (
-        <>
-          {status && <p>{status}</p>}
-          {span && <p className={pageStyles.muted}>{span.dates}</p>}
-          {query.view === "grid" ? (
-            <>
-              <section className={pageStyles.gridWrap}>
-                <TripGridView grid={grid} selectedKey={selected} dayHref={(key) => `?view=grid&day=${key}`} checkHref={() => null} />
-              </section>
-              <p>
-                <Link href={here}>Back to now</Link>
-              </p>
-            </>
-          ) : (
-            <>
-              <UpNext entries={upNext(view, nowMs)} attention={NO_ATTENTION} checks={[]} tripId={view.trip.id} linked={false} />
-              <DayStrip days={dayStrip(grid).map((d) => ({ ...d, needsAttention: false }))} selectedKey={selected} />
-              <DayView view={view} days={days} todayKey={todayKey} only={selected ?? undefined} anchors={false} />
-              {decisions.length > 0 && (
-                <section className={pageStyles.section}>
-                  <h2 className={pageStyles.sectionTitle}>Decisions</h2>
-                  <ul className={pageStyles.list}>
-                    {decisions.map((d) => (
-                      <li key={d.id}>
-                        <div>{d.sentence}</div>
-                        <div className={pageStyles.muted}>{d.exact}</div>
-                      </li>
-                    ))}
-                  </ul>
+    <>
+      <ShownAt />
+      <main className={pageStyles.page}>
+        {!hint && <ZoneHint />}
+        <h1 className={pageStyles.title}>{view.trip.name}</h1>
+        {days.length === 0 || !grid ? (
+          <p>Nothing planned yet.</p>
+        ) : (
+          <>
+            {status && <p>{status}</p>}
+            {span && <p className={pageStyles.muted}>{span.dates}</p>}
+            {query.view === "grid" ? (
+              <>
+                <section className={pageStyles.gridWrap}>
+                  <TripGridView grid={grid} selectedKey={selected} dayHref={(key) => `?view=grid&day=${key}`} checkHref={() => null} />
                 </section>
-              )}
-              <p className={pageStyles.muted}>
-                <Link href="?view=grid">See the whole trip</Link>
-              </p>
-            </>
-          )}
-        </>
-      )}
-    </main>
+                <p>
+                  <Link href={here}>Back to now</Link>
+                </p>
+              </>
+            ) : (
+              <>
+                <UpNext entries={upNext(view, nowMs)} attention={NO_ATTENTION} checks={[]} tripId={view.trip.id} linked={false} />
+                <DayStrip days={dayStrip(grid).map((d) => ({ ...d, needsAttention: false }))} selectedKey={selected} />
+                <DayView view={view} days={days} todayKey={todayKey} only={selected ?? undefined} anchors={false} />
+                {decisions.length > 0 && (
+                  <section className={pageStyles.section}>
+                    <h2 className={pageStyles.sectionTitle}>Decisions</h2>
+                    <ul className={pageStyles.list}>
+                      {decisions.map((d) => (
+                        <li key={d.id}>
+                          <div>{d.sentence}</div>
+                          <div className={pageStyles.muted}>{d.exact}</div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                <p className={pageStyles.muted}>
+                  <Link href="?view=grid">See the whole trip</Link>
+                </p>
+              </>
+            )}
+          </>
+        )}
+      </main>
+    </>
   );
 }

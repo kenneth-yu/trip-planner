@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import pageStyles from "../../../ui/page.module.css";
 import styles from "./activity.module.css";
 import { undoAction } from "./actions";
 import { noUndo } from "./undo-state";
 import type { Group } from "./describe";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 
 function UndoButton({ name }: { name: string }) {
   const { pending } = useFormStatus();
@@ -19,7 +20,7 @@ function UndoButton({ name }: { name: string }) {
 }
 
 export function ActivityList({ tripId, groups, olderHref }: { tripId: string; groups: Group[]; olderHref: string | null }) {
-  const [state, action] = useActionState(undoAction, noUndo);
+  const [state, action, , kept] = useSaveAction(undoAction, noUndo);
   const status = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (state.parts.length > 0) status.current?.focus();
@@ -56,6 +57,7 @@ export function ActivityList({ tripId, groups, olderHref }: { tripId: string; gr
                     <input type="hidden" name="tripId" value={tripId} />
                     <input type="hidden" name="activityId" value={row.id} />
                     <UndoButton name={row.undoName} />
+                    <NotSaved kept={kept} />
                   </form>
                 )}
               </li>

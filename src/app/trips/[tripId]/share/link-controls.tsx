@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import pageStyles from "../../../ui/page.module.css";
 import styles from "./share.module.css";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 import {
   disableLinkAction,
   enableLinkAction,
@@ -24,7 +25,7 @@ export async function revealLink(prev: LinkRevealState, form: FormData): Promise
   return form.get("intent") === "rotate" ? rotateLinkAction(prev, form) : enableLinkAction(prev, form);
 }
 
-function SwitchRow({ name, label, checked, hint, tripId, action }: { name: string; label: string; checked: boolean; hint?: string; tripId: string; action: (form: FormData) => void }) {
+function SwitchRow({ name, label, checked, hint, tripId, action, kept }: { name: string; label: string; checked: boolean; hint?: string; tripId: string; action: (form: FormData) => void; kept: FormData | null }) {
   return (
     <form action={action}>
       <input type="hidden" name="tripId" value={tripId} />
@@ -36,6 +37,7 @@ function SwitchRow({ name, label, checked, hint, tripId, action }: { name: strin
           {hint && <span className={`${pageStyles.muted} ${styles.hint}`}>{hint}</span>}
         </span>
       </label>
+      <NotSaved kept={kept} />
     </form>
   );
 }
@@ -88,9 +90,9 @@ function RevealedLink({ url }: { url: string }) {
 }
 
 export function LinkControls({ tripId, enabled, showsDeadlines }: { tripId: string; enabled: boolean; showsDeadlines: boolean }) {
-  const [reveal, revealAction, revealing] = useActionState(revealLink, noReveal);
-  const [disabled, disable] = useActionState(disableLinkAction, noSwitch);
-  const [deadlinesState, setDeadlines] = useActionState(setLinkDeadlinesAction, noSwitch);
+  const [reveal, revealAction, revealing, revealKept] = useSaveAction(revealLink, noReveal);
+  const [disabled, disable, , disableKept] = useSaveAction(disableLinkAction, noSwitch);
+  const [deadlinesState, setDeadlines, , deadlinesKept] = useSaveAction(setLinkDeadlinesAction, noSwitch);
   const [confirmingAt, setConfirmingAt] = useState<LinkRevealState | null>(null);
   const confirming = confirmingAt === reveal;
   const url = reveal.url;
@@ -108,6 +110,7 @@ export function LinkControls({ tripId, enabled, showsDeadlines }: { tripId: stri
             <span className={`${pageStyles.muted} ${styles.hint}`}>They see times and places, never codes, seats or prices, and never anything you hid. Turning this off stops the link. Turning it on again makes a new one.</span>
           </span>
         </label>
+        <NotSaved kept={enabled ? disableKept : revealKept} />
       </form>
       {error && (
         <p role="alert" className={pageStyles.warning}>
@@ -120,7 +123,7 @@ export function LinkControls({ tripId, enabled, showsDeadlines }: { tripId: stri
               <p>You saw this link when you made it. To send it to someone else, forward the message you sent it in.</p>
               <p className={pageStyles.muted}>A new link stops the current one working.</p>
             </>}
-          <SwitchRow name="showsDeadlines" label="Show deadlines on the link" checked={showsDeadlines} tripId={tripId} action={setDeadlines} />
+          <SwitchRow name="showsDeadlines" label="Show deadlines on the link" checked={showsDeadlines} tripId={tripId} action={setDeadlines} kept={deadlinesKept} />
           <p role="status" className={pageStyles.muted}>
             {deadlinesState.saved ? "Saved" : ""}
           </p>
@@ -140,6 +143,7 @@ export function LinkControls({ tripId, enabled, showsDeadlines }: { tripId: stri
               <button type="button" autoFocus onClick={() => setConfirmingAt(null)}>
                 Keep
               </button>
+              <NotSaved kept={revealKept} />
             </form>
           ) : (
             <button type="button" className="quiet" onClick={() => setConfirmingAt(reveal)}>
@@ -153,10 +157,10 @@ export function LinkControls({ tripId, enabled, showsDeadlines }: { tripId: stri
 }
 
 export function ViewerDeadlines({ tripId, checked }: { tripId: string; checked: boolean }) {
-  const [state, action] = useActionState(setViewerDeadlinesAction, noSwitch);
+  const [state, action, , kept] = useSaveAction(setViewerDeadlinesAction, noSwitch);
   return (
     <div>
-      <SwitchRow name="viewersSeeDeadlines" label="Viewers see deadlines" checked={checked} tripId={tripId} action={action} />
+      <SwitchRow name="viewersSeeDeadlines" label="Viewers see deadlines" checked={checked} tripId={tripId} action={action} kept={kept} />
       <p role="status" className={pageStyles.muted}>
         {state.saved ? "Saved" : ""}
       </p>

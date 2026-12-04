@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./check-actions.module.css";
@@ -8,6 +8,7 @@ import { applyFixAction, undoFixAction } from "./smart-actions";
 import { dismissCheckAction, restoreCheckAction } from "./deadlines/actions";
 import { startOf } from "./deadlines/check-controls";
 import type { ClientActions } from "@/domain/checks/actions";
+import { NOT_SAVED, useSend } from "@/app/ui/connection/save";
 
 type Phase = "open" | "working" | "fine" | "applied" | "undoing";
 
@@ -35,6 +36,7 @@ export function CheckActions({ tripId, anchor, sentence, question = null, action
   const undo = useRef<HTMLButtonElement>(null);
   const moved = useRef(false);
   const statusId = useId();
+  const send = useSend();
 
   useEffect(() => {
     if (!moved.current) return;
@@ -49,7 +51,13 @@ export function CheckActions({ tripId, anchor, sentence, question = null, action
     setProblem(null);
     setMessage("");
     setPhase("working");
-    const result = await applyFixAction({ tripId, anchor, index });
+    const sent = await send(() => applyFixAction({ tripId, anchor, index }));
+    if (!sent.sent) {
+      setProblem(NOT_SAVED);
+      setPhase("open");
+      return;
+    }
+    const result = sent.value;
     if (!result.ok) {
       setProblem(result.stale ? STALE : FAILED);
       setPhase("open");
@@ -75,7 +83,13 @@ export function CheckActions({ tripId, anchor, sentence, question = null, action
     if (!applied) return;
     setProblem(null);
     setPhase("undoing");
-    const result = await undoFixAction({ tripId, activityId: applied.activityId });
+    const sent = await send(() => undoFixAction({ tripId, activityId: applied.activityId }));
+    if (!sent.sent) {
+      setProblem(NOT_SAVED);
+      setPhase("applied");
+      return;
+    }
+    const result = sent.value;
     if (!result.ok) {
       setProblem(result.text);
       setPhase("applied");
@@ -93,7 +107,13 @@ export function CheckActions({ tripId, anchor, sentence, question = null, action
     setProblem(null);
     setMessage("");
     setPhase("working");
-    const result = await dismissCheckAction({ tripId, anchor });
+    const sent = await send(() => dismissCheckAction({ tripId, anchor }));
+    if (!sent.sent) {
+      setProblem(NOT_SAVED);
+      setPhase("open");
+      return;
+    }
+    const result = sent.value;
     moved.current = result.ok;
     if (!result.ok) setProblem(FAILED);
     setPhase(result.ok ? "fine" : "open");
@@ -106,7 +126,13 @@ export function CheckActions({ tripId, anchor, sentence, question = null, action
   async function restore() {
     setProblem(null);
     setPhase("undoing");
-    const result = await restoreCheckAction({ tripId, anchor });
+    const sent = await send(() => restoreCheckAction({ tripId, anchor }));
+    if (!sent.sent) {
+      setProblem(NOT_SAVED);
+      setPhase("fine");
+      return;
+    }
+    const result = sent.value;
     moved.current = result.ok;
     if (!result.ok) setProblem(FAILED);
     setPhase(result.ok ? "open" : "fine");

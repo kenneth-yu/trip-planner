@@ -13,6 +13,7 @@ import { loadTripPage } from "@/server/web";
 import { ideaGroupAnchor } from "./anchor";
 import { dayChoicesFor } from "./day-choices";
 import { IdeasBoard, type DoneRow, type IdeaGroupData, type IdeaRow } from "./ideas-board";
+import { ShownAt } from "@/app/ui/connection/shown-at";
 
 export const metadata: Metadata = { title: "Ideas", robots: { index: false, follow: false } };
 
@@ -66,9 +67,12 @@ export default async function IdeasPage({ params, searchParams }: PageProps<"/tr
     return { id: idea.id, title: idea.title, doneText: `Done${when ? ` ${when}` : ""}${who ? `, ${firstName(who)}` : ""}` };
   });
   return (
-    <div className={pageStyles.narrow}>
-      <h2 className={pageStyles.sectionTitle}>Ideas</h2>
-      <IdeasBoard tripId={tripId} groups={groups} done={done} canEdit={view.permissions.canEdit} people={people} startAdding={add === "1"} />
-    </div>
+    <>
+      <ShownAt />
+      <div className={pageStyles.narrow}>
+        <h2 className={pageStyles.sectionTitle}>Ideas</h2>
+        <IdeasBoard tripId={tripId} groups={groups} done={done} canEdit={view.permissions.canEdit} people={people} startAdding={add === "1"} />
+      </div>
+    </>
   );
 }

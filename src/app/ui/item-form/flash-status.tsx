@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import { createPortal } from "react-dom";
-import styles from "./item-form.module.css";
+import styles from "./marks.module.css";
 import { FLASH_COOKIE, FLASH_KINDS, FLASH_MESSAGE, flashPath, type FlashKind, type FlashLink } from "./flash";
 
 const subscribeNever = () => () => undefined;

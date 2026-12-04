@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import { DateTime } from "@/domain/time/luxon";
 import styles from "../../ui/page.module.css";
 import { loadTripPage } from "@/server/web";
@@ -17,6 +17,7 @@ import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { arrangeRows, checkSources, tipSources } from "@/domain/smarts/rows";
 import { acknowledgeTipsIntro, loadTipsForPage } from "@/server/services/smarts-service";
 import { listIdeas } from "@/server/services/idea-service";
+import { ShownAt } from "@/app/ui/connection/shown-at";
 
 export default async function TripPage({ params, searchParams }: PageProps<"/trips/[tripId]">) {
   const { tripId } = await params;
@@ -46,6 +47,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const hasAttention = plan.summary !== null || attention.pending > 0 || attention.deadlines.some((d) => !d.passed && !d.done && d.warning) || panelChecks.length > 0 || ideas.length > 0 || canEdit;
   return (
     <>
+      <ShownAt />
       {grid && (
         <section className={`${styles.wideOnly} ${styles.gridWrap}`}>
           <TripGridView grid={grid} selectedKey={everyDay ? null : selected} dayHref={(key) => `?day=${key}`} checkHref={(key) => (onGrid.links[key] ? `/trips/${tripId}/deadlines#check-${onGrid.links[key]}` : null)} />

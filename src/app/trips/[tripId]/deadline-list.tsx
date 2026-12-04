@@ -10,6 +10,7 @@ import { SectionTitle } from "./check-list";
 import { keepHeldBy } from "./held-list";
 import { deadlineDoneLabel } from "@/domain/deadlines/done-label";
 import type { ListedDeadline } from "@/domain/deadlines/deadlines";
+import { NOT_SAVED, NotSavedLine, useSend } from "@/app/ui/connection/save";
 
 const FAILED = "That did not save. Try again.";
 
@@ -24,6 +25,7 @@ function DeadlineRow({ tripId, line, canEdit, onHold }: { tripId: string; line: 
   const undo = useRef<HTMLButtonElement>(null);
   const moved = useRef(false);
   const statusId = useId();
+  const send = useSend();
   const label = deadlineDoneLabel(line.kind);
   const handled = phase === "done" || phase === "undoing";
 
@@ -37,7 +39,13 @@ function DeadlineRow({ tripId, line, canEdit, onHold }: { tripId: string; line: 
     setProblem(null);
     setRestored(false);
     setPhase("working");
-    const result = await markDeadlineDoneAction({ tripId, deadlineId: line.id });
+    const sent = await send(() => markDeadlineDoneAction({ tripId, deadlineId: line.id }));
+    if (!sent.sent) {
+      setProblem(NOT_SAVED);
+      setPhase("open");
+      return;
+    }
+    const result = sent.value;
     moved.current = result.ok;
     if (!result.ok) setProblem(FAILED);
     setPhase(result.ok ? "done" : "open");
@@ -50,7 +58,13 @@ function DeadlineRow({ tripId, line, canEdit, onHold }: { tripId: string; line: 
   async function restore() {
     setProblem(null);
     setPhase("undoing");
-    const result = await restoreDeadlineAction({ tripId, deadlineId: line.id });
+    const sent = await send(() => restoreDeadlineAction({ tripId, deadlineId: line.id }));
+    if (!sent.sent) {
+      setProblem(NOT_SAVED);
+      setPhase("done");
+      return;
+    }
+    const result = sent.value;
     moved.current = result.ok;
     if (!result.ok) setProblem(FAILED);
     setRestored(result.ok);
@@ -132,14 +146,19 @@ export function DeadlineShowAgain({ tripId, deadlineId, sentence }: { tripId: st
   const router = useRouter();
   const [phase, setPhase] = useState<"idle" | "working" | "back">("idle");
   const [failed, setFailed] = useState(false);
+  const [unsent, setUnsent] = useState(false);
+  const send = useSend();
 
   async function restore() {
     setFailed(false);
+    setUnsent(false);
     setPhase("working");
-    const result = await restoreDeadlineAction({ tripId, deadlineId });
-    setFailed(!result.ok);
-    setPhase(result.ok ? "back" : "idle");
-    if (result.ok) router.refresh();
+    const sent = await send(() => restoreDeadlineAction({ tripId, deadlineId }));
+    const ok = sent.sent && sent.value.ok;
+    setUnsent(!sent.sent);
+    setFailed(sent.sent && !ok);
+    setPhase(ok ? "back" : "idle");
+    if (ok) router.refresh();
   }
 
   return (
@@ -157,6 +176,7 @@ export function DeadlineShowAgain({ tripId, deadlineId, sentence }: { tripId: st
           {FAILED}
         </p>
       )}
+      <NotSavedLine shown={unsent} />
     </>
   );
 }

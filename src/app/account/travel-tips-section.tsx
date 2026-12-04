@@ -1,14 +1,15 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import pageStyles from "../ui/page.module.css";
 import styles from "./account.module.css";
 import { saveTravelTipsAction, type TravelTipsState } from "./travel-tips-actions";
 import { LISTED_TIP_KINDS, TIP_KIND_LABELS, type TipKind } from "@/domain/smarts/kinds";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 
 export function TravelTipsSection({ tipsOn, kindsOff }: { tipsOn: boolean; kindsOff: TipKind[] }) {
   const [on, setOn] = useState(tipsOn);
-  const [state, action, pending] = useActionState<TravelTipsState, FormData>(saveTravelTipsAction, { status: "idle" });
+  const [state, action, pending, kept] = useSaveAction<TravelTipsState>(saveTravelTipsAction, { status: "idle" });
   return (
     <section id="travel-smarts" className={styles.section}>
       <h2 className={pageStyles.sectionTitle}>Travel smarts</h2>
@@ -32,6 +33,7 @@ export function TravelTipsSection({ tipsOn, kindsOff }: { tipsOn: boolean; kinds
         </button>
         <p role="status">{state.status === "saved" ? "Saved." : ""}</p>
         {state.status === "failed" && <p role="alert">That did not save. Try again.</p>}
+        <NotSaved kept={kept} />
       </form>
     </section>
   );

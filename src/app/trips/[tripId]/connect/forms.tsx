@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
 import styles from "../../../ui/page.module.css";
 import { connectAssistant, mirrorAction, type ActionState, type TokenState } from "../actions";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 
 export function AssistantForm({ tripId, canSuggest }: { tripId: string; canSuggest: boolean }) {
-  const [state, action, pending] = useActionState<TokenState, FormData>(connectAssistant, { url: null });
+  const [state, action, pending, kept] = useSaveAction<TokenState>(connectAssistant, { url: null });
   return (
     <form action={action}>
       <input type="hidden" name="tripId" value={tripId} />
@@ -32,12 +32,13 @@ export function AssistantForm({ tripId, canSuggest }: { tripId: string; canSugge
           </p>
         </div>
       )}
+      <NotSaved kept={kept} />
     </form>
   );
 }
 
 export function MirrorForm({ tripId, connected, enabled }: { tripId: string; connected: boolean; enabled: boolean }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(mirrorAction, { message: null, error: false });
+  const [state, action, pending, kept] = useSaveAction<ActionState>(mirrorAction, { message: null, error: false });
   return (
     <form action={action}>
       <input type="hidden" name="tripId" value={tripId} />
@@ -52,6 +53,7 @@ export function MirrorForm({ tripId, connected, enabled }: { tripId: string; con
         )}
       </div>
       {state.message && <p className={state.error ? styles.warning : styles.muted}>{state.message}</p>}
+      <NotSaved kept={kept} />
     </form>
   );
 }

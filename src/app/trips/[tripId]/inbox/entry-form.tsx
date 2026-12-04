@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import styles from "../../../ui/page.module.css";
 import { decideEntry } from "../actions";
 import { placeHint } from "../add/actions";
@@ -10,6 +10,7 @@ import { emptyFormState, type FormState } from "@/app/ui/item-form/form-state";
 import { useResults } from "./result";
 import { caseOf, changeLines, disagreementLegend, fixFieldFor, type Case } from "./suggest";
 import type { InboxEntry } from "@/server/services/inbox-service";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 
 const ItemForm = dynamic(() => import("@/app/ui/item-form/item-form").then((m) => m.ItemForm));
 
@@ -30,7 +31,6 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
   const [mode, setMode] = useState<Mode>({ kind: "decide" });
   const [confirmedSame, setConfirmedSame] = useState(false);
   const [needs, setNeeds] = useState<string | null>(null);
-  const [pending, start] = useTransition();
   const [doing, setDoing] = useState<string | null>(null);
   const lines = entry.match ? changeLines(entry.proposed.type, entry.match.differences) : [];
   const [used, setUsed] = useState<Record<string, boolean>>(() => Object.fromEntries(lines.map((l) => [l.field, l.used])));
@@ -41,14 +41,17 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
   const title = entry.match?.title ?? entry.proposed.title;
   const nothingUsed = lines.length > 0 && lines.every((l) => !used[l.field]);
 
+  const [, decide, pending, kept] = useSaveAction<null>(async (_state, form) => {
+    const result = await decideEntry(form);
+    setNeeds(result.kind === "needs_choice" ? result.message : null);
+    if (result.kind === "done") show(result.outcome);
+    setDoing(null);
+    return null;
+  }, null);
+
   function submit(form: FormData) {
     setDoing(String(form.get("action")));
-    start(async () => {
-      const result = await decideEntry(form);
-      setNeeds(result.kind === "needs_choice" ? result.message : null);
-      if (result.kind === "done") show(result.outcome);
-      setDoing(null);
-    });
+    decide(form);
   }
 
   async function submitEdited(_prev: FormState, form: FormData): Promise<FormState> {
@@ -187,6 +190,7 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
         )}
       </div>
       {needs && <p className={styles.warning}>{needs}</p>}
+      <NotSaved kept={kept} />
     </form>
   );
 }

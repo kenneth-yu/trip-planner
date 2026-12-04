@@ -3,6 +3,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import { connection } from "next/server";
 import "./globals.css";
 import { RegisterServiceWorker } from "./offline/register-service-worker";
+import { ConnectionProvider } from "./ui/connection/connection";
 import { APP_NAME } from "@/domain/site";
 
 const sans = IBM_Plex_Sans({ variable: "--font-sans", subsets: ["latin"], weight: ["400", "700"] });
@@ -35,7 +36,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={sans.variable}>
       <body>
-        {children}
+        <ConnectionProvider>{children}</ConnectionProvider>
         <RegisterServiceWorker />
       </body>
     </html>

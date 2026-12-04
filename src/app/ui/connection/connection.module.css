@@ -1,0 +1,37 @@
+.slot {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--text);
+  font-size: var(--size-small);
+}
+
+.retry {
+  font-size: var(--size-small);
+}
+
+.cue {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--text);
+  z-index: 10;
+}
+
+.notSaved {
+  margin: 8px 0 0;
+  color: var(--warning);
+}
