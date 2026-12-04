@@ -44,9 +44,13 @@ function shown(units: Unit[], overflow: boolean): string[] {
 
 function paragraphsOutside(units: Unit[], taken: [number, number][]): Map<number, Unit[]> {
   const grouped = new Map<number, Unit[]>();
+  const covered = new Set<number>();
+  for (const [from, to] of taken) for (let i = from; i <= to; i++) covered.add(i);
   for (const unit of units) {
-    if (taken.some(([from, to]) => unit.index >= from && unit.index <= to)) continue;
-    grouped.set(unit.para, [...(grouped.get(unit.para) ?? []), unit]);
+    if (covered.has(unit.index)) continue;
+    const group = grouped.get(unit.para);
+    if (group === undefined) grouped.set(unit.para, [unit]);
+    else group.push(unit);
   }
   return grouped;
 }
@@ -77,7 +81,7 @@ export function extractFromTextWithin(input: EmailInput, ctx: MapContext, span: 
   }
 
   const flightRanges = built.flatMap((b) => b.ranges);
-  const stays = readStays(units, yearless, ctx, paragraphsOutside(units, flightRanges));
+  const stays = readStays(units, yearless, ctx, paragraphsOutside(units, flightRanges), MAX_TEXT_PROPOSALS + 1 - built.length);
   unread.push(...stays.unread);
   for (const stay of stays.built) built.push({ proposal: stay.proposal, at: stay.range[0], ranges: [stay.range] });
 

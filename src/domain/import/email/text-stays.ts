@@ -21,6 +21,8 @@ interface Pending {
   address: string | null;
   ins: Unit[];
   outs: Unit[];
+  inDate: string | null;
+  outDate: string | null;
 }
 
 export interface BuiltStay {
@@ -44,7 +46,7 @@ function splitCheckOut(unit: Unit): Unit[] {
 }
 
 function emptyPending(para: number): Pending {
-  return { para, name: null, kind: "hotel", address: null, ins: [], outs: [] };
+  return { para, name: null, kind: "hotel", address: null, ins: [], outs: [], inDate: null, outDate: null };
 }
 
 function kindOf(label: string, name: string): Pending["kind"] {
@@ -66,7 +68,7 @@ function clockOf(units: Unit[], side: "checkIn" | "checkOut"): string | null {
   return null;
 }
 
-export function readStays(units: Unit[], yearless: YearlessDates, ctx: MapContext, paragraphs: Map<number, Unit[]>): StayRead {
+export function readStays(units: Unit[], yearless: YearlessDates, ctx: MapContext, paragraphs: Map<number, Unit[]>, limit: number): StayRead {
   const built: BuiltStay[] = [];
   const unread: Unit[] = [];
   let cur: Pending | null = null;
@@ -85,11 +87,8 @@ export function readStays(units: Unit[], yearless: YearlessDates, ctx: MapContex
   const flush = () => {
     const stay = cur;
     cur = null;
-    if (stay === null || (stay.ins.length === 0 && stay.outs.length === 0)) return;
-    const inUnit = stay.ins.find((u) => findDates(u.text, yearless).length > 0);
-    const outUnit = stay.outs.find((u) => findDates(u.text, yearless).length > 0);
-    const inDate = inUnit ? findDates(inUnit.text, yearless)[0].iso : null;
-    const outDate = outUnit ? findDates(outUnit.text, yearless)[0].iso : null;
+    if (stay === null || built.length >= limit || (stay.ins.length === 0 && stay.outs.length === 0)) return;
+    const { inDate, outDate } = stay;
     const all = [...stay.ins, ...stay.outs];
     if (inDate === null || outDate === null) {
       unread.push(...all);
@@ -130,6 +129,7 @@ export function readStays(units: Unit[], yearless: YearlessDates, ctx: MapContex
   };
 
   for (const original of units) {
+    if (built.length >= limit) break;
     for (const unit of splitCheckOut(original)) {
       const hotel = HOTEL.exec(unit.text);
       if (hotel) {
@@ -149,11 +149,17 @@ export function readStays(units: Unit[], yearless: YearlessDates, ctx: MapContex
       const isIn = CHECK_IN.test(unit.text);
       const isOut = !isIn && CHECK_OUT.test(unit.text);
       if (!isIn && !isOut) continue;
-      const dated = findDates(unit.text, yearless).length > 0;
+      const firstDate = findDates(unit.text, yearless)[0];
       const pending: Pending | null = cur;
-      if (pending !== null && dated && (isIn ? pending.ins : pending.outs).some((u) => findDates(u.text, yearless).length > 0)) flush();
+      if (pending !== null && firstDate !== undefined && (isIn ? pending.inDate : pending.outDate) !== null) flush();
       cur ??= emptyPending(unit.para);
       (isIn ? cur.ins : cur.outs).push(unit);
+      if (firstDate === undefined) continue;
+      if (isIn && cur.inDate === null) {
+        cur.inDate = firstDate.iso;
+      } else if (!isIn && cur.outDate === null) {
+        cur.outDate = firstDate.iso;
+      }
     }
   }
   flush();
