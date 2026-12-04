@@ -1,0 +1,44 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { TRIP_ID } from "@/fixtures/december-trip";
+import TripLayout from "./layout";
+
+const state = vi.hoisted(() => ({ waiting: 0 }));
+
+vi.mock("next/navigation", () => ({ usePathname: () => `/trips/${TRIP_ID}` }));
+vi.mock("@/app/invite/joined-notice", () => ({ JoinedNotice: () => null }));
+vi.mock("@/server/services/inbox-service", () => ({ listInbox: async () => Array.from({ length: state.waiting }, (_, i) => i) }));
+vi.mock("@/server/web", async () => {
+  const { projectTrip: project } = await import("@/domain/visibility/project");
+  const { buildFixtureTrip: build, USERS: users } = await import("@/fixtures/december-trip");
+  return {
+    loadTripPage: async () => ({
+      ctx: { now: () => new Date("2026-12-04T12:00:00Z") },
+      user: users.kenny,
+      requester: { kind: "member", userId: users.kenny.id, homeZone: "America/New_York" },
+      view: project(build(), { kind: "member", userId: users.kenny.id, homeZone: "America/New_York" }),
+    }),
+  };
+});
+
+async function render(waiting: number): Promise<string> {
+  state.waiting = waiting;
+  const page = await TripLayout({ children: null, params: Promise.resolve({ tripId: TRIP_ID }) });
+  return renderToStaticMarkup(createElement("div", null, page));
+}
+
+describe("trip layout", () => {
+  it("puts Your trips, linked to the home page, above the trip name", async () => {
+    const html = await render(0);
+    expect(html).toContain('href="/"');
+    expect(html.indexOf("Your trips")).toBeGreaterThan(-1);
+    expect(html.indexOf("Your trips")).toBeLessThan(html.indexOf("<h1"));
+    expect(html.indexOf("<h1")).toBeLessThan(html.indexOf("<nav"));
+  });
+
+  it("shows the inbox count in the nav only while entries wait", async () => {
+    expect(await render(3)).toContain("Inbox (3)");
+    expect(await render(0)).not.toContain("Inbox");
+  });
+});
