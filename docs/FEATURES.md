@@ -49,4 +49,8 @@ Every path a person or an assistant can take through the app, where it lives, an
 | Editor | About how long to the airport? on a stay (hours and minutes under More details) sharpens "Leave the hotel by"; shown on the stay's page | edit item, item page | `timeToAirport`, `editPatch` | `item-form-airport.test.ts`, e2e `31-travel-smarts.spec.ts` |
 | Anyone | View link, invites, roles | not built | | |
 | Anyone | Now screen | not built | | |
+<<<<<<< HEAD
 | Editor | Each open idea row has a done square ("Mark X as done") and a menu ("More for X") holding Schedule it, Edit and Delete; Delete is one tap with a "Deleted X." line and Undo; a done idea has Delete too, and its Undo puts it back in Done; a day's idea line links to that city's group on the ideas page; viewers see no controls | ideas page, trip page | `ideaAction`, `dropIdea`, `restoreIdea`, `ideaGroupAnchor` | `idea-service.test.ts`, `actions.test.ts`, `page.test.ts`, `day-ideas.test.ts`, e2e `30-ideas.spec.ts` |
+=======
+| Signed in person | Your trips link above the trip name goes back to all trips; the nav is Trip, Ideas, Add (editors), Deadlines, Inbox (3) only while entries wait (editors), and More (Activity, Connect, Share for the owner), on one line on a phone (under 381px Inbox moves into More) | every trip page | `TripNav`, `TripLayout`, `countWaiting` | `nav.test.ts`, `layout.test.ts`, e2e `38-nav.spec.ts` |
+>>>>>>> origin/main
