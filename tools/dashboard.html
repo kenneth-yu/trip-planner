@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip planner pipeline</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f6f4; --panel: #fff; --text: #1d1d1b; --muted: #6b6b66; --line: #e4e3df; --ok: #1f7a4d; --warn: #a65f00; --bad: #b3261e; --run: #2457c5; --idle: #8a8a84; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121211; --panel: #1b1b1a; --text: #ecebe7; --muted: #9b9a94; --line: #2c2c2a; --ok: #5cc28d; --warn: #e0a043; --bad: #f2786d; --run: #7ea2ff; --idle: #7d7d78; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; }
+  header h1 { font-size: 16px; margin: 0; }
+  .live { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  .live.stale i { background: var(--bad); }
+  main { padding: 16px 20px 40px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: start; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; display: flex; justify-content: space-between; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: 7px 8px 7px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 12px; border-top: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
+  .s-ok { color: var(--ok); } .s-warn { color: var(--warn); } .s-bad { color: var(--bad); } .s-run { color: var(--run); } .s-idle { color: var(--idle); }
+  .dots { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .dot { font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
+  .stats { display: flex; flex-wrap: wrap; gap: 16px 28px; }
+  .stat b { display: block; font-size: 20px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 4px; width: 120px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--run); }
+  .bar.hot span { background: var(--bad); }
+  a { color: inherit; }
+  ul.plain { margin: 0; padding-left: 18px; }
+  .callout { border-left: 3px solid var(--ok); padding: 6px 10px; margin-top: 8px; }
+  .callout.none { border-color: var(--line); }
+  .err { color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trip planner pipeline</h1>
+  <span class="live" id="live"><i></i><span id="liveText">Connecting</span></span>
+  <span class="muted small" id="sources"></span>
+</header>
+<main>
+  <section class="wide"><h2>Laptop and deploys</h2><div id="machine"></div></section>
+  <section class="wide"><h2><span>Agents and worktrees</span><span id="agentCount"></span></h2><div id="agents"></div></section>
+  <section><h2>Work packages</h2><div id="packages"></div></section>
+  <section><h2>Pull requests</h2><div id="prs"></div></section>
+  <section><h2>CI running now</h2><div id="runs"></div></section>
+  <section><h2>Recently merged</h2><div id="merged"></div></section>
+  <section class="wide"><h2>Status log and blockers</h2><div id="status"></div></section>
+</main>
+<script>
+if (location.protocol === "file:") location.replace("http://localhost:8790/");
+const STAGE_CLASS = {
+  working: "s-run", "pr open": "s-ok", idle: "s-idle",
+  planned: "s-idle", later: "s-idle", building: "s-run", "ci running": "s-run", "in review": "s-warn",
+  "ready to merge": "s-ok", merged: "s-ok", "ci failing": "s-bad", "sent back": "s-bad", "coordinator merges": "s-ok",
+};
+const CHECK_CLASS = { pass: "s-ok", fail: "s-bad", running: "s-run", missing: "s-idle", cancelled: "s-idle" };
+const VERDICT = { positive: ["approved", "s-ok"], conditional: ["with changes", "s-ok"], negative: ["send back", "s-bad"], unknown: ["unclear", "s-warn"], none: ["waiting", "s-idle"] };
+
+function el(tag, props, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props ?? {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") node.className = v; else if (k === "text") node.textContent = v; else node.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) node.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return node;
+}
+const pill = (text, cls) => el("span", { class: `pill ${cls ?? STAGE_CLASS[text] ?? "s-idle"}`, text });
+const link = (text, href) => (href && /^https:\/\/github\.com\//.test(href) ? el("a", { href, target: "_blank", rel: "noreferrer", text }) : el("span", { text }));
+function ago(iso, now) {
+  if (!iso) return "never";
+  const s = Math.max(0, Math.round((Date.parse(now) - Date.parse(iso)) / 1000));
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+  return `${Math.round(s / 86400)}d ago`;
+}
+function table(headers, rows) {
+  if (rows.length === 0) return el("p", { class: "muted", text: "Nothing right now." });
+  return el("table", {}, el("tr", {}, headers.map((h) => el("th", { text: h }))), rows.map((cells) => el("tr", {}, cells.map((c) => el("td", {}, c)))));
+}
+function put(id, node) { document.getElementById(id).replaceChildren(node); }
+
+function deployHeadline(d) {
+  if (d.state === "waiting") return `deploying in ~${d.minutes} min`;
+  if (d.state === "deploying") return "deploying now";
+  if (d.state === "pending") return "app changes waiting";
+  return "up to date";
+}
+
+function render(s) {
+  const now = s.now;
+  const m = s.machine;
+  const loadPct = m ? Math.min(100, Math.round((m.load1 / m.cpus) * 100)) : 0;
+  const ready = s.deploy.ready;
+  put("machine", el("div", {},
+    el("div", { class: "stats" },
+      m && el("div", { class: "stat" }, el("b", { text: `${m.load1}` }), el("span", { class: "muted small", text: `load on ${m.cpus} cores` }), el("div", { class: `bar ${loadPct > 85 ? "hot" : ""}` }, el("span", { style: `width:${loadPct}%` }))),
+      m && el("div", { class: "stat" }, el("b", { text: `${m.memUsedPct}%` }), el("span", { class: "muted small", text: `memory of ${m.memTotalGb} GB` }), el("div", { class: `bar ${m.memUsedPct > 85 ? "hot" : ""}` }, el("span", { style: `width:${m.memUsedPct}%` }))),
+      m && el("div", { class: "stat" }, el("b", { text: `${m.devMemMb} MB` }), el("span", { class: "muted small", text: `node, Next and browsers, ${m.devCpu}% CPU` })),
+      el("div", { class: "stat" }, el("b", { text: deployHeadline(s.deploy) }), el("span", { class: "muted small", text: s.deploy.last ? `production runs ${s.deploy.last.sha}, merged ${ago(s.deploy.last.mergedAt, now)}` : "no production branch yet" })),
+      el("div", { class: "stat" }, el("b", { text: s.deploy.release ? s.deploy.release.tagName : "none" }), el("span", { class: "muted small", text: "latest release" })),
+      s.rate && el("div", { class: "stat" }, el("b", { text: `${s.rate.remaining}` }), el("span", { class: "muted small", text: `GitHub calls left of ${s.rate.limit}` })),
+    ),
+    ready.length > 0
+      ? el("div", { class: "callout" }, el("strong", { text: `${ready.length} merged change${ready.length === 1 ? "" : "s"} on main, not in production yet: ` }), ready.map((r, i) => [i > 0 ? ", " : "", link(`#${r.number} ${r.title}`, r.url)]))
+      : el("div", { class: "callout none muted", text: "Production is up to date with main for app changes." }),
+  ));
+
+  const working = s.agents.filter((a) => a.state === "working").length;
+  document.getElementById("agentCount").textContent = `${working} working`;
+  put("agents", table(["Worktree", "State", "Package", "Running", "Changes", "Last commit"], s.agents.map((a) => [
+    el("div", {}, el("strong", { text: a.branch ?? "(detached)" }), el("div", { class: "muted small", text: a.name })),
+    pill(a.state),
+    el("span", {}, a.packageId ?? "", a.pr ? [" ", link(`PR #${a.pr}`, `https://github.com/kenneth-yu/trip-planner/pull/${a.pr}`)] : ""),
+    a.tools.length ? el("span", {}, a.tools.join(", "), el("div", { class: "muted small", text: `${a.cpu}% CPU, ${a.memMb} MB` })) : el("span", { class: "muted", text: "nothing" }),
+    el("span", {}, `${a.dirty} uncommitted`, el("div", { class: "muted small", text: a.lastChangeAt ? `edited ${ago(a.lastChangeAt, now)}` : "" })),
+    el("span", {}, el("span", { class: "small", text: a.lastCommit }), el("div", { class: "muted small", text: ago(a.lastCommitAt, now) })),
+  ])));
+
+  put("packages", table(["Package", "Stage", "Spec", "PR"], s.packages.map((p) => [
+    el("span", {}, el("strong", { text: p.id }), " ", p.title),
+    pill(p.stage),
+    el("span", { class: p.spec ? "s-ok" : "muted", text: p.spec ? "written" : "none" }),
+    p.pr ? link(`#${p.pr}`, `https://github.com/kenneth-yu/trip-planner/pull/${p.pr}`) : el("span", { class: "muted", text: "" }),
+  ])));
+
+  put("prs", table(["Pull request", "Stage", "Checks", "Reviews"], s.prs.map((pr) => [
+    el("div", {}, link(`#${pr.number} ${pr.title}`, pr.url), el("div", { class: "muted small" }, `${pr.branch} at ${pr.head}`, pr.labels.length ? ` · ${pr.labels.join(", ")}` : ""), pr.gate ? el("div", { class: "muted small", text: pr.gate.join(" · ") }) : null),
+    pill(pr.stage),
+    el("span", { class: "dots" }, pr.isDraft ? el("span", { class: "muted small", text: "draft, CI off" }) : pr.checks.required.map((c) => el("span", { class: `dot ${CHECK_CLASS[c.state]}`, title: c.state, text: c.name })), pr.checks.failingOther.map((n) => el("span", { class: "dot s-bad", text: n }))),
+    el("span", { class: "dots" }, pr.verdicts.map((v) => { const [word, cls] = VERDICT[v.outcome]; return el("span", { class: `dot ${v.outcome !== "none" && !v.fresh ? "s-warn" : cls}`, title: v.required ? "required" : "not required", text: `${v.label}: ${v.outcome !== "none" && !v.fresh ? "stale" : word}` }); })),
+  ])));
+
+  put("runs", el("div", {},
+    table(["Workflow", "Branch", "Started"], s.runs.map((r) => [link(r.workflowName, r.url), el("span", { class: "small", text: r.headBranch }), el("span", { class: "muted small", text: ago(r.createdAt, now) })])),
+    s.recentFailures.length ? el("div", { class: "small", style: "margin-top:10px" }, el("strong", { class: "s-bad", text: "Recent failures: " }), s.recentFailures.map((r, i) => [i ? ", " : "", link(`${r.workflowName} on ${r.headBranch}`, r.url)])) : null,
+  ));
+
+  put("merged", table(["Merged", "When"], s.merged.map((m) => [el("span", {}, link(`#${m.number} ${m.title}`, m.url), m.changesApp ? "" : el("span", { class: "muted small", text: " (no app change)" })), el("span", { class: "muted small", text: ago(m.mergedAt, now) })])));
+
+  put("status", el("div", {},
+    s.blockers.length ? el("p", { class: "s-bad" }, el("strong", { text: "Blocked: " }), s.blockers.join(", ")) : el("p", { class: "muted", text: "No blockers." }),
+    el("ul", { class: "plain" }, s.statusLines.map((l) => el("li", { text: l }))),
+    Object.keys(s.errors).length ? el("p", { class: "err small" }, Object.entries(s.errors).map(([k, v]) => `${k}: ${v}`).join(" · ")) : null,
+  ));
+
+  document.getElementById("sources").textContent = `this laptop ${ago(s.localAt, now)} · GitHub ${ago(s.githubAt, now)}`;
+}
+
+let lastAt = 0;
+function connect() {
+  const source = new EventSource("/events");
+  source.onmessage = (e) => { lastAt = Date.now(); render(JSON.parse(e.data)); document.getElementById("live").classList.remove("stale"); document.getElementById("liveText").textContent = "Live"; };
+  source.onerror = () => { document.getElementById("live").classList.add("stale"); document.getElementById("liveText").textContent = "Reconnecting"; };
+}
+setInterval(() => { if (lastAt && Date.now() - lastAt > 15000) { document.getElementById("live").classList.add("stale"); document.getElementById("liveText").textContent = "No update for 15s"; } }, 5000);
+connect();
+</script>
+</body>
+</html>
