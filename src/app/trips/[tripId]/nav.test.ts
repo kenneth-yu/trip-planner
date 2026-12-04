@@ -8,45 +8,80 @@ const nav = vi.hoisted(() => ({ path: "" }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => nav.path }));
 
+interface Who {
+  canEdit?: boolean;
+  canManageSharing?: boolean;
+  inboxCount?: number;
+}
+
+const render = ({ canEdit = false, canManageSharing = false, inboxCount = 0 }: Who = {}) =>
+  renderToStaticMarkup(createElement(TripNav, { tripId: TRIP_ID, canEdit, canManageSharing, inboxCount }));
+
+const labels = (part: string) => [...part.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+
 describe("trip nav", () => {
   beforeEach(() => {
     nav.path = `/trips/${TRIP_ID}/add`;
   });
 
-  it("gives editors an Add link on every trip screen", () => {
-    const html = renderToStaticMarkup(createElement(TripNav, { tripId: TRIP_ID, canEdit: true, canManageSharing: false }));
-    expect(html).toContain(`<a aria-current="page" href="/trips/${TRIP_ID}/add">Add</a>`);
+  it("is a nav named Trip", () => {
+    expect(render()).toMatch(/^<nav class="[^"]*" aria-label="Trip">/);
   });
 
-  it("gives viewers no Add link", () => {
-    const html = renderToStaticMarkup(createElement(TripNav, { tripId: TRIP_ID, canEdit: false, canManageSharing: false }));
-    expect(html).not.toContain(`/trips/${TRIP_ID}/add`);
+  it("lists Trip, Ideas, Add, Deadlines for editors, in that order, then More", () => {
+    const html = render({ canEdit: true });
+    const primary = html.slice(0, html.indexOf("<details"));
+    expect(labels(primary)).toEqual(["Trip", "Ideas", "Add", "Deadlines"]);
+    expect(html).toContain("<summary>More</summary>");
   });
 
-  it("gives only the owner a Share link, last", () => {
-    const owner = renderToStaticMarkup(createElement(TripNav, { tripId: TRIP_ID, canEdit: true, canManageSharing: true }));
-    expect(owner.trimEnd()).toMatch(new RegExp(`<a href="/trips/${TRIP_ID}/share">Share</a></nav>$`));
-    const editor = renderToStaticMarkup(createElement(TripNav, { tripId: TRIP_ID, canEdit: true, canManageSharing: false }));
-    expect(editor).not.toContain("/share");
+  it("gives viewers Trip, Ideas and Deadlines, with no Add, Inbox or Share", () => {
+    const html = render({ canEdit: false, inboxCount: 3 });
+    const primary = html.slice(0, html.indexOf("<details"));
+    expect(labels(primary)).toEqual(["Trip", "Ideas", "Deadlines"]);
+    expect(html).not.toContain("/add");
+    expect(html).not.toContain("/inbox");
+    expect(html).not.toContain("/share");
   });
 
-  it("gives every member an Activity link, for viewers too", () => {
-    for (const canEdit of [true, false]) {
-      const html = renderToStaticMarkup(createElement(TripNav, { tripId: TRIP_ID, canEdit, canManageSharing: false }));
-      expect(html).toContain(`<a href="/trips/${TRIP_ID}/activity">Activity</a>`);
-    }
+  it("shows Inbox with its count only for editors, and only while entries wait", () => {
+    const withEntries = render({ canEdit: true, inboxCount: 3 });
+    const primary = withEntries.slice(0, withEntries.indexOf("<details"));
+    expect(labels(primary)).toEqual(["Trip", "Ideas", "Add", "Deadlines", "Inbox (3)"]);
+    expect(render({ canEdit: true, inboxCount: 0 })).not.toContain("Inbox");
+    expect(render({ canEdit: true, inboxCount: 0 })).not.toContain("(0)");
+    expect(render({ canEdit: true, inboxCount: 3 })).not.toContain("Review inbox");
   });
 
-  it("marks Activity current on the activity page", () => {
-    nav.path = `/trips/${TRIP_ID}/activity`;
-    const html = renderToStaticMarkup(createElement(TripNav, { tripId: TRIP_ID, canEdit: false, canManageSharing: false }));
-    expect(html).toContain(`<a aria-current="page" href="/trips/${TRIP_ID}/activity">Activity</a>`);
+  it("holds Activity and Connect under More, and Share only for the owner, last", () => {
+    const editor = render({ canEdit: true });
+    const more = editor.slice(editor.indexOf("<details"));
+    expect(labels(more)).toEqual(["Activity", "Connect"]);
+    const owner = render({ canEdit: true, canManageSharing: true });
+    expect(labels(owner.slice(owner.indexOf("<details")))).toEqual(["Activity", "Connect", "Share"]);
   });
 
-  it("names the day by day screen Trip and marks it current on the trip page", () => {
+  it("repeats Inbox first in More, for phones too narrow to hold it in the row", () => {
+    const html = render({ canEdit: true, inboxCount: 3 });
+    expect(labels(html.slice(html.indexOf("<details")))).toEqual(["Inbox (3)", "Activity", "Connect"]);
+    expect(labels(html.slice(html.indexOf("<details")))).not.toContain("Inbox (0)");
+    const none = render({ canEdit: true });
+    expect(labels(none.slice(none.indexOf("<details")))).toEqual(["Activity", "Connect"]);
+  });
+
+  it("marks the active link current", () => {
+    nav.path = `/trips/${TRIP_ID}/ideas`;
+    expect(render()).toContain(`<a aria-current="page" href="/trips/${TRIP_ID}/ideas">Ideas</a>`);
     nav.path = `/trips/${TRIP_ID}`;
-    const html = renderToStaticMarkup(createElement(TripNav, { tripId: TRIP_ID, canEdit: false, canManageSharing: false }));
-    expect(html).toContain(`<a aria-current="page" href="/trips/${TRIP_ID}">Trip</a>`);
-    expect(html).not.toContain("Day by day");
+    expect(render()).toContain(`<a aria-current="page" href="/trips/${TRIP_ID}">Trip</a>`);
+  });
+
+  it("marks More current when the page is one of its links", () => {
+    nav.path = `/trips/${TRIP_ID}/connect`;
+    const html = render();
+    expect(html).toContain('<summary aria-current="page">More</summary>');
+    expect(html).toContain(`<a aria-current="page" href="/trips/${TRIP_ID}/connect">Connect</a>`);
+    nav.path = `/trips/${TRIP_ID}`;
+    expect(render()).toContain("<summary>More</summary>");
   });
 });

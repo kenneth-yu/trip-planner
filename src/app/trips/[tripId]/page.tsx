@@ -4,13 +4,14 @@ import styles from "../../ui/page.module.css";
 import { loadTripPage } from "@/server/web";
 import { checksForTripPage, gridChecks, loadAttention, withoutHiddenBubbles } from "@/server/attention";
 import { buildDays } from "@/domain/time/days";
-import { buildTripGrid, dayStrip, pickDay, upNext } from "@/domain/timeline/trip-grid";
+import { buildTripGrid, dayStrip, drawnOnOverview, phoneChecks, phoneOverview, pickDay, upNext } from "@/domain/timeline/trip-grid";
 import { DayView } from "./day-view";
 import { AttentionPanel } from "./attention";
 import { TripGridView } from "./trip-grid";
 import { DayStrip } from "./day-strip";
 import { DAY_PANEL_ID } from "./day-panel";
 import { UpNext } from "./up-next";
+import { PhoneOverviewList } from "./phone-overview";
 import { WhereSleep } from "./where-sleep";
 import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { arrangeRows, checkSources, tipSources } from "@/domain/smarts/rows";
@@ -38,6 +39,9 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const selected = grid ? pickDay(grid.days, requested) : null;
   const tripChecks = checksForTripPage(attention.findings, view, attention.tripStartMs, nowMs);
   const panelChecks = tripChecks.filter((f) => !onGrid.drawn.has(f.anchor));
+  const overview = grid ? phoneOverview(grid, phoneChecks(view, tripChecks), todayKey, onGrid.links) : null;
+  const onOverview = overview ? drawnOnOverview(overview) : new Set<string>();
+  const alertChecks = tripChecks.filter((f) => !onOverview.has(f.anchor));
   const canEdit = view.permissions.canEdit;
   const hasAttention = plan.summary !== null || attention.pending > 0 || attention.deadlines.some((d) => !d.passed && d.warning) || panelChecks.length > 0 || ideas.length > 0 || canEdit;
   return (
@@ -67,7 +71,8 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
       </div>
       <div className={styles.phoneOnly}>
         <WhereSleep plan={plan} tripId={tripId} canEdit={canEdit} folded />
-        <UpNext entries={upNext(view, nowMs)} attention={attention} checks={tripChecks} tripId={tripId} />
+        <UpNext entries={upNext(view, nowMs)} attention={attention} checks={alertChecks} tripId={tripId} />
+        {overview && <PhoneOverviewList overview={overview} selectedKey={everyDay ? null : selected} />}
         {grid && <DayStrip days={dayStrip(grid)} selectedKey={everyDay ? null : selected} />}
         <div id={DAY_PANEL_ID}>
           <DayView view={view} days={days} todayKey={todayKey} only={everyDay || !selected ? undefined : selected} anchors={false} smart={smart} ideas={ideas} />

@@ -7,7 +7,7 @@ const state = (over: Partial<IdeaState>): IdeaState => ({ status: null, error: n
 describe("when the open row closes", () => {
   it("closes after an action that worked, with or without an undo", () => {
     expect(closesRow(state({ status: "Marked Buy gold as done." }))).toBe(true);
-    expect(closesRow(state({ status: "Dropped Buy gold.", undo: { intent: "restore", ideaId: "x" } }))).toBe(true);
+    expect(closesRow(state({ status: "Deleted Buy gold.", undo: { intent: "restore", ideaId: "x" } }))).toBe(true);
   });
 
   it("stays open when the action failed, so the form and what was typed stay next to the error", () => {

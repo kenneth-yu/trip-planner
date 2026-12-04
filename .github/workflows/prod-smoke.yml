@@ -1,7 +1,7 @@
 name: prod-smoke
 
 on:
-  deployment_status:
+  status:
   workflow_dispatch:
 
 permissions: {}
@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment_status.environment == 'Production') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.context == 'Vercel' && github.event.state == 'success' && contains(github.event.branches.*.name, 'production')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,7 +30,7 @@ jobs:
       - name: Log what triggered this run
         env:
           EVENT: ${{ github.event_name }}
-          DEPLOYMENT_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+          DEPLOYMENT_URL: ${{ github.event.target_url }}
         run: echo "Triggered by $EVENT. The deployment address ($DEPLOYMENT_URL) is only logged, never requested; the pinned production alias is checked."
       - name: Request the sign in page, the offline page and a bogus view link on the production alias
         id: smoke

@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import * as t from "../db/schema";
 import { jacob, kenny, testContext } from "../testing";
 import { getTripView, NotFound, quickAddItem, removeItem, updateItem } from "./trip-service";
-import { approveAllClean, approveEntry, disagreementFindings, discardEntry, importCalendarEvents, listInbox, mergeEntry, NeedsDecision } from "./inbox-service";
+import { approveAllClean, approveEntry, disagreementFindings, discardEntry, countWaiting, importCalendarEvents, listInbox, mergeEntry, NeedsDecision } from "./inbox-service";
 
 const calendars = {
   "kenny primary": [TRAVELERS.kenny],
@@ -84,7 +84,7 @@ describe("review inbox (phase 2 acceptance on a real database)", () => {
     const total = present((await listInbox(ctx, TRIP_ID, kenny)).find((e) => e.proposed.title.startsWith("Stay at Total")));
     expect(total.match?.strength).toBe("possible");
     expect(total.clean).toBe(false);
-    await expect(approveAllClean(ctx, TRIP_ID, kenny)).resolves.toEqual({ added: 0, alreadyDecided: 0, alreadyByYou: 0, needYou: 0, withoutRemovedTraveler: 0 });
+    await expect(approveAllClean(ctx, TRIP_ID, kenny)).resolves.toEqual({ added: 0, repeatsRemoved: 1, alreadyDecided: 0, alreadyByYou: 0, needYou: 0, withoutRemovedTraveler: 0 });
   });
 
   it("merging a re-imported NH159 adds Jacob's seat without touching Kenny's", async () => {
@@ -102,6 +102,19 @@ describe("review inbox (phase 2 acceptance on a real database)", () => {
       [TRAVELERS.kenny, "30K"],
       [TRAVELERS.jacob, "30C"],
     ]);
+  });
+
+  it("a re-import that adds a traveler and seat is not a repeat, so Add all leaves it for a decision", async () => {
+    const { ctx } = await testContext();
+    const view = await getTripView(ctx, TRIP_ID, kenny);
+    const nh159 = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
+    await updateItem(ctx, TRIP_ID, nh159.id, kenny, { travelerIds: [TRAVELERS.kenny] });
+    await importCalendarEvents(ctx, TRIP_ID, jacob, [events[1]], { source: "google_calendar", label: "Jacob", travelerIds: [TRAVELERS.jacob] });
+    const [entry] = await listInbox(ctx, TRIP_ID, kenny);
+    expect(entry.repeat).toBe(false);
+    expect(entry.clean).toBe(false);
+    await expect(approveAllClean(ctx, TRIP_ID, kenny)).resolves.toMatchObject({ added: 0, repeatsRemoved: 0 });
+    expect((await listInbox(ctx, TRIP_ID, kenny)).map((e) => e.id)).toEqual([entry.id]);
   });
 
   it("merging a conflicting time needs an explicit keep, then applies it", async () => {
@@ -124,6 +137,21 @@ describe("review inbox (phase 2 acceptance on a real database)", () => {
     await db.update(t.memberships).set({ role: "viewer" }).where((await import("drizzle-orm")).eq(t.memberships.userId, jacob.kind === "member" ? jacob.userId : ""));
     await expect(listInbox(ctx, TRIP_ID, jacob)).rejects.toThrow(AccessDenied);
     expect(await disagreementFindings(ctx, TRIP_ID, jacob)).toEqual([]);
+  });
+});
+
+describe("the waiting count", () => {
+  it("counts pending entries without opening them, and only for editors", async () => {
+    const { ctx, db } = await testContext();
+    expect(await countWaiting(ctx, TRIP_ID, kenny)).toBe(0);
+    await importCalendarEvents(ctx, TRIP_ID, kenny, [events[0], events[1]], { source: "ics", label: "file" });
+    const waiting = (await listInbox(ctx, TRIP_ID, kenny)).length;
+    expect(waiting).toBeGreaterThan(0);
+    await db.update(t.importedItems).set({ sealed: "not sealed data" });
+    await expect(listInbox(ctx, TRIP_ID, kenny)).rejects.toThrow();
+    expect(await countWaiting(ctx, TRIP_ID, kenny)).toBe(waiting);
+    await db.update(t.memberships).set({ role: "viewer" }).where(eq(t.memberships.userId, jacob.kind === "member" ? jacob.userId : ""));
+    await expect(countWaiting(ctx, TRIP_ID, jacob)).rejects.toThrow(AccessDenied);
   });
 });
 
@@ -220,7 +248,7 @@ describe("inbox entry transitions come from the state table", () => {
         await discardEntry(ctx, TRIP_ID, clean[1].id, jacob);
       },
     };
-    await expect(approveAllClean(racing, TRIP_ID, kenny)).resolves.toEqual({ added: 2, alreadyDecided: 1, alreadyByYou: 0, needYou: 0, withoutRemovedTraveler: 0 });
+    await expect(approveAllClean(racing, TRIP_ID, kenny)).resolves.toEqual({ added: 2, repeatsRemoved: 0, alreadyDecided: 1, alreadyByYou: 0, needYou: 0, withoutRemovedTraveler: 0 });
     expect(await listInbox(ctx, TRIP_ID, kenny)).toEqual([]);
   });
 });

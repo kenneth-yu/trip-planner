@@ -46,17 +46,18 @@ Each screen answers one question. What follows is what answers it, in order, wha
 - **Left out:** counts of items or travelers, cover images. "Sign out" is a quiet link at the bottom, never a filled button.
 
 ### Trip, phone (`/trips/[id]`, under 1000px)
-- **Question:** what's next, and what does my day look like?
-- **Order:** trip name, one line of dates and countdown; the nav; the "You need a place to stay" summary, only while a night has no stay, with "Night by night" folded under it; at most one alert; Up next (three rows); the day strip; the chosen day in its panel.
+- **Question:** what's next, where am I and when, and what does my day look like?
+- **Order:** "Your trips" link; trip name, one line of dates and countdown; the nav; the "You need a place to stay" summary, only while a night has no stay, with "Night by night" folded under it; at most one alert; Up next (three rows); Trip at a glance; the day strip; the chosen day in its panel.
+- **Trip at a glance:** one row per day: the date (bold with "Today" on today's row), where you sleep that night (a 4px bar in the city's color, the city name on the first row of a run, "On the plane", or "Nowhere booked" in the warning color), and the day's one most important line: travel with its clock change, then a transfer, then a check (a ring marker and the sentence's first clause), else "2 plans" or "Free day". More than one shows "+1", never a second item. Nothing is truncated: the line wraps (the clock change stays whole), and the city name, on the first row of a run, sits above it, so a row is at most three lines and at least 44px. The whole row opens that day in place, like the strip. It starts at today (or the first day before the trip) and shows 7 rows with "Show all 15 days"; earlier days fold behind "Show 3 earlier days"; after the trip, everything folds behind "Show the whole trip". A check drawn on a shown row is not counted again in the alert's "and 2 more". Hidden items count only as plans, never by title. Phone only; an empty trip shows nothing.
 - **Where you'll sleep:** an unbooked night outranks every alert, because everything else on the trip depends on a bed (owner decision, Nov 28; `.pipeline/specs/planning-mode.md`). On desktop it heads the attention column, with "Night by night" open.
 - **Alert:** when something is pending, one alert. Order of precedence: deadlines within 3 days, then inbox entries, then checks in the next 14 days. It shows the most urgent sentence and "and 2 more" beneath. The warning tint is used only for deadlines within 3 days. Inbox entries and checks use the neutral soft panel.
 - **Day strip:** choosing a chip shows the chosen day without leaving the scroll position. It scrolls the day panel into view, or swaps the day in place and keeps the strip pinned. A chip's "needs a look" marker is a shape (a ring) as well as a color (WCAG 1.4.1).
 - **Rows:** time (with home time beneath, small, only when the zone differs from home), then title, then a place only when it differs from the day header's place. Tapping a row opens the item's details page (rule 2).
-- **Left out:** the route line (the strip's city bars carry it), the grid.
+- **Left out:** the route line (the strip's city bars and Trip at a glance carry it), the grid.
 
 ### Trip, desktop (1000px and wider)
 - **Question:** where am I, and when?
-- **Order:** trip name with dates and countdown; nav; the grid at full content width; below it, the chosen day (left, wider column) and the attention panel (right, narrower).
+- **Order:** "Your trips" link; trip name with dates and countdown; nav; the grid at full content width; below it, the chosen day (left, wider column) and the attention panel (right, narrower).
 - **Grid:** fits the trip without sideways scrolling whenever the window can hold every day at the minimum day width. The content cap widens to the window for the grid only. Text in cells is never under 13px (DESIGN.md type floor).
 - **Attention panel:** at most five lines: deadlines within 3 days, then checks in the next 14 days, then "See 6 more" to Deadlines. A check that the grid already shows as a bubble (a missing transfer, a second booking) is not repeated here (rule 3). The bubble is where it belongs, and it links to the check.
 - **Left out:** the route line under the title (the Sleeping in row is the route).
@@ -80,6 +81,15 @@ Each screen answers one question. What follows is what answers it, in order, wha
 ### Review inbox (`/trips/[id]/inbox`)
 - **Question:** is this imported stuff right?
 - **Reached** from the alert or from the nav entry, which shows the count only while entries wait. With nothing waiting, the page says "Nothing to review. Items from calendars and assistants arrive here first." at body size, not in small muted text.
+- **Each entry says what it thinks should happen, and makes that one tap (rule 7: only one button is filled).** Under the title, type, time and "From {source}" comes the case's sentence and buttons:
+  - **A change** (a strong match that differs): "This looks like a change to {title}, already on the trip." A list of `field  old → new` lines, each with a checked checkbox ("Use 9:00am"), then the filled "Update {title}" and quiet "Add as a new item", "Edit first", "Discard". With every box unchecked the filled button reads "Keep {title} as it is" and discards the import without touching the item. After an update the status line says "Updated {title}." with Undo.
+  - **A repeat** (a strong match with nothing different): "Already on the trip as {title}. Nothing is different." The filled button is "Discard"; "Add as a new item" and "Edit first" are quiet. Repeats count as clean for "Add all without conflicts" and are dropped, not added ("1 repeat removed.").
+  - **A possible match:** "Is this {title}, already on the trip?" with the filled "Yes, update it" (which shows the change view) and quiet "No, add it as new", "Edit first", "Discard".
+  - **No match:** the filled "Add", quiet "Edit first" and "Discard".
+- **Records that disagree** keep their radio choice under "The records disagree on {field}. Which is right?" and are not preselected yet, because the importers do not carry an updated time to pick the newest record by.
+- **Problems on an entry** ("Which airport does this flight leave from?", "Could not read: ...") end with a quiet "Fix" that opens Edit first at that field.
+- **Edit first** opens in place under the entry: the item form, prefilled from the proposal, with "This is a:" Flight, Stay, Plan, Transfer at the top. Its buttons are "Add" (or "Update {title}" when matched) and "Cancel". Focus goes to the type choice, or to the field a Fix named. Entries are typed in local time at the place, parsed as in quick add. The raw record stays sealed.
+- **After a decision,** focus goes to the status line. There are no confirm dialogs; Undo covers it.
 
 ### Share (`/trips/[id]/share`, owner only)
 - **Question:** who can see this trip, and how do I add someone?
@@ -135,7 +145,7 @@ Each was seen in the running app on Nov 27 (screenshots in `.pipeline/scratch/ux
 11. **A time without its meaning.** Chicago shows "4:00pm Check in: Thompson Chicago" after a flight that departs at 5:00pm, as if you check in before you leave. Deadlines say "Sat Dec 5, 12:00am Shenzhen". **Instead:** "Check in from 4:00pm" placed after the landing on that day; "by the end of Fri Dec 4".
 12. **Copy built from data without care.** "Your omoide Yokocho ends at 10:30pm" lowercases a proper name. "'Stay at Total (USD) $1,183.22'" is quoted while the stay next to it is not. **Instead:** never change the case of a title, and quote titles consistently or not at all.
 13. **Meaning carried by color alone.** On the day strip, "needs a look" is a red dot next to a grey "something planned" dot, the same size and shape. **Instead:** a ring or a different shape, as well as color.
-14. **Setup screens in the main nav.** "Connect" sits beside "Day by day" and wraps alone onto a second nav line on every phone screen. "Review inbox" stays in the nav when there is nothing to review. **Instead:** primary nav is Trip, Add, Deadlines; the inbox appears with its count when it has entries; Connect and Share go under "More".
+14. **Setup screens in the main nav.** "Connect" sits beside "Day by day" and wraps alone onto a second nav line on every phone screen. "Review inbox" stays in the nav when there is nothing to review. **Instead:** primary nav is Trip, Ideas, Add, Deadlines (Add for editors only); "Inbox (3)" appears with its count only while entries wait; Activity, Connect and Share go under "More". A quiet "Your trips" link above the trip name goes back to `/`. Six 44px targets do not fit one line under 381px, so there "Inbox (3)" is the first link in the More panel instead of in the row (the nav never wraps, and the trip page's alert still leads with waiting entries).
 
 ## Owner decisions (Nov 27)
 

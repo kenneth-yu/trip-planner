@@ -4,14 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { loadTripPage } from "@/server/web";
-import { approveAllClean, approveEntry, decidedEntry, discardEntry, EntryGone, mergeEntry, NeedsDecision, type Saved } from "@/server/services/inbox-service";
-import { addAllText, addedOutcome, decidedOutcome, discardedOutcome, ENTRY_GONE, mergedOutcome, savedWithoutRemovedTraveler, type Outcome } from "./inbox/messages";
+import { approveAllClean, approveEntry, decidedEntry, decideEdited, discardEntry, EntryGone, keepEntry, mergeEntry, NeedsDecision, updateEntry, type Saved } from "@/server/services/inbox-service";
+import { addAllText, addedOutcome, decidedOutcome, discardedOutcome, ENTRY_GONE, keptOutcome, mergedOutcome, savedWithoutRemovedTraveler, updatedOutcome, type Outcome, type Tapped } from "./inbox/messages";
 import { createAssistantToken, revokeAssistantToken } from "@/server/services/assistant-service";
 import { disableMirror, syncMirror } from "@/server/services/mirror-service";
 import { appUrl } from "@/server/app-context";
 import { consumeRateLimit, RATE_RULES } from "@/server/security/rate-limit";
 import type { Choices } from "@/domain/import/matching";
 import { InvalidTransition } from "@/domain/state/machine";
+import { MESSAGES, type FormEntries } from "@/domain/import/item-form";
 
 export interface ActionState {
   message: string | null;
@@ -29,27 +30,64 @@ function choicesFrom(form: FormData, prefix: string): Choices {
   return out;
 }
 
-const Decide = z.object({ tripId: z.string().uuid(), entryId: z.string().uuid(), action: z.enum(["add", "merge", "discard"]) });
+const INTENTS = ["add", "merge", "discard", "update", "keep", "addEdited", "updateEdited"] as const;
 
-export type DecideResult = { kind: "needs_choice"; message: string } | { kind: "done"; outcome: Outcome };
+const Decide = z.object({ tripId: z.string().uuid(), entryId: z.string().uuid(), action: z.enum(INTENTS) });
+
+type Intent = (typeof INTENTS)[number];
+
+const TAPPED: Record<Intent, Tapped> = { add: "add", addEdited: "add", merge: "merge", update: "merge", updateEdited: "merge", discard: "discard", keep: "discard" };
+
+const NOT_FORM_FIELDS = new Set(["tripId", "entryId", "action"]);
+
+function entriesOf(form: FormData): FormEntries {
+  const out: FormEntries = [];
+  for (const [key, value] of form.entries()) if (typeof value === "string" && !NOT_FORM_FIELDS.has(key) && !key.startsWith("$ACTION")) out.push([key, value]);
+  return out;
+}
+
+function usedFrom(form: FormData): Choices {
+  const out: Choices = {};
+  for (const f of FIELDS) out[f] = form.get(`use:${f}`) === "1" ? 1 : 0;
+  return out;
+}
+
+export type DecideResult =
+  | { kind: "needs_choice"; message: string }
+  | { kind: "edit_failed"; errors: Record<string, string>; message: string | null; values: FormEntries }
+  | { kind: "done"; outcome: Outcome };
 
 function savedOutcome(saved: Saved, action: "add" | "merge"): Outcome {
   if (saved.withoutRemovedTraveler) return savedWithoutRemovedTraveler(saved.proposed, action === "merge" ? saved.intoTitle : null);
   return action === "merge" && saved.intoTitle !== null ? mergedOutcome(saved.proposed, saved.intoTitle) : addedOutcome(saved.proposed);
 }
 
+function updatedFrom(tripId: string, saved: Saved): Outcome {
+  const undo = saved.activityId ? { tripId, activityId: saved.activityId } : undefined;
+  return updatedOutcome(saved.intoTitle ?? saved.proposed.title, saved.withoutRemovedTraveler, undo);
+}
+
 export async function decideEntry(form: FormData): Promise<DecideResult> {
   const { tripId, entryId, action } = Decide.parse(Object.fromEntries(form));
-  const { ctx, requester } = await loadTripPage(tripId);
+  const { ctx, user, requester } = await loadTripPage(tripId);
   try {
     let outcome: Outcome;
     if (action === "discard") outcome = discardedOutcome(await discardEntry(ctx, tripId, entryId, requester));
+    else if (action === "keep") outcome = keptOutcome((await keepEntry(ctx, tripId, entryId, requester)).keptTitle);
     else if (action === "merge") outcome = savedOutcome(await mergeEntry(ctx, tripId, entryId, requester, { choices: choicesFrom(form, "choice:"), keep: choicesFrom(form, "keep:") }), "merge");
-    else outcome = savedOutcome(await approveEntry(ctx, tripId, entryId, requester, { choices: choicesFrom(form, "choice:") }), "add");
+    else if (action === "update") outcome = updatedFrom(tripId, await updateEntry(ctx, tripId, entryId, requester, { choices: choicesFrom(form, "choice:"), keep: usedFrom(form) }));
+    else if (action === "add") outcome = savedOutcome(await approveEntry(ctx, tripId, entryId, requester, { choices: choicesFrom(form, "choice:") }), "add");
+    else {
+      const entries = entriesOf(form);
+      if (!(await consumeRateLimit(ctx.db, RATE_RULES.quickAdd, user.id, ctx.now())).allowed) return { kind: "edit_failed", errors: {}, message: MESSAGES.tooMany, values: entries };
+      const result = await decideEdited(ctx, tripId, entryId, requester, action === "addEdited" ? "add" : "update", entries);
+      if (!result.ok) return { kind: "edit_failed", errors: result.errors, message: result.errors.form ?? null, values: result.values };
+      outcome = action === "addEdited" ? savedOutcome(result.saved, "add") : updatedFrom(tripId, result.saved);
+    }
     revalidatePath(`/trips/${tripId}`, "layout");
     return { kind: "done", outcome };
   } catch (e) {
-    if (e instanceof NeedsDecision) return { kind: "needs_choice", message: e.message };
+    if (e instanceof NeedsDecision) return action === "addEdited" || action === "updateEdited" ? { kind: "edit_failed", errors: {}, message: e.message, values: entriesOf(form) } : { kind: "needs_choice", message: e.message };
     if (e instanceof EntryGone) {
       revalidatePath(`/trips/${tripId}`, "layout");
       return { kind: "done", outcome: ENTRY_GONE };
@@ -58,7 +96,7 @@ export async function decideEntry(form: FormData): Promise<DecideResult> {
     const decided = await decidedEntry(ctx, tripId, entryId, requester);
     if (!decided) throw e;
     revalidatePath(`/trips/${tripId}`, "layout");
-    return { kind: "done", outcome: decidedOutcome(action, decided) };
+    return { kind: "done", outcome: decidedOutcome(TAPPED[action], decided) };
   }
 }
 

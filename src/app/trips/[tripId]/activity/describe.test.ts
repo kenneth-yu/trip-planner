@@ -12,7 +12,7 @@ describe("the lines about ideas", () => {
   it.each([
     ["idea_scheduled", "Kenneth scheduled Buy gold."],
     ["idea_done", "Kenneth marked Buy gold as done."],
-    ["idea_dropped", "Kenneth dropped Buy gold."],
+    ["idea_dropped", "Kenneth deleted Buy gold."],
     ["idea_reopened", "Kenneth brought back Buy gold."],
   ] as const)("%s reads %j, and cannot be undone from the log", (kind, text) => {
     expect(sentence(kind, "Kenneth")).toBe(text);

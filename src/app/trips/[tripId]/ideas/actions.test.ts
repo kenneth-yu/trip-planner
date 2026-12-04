@@ -58,16 +58,41 @@ describe("the Ideas page actions", () => {
     expect((await ideaAction(idle, form({ intent: "add", title: "" }))).error).toBe("Say what the idea is, in 200 characters or fewer.");
   });
 
-  it("marks done with an Undo that is Not done, and drops with an Undo that brings it back", async () => {
+  it("marks done with an Undo that is Not done, and deletes with an Undo that brings it back", async () => {
     const idea = await add("Buy gold");
     const done = await ideaAction(idle, form({ intent: "done", ideaId: idea.id }));
     expect(done).toEqual({ status: "Marked Buy gold as done.", error: null, undo: { intent: "notdone", ideaId: idea.id } });
     expect((await ideaAction(idle, form({ intent: "notdone", ideaId: idea.id }))).status).toBe("Buy gold is back on the list.");
     const dropped = await ideaAction(idle, form({ intent: "drop", ideaId: idea.id }));
-    expect(dropped).toEqual({ status: "Dropped Buy gold.", error: null, undo: { intent: "restore", ideaId: idea.id } });
+    expect(dropped).toEqual({ status: "Deleted Buy gold.", error: null, undo: { intent: "restore", ideaId: idea.id } });
     expect(await listIdeas(ctx(), TRIP_ID, kenny)).toEqual([]);
     await ideaAction(idle, form({ intent: "restore", ideaId: idea.id }));
     expect(await listIdeas(ctx(), TRIP_ID, kenny)).toHaveLength(1);
+  });
+
+  it("deletes a done idea, and its Undo puts it back in Done, not on the open list", async () => {
+    const idea = await add("Buy gold");
+    await ideaAction(idle, form({ intent: "done", ideaId: idea.id }));
+    const deleted = await ideaAction(idle, form({ intent: "drop", ideaId: idea.id }));
+    expect(deleted).toEqual({ status: "Deleted Buy gold.", error: null, undo: { intent: "restore", ideaId: idea.id } });
+    expect(await listIdeas(ctx(), TRIP_ID, kenny)).toEqual([]);
+    const back = await ideaAction(idle, form({ intent: "restore", ideaId: idea.id }));
+    expect(back).toEqual({ status: "Buy gold is back in Done.", error: null, undo: null });
+    expect((await listIdeas(ctx(), TRIP_ID, kenny)).map((i) => i.state)).toEqual(["done"]);
+  });
+
+  it("says the open idea is back on the list after the Undo of a delete", async () => {
+    const idea = await add("Buy gold");
+    await ideaAction(idle, form({ intent: "drop", ideaId: idea.id }));
+    expect((await ideaAction(idle, form({ intent: "restore", ideaId: idea.id }))).status).toBe("Buy gold is back on the list.");
+    expect((await listIdeas(ctx(), TRIP_ID, kenny)).map((i) => i.state)).toEqual(["open"]);
+  });
+
+  it("spends the idea change limit on a delete, so too many deletes are told to wait", async () => {
+    const idea = await add("Buy gold");
+    let last = idle;
+    for (let i = 0; i < 70; i += 1) last = await ideaAction(idle, form({ intent: "drop", ideaId: idea.id }));
+    expect(last.error).toBe("Too many changes just now. Wait a minute and try again.");
   });
 
   it("makes an only me idea through the form that nobody else is shown, and a specific one for the people picked", async () => {
