@@ -26,7 +26,7 @@
 
 .icon {
   flex: none;
-  margin-top: 11px;
+  margin-top: 2px;
   color: var(--caution);
 }
 
@@ -37,15 +37,25 @@
 }
 
 .tip .line {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
   color: var(--text);
 }
 
-.lead {
-  font-weight: 600;
+.text {
+  min-width: 0;
+  flex: 1;
 }
 
 .tip .why {
   color: var(--muted);
+  margin: -4px 0;
+  flex: none;
+}
+
+.lead {
+  font-weight: 600;
 }
 
 .why {

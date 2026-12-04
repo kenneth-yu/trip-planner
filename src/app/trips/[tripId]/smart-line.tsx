@@ -31,8 +31,10 @@ export function SmartLine({ kind, tipKind, line, why, also = [], children, defau
   const body = (
     <>
       <p className={styles.line}>
-        {lead && <strong className={styles.lead}>{lead}</strong>}
-        {rest}{" "}
+        <span className={styles.text}>
+          {lead && <strong className={styles.lead}>{lead}</strong>}
+          {rest}
+        </span>{" "}
         <button type="button" className={`quiet ${styles.why}`} aria-expanded={open} aria-controls={panel} aria-label={`Why? ${line}`} onClick={() => setOpen((was) => !was)}>
           Why?
         </button>
