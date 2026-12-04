@@ -47,6 +47,10 @@ function sentenceFor(line: ActivityLine): Sentence {
       return { lead: `${line.by} deleted `, title, tail: "." };
     case "merged":
       return { lead: `${line.by} merged a calendar record into `, title, tail: "." };
+    case "kept":
+      return { lead: `${line.by} kept `, title, tail: " as it is." };
+    case "discarded":
+      return { lead: `${line.by} discarded `, title, tail: " from the inbox." };
     case "undone":
       return undoneSentence(line);
     case "idea_scheduled":

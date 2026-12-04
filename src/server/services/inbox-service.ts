@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import * as t from "../db/schema";
 import { saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
@@ -17,7 +17,7 @@ import { applyDifference, mergeRecords, sharedDifferences, type Choices, type Me
 import type { CalendarEvent } from "@/domain/import/calendar-event";
 import type { Difference, ImportSource, ProposedItem } from "@/domain/import/proposal";
 import type { Finding } from "@/domain/checks/checks";
-import type { ItemPrivate, Requester } from "@/domain/types";
+import type { Item, ItemPrivate, Requester } from "@/domain/types";
 import { InvalidTransition, transition } from "@/domain/state/machine";
 import { machine as inboxEntry, type InboxEntryEvent, type InboxEntryState } from "@/domain/state/inbox-entry.machine";
 
@@ -306,14 +306,8 @@ async function mergeOnce(
     await touchTrip(tx, tripId);
     const action = decision.activity ?? "merged";
     const via = `import:${row.batchId}`;
-    await insertActivity(tx, { tripId, actorId: requester.userId, action, itemId: target.id, via, before: target, after });
-    const [logged] = await tx
-      .select({ id: t.activity.id })
-      .from(t.activity)
-      .where(and(eq(t.activity.tripId, tripId), eq(t.activity.itemId, target.id), eq(t.activity.action, action), eq(t.activity.via, via)))
-      .orderBy(desc(t.activity.at))
-      .limit(1);
-    return { itemId: target.id, withoutRemovedTraveler: dropped, proposed: row.proposed, intoTitle: target.title, activityId: logged?.id ?? null };
+    const activityId = await insertActivity(tx, { tripId, actorId: requester.userId, action, itemId: target.id, via, before: target, after });
+    return { itemId: target.id, withoutRemovedTraveler: dropped, proposed: row.proposed, intoTitle: target.title, activityId };
   });
   await ctx.onTripChanged(tripId);
   return saved;
@@ -382,6 +376,8 @@ export function updateEntry(ctx: ServiceContext, tripId: string, entryId: string
   return retryingRemovedTraveler(() => mergeOnce(ctx, tripId, entryId, requester, { ...decision, activity: "updated" }));
 }
 
+const visibilityAtDecision = (item: Item) => ({ visibility: item.visibility, createdBy: item.createdBy, visibleToUserIds: item.visibleToUserIds });
+
 export async function keepEntry(ctx: ServiceContext, tripId: string, entryId: string, requester: Requester): Promise<{ proposed: ProposedItem; keptTitle: string }> {
   if (requester.kind !== "member") throw new NotFound();
   const agg = await requireAggregate(ctx.db, tripId);
@@ -389,7 +385,10 @@ export async function keepEntry(ctx: ServiceContext, tripId: string, entryId: st
   const row = await loadEntry(ctx.db, tripId, entryId, "discard");
   const target = row.matchItemId ? agg.items.find((i) => i.id === row.matchItemId) : undefined;
   if (!target || !canSeeItem(target, requester)) throw new NotFound("There is nothing to keep this against.");
-  await claimEntry(ctx.db, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
+  await ctx.db.transaction(async (tx) => {
+    await claimEntry(tx, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
+    await insertActivity(tx, { tripId, actorId: requester.userId, action: "kept", itemId: target.id, via: `import:${row.batchId}`, after: { title: target.title, seen: visibilityAtDecision(target) } });
+  });
   return { proposed: row.proposed, keptTitle: target.title };
 }
 
@@ -398,7 +397,11 @@ export async function discardEntry(ctx: ServiceContext, tripId: string, entryId:
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
   const row = await loadEntry(ctx.db, tripId, entryId, "discard");
-  await claimEntry(ctx.db, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
+  const matched = row.matchItemId ? (agg.items.find((i) => i.id === row.matchItemId) ?? null) : null;
+  await ctx.db.transaction(async (tx) => {
+    await claimEntry(tx, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
+    await insertActivity(tx, { tripId, actorId: requester.userId, action: "discarded", itemId: matched?.id ?? null, via: `import:${row.batchId}`, after: { title: row.proposed.title, seen: matched ? visibilityAtDecision(matched) : null } });
+  });
   return row.proposed;
 }
 
