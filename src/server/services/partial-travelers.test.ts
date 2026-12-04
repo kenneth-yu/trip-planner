@@ -7,7 +7,7 @@ import type { Requester } from "@/domain/types";
 import { personalView } from "@/domain/people/personal";
 import { allFindings } from "@/domain/checks/checks";
 import { kenny, testContext } from "../testing";
-import { getTripView, quickAddItem } from "./trip-service";
+import { createTrip, getTripView, quickAddItem } from "./trip-service";
 import { approveEntry, importProposals, listInbox } from "./inbox-service";
 import { applyCheckFix } from "./smarts-service";
 import { loadChecks } from "./check-service";
@@ -46,6 +46,19 @@ describe("adding defaults: flights to you, stays and plans to the group, always 
     expect(stay.visibility).toBe("everyone");
     const named = await quickAddItem(ctx, TRIP_ID, kenny, { type: "plan", title: "Hiking, Dragon's Back", city: "Hong Kong", startLocal: "2026-12-12T10:00", travelers: ["Kenneth", "Jacob"] });
     expect(named.travelerIds).toHaveLength(2);
+  });
+
+  it("a stay added on a solo trip stays the group's when someone joins later", async () => {
+    const { ctx, db } = await withLwin();
+    const solo = await createTrip(ctx, { id: USERS.lwin.id, name: USERS.lwin.name }, "Bangkok first");
+    const stay = await quickAddItem(ctx, solo, lwin, { type: "stay", name: "Sample Rooms Silom", address: "Bangkok", checkInDate: "2026-12-08", checkOutDate: "2026-12-11" });
+    const own = await quickAddItem(ctx, solo, lwin, flight("TG 600", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
+    expect(stay.travelerIds).toEqual([]);
+    expect(own.travelerIds).toHaveLength(1);
+    await db.insert(t.memberships).values({ tripId: solo, userId: USERS.kenny.id, role: "editor" });
+    await db.insert(t.travelers).values({ id: fixtureUuid(2, 32), tripId: solo, name: USERS.kenny.name, userId: USERS.kenny.id });
+    const mine = personalView(await getTripView(ctx, solo, kenny)).mine;
+    expect(mine.items.map((i) => i.id)).toEqual([stay.id]);
   });
 
   it("an approved import defaults the same way, from the member who approves it", async () => {

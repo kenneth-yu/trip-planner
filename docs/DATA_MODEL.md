@@ -67,7 +67,7 @@ People on the trip, who may or may not have accounts (a child, a friend who neve
 * `startIsEstimated`, `endIsEstimated` (booleans, for defaulted stay times)
 * `location` (name, address, optional coordinates). Flights use `fromAirport` and `toAirport` instead.
 * `travelerIds` (list of Traveler). Who is on it, never who can see it.
-  * An empty list means the group. Stays and plans saved with every traveler ticked are stored empty, so they stay the group's when someone joins later. Flights and transfers store the exact list.
+  * An empty list means the group. Stays and plans saved with every traveler ticked are stored empty, so they stay the group's when someone joins later. That includes a solo trip, where a new stay or plan is stored empty. A save that left a removed traveler off keeps its exact list. Flights and transfers store the exact list.
   * A stay or plan is also the group's when it lists every traveler present at its start. While anyone has tagged flights, a traveler with no flights does not count for this.
   * A flight or transfer is the group's only when the list is empty.
   * A member's own view (WP-68) is the items they are on plus the group's. Everything else they can see is a line, not a card. This is a view, not a permission (`src/domain/people/personal.ts`).

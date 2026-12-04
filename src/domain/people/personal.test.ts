@@ -282,7 +282,8 @@ describe("who is on it, when adding", () => {
     expect(storedTravelers("stay", [K, J, L], [K, J, L])).toEqual([]);
     expect(storedTravelers("plan", [K, J], [K, J, L])).toEqual([K, J]);
     expect(storedTravelers("flight", [K, J, L], [K, J, L])).toEqual([K, J, L]);
-    expect(storedTravelers("stay", [K], [K])).toEqual([K]);
+    expect(storedTravelers("stay", [K], [K])).toEqual([]);
+    expect(storedTravelers("flight", [K], [K])).toEqual([K]);
   });
 });
 

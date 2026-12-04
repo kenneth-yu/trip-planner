@@ -208,7 +208,7 @@ export function stayingRow(personal: Personal): StayingRow | null {
 
 export function storedTravelers(type: ItemType, picked: readonly string[], all: readonly string[]): string[] {
   const unique = [...new Set(picked)];
-  if ((type === "stay" || type === "plan") && all.length > 1 && all.every((id) => unique.includes(id))) return [];
+  if ((type === "stay" || type === "plan") && all.length > 0 && all.every((id) => unique.includes(id))) return [];
   return unique;
 }
 
