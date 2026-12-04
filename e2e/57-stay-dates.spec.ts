@@ -84,7 +84,7 @@ async function newTrip(page: Page, signIn: (who: "kenny", path: string) => Promi
   return new URL(page.url()).pathname;
 }
 
-test("Delete on two overlapping stays updates Sleeping in and the line at once, and Undo restores both", async ({ page, signIn }) => {
+test("Delete on two overlapping stays updates Sleeping in at once, Undo stays on screen when it was the last check, and Undo restores both", async ({ page, signIn }) => {
   const [checkIn, secondIn, firstOut, secondOut] = [dayOffset(5), dayOffset(7), dayOffset(8), dayOffset(10)];
   const tripUrl = await newTrip(page, signIn, "Two flats in Hong Kong");
   await addStay(page, tripUrl, { name: "Sample Flat Kowloon", place: "Hong Kong", checkIn, checkOut: firstOut });
@@ -95,16 +95,20 @@ test("Delete on two overlapping stays updates Sleeping in and the line at once, 
   await expect(overlap).toHaveCount(1);
   await expect(sleepingIn(page, "Hong Kong")).toContainText("5 nights,");
 
-  await page.getByRole("button", { name: /^Delete Sample Hostel Jordan/ }).filter({ visible: true }).click();
+  const del = page.getByRole("button", { name: /^Delete Sample Hostel Jordan/ }).filter({ visible: true });
+  await del.click();
   await expect(page.getByRole("status").filter({ hasText: "Deleted Sample Hostel Jordan." })).toBeVisible();
   const undo = page.getByRole("button", { name: "Undo" }).filter({ visible: true });
   await expect(undo).toBeFocused();
   await expect(sleepingIn(page, "Hong Kong")).toContainText("3 nights,");
-  await expect(overlap).toHaveCount(0);
+  await expect(del).toHaveCount(0);
 
   await undo.click();
   await expect(page.getByRole("status").filter({ hasText: "Sample Hostel Jordan is back." })).toBeVisible();
   await expect(sleepingIn(page, "Hong Kong")).toContainText("5 nights,");
+  await expect(overlap).toHaveCount(1);
+  await expect(del).toBeVisible();
+  await page.reload();
   await expect(overlap).toHaveCount(1);
 });
 
@@ -128,12 +132,13 @@ test("Keep on the same booking twice deletes the other, updates Sleeping in at o
   const undo = page.getByRole("button", { name: "Undo" }).filter({ visible: true });
   await expect(undo).toBeFocused();
   await expect(sleepingIn(page, "Hong Kong")).toContainText("3 nights,");
-  await expect(same).toHaveCount(0);
+  await expect(keep).toHaveCount(0);
 
   await undo.click();
   await expect(page.getByRole("status").filter({ hasText: "Sample Flat Kowloon is back." })).toBeVisible();
   await expect(sleepingIn(page, "Hong Kong")).toContainText("5 nights,");
   await expect(same).toBeVisible();
+  await expect(keep).toBeVisible();
 });
 
 test("an imported stay that is already on the trip reads as the same booking and Same booking, keep the one I have adds nothing", async ({ page, signIn }) => {

@@ -24,7 +24,16 @@ export function SectionTitle({ title, count }: { title: string; count: number })
   );
 }
 
-export function CheckList({ tripId, canEdit, checks, anchored, title }: { tripId: string; canEdit: boolean; checks: ListedCheck[]; anchored: boolean; title?: string }) {
+interface CheckListProps {
+  tripId: string;
+  canEdit: boolean;
+  checks: ListedCheck[];
+  anchored: boolean;
+  title?: string;
+  plainTitle?: boolean;
+}
+
+export function CheckList({ tripId, canEdit, checks, anchored, title, plainTitle = false }: CheckListProps) {
   const [given, setGiven] = useState(checks);
   const [shown, setShown] = useState(checks);
   const [held, setHeld] = useState<Set<string>>(new Set());
@@ -51,6 +60,14 @@ export function CheckList({ tripId, canEdit, checks, anchored, title }: { tripId
     </ul>
   );
   if (title === undefined) return list;
+  if (plainTitle) {
+    return (
+      <>
+        <h2 className={pageStyles.sectionTitle}>{title}</h2>
+        {list}
+      </>
+    );
+  }
   return (
     <section className={pageStyles.section}>
       <SectionTitle title={title} count={shown.filter((c) => !held.has(c.anchor)).length} />

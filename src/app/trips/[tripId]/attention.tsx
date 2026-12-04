@@ -36,7 +36,7 @@ export function AttentionPanel({ data, tripId, checks, ideasOpen = 0 }: { data: 
           </Link>
         </p>
       )}
-      {(soon.length > 0 || shownChecks.length > 0) && (
+      {(soon.length > 0 || shownChecks.length > 0 || data.canEdit) && (
         <section className={styles.panel}>
           {soon.length > 0 && (
             <ul className={styles.list}>
@@ -48,12 +48,7 @@ export function AttentionPanel({ data, tripId, checks, ideasOpen = 0 }: { data: 
               ))}
             </ul>
           )}
-          {shownChecks.length > 0 && (
-            <>
-              <h2 className={styles.sectionTitle}>Worth a look</h2>
-              <CheckList tripId={tripId} canEdit={data.canEdit} checks={shownChecks.map(toListed)} anchored={false} />
-            </>
-          )}
+          <CheckList tripId={tripId} canEdit={data.canEdit} checks={shownChecks.map(toListed)} anchored={false} title="Worth a look" plainTitle />
           {more > 0 && (
             <p className={styles.muted}>
               <Link href={`/trips/${tripId}/deadlines`}>See {more} more</Link>
