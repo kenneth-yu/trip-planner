@@ -54,7 +54,7 @@ function sentenceFor(line: ActivityLine): Sentence {
     case "idea_done":
       return { lead: `${line.by} marked `, title, tail: " as done." };
     case "idea_dropped":
-      return { lead: `${line.by} dropped `, title, tail: "." };
+      return { lead: `${line.by} deleted `, title, tail: "." };
     case "idea_reopened":
       return { lead: `${line.by} brought back `, title, tail: "." };
     case "imported":

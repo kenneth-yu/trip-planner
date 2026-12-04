@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import * as t from "../db/schema";
 import { jacob, kenny, testContext } from "../testing";
 import { getTripView, NotFound, quickAddItem, removeItem, updateItem } from "./trip-service";
-import { approveAllClean, approveEntry, disagreementFindings, discardEntry, importCalendarEvents, listInbox, mergeEntry, NeedsDecision } from "./inbox-service";
+import { approveAllClean, approveEntry, disagreementFindings, discardEntry, countWaiting, importCalendarEvents, listInbox, mergeEntry, NeedsDecision } from "./inbox-service";
 
 const calendars = {
   "kenny primary": [TRAVELERS.kenny],
@@ -124,6 +124,21 @@ describe("review inbox (phase 2 acceptance on a real database)", () => {
     await db.update(t.memberships).set({ role: "viewer" }).where((await import("drizzle-orm")).eq(t.memberships.userId, jacob.kind === "member" ? jacob.userId : ""));
     await expect(listInbox(ctx, TRIP_ID, jacob)).rejects.toThrow(AccessDenied);
     expect(await disagreementFindings(ctx, TRIP_ID, jacob)).toEqual([]);
+  });
+});
+
+describe("the waiting count", () => {
+  it("counts pending entries without opening them, and only for editors", async () => {
+    const { ctx, db } = await testContext();
+    expect(await countWaiting(ctx, TRIP_ID, kenny)).toBe(0);
+    await importCalendarEvents(ctx, TRIP_ID, kenny, [events[0], events[1]], { source: "ics", label: "file" });
+    const waiting = (await listInbox(ctx, TRIP_ID, kenny)).length;
+    expect(waiting).toBeGreaterThan(0);
+    await db.update(t.importedItems).set({ sealed: "not sealed data" });
+    await expect(listInbox(ctx, TRIP_ID, kenny)).rejects.toThrow();
+    expect(await countWaiting(ctx, TRIP_ID, kenny)).toBe(waiting);
+    await db.update(t.memberships).set({ role: "viewer" }).where(eq(t.memberships.userId, jacob.kind === "member" ? jacob.userId : ""));
+    await expect(countWaiting(ctx, TRIP_ID, jacob)).rejects.toThrow(AccessDenied);
   });
 });
 
