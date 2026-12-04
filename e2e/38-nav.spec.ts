@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { DEMO_TRIPS } from "./a11y-pages";
 import { DECEMBER_TRIP, LISBON_TRIP, STANFORD_HOTEL } from "./trips";
@@ -66,29 +66,63 @@ const CALENDAR = [
   "END:VCALENDAR",
 ].join("\r\n");
 
-test("Inbox shows its count only while entries wait", async ({ pageSignedInAs }) => {
+async function navRow(page: Page): Promise<{ height: number; moreRight: number; navRight: number }> {
+  const nav = await page.getByRole("navigation", { name: "Trip", exact: true }).boundingBox();
+  const more = await page.getByRole("navigation", { name: "Trip", exact: true }).locator("summary").boundingBox();
+  if (!nav || !more) throw new Error("The trip nav or its More is not on the page.");
+  return { height: nav.height, moreRight: more.x + more.width, navRight: nav.x + nav.width };
+}
+
+const MORE_WITH_INBOX = /^More ?, Inbox \(1\)$/;
+const dotShown = (more: Locator) => more.evaluate((el) => getComputedStyle(el, "::after").content !== "none");
+
+const INBOX_WIDTHS = [320, 390, 420, 440];
+
+test("Inbox shows its count only while entries wait, under a marked More on phones so the nav stays one row with Deadlines at 9+", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${TOKYO_TRIP}/import`);
   const nav = kenny.getByRole("navigation", { name: "Trip", exact: true });
+  const more = nav.locator("summary");
   await expect(nav.getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
+  await expect(more).toHaveText("More");
   const file = kenny.getByRole("form", { name: "Calendar file import" });
   await file.getByLabel("Calendar file").setInputFiles({ name: "tokyo.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
   await file.getByRole("button", { name: "Import" }).click();
   await expect(kenny).toHaveURL(new RegExp(`/trips/${TOKYO_TRIP}/inbox`));
-  await expect(nav.getByRole("link", { name: "Inbox (1)" })).toBeVisible();
-  for (const width of WIDTHS) {
-    await kenny.setViewportSize({ width, height: 800 });
-    expect((await nav.boundingBox())?.height).toBeLessThan(88);
-    expect(await kenny.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(await undersizedTargets(kenny)).toEqual([]);
+  await expect(nav.getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
+  await expect(more).toHaveAccessibleName(MORE_WITH_INBOX);
+
+  for (const path of [`/trips/${TOKYO_TRIP}`, `/trips/${TOKYO_TRIP}/inbox`]) {
+    await kenny.goto(path);
+    await nav.getByRole("link", { name: /^Deadlines, \d+ new$/ }).locator("span[aria-hidden]").evaluate((el) => (el.textContent = "9+"));
+    await nav.locator('a[href$="/inbox"]').first().evaluate((el) => (el.textContent = "Inbox (100)"));
+    for (const width of INBOX_WIDTHS) {
+      await kenny.setViewportSize({ width, height: 800 });
+      const row = await navRow(kenny);
+      expect(row.height, `${path} at ${width}`).toBeLessThan(88);
+      expect(row.moreRight).toBeLessThanOrEqual(row.navRight);
+      expect(await kenny.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await undersizedTargets(kenny)).toEqual([]);
+      await expect(nav.getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
+      await expect(more).toHaveAccessibleName(MORE_WITH_INBOX);
+      expect(await dotShown(more)).toBe(true);
+    }
+    await kenny.setViewportSize({ width: 600, height: 800 });
+    expect((await navRow(kenny)).height).toBeLessThan(88);
+    await expect(nav.getByRole("link", { name: "Inbox (100)" })).toBeVisible();
+    await expect(more).toHaveAccessibleName("More");
+    expect(await dotShown(more)).toBe(false);
   }
-  await kenny.setViewportSize({ width: 320, height: 800 });
-  await nav.getByText("More", { exact: true }).click();
+
+  await kenny.setViewportSize({ width: 390, height: 800 });
+  await kenny.reload();
+  await expect(more).toHaveCSS("font-weight", "700");
+  await more.click();
   await expect(nav.getByRole("link", { name: "Inbox (1)" })).toHaveCount(1);
   await expect(nav.getByRole("link", { name: "Inbox (1)" })).toBeVisible();
-  await nav.getByText("More", { exact: true }).click();
-  await kenny.setViewportSize({ width: 390, height: 800 });
+  await more.click();
   await kenny.getByRole("button", { name: "Discard" }).click();
   await expect(nav.getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
+  await expect(more).toHaveText("More");
   const lisbon = await pageSignedInAs("kenny", `/trips/${LISBON_TRIP}`);
   await expect(lisbon.getByRole("navigation", { name: "Trip", exact: true }).getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
 });

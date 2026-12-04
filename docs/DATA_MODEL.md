@@ -104,6 +104,11 @@ Suggested shape: `ItemPrivate { itemId, travelerId (nullable), confirmationCode,
 
 ## CheckDismissal
 * `tripId`, `checkKey` (stable key for that specific finding), `dismissedBy`, `dismissedAt`
+* A deadline marked done (WP-56) is a row here too, with `checkKey` = `deadline|<deadline id>`. It hides the deadline for everyone on the trip until Undo deletes the row.
+
+## AttentionSeen (WP-56)
+* `tripId`, `userId`, `seenKey` (a deadline id or a check anchor, nothing else), `seenAt`. Primary key is all three of the first.
+* One row per person per thing they have seen on the Deadlines page. It drives the "new to you" count on the nav and holds no title or text. It is per person, deleted with the trip, with the member when they are removed, and with the account.
 
 ## Activity
 * `id`, `tripId`, `actorId`, `at`
