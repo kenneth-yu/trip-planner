@@ -103,13 +103,13 @@ describe("what is new to a person", () => {
   it("a deadline marked done leaves every count, and Undo puts it back as it was", async () => {
     const env = await testContext();
     const line = await openDeadline(env);
-    const before = await counts(env, kenny);
+    const before = await counts(env, jacob);
     await markDeadlineDone(env.ctx, TRIP_ID, kenny, line.id);
     const after = await counts(env, jacob);
     expect(after.decideSoon).toBe(before.decideSoon - 1);
     expect(after.fresh).toBe(before.fresh - 1);
     await restoreDeadline(env.ctx, TRIP_ID, jacob, line.id);
-    expect(await counts(env, kenny)).toEqual(before);
+    expect(await counts(env, jacob)).toEqual(before);
   });
 
   it("a deadline that passes stops counting", async () => {

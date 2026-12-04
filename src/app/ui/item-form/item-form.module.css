@@ -68,9 +68,14 @@
   min-width: 0;
 }
 
-.field label {
+.field label,
+.keptLabel {
   font-weight: 700;
   font-size: var(--size-small);
+}
+
+.keptLabel {
+  margin: 0;
 }
 
 .field input,
@@ -273,4 +278,33 @@ a.backTo::before {
     position: static;
     max-width: 36rem;
   }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--field-border);
+  border-radius: 22px;
+  font-weight: 700;
+  font-size: var(--size-small);
+  cursor: pointer;
+}
+
+.chip input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.chip:has(input:checked) {
+  border-color: var(--text);
 }

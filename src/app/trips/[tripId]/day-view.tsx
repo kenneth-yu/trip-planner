@@ -4,6 +4,7 @@ import styles from "./days.module.css";
 import formStyles from "@/app/ui/item-form/item-form.module.css";
 import { AddedMarker } from "@/app/ui/item-form/added-marker";
 import { FlashStatus } from "@/app/ui/item-form/flash-status";
+import { FLASH_MESSAGE } from "@/app/ui/item-form/flash";
 import { PlaneIcon } from "@/app/ui/plane-icon";
 
 import type { Day, DayEntry } from "@/domain/time/days";
@@ -100,6 +101,31 @@ function Entry({ entry, view, colors, smart }: { entry: DayEntry; view: TripView
   if (entry.kind === "in_air") {
     return <li className={styles.arrival}>{entry.text}</li>;
   }
+  if (entry.kind === "other") {
+    const href = `/trips/${view.trip.id}/items/${entry.itemId}`;
+    const body = (
+      <>
+        <span className={styles.otherTime}>{entry.time}</span>
+        <span>
+          <span className={styles.otherNames}>{entry.names}</span> <span className={styles.otherRest}>{entry.rest}</span>
+        </span>
+      </>
+    );
+    return <li className={styles.other}>{view.permissions.role === "link" ? <div className={styles.otherLink}>{body}</div> : <Link className={styles.otherLink} href={href}>{body}</Link>}</li>;
+  }
+  if (entry.kind === "staying") {
+    return (
+      <li className={styles.entry}>
+        <Row className={styles.row} href={`/trips/${view.trip.id}/items/${entry.itemId}`} linked={view.permissions.role !== "link"}>
+          <span className={styles.time}>after</span>
+          <span>
+            {entry.title}
+            {entry.place && <span className={styles.sub}>{entry.place}</span>}
+          </span>
+        </Row>
+      </li>
+    );
+  }
   if (entry.kind === "busy") {
     return (
       <li className={styles.entry}>
@@ -179,7 +205,7 @@ export function DayView({ view, days, todayKey, only, anchors = true, smart, ide
   if (!days.length) {
     return (
       <div className={styles.empty}>
-        <FlashStatus kind="deleted" tripId={view.trip.id} />
+        <FlashStatus kind="deleted" tripId={view.trip.id} message={FLASH_MESSAGE.deleted} />
         {view.permissions.canEdit ? (
           <>
             <p className={styles.emptyTitle}>Start with your flights.</p>
@@ -198,7 +224,7 @@ export function DayView({ view, days, todayKey, only, anchors = true, smart, ide
   }
   return (
     <>
-      <FlashStatus kind="deleted" tripId={view.trip.id} />
+      <FlashStatus kind="deleted" tripId={view.trip.id} message={FLASH_MESSAGE.deleted} />
       <SmartFlashes tripId={view.trip.id} />
       {smart?.showIntro && <TipsIntro />}
       {groupFreeDays(days).filter((day) => !only || day.keys.includes(only)).map((day) => (

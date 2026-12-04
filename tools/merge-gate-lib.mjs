@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { codeChanged } from "./ci/changed-paths-lib.mjs";
 
 export const CONFIG = JSON.parse(readFileSync(new URL("./merge-gate-config.json", import.meta.url), "utf8"));
 
@@ -209,18 +210,35 @@ export function isReplyTo(reviewer, body) {
   });
 }
 
-function reasonsForChecks(checkRuns) {
+export const DECISION_CHECK = "changes";
+
+export function skipIsChosen(checkRuns, paths, changedFiles) {
+  const decision = latestRuns(checkRuns).get(DECISION_CHECK);
+  if (!decision || decision.status !== "completed" || decision.conclusion !== "success") return false;
+  return !codeChanged({ files: paths, total: changedFiles });
+}
+
+function latestRuns(checkRuns) {
   const latest = new Map();
   for (const run of checkRuns) {
     if (run.appSlug !== "github-actions") continue;
     const seen = latest.get(run.name);
     if (!seen || run.id > seen.id) latest.set(run.name, run);
   }
+  return latest;
+}
+
+function reasonsForChecks(input, paths) {
+  const latest = latestRuns(input.checkRuns);
+  const skipChosen = skipIsChosen(input.checkRuns, paths, input.changedFiles);
+  const head = (input.commits[input.commits.length - 1]?.sha ?? "").slice(0, 7);
   const reasons = [];
   for (const name of REQUIRED_CHECKS) {
     const run = latest.get(name);
     if (!run) reasons.push(`Required check "${name}" has not reported on the head.`);
-    else if (run.status !== "completed" || !["success", "skipped"].includes(run.conclusion)) reasons.push(`Required check "${name}" is not green (${run.status === "completed" ? run.conclusion : run.status}).`);
+    else if (run.status === "completed" && run.conclusion === "skipped") {
+      if (!(skipChosen && CONFIG.skippableWithoutCode.includes(name))) reasons.push(`CI did not run ${name} on ${head}; push or re-run CI.`);
+    } else if (run.status !== "completed" || run.conclusion !== "success") reasons.push(`Required check "${name}" is not green (${run.status === "completed" ? run.conclusion : run.status}).`);
   }
   return reasons;
 }
@@ -311,7 +329,7 @@ export function evaluate(input) {
   if (ownerOnly) reasons.push("The pull request touches .claude/ or CLAUDE.md, which only the owner may merge.");
   const workflowFiles = touchesWorkflowFiles(paths);
   if (workflowFiles) reasons.push(WORKFLOW_REASON);
-  const checkReasons = reasonsForChecks(input.checkRuns);
+  const checkReasons = reasonsForChecks(input, paths);
   reasons.push(...checkReasons);
   if (input.files.length !== input.changedFiles) reasons.push(`Only ${input.files.length} of ${input.changedFiles} changed files could be read, so the reviewers it needs cannot be worked out.`);
   const raisedAt = input.riskRaisedAt ?? [];

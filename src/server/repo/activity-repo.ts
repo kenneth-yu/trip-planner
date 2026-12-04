@@ -39,6 +39,10 @@ export async function insertActivity(db: DbOrTx, entry: ActivityEntry): Promise<
   return id;
 }
 
+export async function resealActivity(db: DbOrTx, id: string, payload: ActivityPayload): Promise<void> {
+  await db.update(t.activity).set({ sealed: sealJson({ before: payload.before ?? null, after: payload.after ?? null }, "activity", id) }).where(eq(t.activity.id, id));
+}
+
 export async function listActivity(db: DbOrTx, tripId: string): Promise<StoredActivity[]> {
   const rows = await db.select().from(t.activity).where(eq(t.activity.tripId, tripId)).orderBy(desc(t.activity.at));
   return rows.map((row) => {

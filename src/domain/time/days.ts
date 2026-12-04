@@ -66,7 +66,14 @@ export type DayEntry =
   | { kind: "in_air"; at: string; itemId: string; text: string }
   | { kind: "check_in" | "check_out"; at: string; itemId: string; time: string; text: string; place: string | null; home: string | null }
   | { kind: "event"; at: string; itemId: string; time: string; title: string; place: string | null; home: string | null; itemType: "plan" | "transfer" }
-  | { kind: "busy"; at: string; key: string; time: string };
+  | { kind: "busy"; at: string; key: string; time: string }
+  | { kind: "other"; at: string; itemId: string; time: string; names: string; rest: string }
+  | { kind: "staying"; at: string; itemId: string; title: string; place: string | null };
+
+export interface OthersInDays {
+  lines: { itemId: string; dayKey: string; at: string; time: string; names: string; rest: string }[];
+  staying: { itemId: string; dayKey: string; at: string; title: string; place: string | null } | null;
+}
 
 export interface Day {
   key: string;
@@ -149,9 +156,16 @@ export function filterByTravelers(items: VisibleItem[], travelerIds?: string[]):
   return items.filter((i) => i.travelerIds.some((t) => travelerIds.includes(t)));
 }
 
-export function buildDays(view: TripView, opts: { travelerIds?: string[]; homeLabel?: string; homeReferences?: boolean } = {}): Day[] {
+function othersPlaced(others: OthersInDays | undefined): { day: string; entry: DayEntry }[] {
+  if (!others) return [];
+  const lines = others.lines.map((l) => ({ day: l.dayKey, entry: { kind: "other" as const, at: l.at, itemId: l.itemId, time: l.time, names: l.names, rest: l.rest } }));
+  const s = others.staying;
+  return s ? [...lines, { day: s.dayKey, entry: { kind: "staying" as const, at: s.at, itemId: s.itemId, title: s.title, place: s.place } }] : lines;
+}
+
+export function buildDays(view: TripView, opts: { travelerIds?: string[]; homeLabel?: string; homeReferences?: boolean; others?: OthersInDays } = {}): Day[] {
   const items = filterByTravelers(view.items, opts.travelerIds);
-  const placed = [...items.flatMap((i) => entriesFor(i, view.homeZone, opts.homeLabel, opts.homeReferences === false)), ...view.busy.map(busyEntry)];
+  const placed = [...items.flatMap((i) => entriesFor(i, view.homeZone, opts.homeLabel, opts.homeReferences === false)), ...view.busy.map(busyEntry), ...othersPlaced(opts.others)];
   if (!placed.length) return [];
 
   const keys = placed.map((p) => p.day).sort();

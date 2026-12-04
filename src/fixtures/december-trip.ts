@@ -14,6 +14,7 @@ export function fixtureUuid(group: number, n: number): string {
 export const USERS = {
   kenny: { id: fixtureUuid(1, 1), name: "Kenneth Yu", email: "kenny@example.com", homeZone: "America/New_York" },
   jacob: { id: fixtureUuid(1, 2), name: "Jacob Feldman", email: "jacob@example.com", homeZone: "America/New_York" },
+  lwin: { id: fixtureUuid(1, 31), name: "Lwin Demo", email: "lwin@example.com", homeZone: "America/New_York" },
 } as const;
 
 export const TRAVELERS = { kenny: fixtureUuid(2, 1), jacob: fixtureUuid(2, 2) } as const;

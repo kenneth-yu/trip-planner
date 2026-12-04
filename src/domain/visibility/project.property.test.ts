@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { expectedBusyIntervals, fcParams, forbiddenStrings, oracleFor, scenario } from "@/testing/arbitraries";
+import { expectedBusyIntervals, expectedPrivate, fcParams, forbiddenStrings, oracleFor, scenario } from "@/testing/arbitraries";
 import { whereAt } from "../time/days";
 import { AccessDenied, projectTrip } from "./project";
 
@@ -98,7 +98,7 @@ describe("projectTrip properties", () => {
     );
   });
 
-  it("strips private rows and deadlines exactly when the requester may not see them", () => {
+  it("strips private rows, other people's codes and deadlines exactly when the requester may not see them", () => {
     fc.assert(
       fc.property(scenario, ({ agg, requester }) => {
         const oracle = oracleFor(agg, requester);
@@ -106,7 +106,7 @@ describe("projectTrip properties", () => {
         const view = projectTrip(agg, requester);
         for (const item of view.items) {
           const source = agg.items.find((i) => i.id === item.id);
-          expect(item.private).toHaveLength(oracle.canSeeSensitive ? (source?.private.length ?? 0) : 0);
+          expect(item.private).toEqual(source ? expectedPrivate(oracle, source) : []);
           expect(item.deadlines).toHaveLength(oracle.canSeeDeadlines ? (source?.deadlines.length ?? 0) : 0);
         }
         expect(view.permissions.canSeeSensitive).toBe(oracle.canSeeSensitive);

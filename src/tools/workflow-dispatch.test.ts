@@ -69,8 +69,24 @@ describe("CI spends runner time only where it can change a merge", () => {
 
   it("a draft run reports postgres and prod-build under another name, so a draft run never stands in for the full checks", () => {
     const text = read("ci.yml");
-    expect(text).toContain("name: ${{ github.event.pull_request.draft && 'postgres (draft, runs when ready)' || 'postgres' }}");
-    expect(text).toContain("name: ${{ github.event.pull_request.draft && 'prod-build (draft, runs when ready)' || 'prod-build' }}");
+    expect(text).toContain("name: ${{ needs.changes.outputs.draft != 'false' && 'postgres (draft, runs when ready)' || 'postgres' }}");
+    expect(text).toContain("name: ${{ needs.changes.outputs.draft != 'false' && 'prod-build (draft, runs when ready)' || 'prod-build' }}");
+  });
+
+  it("decides draft from the pull request as it is when the run starts, not from the event, so a push marked ready seconds later still runs everything", () => {
+    const text = read("ci.yml");
+    const changes = text.slice(text.indexOf("\n  changes:\n"), text.indexOf("\n  test:\n"));
+    expect(changes).toContain("      pull-requests: read\n");
+    expect(changes).toContain("      draft: ${{ steps.draft.outputs.draft }}\n");
+    expect(changes).toContain('draft="$(gh api "repos/${GH_REPO}/pulls/${PR}" --jq .draft)" || {');
+    expect(changes).toMatch(/case "\$draft" in true\|false\) ;; \*\) [^\n]*exit 1 ;; esac/);
+    const decisions = text.replace("EVENT_DRAFT: ${{ github.event.pull_request.draft }}", "");
+    expect(decisions).not.toContain("github.event.pull_request.draft");
+    for (const job of ["postgres", "prod-build"]) {
+      const start = text.indexOf(`\n  ${job}:\n`);
+      const condition = text.slice(start).match(/^ {4}if: (.*)$/m)?.[1] ?? "";
+      expect(condition, job).toContain("needs.changes.result == 'success' && needs.changes.outputs.draft == 'false'");
+    }
   });
 
   it("keeps a check named static, which the main ruleset requires, and it can only pass when test passed", () => {
@@ -98,7 +114,7 @@ describe("CI spends runner time only where it can change a merge", () => {
       const end = text.indexOf("\n\n  ", start + 1);
       const block = text.slice(start, end < 0 ? undefined : end);
       const condition = block.match(/^ {4}if: (.*)$/m)?.[1] ?? "";
-      expect(condition, job).not.toContain("needs.changes.outputs");
+      expect(condition, job).not.toMatch(/needs\.changes\.outputs\.(code|postgres)/);
       expect(block, job).toMatch(/Report passed without running/);
       const steps = block.slice(block.indexOf("    steps:\n")).split(/\n {6}- /).slice(2);
       for (const step of steps) expect(step, `${job}: ${step.split("\n")[0]}`).toMatch(/if: (env\.RUN == 'true'|failure\(\)|\$\{\{ !cancelled\(\) && steps\.build\.outcome == 'success' \}\})/);

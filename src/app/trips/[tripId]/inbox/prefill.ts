@@ -1,7 +1,8 @@
 import { itemToFormValues, type ItemFormValues } from "@/domain/import/item-form";
 import type { ProposedItem } from "@/domain/import/proposal";
+import type { KeptCodes } from "@/domain/visibility/project";
 
-export function proposalToFormValues(proposed: ProposedItem, entryId: string, tripId: string, travelers: { id: string; name: string }[]): ItemFormValues {
+export function proposalToFormValues(proposed: ProposedItem, entryId: string, tripId: string, travelers: { id: string; name: string }[], kept?: KeptCodes): ItemFormValues {
   const { problems, ...rest } = proposed;
   return itemToFormValues(
     {
@@ -20,5 +21,6 @@ export function proposalToFormValues(proposed: ProposedItem, entryId: string, tr
       updatedAt: "",
     },
     travelers.filter((t) => proposed.travelerIds.includes(t.id)),
+    kept,
   );
 }

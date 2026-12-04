@@ -3,9 +3,9 @@ import { buildFixtureTrip, byFlight, byTitle, fixtureItem, TRAVELERS, USERS } fr
 import { inputToProposal } from "./quick-add";
 import { arrivalAfter, dayNote, sameDayClockRoll } from "./arrival";
 import { airlineFor } from "./airlines";
-import { editPatch, entriesOfValues, FORM_ERROR, itemToFormValues, MESSAGES, parseClock, parseEditForm, parseItemForm, parseTripId, type FormEntries } from "./item-form";
+import { editPatch, entriesOfValues, FORM_ERROR, hasCodeField, itemToFormValues, MESSAGES, parseClock, parseEditForm, parseItemForm, parseTripId, PICK_SOMEONE, whoFrom, type FormEntries } from "./item-form";
 import { carryWhen } from "./carry-when";
-import { projectTrip, type VisibleItem } from "../visibility/project";
+import { keptCodes, projectTrip, type VisibleItem } from "../visibility/project";
 import { present } from "@/testing/present";
 import type { ProposedItem } from "./proposal";
 
@@ -437,7 +437,9 @@ describe("itemToFormValues round trip", () => {
 
   function roundTrip(item: VisibleItem) {
     const travelers = view.travelers.filter((t) => item.travelerIds.includes(t.id));
-    const parsed = parseEditForm(entriesOfValues(itemToFormValues(item, travelers)), { travelerIds: item.travelerIds, previous: item.private });
+    const stored = trip.items.find((i) => i.id === item.id);
+    const kept = stored ? keptCodes(trip, owner, stored) : { travelers: [], shared: false };
+    const parsed = parseEditForm(entriesOfValues(itemToFormValues(item, travelers, kept)), { travelerIds: item.travelerIds, previous: item.private, codesKept: kept.shared || kept.travelers.length > 0 });
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
     const proposal = inputToProposal({ ...parsed.input, travelers: item.travelerIds }, view.travelers, places);
     return { proposal, patch: editPatch(item, proposal, parsed.private), parsed };
@@ -483,8 +485,9 @@ describe("itemToFormValues round trip", () => {
   });
 
   it("offers a code field per traveler for two travelers and one field for one", () => {
-    const flight = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
-    expect(Object.keys(itemToFormValues(flight, view.travelers).fields).filter((k) => k.startsWith("code:"))).toHaveLength(2);
+    const flight = present(projectTrip(trip, owner).items.find((i) => i.flight?.flightNumber === "NH159"));
+    const both = { ...flight, private: present(trip.items.find((i) => i.id === flight.id)).private };
+    expect(Object.keys(itemToFormValues(both, view.travelers).fields).filter((k) => k.startsWith("code:"))).toHaveLength(2);
     const single = itemToFormValues(flight, view.travelers.slice(0, 1));
     expect(Object.keys(single.fields)).toContain("confirmationCode");
     expect(Object.keys(single.fields).some((k) => k.startsWith("code:"))).toBe(false);
@@ -504,7 +507,20 @@ describe("itemToFormValues round trip", () => {
     const base = entriesOfValues(itemToFormValues(item, view.travelers)).filter(([k]) => !k.startsWith("code:") && !k.startsWith("seat:"));
     const parsed = parseEditForm([...base, [`code:${TRAVELERS.kenny}`, "ab12cd"], [`seat:${TRAVELERS.kenny}`, "14b"], ["bookingReference", "ref9"]], { travelerIds: item.travelerIds, previous: [] });
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
-    expect(parsed.private.map((r) => [r.confirmationCode, r.seat, r.bookingReference])).toEqual([[undefined, "14B", undefined], ["AB12CD", undefined, "REF9"]]);
+    expect(parsed.private.map((r) => [r.travelerId, r.confirmationCode, r.seat, r.bookingReference])).toEqual([
+      [TRAVELERS.kenny, "AB12CD", "14B", undefined],
+      [null, undefined, undefined, "REF9"],
+    ]);
+  });
+
+  it("keeps a code typed for one traveler as that traveler's own, and shares only a code typed for everyone", () => {
+    const item = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
+    const base = entriesOfValues(itemToFormValues(item, view.travelers)).filter(([k]) => !k.startsWith("code:"));
+    const one = parseEditForm([...base, [`code:${TRAVELERS.kenny}`, "ONE111"]], { travelerIds: item.travelerIds, previous: [] });
+    const both = parseEditForm([...base, [`code:${TRAVELERS.kenny}`, "BOTH22"], [`code:${TRAVELERS.jacob}`, "BOTH22"]], { travelerIds: item.travelerIds, previous: [] });
+    if (!one.ok || !both.ok) throw new Error("expected ok");
+    expect(one.private.filter((r) => r.confirmationCode).map((r) => r.travelerId)).toEqual([TRAVELERS.kenny]);
+    expect(both.private.filter((r) => r.confirmationCode).map((r) => r.travelerId)).toEqual([null]);
   });
 
   it("stores unusual codes and prices as text", () => {
@@ -533,5 +549,24 @@ describe("carrying the when across a type switch in the form", () => {
     const stay = carryWhen({ date: "2026-12-05", departs: "08:50", arrives: "10:00" }, "flight", "stay");
     expect(stay).toMatchObject({ checkInDate: "2026-12-05", checkInTime: "08:50", checkOutTime: "10:00" });
     expect(carryWhen({ checkInDate: "2026-12-05", checkInTime: "15:00" }, "stay", "plan")).toMatchObject({ date: "2026-12-05", starts: "15:00" });
+  });
+});
+
+describe("WP-69: whether the edit form has a code field to fill", () => {
+  it("has none when the only traveler's code or the shared code is kept, and one while any traveler's field is open", () => {
+    expect(hasCodeField({ travelers: [{ id: "t1", linked: true }], shared: false }, ["t1"])).toBe(false);
+    expect(hasCodeField({ travelers: [], shared: true }, [])).toBe(false);
+    expect(hasCodeField({ travelers: [], shared: false }, ["t1"])).toBe(true);
+    expect(hasCodeField({ travelers: [{ id: "t1", linked: true }], shared: false }, ["t1", "t2"])).toBe(true);
+    expect(hasCodeField({ travelers: [{ id: "t1", linked: true }, { id: "t2", linked: true }], shared: false }, ["t1", "t2"])).toBe(false);
+  });
+});
+
+describe("who's on this, from the form", () => {
+  it("reads the ticked travelers, ignores strangers, and asks for one when none is ticked", () => {
+    expect(whoFrom([["who", "a"], ["who", "zz"], ["who", "b"]], ["a", "b", "c"])).toEqual(["a", "b"]);
+    expect(whoFrom([], ["a", "b"])).toEqual([]);
+    expect(whoFrom([["who", "a"]], ["a"])).toBeNull();
+    expect(PICK_SOMEONE).toBe("Pick at least one person.");
   });
 });

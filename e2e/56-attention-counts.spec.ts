@@ -224,6 +224,7 @@ test("each section on Deadlines shows its open count, and Done and Undo move it"
   await folded.click();
   await expect(kenny.getByText("Marked as decided.", { exact: true })).toBeVisible();
   await kenny.getByRole("button", { name: /^Undo: Hotel Panorama Kowloon/ }).click();
+  await expectCount(kenny, "Decide soon", soon);
   await kenny.goto(DEADLINES);
   await expectCount(kenny, "Decide soon", soon);
 });

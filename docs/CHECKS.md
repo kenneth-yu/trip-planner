@@ -4,6 +4,8 @@ Checks are simple rules that run whenever the trip changes. Each finding is one 
 
 Checks run per viewer, using only the items that viewer can see (see `SHARING.md` for hidden items and busy blocks). Viewers only see checks if they can see deadlines.
 
+**Your view only (WP-68).** Checks and deadlines run on the items you are on plus the group's (DATA_MODEL.md, Item), never on items only other people are on. Comparisons still only pair items that share a traveler, and a group item shares with everyone. A check or deadline on items only Lwin is on goes to Lwin's Deadlines, alert and counts, and shows on that item's page for anyone who opens it, because the item page runs checks in the view of the people on the item. A fix or a dismiss is accepted from any of these views. People with no traveler of their own see the whole visible trip, as before.
+
 ## Checks for v1
 
 **Overlapping stays**
@@ -21,6 +23,7 @@ A stay continues past the start of a flight or transfer that leaves its city, on
 **Night with nowhere to sleep**
 A night where the traveler is on the ground with no stay covering it.
 "Nowhere booked for the night of Dec 8 in Shenzhen."
+It asks only about nights you are on the trip: from your first tagged flight's landing to your last tagged flight's departure (WP-68). Someone who lands mid-trip gets no gaps before they land. While others have tagged flights, a traveler with no flights gets none. "Sleeping in" and "You need a place to stay" follow the same nights and use your stays only; nights outside your range show the group's stay plainly.
 
 **Different airport for the next flight**
 A flight lands at one airport and the next departure in the same city leaves from another.
@@ -69,7 +72,7 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 | Overlapping stays | Is one a duplicate? | Delete {B}, one tap, with Undo | Delete {A} | Both are right |
 | Same booking, two records | | Keep {A}, one tap (deletes the other), with Undo | | They're different |
 | Stay outlasts its city | | End it on {Dec 13}, one tap (check-out that day at 11:00, estimated), with Undo | | That's right |
-| Nowhere to sleep | | Add a stay (Add, stay, city, check in and out filled) | | I have somewhere |
+| Nowhere to sleep | | I'm staying here: {stay}, one tap (adds you to a stay you can see but are not on that covers the night there), with Undo (WP-68) | Add a stay (Add, stay, city, check in and out filled) | I have somewhere |
 | City change, no transport | How are you getting to {to}? | Add a train or bus (transfer, from, to, date) | Add a flight | Already sorted |
 | Different airport | | Add a transfer (airport to airport, date of the next flight) | | That's planned |
 | Records that disagree | | Pick the right one (the inbox entry) | | none, it clears when decided |
@@ -84,7 +87,8 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 * B in "Delete {B}" is the stay with fewer details (booked, codes, deadlines, notes, a place, late arrival or airport time), then the later created. A stay that is booked is never offered when the other is not. Titles in labels are cut at 32 characters.
 * Two kinds of fix. A one tap fix (`apply`) changes data through a server action and only when it has Undo: the delete goes through the normal delete path (activity `deleted`), and the line then says "Deleted {B}." with Undo, which uses the normal undo. "End it on {Dec 13}" goes through the normal update path (activity `updated`) and says "{Stay} now ends Dec 13." with Undo. Every one tap fix and its Undo revalidate the whole trip page, so Sleeping in, the grid and the other lines update at once. The wrong time fix keeps its own flow ("Time changed."). A link fix opens Add or Edit with fields filled and `focus=` naming the field to focus; nothing changes until the person saves.
 * The server re-derives the finding by its anchor, checks the person can edit and that the fix still exists on a finding that is showing now. If anything changed since (an item edited or deleted, the check dismissed), nothing is done and the line says "That changed since. Nothing was done."
-* Only items the person can see are ever named or deleted. A hidden item is never in a label or link.
+* Only items the person can see are ever named or deleted. A hidden item is never in a label or link, and "I'm staying here" never offers a stay hidden from you.
+* "I'm staying here: {stay}" goes through the normal update path (activity `updated`), adds only your own traveler, and says "You're staying at {stay} now." with Undo. A stay that then lists every traveler is stored as the group's.
 * The same component (`check-actions.tsx`) is used by the trip page panel, the Deadlines page and the lines under rows.
 
 ## Deadlines view

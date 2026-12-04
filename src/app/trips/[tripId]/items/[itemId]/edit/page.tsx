@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import styles from "../../../../../ui/page.module.css";
 import { loadTripPage } from "@/server/web";
-import { viewerTravelerId } from "@/server/services/trip-service";
+import { keptCodesOn, viewerTravelerId } from "@/server/services/trip-service";
 import { ItemForm } from "@/app/ui/item-form/item-form";
 import { placeHint } from "../../../add/actions";
 import { itemToFormValues } from "@/domain/import/item-form";
@@ -21,7 +21,9 @@ export default async function EditItemPage({ params, searchParams }: PageProps<"
   const travelers = view.travelers.filter((t) => item.travelerIds.includes(t.id));
   const traveler = await viewerTravelerId(ctx, tripId, requester);
   const heading = itemHeading(item);
-  const values = itemToFormValues(item, travelers);
+  const picked = item.travelerIds.length ? item.travelerIds : view.travelers.map((t) => t.id);
+  const who = { travelers: view.travelers, picked: { flight: picked, stay: picked, plan: picked, transfer: picked } };
+  const values = itemToFormValues(item, travelers, await keptCodesOn(ctx, tripId, requester, itemId));
   const initial = booked === "yes" && !item.booked ? { ...values, fields: { ...values.fields, booked: "yes" } } : values;
   return (
     <>
@@ -33,6 +35,7 @@ export default async function EditItemPage({ params, searchParams }: PageProps<"
           travelers={travelers}
           members={[]}
           initial={initial}
+          who={who}
           action={editItem}
           hint={placeHint}
           canChangeSharing={false}

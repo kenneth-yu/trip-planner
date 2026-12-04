@@ -3,7 +3,7 @@ import * as t from "../db/schema";
 import { saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
 import { placeContextFor } from "./place-service";
-import { NotFound, proposalToItem, requireAggregate } from "./trip-service";
+import { NotFound, proposalToItem, requireAggregate, withTravelers } from "./trip-service";
 import { openJson, SealError, sealJson } from "../crypto/sealed";
 import { importPayloadSchema } from "../crypto/schemas";
 import { insertActivity } from "../repo/activity-repo";
@@ -11,7 +11,7 @@ import { inputToProposal } from "@/domain/import/quick-add";
 import { InputProblem } from "@/domain/import/problem";
 import { parseEditForm, placeQueryFor, type FormEntries, type ZoneOf } from "@/domain/import/item-form";
 import { resolvePlace, type PlaceQuery } from "@/domain/time/resolve-place";
-import { assertCanEditItem, assertCanEditTrip, canSeeItem, permissionsFor, projectTrip } from "@/domain/visibility/project";
+import { assertCanEditItem, assertCanEditTrip, codeAccessOf, canSeeItem, importedCodeHidden, keptCodesIn, mergeKeptCodes, permissionsFor, projectTrip, visiblePrivate, withoutCodes, type KeptCodes } from "@/domain/visibility/project";
 import { isClean, planCalendarImport, planProposals, type InboxEntryDraft } from "@/domain/import/pipeline";
 import { applyDifference, completeness, mergeRecords, sharedDifferences, type Choices, type Mergeable } from "@/domain/import/matching";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
@@ -84,6 +84,7 @@ export async function importCalendarEvents(
   const drafts = planCalendarImport(events, view.items, {
     calendarTravelers: opts.calendarTravelers ?? {},
     defaultTravelerIds: opts.travelerIds ?? (me ? [me.id] : agg.travelers.map((x) => x.id)),
+    groupTravelerIds: opts.travelerIds ? undefined : agg.travelers.map((x) => x.id),
     homeZone: requester.homeZone,
     geocode: places.geocode,
   });
@@ -114,6 +115,7 @@ export interface InboxEntry {
   repeat: boolean;
   clean: boolean;
   namesRemovedTraveler: boolean;
+  kept: KeptCodes;
   createdAt: string;
 }
 
@@ -153,7 +155,10 @@ export async function listInbox(ctx: ServiceContext, tripId: string, requester: 
   return rows.map(({ e, b }) => {
     const matched = e.matchItemId ? agg.items.find((i) => i.id === e.matchItemId) : undefined;
     const visibleMatch = matched && e.matchStrength && canSeeItem(matched, requester) ? { item: matched, strength: e.matchStrength } : undefined;
-    const opened = openImport(e);
+    const sealed = openImport(e);
+    const hidden = importedCodeHidden(agg, requester, b.userId, sealed.proposed.travelerIds);
+    const isImporter = requester.kind === "member" && requester.userId === b.userId;
+    const opened = { proposed: { ...sealed.proposed, private: sealed.proposed.private.flatMap((row) => (hidden(row) ? withoutCodes(row) : [row])) }, unparsed: isImporter ? sealed.unparsed : [] };
     const matchDifferences = visibleMatch ? (e.differences.length ? e.matchDifferences : withStoredPreference(sharedDifferences(visibleMatch.item, opened.proposed), e.matchDifferences)) : [];
     const entry = {
       id: e.id,
@@ -162,15 +167,16 @@ export async function listInbox(ctx: ServiceContext, tripId: string, requester: 
       label: b.label,
       proposed: opened.proposed,
       match: visibleMatch
-        ? { itemId: visibleMatch.item.id, strength: visibleMatch.strength, title: visibleMatch.item.title, differences: matchDifferences, keepIsFuller: completeness(visibleMatch.item) >= completeness(opened.proposed) }
+        ? { itemId: visibleMatch.item.id, strength: visibleMatch.strength, title: visibleMatch.item.title, differences: matchDifferences, keepIsFuller: completeness({ ...visibleMatch.item, private: visiblePrivate(visibleMatch.item.private, visibleMatch.item.travelerIds, codeAccessOf(agg), requester, permissionsFor(agg, requester)) }) >= completeness(opened.proposed) }
         : null,
       differences: e.differences,
       unparsed: opened.unparsed,
+      kept: keptCodesIn(sealed.proposed.private, hidden, codeAccessOf(agg)),
       createdAt: e.createdAt.toISOString(),
     };
     const namesRemovedTraveler =
-      opened.proposed.travelerIds.some((id) => !travelerIds.has(id)) || opened.proposed.private.some((p) => p.travelerId !== null && !travelerIds.has(p.travelerId));
-    const repeat = visibleMatch?.strength === "strong" && matchDifferences.length === 0 && !e.differences.length && addsNothingNew(visibleMatch.item, opened.proposed);
+      sealed.proposed.travelerIds.some((id) => !travelerIds.has(id)) || sealed.proposed.private.some((p) => p.travelerId !== null && !travelerIds.has(p.travelerId));
+    const repeat = visibleMatch?.strength === "strong" && matchDifferences.length === 0 && !e.differences.length && addsNothingNew(visibleMatch.item, sealed.proposed);
     return { ...entry, repeat, namesRemovedTraveler, clean: (isClean(entry) || repeat) && !namesRemovedTraveler };
   });
 }
@@ -181,13 +187,16 @@ const STATE_OF_STORED: Record<StoredState, InboxEntryState> = { pending: "Pendin
 const STORED_OF_STATE: Record<InboxEntryState, StoredState> = { Pending: "pending", Approved: "approved", Merged: "merged", Discarded: "discarded" };
 
 async function loadEntry(db: DbOrTx, tripId: string, entryId: string, event: InboxEntryEvent) {
-  const [row] = await db
-    .select()
+  const [found] = await db
+    .select({ row: t.importedItems, importerId: t.importBatches.userId })
     .from(t.importedItems)
+    .innerJoin(t.importBatches, eq(t.importBatches.id, t.importedItems.batchId))
     .where(and(eq(t.importedItems.id, entryId), eq(t.importedItems.tripId, tripId)));
-  if (!row) throw new EntryGone();
+  if (!found) throw new EntryGone();
+  const { row, importerId } = found;
   transition(inboxEntry, STATE_OF_STORED[row.state], event);
-  return { ...row, proposed: openImport(row).proposed };
+  const proposed = openImport(row).proposed;
+  return { ...row, importerId, proposed: { ...proposed, private: proposed.private.map((p) => ({ ...p, addedBy: p.addedBy ?? importerId })) } };
 }
 
 async function claimEntry(db: DbOrTx, entryId: string, event: InboxEntryEvent, decision: { decidedBy: string; decidedAt: Date; resultItemId?: string }) {
@@ -246,7 +255,9 @@ async function approveOnce(ctx: ServiceContext, tripId: string, entryId: string,
     const edited = decision.edits
       ? { ...row.proposed, ...decision.edits, status: "confirmed" as const, problems: [] }
       : resolveImportDifferences(row.proposed, row.differences, decision.choices ?? {});
-    const { record: proposal, dropped } = onlyKnownTravelers(edited, new Set(agg.travelers.map((x) => x.id)));
+    const { record: known, dropped } = onlyKnownTravelers(edited, new Set(agg.travelers.map((x) => x.id)));
+    const everyone = !dropped && (known.travelerIds.length === 0 || agg.travelers.every((x) => known.travelerIds.includes(x.id)));
+    const proposal = dropped ? known : withTravelers(known, agg, row.importerId, !everyone);
     const item = proposalToItem(ctx, tripId, requester.userId, proposal, { booked: decision.booked });
     await claimEntry(tx, entryId, "add", { resultItemId: item.id, decidedBy: requester.userId, decidedAt: ctx.now() });
     await saveItem(tx, item);
@@ -363,17 +374,20 @@ export async function decideEdited(ctx: ServiceContext, tripId: string, entryId:
   const view = projectTrip(agg, requester);
   const known = new Set(agg.travelers.map((x) => x.id));
   const travelerIds = row.proposed.travelerIds.filter((id) => known.has(id));
+  const everyone = (ids: readonly string[]) => (ids.length ? ids : [...known]);
   const places = await placeContextFor(ctx, view.items, requester.homeZone, placeQueriesIn(entries));
   const zoneOf: ZoneOf = (query, isoDate) => {
     const resolved = resolvePlace(query, { contextZone: places.zoneOnDate?.(isoDate) ?? null, geocoded: places.geocode?.(query) ?? null });
     return resolved.status === "unknown" ? null : resolved.zone;
   };
-  const parsed = parseEditForm(entries, { travelerIds, previous: row.proposed.private, wasBooked: true, zoneOf });
+  const hidden = importedCodeHidden(agg, requester, row.importerId, row.proposed.travelerIds);
+  const codesKept = row.proposed.private.some((p) => hidden(p) && (p.confirmationCode || p.bookingReference));
+  const parsed = parseEditForm(entries, { travelerIds, previous: row.proposed.private, wasBooked: true, zoneOf, codesKept });
   if (!parsed.ok) return { ok: false, errors: parsed.errors, values: entries };
   let edits: ProposedItem;
   try {
     const proposal = inputToProposal({ ...parsed.input, travelers: travelerIds }, view.travelers, places, { draft: !parsed.booked, endEstimated: parsed.endEstimated });
-    edits = { ...proposal, travelerIds, private: parsed.private, notes: "", deadlines: row.proposed.deadlines };
+    edits = { ...proposal, travelerIds, private: mergeKeptCodes(row.proposed.private, parsed.private, { before: everyone(row.proposed.travelerIds), after: everyone(travelerIds) }, hidden, requester.userId), notes: "", deadlines: row.proposed.deadlines };
   } catch (e) {
     if (e instanceof InputProblem) return { ok: false, errors: { form: e.message }, values: entries };
     throw e;

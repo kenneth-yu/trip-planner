@@ -18,29 +18,40 @@ import { arrangeRows, checkSources, tipSources } from "@/domain/smarts/rows";
 import { acknowledgeTipsIntro, loadTipsForPage } from "@/server/services/smarts-service";
 import { listIdeas } from "@/server/services/idea-service";
 import { ShownAt } from "@/app/ui/connection/shown-at";
+import { personalOf } from "@/server/personal";
+import { otherLines, sharingStatus, stayingRow, statusTitle, withNames } from "@/domain/people/personal";
+import { listTripMembers } from "@/server/services/member-service";
+import markStyles from "@/app/ui/item-form/marks.module.css";
 
 export default async function TripPage({ params, searchParams }: PageProps<"/trips/[tripId]">) {
   const { tripId } = await params;
-  const { day } = await searchParams;
+  const { day, added } = await searchParams;
   const requested = typeof day === "string" ? day : null;
   const { view, ctx, requester } = await loadTripPage(tripId);
+  const personal = personalOf(view);
+  const mine = personal.mine;
+  const shown = personal.travelerId === null ? withNames(view) : mine;
+  const lines = otherLines(personal);
+  const addedItem = typeof added === "string" ? view.items.find((i) => i.id === added) : undefined;
+  const memberNames = addedItem?.visibility === "specific" && requester.kind === "member" ? new Map((await listTripMembers(ctx, tripId, requester)).map((m) => [m.userId, m.name])) : new Map<string, string>();
+  const addedStatus = addedItem ? sharingStatus(`Added ${statusTitle(addedItem)}.`, addedItem, view, memberNames) : null;
   const nowMs = ctx.now().getTime();
   const todayKey = DateTime.fromMillis(nowMs, { zone: view.homeZone }).toISODate();
   const attention = await loadAttention(ctx, view, requester);
-  const shownTips = await loadTipsForPage(ctx, view, requester);
+  const shownTips = await loadTipsForPage(ctx, mine, requester);
   if (shownTips.showIntro && requester.kind === "member") await acknowledgeTipsIntro(ctx, requester);
   const smart = { rows: arrangeRows([...checkSources(attention.findings), ...tipSources(shownTips.tips)]), showIntro: shownTips.showIntro };
-  const plan = sleepPlan(view, attention.beforeTrip ? {} : { from: todayKey });
-  const fullGrid = buildTripGrid(view, nowMs, plan);
-  const days = buildDays(view);
+  const plan = sleepPlan(mine, attention.beforeTrip ? {} : { from: todayKey });
+  const days = buildDays(shown, { others: { lines, staying: stayingRow(personal) } });
+  const fullGrid = buildTripGrid(shown, nowMs, plan, lines, days.map((d) => d.key));
   const ideas = (await listIdeas(ctx, tripId, requester)).filter((idea) => idea.state === "open");
   const everyDay = requested === "all";
-  const onGrid = gridChecks(view, fullGrid, attention.everyFinding, attention.findings);
+  const onGrid = gridChecks(mine, fullGrid, attention.everyFinding, attention.findings);
   const grid = fullGrid && withoutHiddenBubbles(fullGrid, onGrid.hidden);
   const selected = grid ? pickDay(grid.days, requested) : null;
-  const tripChecks = checksForTripPage(attention.findings, view, attention.tripStartMs, nowMs);
+  const tripChecks = checksForTripPage(attention.findings, mine, attention.tripStartMs, nowMs);
   const panelChecks = tripChecks.filter((f) => !onGrid.drawn.has(f.anchor));
-  const overview = grid ? phoneOverview(grid, phoneChecks(view, tripChecks), todayKey, onGrid.links) : null;
+  const overview = grid ? phoneOverview(grid, phoneChecks(mine, tripChecks), todayKey, onGrid.links) : null;
   const onOverview = overview ? drawnOnOverview(overview) : new Set<string>();
   const alertChecks = tripChecks.filter((f) => !onOverview.has(f.anchor));
   const canEdit = view.permissions.canEdit;
@@ -48,6 +59,11 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   return (
     <>
       <ShownAt />
+      {addedStatus && (
+        <p role="status" className={markStyles.flash}>
+          {addedStatus}
+        </p>
+      )}
       {grid && (
         <section className={`${styles.wideOnly} ${styles.gridWrap}`}>
           <TripGridView grid={grid} selectedKey={everyDay ? null : selected} dayHref={(key) => `?day=${key}`} checkHref={(key) => (onGrid.links[key] ? `/trips/${tripId}/deadlines#check-${onGrid.links[key]}` : null)} />
@@ -62,7 +78,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
           </aside>
         )}
         <div>
-          <DayView view={view} days={days} todayKey={todayKey} only={everyDay || !selected ? undefined : selected} anchors={false} smart={smart} ideas={ideas} />
+          <DayView view={shown} days={days} todayKey={todayKey} only={everyDay || !selected ? undefined : selected} anchors={false} smart={smart} ideas={ideas} />
           {days.length > 1 && (
             <p className={styles.muted}>
               <Link href={everyDay ? "?" : "?day=all"}>{everyDay ? "Show one day at a time" : "Show every day"}</Link>
@@ -73,11 +89,11 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
       </div>
       <div className={styles.phoneOnly}>
         <WhereSleep plan={plan} tripId={tripId} canEdit={canEdit} folded />
-        <UpNext entries={upNext(view, nowMs)} attention={attention} checks={alertChecks} tripId={tripId} />
+        <UpNext entries={upNext(shown, nowMs)} attention={attention} checks={alertChecks} tripId={tripId} />
         {overview && <PhoneOverviewList overview={overview} selectedKey={everyDay ? null : selected} />}
         {grid && <DayStrip days={dayStrip(grid)} selectedKey={everyDay ? null : selected} />}
         <div id={DAY_PANEL_ID}>
-          <DayView view={view} days={days} todayKey={todayKey} only={everyDay || !selected ? undefined : selected} anchors={false} smart={smart} ideas={ideas} />
+          <DayView view={shown} days={days} todayKey={todayKey} only={everyDay || !selected ? undefined : selected} anchors={false} smart={smart} ideas={ideas} />
         </div>
         {days.length > 1 && (
           <p className={styles.muted}>

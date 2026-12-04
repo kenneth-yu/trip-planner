@@ -55,6 +55,7 @@ export const itemMarkers = (index: number) => ({
 
 interface PrivateSpec {
   traveler: number | null;
+  adder: number | null;
   fields: [boolean, boolean, boolean, boolean, boolean, boolean];
 }
 
@@ -91,6 +92,7 @@ interface ItemSpec {
 
 const privateSpec: fc.Arbitrary<PrivateSpec> = fc.record({
   traveler: fc.option(fc.nat(3), { nil: null }),
+  adder: fc.option(fc.nat(9), { nil: null }),
   fields: fc.tuple(fc.boolean(), fc.boolean(), fc.boolean(), fc.boolean(), fc.boolean(), fc.boolean()),
 });
 
@@ -152,6 +154,7 @@ function buildItem(spec: ItemSpec, index: number, ctx: ItemContext): Item {
     const f = p.fields;
     return {
       travelerId: p.traveler === null || !ctx.travelerIds.length ? null : pick(ctx.travelerIds, p.traveler),
+      addedBy: p.adder === null ? null : p.adder < ctx.userIds.length ? pick(ctx.userIds, p.adder) : fixtureUuid(1, 50 + p.adder),
       ...(f[0] ? { confirmationCode: s.confirmationCode } : {}),
       ...(f[1] ? { bookingReference: s.bookingReference } : {}),
       ...(f[2] ? { seat: s.seat } : {}),
@@ -270,6 +273,33 @@ export interface Oracle {
   canSeeSensitive: boolean;
   canSeeDeadlines: boolean;
   seesItem: (item: Item) => boolean;
+  seesCode: (item: Item, row: ItemPrivate) => boolean;
+}
+
+function codeOwners(agg: TripAggregate, item: Item, row: ItemPrivate): string[] {
+  const isMember = (id: string | null | undefined): id is string => Boolean(id) && agg.memberships.some((m) => m.userId === id);
+  const personOf = (travelerId: string): string | null => {
+    const linked = agg.travelers.find((x) => x.id === travelerId)?.userId;
+    return isMember(linked) ? linked : null;
+  };
+  const adder = isMember(row.addedBy) ? row.addedBy : agg.trip.ownerId;
+  if (row.travelerId !== null) return [personOf(row.travelerId) ?? adder];
+  const booking = item.travelerIds.length > 0 ? item.travelerIds : agg.travelers.map((x) => x.id);
+  const people = booking.flatMap((id) => personOf(id) ?? []);
+  return people.length > 0 ? people : [adder];
+}
+
+export function expectedPrivate(oracle: Oracle, item: Item): ItemPrivate[] {
+  if (!oracle.canSeeSensitive) return [];
+  return item.private.flatMap((source) => {
+    const row: ItemPrivate = structuredClone(source);
+    delete row.addedBy;
+    if (!(row.confirmationCode || row.bookingReference) || oracle.seesCode(item, source)) return [row];
+    delete row.confirmationCode;
+    delete row.bookingReference;
+    delete row.notes;
+    return Object.keys(row).length > 1 ? [row] : [];
+  });
 }
 
 export function oracleFor(agg: TripAggregate, requester: Requester): Oracle {
@@ -280,6 +310,7 @@ export function oracleFor(agg: TripAggregate, requester: Requester): Oracle {
       canSeeSensitive: false,
       canSeeDeadlines: link?.showsDeadlines === true,
       seesItem: (item) => item.visibility === "everyone" && item.booked,
+      seesCode: () => false,
     };
   }
   const { userId } = requester;
@@ -291,7 +322,13 @@ export function oracleFor(agg: TripAggregate, requester: Requester): Oracle {
     canSeeDeadlines: editor || (role === "viewer" && agg.trip.viewersSeeDeadlines),
     seesItem: (item) =>
       (item.booked || editor) && (item.visibility === "everyone" || item.createdBy === userId || (item.visibility === "specific" && item.visibleToUserIds.includes(userId))),
+    seesCode: (item, row) => editor && codeOwners(agg, item, row).includes(userId),
   };
+}
+
+function hiddenCodeMarkers(oracle: Oracle, item: Item): string[] {
+  const m = itemMarkers(Number(item.title.slice(3, 6)));
+  return item.private.flatMap((row, p) => (oracle.seesCode(item, row) ? [] : [m.sensitive(p).confirmationCode, m.sensitive(p).bookingReference]));
 }
 
 export function forbiddenStrings(agg: TripAggregate, requester: Requester): string[] {
@@ -302,6 +339,7 @@ export function forbiddenStrings(agg: TripAggregate, requester: Requester): stri
     if (!oracle.seesItem(item)) out.push(...markers.identifying, ...markers.sensitive, ...markers.deadlines);
     else {
       if (!oracle.canSeeSensitive) out.push(...markers.sensitive);
+      else out.push(...hiddenCodeMarkers(oracle, item));
       if (!oracle.canSeeDeadlines) out.push(...markers.deadlines);
     }
   }

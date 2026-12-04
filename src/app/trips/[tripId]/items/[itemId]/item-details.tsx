@@ -67,11 +67,13 @@ function entriesFor(view: TripView, item: VisibleItem, viewerTravelerId: string 
   });
   const distinct = new Set(all.map((e) => e.value));
   if (distinct.size === 1 && (all.length > 1 || item.travelerIds.length < 2)) return [{ who: null, mine: false, value: all[0].value }];
-  return [...all].sort((a, b) => Number(b.mine) - Number(a.mine));
+  const rank = (e: Entry) => (e.mine ? 0 : e.who ? 2 : 1);
+  return [...all].sort((a, b) => rank(a) - rank(b));
 }
 
-function labelFor(label: string, e: Entry): string {
+function labelFor(label: string, e: Entry, big?: boolean): string {
   if (e.mine) return `Your ${label.toLowerCase()}`;
+  if (big && e.who) return `${e.who}'s code`;
   return e.who ? `${label}, ${e.who}` : label;
 }
 
@@ -82,10 +84,10 @@ function Field({ label, entries, big }: { label: string; entries: Entry[]; big?:
       {entries.map((e, i) => (
         <div key={i} className={styles.fieldRow}>
           <div className={styles.fieldHead}>
-            <span className={styles.label}>{labelFor(label, e)}</span>
+            <span className={styles.label}>{labelFor(label, e, big)}</span>
             <CopyButton value={e.value} what={e.who ? `${label.toLowerCase()} for ${e.who}` : label.toLowerCase()} />
           </div>
-          <div className={big ? (e.value.length > 10 ? `${styles.code} ${styles.codeLong}` : styles.code) : styles.value}>{e.value}</div>
+          <div className={big && (e.mine || !e.who) ? (e.value.length > 10 ? `${styles.code} ${styles.codeLong}` : styles.code) : styles.value}>{e.value}</div>
         </div>
       ))}
     </section>
@@ -99,7 +101,7 @@ function aboutToAirport(minutes: number): string {
   return `About ${parts.join(" ")} to the airport.`;
 }
 
-export function ItemDetails({ view, item, nowMs, viewerTravelerId, smart }: { view: TripView; item: VisibleItem; nowMs: number; viewerTravelerId: string | null; smart?: SmartRows }) {
+export function ItemDetails({ view, item, nowMs, viewerTravelerId, smart, codeField = true, whose = null }: { view: TripView; item: VisibleItem; nowMs: number; viewerTravelerId: string | null; smart?: SmartRows; codeField?: boolean; whose?: string | null }) {
   const { rows, lead, sentence } = moments(item, view);
   const city = itemCity(item);
   const airline = item.type === "flight" ? (item.flight?.airline ?? null) : null;
@@ -114,7 +116,7 @@ export function ItemDetails({ view, item, nowMs, viewerTravelerId, smart }: { vi
   const prices = entriesFor(view, item, viewerTravelerId, priv, (p) => (p.price ? `${p.price.currency} ${p.price.amount}` : undefined));
   const notes = [...priv.flatMap((p) => (p.notes ? [p.notes] : [])), ...(sensitive && item.notes ? [item.notes] : [])];
   const hasCode = priv.some((p) => p.confirmationCode);
-  const wantsCode = canEdit && (item.type === "flight" || item.type === "stay") && !hasCode;
+  const wantsCode = canEdit && codeField && (item.type === "flight" || item.type === "stay") && !hasCode;
   const wantsSeat = canEdit && item.type === "flight" && viewerTravelerId !== null && item.travelerIds.includes(viewerTravelerId) && !priv.some((p) => p.travelerId === viewerTravelerId && p.seat);
   const deadlines = buildDeadlineLines(view, nowMs).filter((l) => l.itemId === item.id);
   return (
@@ -124,6 +126,7 @@ export function ItemDetails({ view, item, nowMs, viewerTravelerId, smart }: { vi
       </h2>
       {!item.booked && <div className={styles.sub}>Not booked yet.</div>}
       {airline && <div className={styles.sub}>{airline}</div>}
+      {whose && <div className={styles.sub}>{whose}</div>}
       <div className={styles.when}>
         {rows.map((r, i) => (
           <div key={i} className={styles.moment}>

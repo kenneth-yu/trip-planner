@@ -55,6 +55,8 @@ People on the trip, who may or may not have accounts (a child, a friend who neve
 * `name`
 * `userId` (nullable, link when they join)
 
+**Time on the trip is derived, never stored (WP-68).** A traveler's range runs from their first tagged flight's landing to their last tagged flight's departure. A traveler with no tagged flights is on the whole trip. With only one tagged flight, place decides whether it is the way in or the way out: it is the way in when it lands where the trip's other items are after it, and the way out when it leaves where they are before it. When that doesn't settle it, the city of any other item is tried, and only then the trip's midpoint. The range is worked out after `projectTrip`, from the flights the reader can see, so a hidden flight never sets anyone's range. There is no joins or leaves field and no settings step.
+
 ## Item
 * `id`
 * `tripId`
@@ -64,7 +66,11 @@ People on the trip, who may or may not have accounts (a child, a friend who neve
 * `end`: `{ at: UTC instant, zone: IANA }`
 * `startIsEstimated`, `endIsEstimated` (booleans, for defaulted stay times)
 * `location` (name, address, optional coordinates). Flights use `fromAirport` and `toAirport` instead.
-* `travelerIds` (list of Traveler)
+* `travelerIds` (list of Traveler). Who is on it, never who can see it.
+  * An empty list means the group. Stays and plans saved with every traveler ticked are stored empty, so they stay the group's when someone joins later. That includes a solo trip, where a new stay or plan is stored empty. A save that left a removed traveler off keeps its exact list. Flights and transfers store the exact list.
+  * A stay or plan is also the group's when it lists every traveler present at its start. While anyone has tagged flights, a traveler with no flights does not count for this.
+  * A flight or transfer is the group's only when the list is empty.
+  * A member's own view (WP-68) is the items they are on plus the group's. Everything else they can see is a line, not a card. This is a view, not a permission (`src/domain/people/personal.ts`).
 * `visibility`: `everyone` | `only_me` | `specific`
 * `visibleToUserIds` (list, used when `specific`)
 * `showAsBusy` (boolean, default false; when hidden, others see a "Busy" block)
@@ -87,7 +93,9 @@ Stored per traveler where it differs between travelers:
 * `price` (amount and currency)
 * `bookingSite` (for example "Priceline trip 157 845 216 25")
 
-Suggested shape: `ItemPrivate { itemId, travelerId (nullable), confirmationCode, seat, ... }`. Two travelers on the same flight are one Item with two ItemPrivate rows.
+Suggested shape: `ItemPrivate { itemId, travelerId (nullable), addedBy (nullable User), confirmationCode, seat, ... }`. Two travelers on the same flight are one Item with two ItemPrivate rows.
+
+`confirmationCode` and `bookingReference` are personal (WP-69): a row's codes go only to the member linked to its traveler, a shared row's (null `travelerId`) to the members on the booking, and a row for a traveler with no account to `addedBy`, the member who saved it (the trip owner once that member is gone). `addedBy` is stored as a plain column (`item_private.added_by`, set null when the account is deleted) and is never sent to a client. Each traveler has one row per item: codes kept for someone the last editor could not see are folded into that traveler's row, and reads fold older split rows (`oneRowPerTraveler`). A row can name a traveler who is no longer on the item: untagging keeps their codes and notes for them alone until the item is deleted.
 
 ## Deadline
 * `id`
