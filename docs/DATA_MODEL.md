@@ -55,7 +55,7 @@ People on the trip, who may or may not have accounts (a child, a friend who neve
 * `name`
 * `userId` (nullable, link when they join)
 
-**Time on the trip is derived, never stored (WP-68).** A traveler's range runs from their first tagged flight's landing to their last tagged flight's departure. A traveler with no tagged flights is on the whole trip. With only one tagged flight, it is the way in if it leaves in the first half of the trip and the way out otherwise. The range is worked out after `projectTrip`, from the flights the reader can see, so a hidden flight never sets anyone's range. There is no joins or leaves field and no settings step.
+**Time on the trip is derived, never stored (WP-68).** A traveler's range runs from their first tagged flight's landing to their last tagged flight's departure. A traveler with no tagged flights is on the whole trip. With only one tagged flight, place decides whether it is the way in or the way out: it is the way in when it lands where the trip's other items are after it, and the way out when it leaves where they are before it. When that doesn't settle it, the city of any other item is tried, and only then the trip's midpoint. The range is worked out after `projectTrip`, from the flights the reader can see, so a hidden flight never sets anyone's range. There is no joins or leaves field and no settings step.
 
 ## Item
 * `id`

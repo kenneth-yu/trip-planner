@@ -117,6 +117,33 @@ describe("presence comes from your own tagged flights", () => {
   });
 });
 
+describe("a lone flight's direction comes from place", () => {
+  const lateJoiner = ALL.filter((i) => i !== lwinOut);
+
+  it("reads a late joiner's only flight into the trip's city as the way in", () => {
+    expect(presences(view(lateJoiner, L)).get(L)).toEqual({ from: Date.parse(lwinIn.end.at), to: null, flights: true });
+  });
+
+  it("shows the Staying at row on his landing day, and Kenny and Jacob's later plans stay theirs", () => {
+    const personal = personalView(view(lateJoiner, L));
+    expect(present(stayingRow(personal))).toMatchObject({ dayKey: "2026-12-11", title: "Staying at Airbnb, 528 Nathan Road" });
+    expect(ids(personal.others)).toContain(hike.title);
+    expect(ids(personal.mine.items)).not.toContain(hike.title);
+    expect(ids(personal.mine.items)).toContain(dinner.title);
+  });
+
+  it("reads an early flight out of the trip's city as the way out", () => {
+    const yumCha = item("plan", "Yum cha, Maxim's", ["2026-12-02T10:00", HK], ["2026-12-02T11:00", HK], []);
+    const mayaOut = flight("CX 450", "HKG", "TPE", ["2026-12-03T09:00", HK], ["2026-12-03T10:50", HK], [M]);
+    expect(presences(view([...ALL, yumCha, mayaOut], K)).get(M)).toEqual({ from: null, to: Date.parse(mayaOut.start.at), flights: true });
+  });
+
+  it("falls back to the trip's midpoint when no place says which way", () => {
+    const somewhere = flight("ZZ 1", "XXX", "YYY", ["2026-12-03T09:00", HK], ["2026-12-03T10:00", HK], [M]);
+    expect(presences(view([...ALL, somewhere], K)).get(M)?.to).toBeNull();
+  });
+});
+
 describe("yours or someone else's", () => {
   const kenny = personalView(view(ALL, K));
   const lwin = personalView(view(ALL, L));

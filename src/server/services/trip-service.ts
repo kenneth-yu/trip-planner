@@ -124,7 +124,8 @@ function namesTravelers(input: unknown): boolean {
 export function withTravelers(p: ProposedItem, agg: Pick<TripAggregate, "travelers">, actorId: string, named: boolean): ProposedItem {
   const all = agg.travelers.map((x) => x.id);
   const me = agg.travelers.find((x) => x.userId === actorId)?.id ?? null;
-  const travelerIds = storedTravelers(p.type, named ? p.travelerIds : defaultTravelers(p.type, me, all), all);
+  const picked = named ? p.travelerIds : me === null ? [] : defaultTravelers(p.type, me, all);
+  const travelerIds = storedTravelers(p.type, picked, all);
   return { ...p, travelerIds };
 }
 

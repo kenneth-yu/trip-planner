@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import * as t from "../db/schema";
-import { TRIP_ID, USERS, fixtureUuid } from "@/fixtures/december-trip";
+import { TRIP_ID, USERS, fixture, fixtureUuid } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
 import type { Requester } from "@/domain/types";
-import { personalView } from "@/domain/people/personal";
+import { personalView, withNames } from "@/domain/people/personal";
 import { allFindings } from "@/domain/checks/checks";
 import { kenny, testContext } from "../testing";
 import { createTrip, getTripView, quickAddItem } from "./trip-service";
-import { approveEntry, importProposals, listInbox } from "./inbox-service";
+import { approveEntry, importCalendarEvents, importProposals, listInbox } from "./inbox-service";
 import { applyCheckFix } from "./smarts-service";
 import { loadChecks } from "./check-service";
 import { undoActivity } from "./activity-service";
@@ -61,7 +61,7 @@ describe("adding defaults: flights to you, stays and plans to the group, always 
     expect(mine.items.map((i) => i.id)).toEqual([stay.id]);
   });
 
-  it("an approved import defaults the same way, from the member who approves it", async () => {
+  it("an approved import defaults the same way, from the member who imported it", async () => {
     const { ctx } = await withLwin();
     const all = (await getTripView(ctx, TRIP_ID, lwin)).travelers.map((x) => x.id);
     const base = { startIsEstimated: false, endIsEstimated: false, location: null, notes: "", status: "confirmed" as const, problems: [], private: [], deadlines: [], travelerIds: all };
@@ -74,6 +74,52 @@ describe("adding defaults: flights to you, stays and plans to the group, always 
     expect(present(items.find((i) => i.type === "flight")).travelerIds).toEqual([LWIN_TRAVELER]);
     expect(present(items.find((i) => i.type === "plan")).travelerIds).toEqual([]);
     expect(items.every((i) => i.visibility === "everyone")).toBe(true);
+  });
+});
+
+describe("an import approved by someone else stays the importer's", () => {
+  const cx712 = { type: "flight" as const, title: "CX 712", startIsEstimated: false, endIsEstimated: false, location: null, notes: "", status: "confirmed" as const, problems: [], deadlines: [], start: { at: "2026-12-11T03:25:00.000Z", zone: "Asia/Bangkok" }, end: { at: "2026-12-11T06:15:00.000Z", zone: "Asia/Hong_Kong" }, flight: { flightNumber: "CX 712", fromAirport: "BKK", toAirport: "HKG" } };
+
+  it("Lwin's assistant proposes CX 712 with a shared code, Kenny approves, and the flight and code stay Lwin's", async () => {
+    const { ctx } = await withLwin();
+    await importProposals(ctx, TRIP_ID, lwin, [{ ...cx712, travelerIds: [], private: [{ travelerId: null, confirmationCode: "PLACEHOLDER_LWIN_CODE" }] }], { source: "assistant", label: "Lwin's assistant" });
+    for (const entry of await listInbox(ctx, TRIP_ID, kenny)) await approveEntry(ctx, TRIP_ID, entry.id, kenny);
+    const forKenny = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title === "CX 712"));
+    expect(forKenny.travelerIds).toEqual([LWIN_TRAVELER]);
+    expect(JSON.stringify(forKenny)).not.toContain("PLACEHOLDER_LWIN_CODE");
+    const forLwin = present((await getTripView(ctx, TRIP_ID, lwin)).items.find((i) => i.title === "CX 712"));
+    expect(JSON.stringify(forLwin.private)).toContain("PLACEHOLDER_LWIN_CODE");
+  });
+
+  it("a calendar import that names every traveler goes to the importer, not the approver", async () => {
+    const { ctx } = await withLwin();
+    const all = (await getTripView(ctx, TRIP_ID, lwin)).travelers.map((x) => x.id);
+    await importCalendarEvents(ctx, TRIP_ID, lwin, [fixture.calendarEvents[0]], { source: "google_calendar", label: "Lwin", travelerIds: all });
+    for (const entry of await listInbox(ctx, TRIP_ID, kenny)) await approveEntry(ctx, TRIP_ID, entry.id, kenny);
+    const flights = (await getTripView(ctx, TRIP_ID, kenny)).items.filter((i) => i.type === "flight");
+    expect(flights.length).toBeGreaterThan(0);
+    for (const f of flights) expect(f.travelerIds).toEqual([LWIN_TRAVELER]);
+  });
+
+  it("an importer with no traveler of their own gets a flight stored for everyone, never the approver", async () => {
+    const { ctx, db } = await withLwin();
+    await db.delete(t.travelers).where(eq(t.travelers.id, LWIN_TRAVELER));
+    await importProposals(ctx, TRIP_ID, lwin, [{ ...cx712, travelerIds: [], private: [] }], { source: "assistant", label: "Lwin's assistant" });
+    for (const entry of await listInbox(ctx, TRIP_ID, kenny)) await approveEntry(ctx, TRIP_ID, entry.id, kenny);
+    expect(present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title === "CX 712")).travelerIds).toEqual([]);
+  });
+});
+
+describe("view link visitors see only group items", () => {
+  it("never shows a first name or a one-line summary for someone's own flight", async () => {
+    const { ctx } = await withLwin();
+    await asiaTrip(ctx);
+    const visitor = await getTripView(ctx, TRIP_ID, { kind: "link", homeZone: "Europe/London" });
+    const personal = personalView(withNames(visitor));
+    expect(personal.others).toEqual([]);
+    const titles = JSON.stringify(personal.mine.items.map((i) => [i.title, i.flight?.flightNumber]));
+    expect(titles).toContain("CX712");
+    for (const name of ["Lwin", "Kenneth", "Jacob"]) expect(titles).not.toContain(name);
   });
 });
 
@@ -111,7 +157,7 @@ describe("I'm staying here", () => {
     const found = present((await loadChecks(ctx, mine, lwin)).open.find((f) => f.kind === "nowhere_to_sleep"));
     expect(found.actions.fixes[0]).toMatchObject({ kind: "apply", label: "I'm staying here: Airbnb, 528 Nathan Road" });
     const applied = await applyCheckFix(ctx, view, lwin, found.anchor, 0);
-    expect(applied.done).toBe("You're on Airbnb, 528 Nathan Road now.");
+    expect(applied.done).toBe("You're staying at Airbnb, 528 Nathan Road now.");
     const after = present((await getTripView(ctx, TRIP_ID, lwin)).items.find((i) => i.id === stay.id));
     expect(after.travelerIds).toEqual([]);
     expect(personalView(await getTripView(ctx, TRIP_ID, lwin)).mine.items.some((i) => i.id === stay.id)).toBe(true);

@@ -63,7 +63,8 @@ Each screen answers one question. What follows is what answers it, in order, wha
   - **Copy:** "2:15pm Lwin lands from Bangkok · CX 712" at the landing, or "9:40am Lwin flies to Bangkok · CX 713" at the departure when it leaves a city you are in that day; "{Names} leave for {city} · {mode or title}"; "{Names} {plan title}"; "{Names} check in at {stay}" and "check out of {stay}". Names are first names, "Kenny and Jacob", then "Maya, Lwin and 1 more". Verbs agree with the names.
   - Others' lines never take an Up next slot, a day-strip dot, the alert, the nav count or Deadlines. Others' stays never draw in Sleeping in. Trip at a glance puts others' travel ("Lwin lands 2:15pm") after your travel, transfer and checks, before "2 plans". On the desktop grid, others' travel is an outlined bubble with the name in bold; others' plans and stays are not drawn.
   - **Your first day into a stay under way:** one row after your landing, time column "after", "Staying at {stay}" with the place under it, opening the stay.
-  - **No traveler of your own** (visitors, viewers and members not linked to a traveler): the whole visible trip, as before, with an item for some travelers led by first names ("Lwin · CX 712").
+  - **No traveler of your own** (viewers and members not linked to a traveler): the whole visible trip, as before, with an item for some travelers led by first names ("Lwin · CX 712").
+  - **View link visitors:** the whole visible trip as the group's, with no names on any item. Who is on which item is never sent to a link (owner decision).
   - Hidden items are dropped by `projectTrip` before any of this, so they never become a line, a name, a bubble, a count or a range. No toggle, no person filter, no URL state, nothing on the device and no new client JS.
 
 ### Trip, desktop (1000px and wider)

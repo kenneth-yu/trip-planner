@@ -269,7 +269,7 @@ function projectItem(item: Item, requester: Requester, perms: Permissions, acces
     flight: item.flight ? { ...item.flight } : undefined,
     stay: item.stay ? { ...item.stay } : undefined,
     transfer: item.transfer ? structuredClone(item.transfer) : undefined,
-    travelerIds: [...item.travelerIds],
+    travelerIds: requester.kind === "link" ? [] : [...item.travelerIds],
     visibility: item.visibility,
     visibleToUserIds: isCreator ? [...item.visibleToUserIds] : [],
     showAsBusy: item.showAsBusy,

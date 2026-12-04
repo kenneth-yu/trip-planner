@@ -2,7 +2,7 @@ import type { TripView, VisibleItem } from "../visibility/project";
 import type { ItemType } from "../types";
 import { formatClock, instantMs, localDateKey, toLocal } from "../time/format";
 import { flightCities } from "../time/flight-card";
-import { cityAfter, itemCity, whereAt } from "../time/days";
+import { cityAfter, cityBefore, itemCity, whereAt } from "../time/days";
 import { firstName } from "./first-name";
 
 export interface Presence {
@@ -34,7 +34,29 @@ export function presenceOf(items: VisibleItem[], travelerId: string): Presence {
   const last = flights.at(-1);
   if (!first || !last) return WHOLE_TRIP;
   if (flights.length > 1) return { from: instantMs(first.end), to: instantMs(last.start), flights: true };
-  return instantMs(first.start) < tripMiddle(items) ? { from: instantMs(first.end), to: null, flights: true } : { from: null, to: instantMs(first.start), flights: true };
+  return inbound(first, items) ? { from: instantMs(first.end), to: null, flights: true } : { from: null, to: instantMs(first.start), flights: true };
+}
+
+function sameCity(a: string | null, b: string | null): boolean {
+  return a !== null && b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+function leaning(lands: boolean, leaves: boolean): boolean | null {
+  return lands === leaves ? null : lands;
+}
+
+function inbound(flight: VisibleItem, items: VisibleItem[]): boolean {
+  const { from, to } = flightCities(flight);
+  const ground = items.filter((i) => i.type !== "flight");
+  const landedAt = instantMs(flight.end);
+  const leftAt = instantMs(flight.start);
+  const afterLanding = ground.some((i) => instantMs(i.end) > landedAt && sameCity(cityBefore(i), to));
+  const beforeLeaving = ground.some((i) => instantMs(i.start) < leftAt && sameCity(cityAfter(i), from));
+  const anywhere = leaning(
+    ground.some((i) => sameCity(itemCity(i), to)),
+    ground.some((i) => sameCity(itemCity(i), from)),
+  );
+  return leaning(afterLanding, beforeLeaving) ?? anywhere ?? leftAt < tripMiddle(items);
 }
 
 export function presences(view: Pick<TripView, "items" | "travelers">): Map<string, Presence> {

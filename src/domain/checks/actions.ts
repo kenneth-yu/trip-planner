@@ -124,7 +124,7 @@ export function stayAfterLeavingActions(canEdit: boolean, stay: VisibleItem, day
 export function sleepActions(canEdit: boolean, tripId: string, city: string | null, night: string, nextDay: string, join?: { stay: VisibleItem; travelerId: string }): CheckActions {
   const add: CheckFix = { kind: "link", label: "Add a stay", href: addHref(tripId, { type: "stay", city: city ?? undefined, checkIn: night, checkOut: nextDay }) };
   const joining: CheckFix[] = join
-    ? [{ kind: "apply", label: `I'm staying here: ${shortTitle(join.stay.title)}`, done: `You're on ${join.stay.title} now.`, op: { type: "joinStay", itemId: join.stay.id, travelerId: join.travelerId } }]
+    ? [{ kind: "apply", label: `I'm staying here: ${shortTitle(join.stay.title)}`, done: `You're staying at ${join.stay.title} now.`, op: { type: "joinStay", itemId: join.stay.id, travelerId: join.travelerId } }]
     : [];
   return editOnly(canEdit, {
     fixes: [...joining, add],

@@ -18,7 +18,6 @@ import { TripGridView } from "../../trips/[tripId]/trip-grid";
 import { UpNext } from "../../trips/[tripId]/up-next";
 import { ZONE_COOKIE, ZoneHint } from "./zone-hint";
 import { ShownAt } from "@/app/ui/connection/shown-at";
-import { withNames } from "@/domain/people/personal";
 
 export async function generateMetadata({ params }: PageProps<"/v/[token]">): Promise<Metadata> {
   const { token } = await params;
@@ -36,8 +35,7 @@ export default async function VisitorPage({ params, searchParams }: PageProps<"/
   const hint = parseZoneHint((await cookies()).get(ZONE_COOKIE)?.value);
   const loaded = await loadLinkPage(token, hint);
   if (!loaded) notFound();
-  const { ctx, view: projected, zoneKnown } = loaded;
-  const view = withNames(projected);
+  const { ctx, view, zoneKnown } = loaded;
   const nowMs = ctx.now().getTime();
   const days = buildDays(view, { homeLabel: YOUR_TIME, homeReferences: zoneKnown });
   const rawGrid = buildTripGrid(view, nowMs);
@@ -46,7 +44,7 @@ export default async function VisitorPage({ params, searchParams }: PageProps<"/
   const todayKey = DateTime.fromMillis(nowMs, { zone: view.homeZone }).toISODate();
   const status = visitorStatus(view, nowMs, zoneKnown);
   const span = tripSpan(view, nowMs);
-  const decisions = openDeadlines(await listDeadlines(ctx, projected));
+  const decisions = openDeadlines(await listDeadlines(ctx, view));
   const here = `/v/${token}`;
 
   return (

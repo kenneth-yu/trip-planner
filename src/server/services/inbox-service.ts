@@ -257,7 +257,7 @@ async function approveOnce(ctx: ServiceContext, tripId: string, entryId: string,
       : resolveImportDifferences(row.proposed, row.differences, decision.choices ?? {});
     const { record: known, dropped } = onlyKnownTravelers(edited, new Set(agg.travelers.map((x) => x.id)));
     const everyone = !dropped && (known.travelerIds.length === 0 || agg.travelers.every((x) => known.travelerIds.includes(x.id)));
-    const proposal = dropped ? known : withTravelers(known, agg, requester.userId, !everyone);
+    const proposal = dropped ? known : withTravelers(known, agg, row.importerId, !everyone);
     const item = proposalToItem(ctx, tripId, requester.userId, proposal, { booked: decision.booked });
     await claimEntry(tx, entryId, "add", { resultItemId: item.id, decidedBy: requester.userId, decidedAt: ctx.now() });
     await saveItem(tx, item);
