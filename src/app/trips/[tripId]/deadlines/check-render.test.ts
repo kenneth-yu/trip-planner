@@ -5,16 +5,32 @@ import type { Attention } from "@/server/attention";
 import { AttentionPage } from "../attention";
 import { startOf } from "./check-controls";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 vi.mock("./actions", () => ({
   dismissCheckAction: vi.fn(),
   restoreCheckAction: vi.fn(),
 }));
+vi.mock("../smart-actions", () => ({ applyFixAction: vi.fn(), undoFixAction: vi.fn(), hideTipKindAction: vi.fn() }));
 
-const SENTENCE = "Two stays overlap Dec 10 to 13: Airbnb 528 Nathan Road and 'Stay at Total (USD) $1,183.22'. Check whether one is a duplicate.";
+const SENTENCE = "Two stays overlap Dec 10 to 13: Airbnb 528 Nathan Road and 'Stay at Total (USD) $1,183.22'.";
 const TRIP = "00000000-0000-4000-8300-000000000001";
 
 function data(canEdit: boolean): Attention {
-  const finding = { key: "overlapping_stays|a@1|b@2|", kind: "overlapping_stays" as const, sentence: SENTENCE, itemIds: ["a", "b"], anchor: "0123456789abcdef" };
+  const finding = {
+    key: "overlapping_stays|a@1|b@2|",
+    kind: "overlapping_stays" as const,
+    sentence: SENTENCE,
+    question: "Is one a duplicate?",
+    itemIds: ["a", "b"],
+    anchor: "0123456789abcdef",
+    actions: {
+      fixes: [
+        { kind: "apply" as const, label: "Delete Stay at Total (USD) $1,183.22", done: "Deleted.", op: { type: "delete" as const, itemId: "b" } },
+        { kind: "apply" as const, label: "Delete Airbnb", done: "Deleted.", op: { type: "delete" as const, itemId: "a" } },
+      ],
+      dismissLabel: "Both are right",
+    },
+  };
   return {
     deadlines: [],
     findings: [finding],
@@ -31,16 +47,20 @@ function data(canEdit: boolean): Attention {
 const html = (canEdit: boolean) => renderToStaticMarkup(createElement(AttentionPage, { data: data(canEdit), tripId: TRIP }));
 
 describe("check controls as rendered", () => {
-  it("editors get This is fine on each check and Show again on each dismissed one", () => {
+  it("editors get the question, each fix and the worded dismiss, and Show again on each dismissed one", () => {
     const out = html(true);
-    expect(out).toContain("This is fine");
+    expect(out).toContain("Is one a duplicate?");
+    expect(out).toContain("Delete Airbnb");
+    expect(out).toContain("Both are right");
+    expect(out).not.toContain("This is fine");
     expect(out).toContain("Show again");
     expect(out).toContain('id="check-0123456789abcdef"');
   });
 
-  it("viewers get neither control, but still see the check and the folded list", () => {
+  it("viewers get no controls, but still see the check and the folded list", () => {
     const out = html(false);
-    expect(out).not.toContain("This is fine");
+    expect(out).not.toContain("Both are right");
+    expect(out).not.toContain("Delete Airbnb");
     expect(out).not.toContain("Show again");
     expect(out).not.toContain("Undo");
     expect(out).toContain("Two stays overlap Dec 10 to 13");
@@ -49,11 +69,11 @@ describe("check controls as rendered", () => {
   });
 
   it("the accessible name holds the first eight words and nothing after them", () => {
-    const label = `This is fine: ${startOf(SENTENCE)}`;
-    expect(label).toBe("This is fine: Two stays overlap Dec 10 to 13: Airbnb");
+    const label = `Both are right: ${startOf(SENTENCE)}`;
+    expect(label).toBe("Both are right: Two stays overlap Dec 10 to 13: Airbnb");
     const out = html(true);
     expect(out).toContain(`aria-label="${label}"`);
-    expect(out).not.toContain("aria-label=\"This is fine: Two stays overlap Dec 10 to 13: Airbnb 528");
+    expect(out).not.toContain("aria-label=\"Both are right: Two stays overlap Dec 10 to 13: Airbnb 528");
   });
 
   it("the page never prints a finding key", () => {

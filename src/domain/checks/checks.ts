@@ -4,7 +4,22 @@ import { itemCity, whereAt } from "../time/days";
 import { flightCities } from "../time/flight-card";
 import { formatClock, formatShortDate, instantMs, localDateKey, toLocal } from "../time/format";
 import { airportByCode, airportShortName } from "../time/places";
-import { smartChecks, type SmartFix } from "../smarts";
+import { smartChecks } from "../smarts";
+import {
+  airportSwitchActions,
+  busyOverlapActions,
+  cityChangeActions,
+  lateArrivalActions,
+  outsidePlacesActions,
+  overlapActions,
+  riskyConnectionActions,
+  sleepActions,
+  stayLabel,
+  tightConnectionActions,
+  unsurePlaceActions,
+  wrongTimeActions,
+  type CheckActions,
+} from "./actions";
 import type { Zone } from "../types";
 
 export type CheckKind =
@@ -27,7 +42,8 @@ export interface Finding {
   sentence: string;
   itemIds: string[];
   why?: string;
-  fix?: SmartFix;
+  question?: string;
+  actions: CheckActions;
 }
 
 const HOUR = 3600_000;
@@ -41,12 +57,16 @@ export function findingKey(kind: CheckKind, items: Pick<VisibleItem, "id" | "upd
 
 const byStart = (a: VisibleItem, b: VisibleItem) => instantMs(a.start) - instantMs(b.start);
 const of = (view: TripView, type: VisibleItem["type"]) => view.items.filter((i) => i.type === type).sort(byStart);
-const label = (i: VisibleItem) => i.stay?.propertyName ?? i.title;
+const label = stayLabel;
 const shareTraveler = (a: VisibleItem, b: VisibleItem) =>
   !a.travelerIds.length || !b.travelerIds.length || a.travelerIds.some((t) => b.travelerIds.includes(t));
 const airportName = (code: string) => {
   const a = airportByCode(code);
   return a ? airportShortName(a) : code;
+};
+const airportPlace = (code: string) => {
+  const a = airportByCode(code);
+  return a ? `${airportShortName(a)} Airport, ${a.city}` : code;
 };
 const dayOf = (t: VisibleItem["start"]) => formatShortDate(toLocal(t));
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
@@ -76,8 +96,10 @@ export function overlappingStays(view: TripView): Finding[] {
       out.push({
         key: findingKey("overlapping_stays", [a, b]),
         kind: "overlapping_stays",
-        sentence: `Two stays overlap ${from} to ${to}: ${label(a)} and '${label(b)}'. Check whether one is a duplicate.`,
+        sentence: `Two stays overlap ${from} to ${to}: ${label(a)} and '${label(b)}'.`,
+        ...(view.permissions.canEdit ? { question: "Is one a duplicate?" } : {}),
         itemIds: [a.id, b.id],
+        actions: overlapActions(view.permissions.canEdit, a, b),
       });
     }
   }
@@ -126,6 +148,7 @@ export function nowhereToSleep(view: TripView): Finding[] {
       kind: "nowhere_to_sleep" as const,
       sentence: `Nowhere booked for the night of ${formatShortDate(DateTime.fromISO(n.night))}${n.city ? ` in ${n.city}` : ""}.`,
       itemIds: [],
+      actions: sleepActions(view.permissions.canEdit, view.trip.id, n.city, n.night, DateTime.fromISO(n.night).plus({ days: 1 }).toISODate() ?? n.night),
     }));
 }
 
@@ -141,6 +164,7 @@ export function airportSwitch(view: TripView): Finding[] {
       kind: "airport_switch",
       sentence: `You land at ${airportName(land.flight.toAirport)} on ${dayOf(land.end)} but fly out of ${airportName(next.flight.fromAirport)} on ${dayOf(next.start)}.`,
       itemIds: [land.id, next.id],
+      actions: airportSwitchActions(view.permissions.canEdit, view.trip.id, airportPlace(land.flight.toAirport), airportPlace(next.flight.fromAirport), localDateKey(next.start)),
     });
   }
   return out;
@@ -153,14 +177,16 @@ export function cityChangeNoTransport(view: TripView): Finding[] {
   for (let i = 1; i < stays.length; i++) {
     const [prev, next] = [stays[i - 1], stays[i]];
     const [from, to] = [itemCity(prev), itemCity(next)];
-    if (from === to) continue;
+    if (!from || !to || from === to) continue;
     const covered = moves.some((m) => instantMs(m.start) >= instantMs(prev.start) && instantMs(m.end) <= instantMs(next.end));
     if (covered) continue;
     out.push({
       key: findingKey("city_change_no_transport", [prev, next]),
       kind: "city_change_no_transport",
       sentence: `Nothing booked to get from ${from} to ${to} on ${dayOf(next.start)}.`,
+      ...(view.permissions.canEdit ? { question: `How are you getting to ${to}?` } : {}),
       itemIds: [prev.id, next.id],
+      actions: cityChangeActions(view.permissions.canEdit, view.trip.id, from, to, localDateKey(next.start)),
     });
   }
   return out;
@@ -187,6 +213,7 @@ export function lateArrival(view: TripView): Finding[] {
       kind: "late_arrival",
       sentence: `Your ${what} at ${when} and ${label(stay)} asks to be told about arrivals after ${cut}. Check in first or let them know.`,
       itemIds: [stay.id, before.item.id],
+      actions: lateArrivalActions(view.permissions.canEdit, view.trip.id, stay),
     });
   }
   return out;
@@ -205,6 +232,7 @@ export function planOutsidePlaces(view: TripView): Finding[] {
       kind: "plan_outside_places",
       sentence: `${plan.title.split(",")[0]} is in ${city}, but you are in ${where.city} at ${formatClock(t)} on ${formatShortDate(t)}.`,
       itemIds: [plan.id],
+      actions: outsidePlacesActions(view.permissions.canEdit, view.trip.id, plan),
     });
   }
   return out;
@@ -226,6 +254,7 @@ export function tightConnection(view: TripView): Finding[] {
       kind: "tight_connection",
       sentence: `You land at ${formatClock(toLocal(flight.end))} and your next plan is at ${formatClock(toLocal(next.start))}. That may be tight${buffer === TIGHT_INTERNATIONAL_MS ? " after immigration" : ""}.`,
       itemIds: [flight.id, next.id],
+      actions: tightConnectionActions(view.permissions.canEdit, view.trip.id, next),
     });
   }
   return out;
@@ -243,6 +272,7 @@ export function busyOverlap(view: TripView): Finding[] {
       kind: "busy_overlap",
       sentence: `You have something else at ${formatClock(toLocal(b.start))}.`,
       itemIds: [clash.id],
+      actions: busyOverlapActions(view.permissions.canEdit, view.trip.id, clash),
     });
   }
   return out;
@@ -256,11 +286,20 @@ export function unsurePlace(view: TripView): Finding[] {
       kind: "unsure_place" as const,
       sentence: `${i.title.split(",")[0]}: ${i.flags.join(" ")}`,
       itemIds: [i.id],
+      actions: unsurePlaceActions(view.permissions.canEdit, view.trip.id, i),
     }));
 }
 
 export function smartFindings(view: TripView): Finding[] {
-  return smartChecks(view).map((c) => ({ key: c.key, kind: c.kind, sentence: c.line, itemIds: c.itemIds, why: c.why, ...(c.fix ? { fix: c.fix } : {}) }));
+  const canEdit = view.permissions.canEdit;
+  return smartChecks(view).map((c) => ({
+    key: c.key,
+    kind: c.kind,
+    sentence: c.line,
+    itemIds: c.itemIds,
+    why: c.why,
+    actions: c.kind === "wrong_time" ? wrongTimeActions(canEdit, c.itemId, c.fix) : riskyConnectionActions(canEdit, view.trip.id, c.itemIds[c.itemIds.length - 1] ?? c.itemId),
+  }));
 }
 
 export const CHECKS: ((view: TripView) => Finding[])[] = [

@@ -45,7 +45,7 @@ export default async function InboxPage({ params, searchParams }: PageProps<"/tr
           const start = toLocal(p.start);
           const card = p.type === "flight" && p.flight?.fromAirport && p.flight.toAirport ? buildFlightCard({ id: e.id, ...p }, requester.homeZone) : null;
           return (
-            <li key={e.id}>
+            <li key={e.id} id={`entry-${e.id}`}>
               <div>
                 <strong>{p.title}</strong> <span className={styles.muted}>{p.type}</span>
               </div>

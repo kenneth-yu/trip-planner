@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import styles from "./smart-line.module.css";
-import { applyFixAction, hideTipKindAction, markFineAction, type SmartResult } from "./smart-actions";
+import { hideTipKindAction, type SmartResult } from "./smart-actions";
 import type { TipKind } from "@/domain/smarts/kinds";
 
 function useAction() {
@@ -23,23 +23,6 @@ function useAction() {
 
 function Failed({ failed }: { failed: boolean }) {
   return <span role="alert">{failed ? "That did not save. Try again." : ""}</span>;
-}
-
-export function CheckButtons({ tripId, anchor, fix }: { tripId: string; anchor: string; fix?: { label: string; done: string } }) {
-  const { busy, failed, run } = useAction();
-  return (
-    <div className={styles.actions}>
-      {fix && (
-        <button type="button" className={styles.action} disabled={busy} onClick={() => run(() => applyFixAction({ tripId, anchor }))}>
-          {fix.label}
-        </button>
-      )}
-      <button type="button" className={styles.action} disabled={busy} onClick={() => run(() => markFineAction({ tripId, anchor }))}>
-        This is fine
-      </button>
-      <Failed failed={failed} />
-    </div>
-  );
 }
 
 export function TipButtons({ tripId, kind }: { tripId: string; kind: TipKind }) {

@@ -195,9 +195,9 @@ export async function updateItem(ctx: ServiceContext, tripId: string, itemId: st
   return updated;
 }
 
-export async function removeItem(ctx: ServiceContext, tripId: string, itemId: string, requester: Requester): Promise<void> {
+export async function removeItem(ctx: ServiceContext, tripId: string, itemId: string, requester: Requester): Promise<string> {
   const actorId = memberId(requester);
-  await ctx.db.transaction(async (tx) => {
+  const activityId = await ctx.db.transaction(async (tx) => {
     await lockItem(tx, tripId, itemId);
     const agg = await requireAggregate(tx, tripId);
     const before = agg.items.find((i) => i.id === itemId);
@@ -205,9 +205,10 @@ export async function removeItem(ctx: ServiceContext, tripId: string, itemId: st
     assertCanEditItem(agg, requester, before);
     await deleteItem(tx, tripId, itemId);
     await touchTrip(tx, tripId);
-    await insertActivity(tx, { tripId, actorId, action: "deleted", itemId, before });
+    return insertActivity(tx, { tripId, actorId, action: "deleted", itemId, before });
   });
   await ctx.onTripChanged(tripId);
+  return activityId;
 }
 
 export async function viewerTravelerId(ctx: ServiceContext, tripId: string, requester: Requester): Promise<string | null> {

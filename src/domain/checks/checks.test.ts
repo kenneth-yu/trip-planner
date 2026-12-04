@@ -14,8 +14,8 @@ describe("checks on the fixture trip", () => {
 
   it("finds exactly the expected problems", () => {
     expect(found).toEqual([
-      "Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Total (USD) $1,183.22'. Check whether one is a duplicate.",
-      "Two stays overlap Dec 13 to 14: Stay at Total (USD) $1,183.22 and 'Hotel Resol Ueno'. Check whether one is a duplicate.",
+      "Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Total (USD) $1,183.22'.",
+      "Two stays overlap Dec 13 to 14: Stay at Total (USD) $1,183.22 and 'Hotel Resol Ueno'.",
       "You land at Haneda on Dec 2 but fly out of Narita on Dec 5.",
       "You land at Narita on Dec 13 but fly out of Haneda on Dec 15.",
       "Nothing booked to get from Hong Kong to Shenzhen on Dec 6.",

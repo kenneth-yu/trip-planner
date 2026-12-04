@@ -9,16 +9,7 @@ import { itemOf } from "../item-of";
 import { itemHeading } from "../item-title";
 import { editItem } from "./actions";
 import { firstEmptyRequired } from "./first-required";
-
-const FOCUS_TARGETS = ["code", "seat"] as const;
-
-function focusFieldFor(focus: string | undefined, travelerIds: string[], viewerTraveler: string | null): string | null {
-  const target = FOCUS_TARGETS.find((t) => t === focus);
-  if (!target || travelerIds.length === 0) return null;
-  const who = viewerTraveler && travelerIds.includes(viewerTraveler) ? viewerTraveler : travelerIds[0];
-  if (target === "seat") return `seat:${who}`;
-  return travelerIds.length === 1 ? "confirmationCode" : `code:${who}`;
-}
+import { focusFieldFor } from "./focus-field";
 
 export default async function EditItemPage({ params, searchParams }: PageProps<"/trips/[tripId]/items/[itemId]/edit">) {
   const { tripId, itemId } = await params;
@@ -45,7 +36,7 @@ export default async function EditItemPage({ params, searchParams }: PageProps<"
         submitLabel="Save changes"
         backLabel="Cancel"
         backHref={`/trips/${tripId}/items/${itemId}`}
-        editing={{ itemId, title: heading, focusField: (booked === "yes" && !item.booked ? firstEmptyRequired(item) : null) ?? focusFieldFor(typeof focus === "string" ? focus : undefined, item.travelerIds, traveler) }}
+        editing={{ itemId, title: heading, focusField: (booked === "yes" && !item.booked ? firstEmptyRequired(item) : null) ?? focusFieldFor(typeof focus === "string" ? focus : undefined, item, traveler) }}
       />
     </div>
   );

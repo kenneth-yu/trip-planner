@@ -18,7 +18,7 @@ describe("the Travel tips section of the account page", () => {
     expect(html).toContain("Sleep on long flights");
     expect(html).toContain("Storing bags around check-in and check-out");
     expect(html).toContain("always show");
-    expect(html).toContain("choose This is fine on it");
+    expect(html).toContain("answer it with its dismiss button");
     expect(html).not.toContain("Border crossings");
     expect(html).not.toContain("Plans right after a long flight");
   });

@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { smartTips } from "@/domain/smarts/tips";
@@ -8,7 +9,8 @@ import * as t from "../db/schema";
 import { jacob, kenny, testContext } from "../testing";
 import { CheckGone, loadChecks } from "./check-service";
 import { saveTipPreferences } from "./preference-service";
-import { acknowledgeTipsIntro, applySmartFix, loadTipsForPage, tipAnchor } from "./smarts-service";
+import { acknowledgeTipsIntro, applyCheckFix, loadTipsForPage, tipAnchor } from "./smarts-service";
+import { undoActivity } from "./activity-service";
 import { getTripView, updateItem } from "./trip-service";
 
 const VIEWER = { id: "00000000-0000-4000-8100-000000000c01", name: "Mom Feldman" };
@@ -88,7 +90,7 @@ describe("applying a suggested fix", () => {
     const id = await slipDinner(world);
     const view = await getTripView(world.ctx, TRIP_ID, kenny);
     const found = present((await loadChecks(world.ctx, view, kenny)).open.find((f) => f.kind === "wrong_time"));
-    await applySmartFix(world.ctx, view, kenny, found.anchor);
+    await applyCheckFix(world.ctx, view, kenny, found.anchor, 0);
     const after = await getTripView(world.ctx, TRIP_ID, kenny);
     expect(present(after.items.find((i) => i.id === id)).start.at).toBe(fromLocal("2026-12-09T18:30", "Asia/Hong_Kong").at);
     expect((await loadChecks(world.ctx, after, kenny)).open.some((f) => f.kind === "wrong_time")).toBe(false);
@@ -98,9 +100,91 @@ describe("applying a suggested fix", () => {
     const world = await setup();
     await slipDinner(world);
     const view = await getTripView(world.ctx, TRIP_ID, kenny);
-    await expect(applySmartFix(world.ctx, view, kenny, "0000000000000000")).rejects.toBeInstanceOf(CheckGone);
+    await expect(applyCheckFix(world.ctx, view, kenny, "0000000000000000", 0)).rejects.toBeInstanceOf(CheckGone);
     const found = present((await loadChecks(world.ctx, view, kenny)).open.find((f) => f.kind === "wrong_time"));
-    await expect(applySmartFix(world.ctx, view, viewer, found.anchor)).rejects.toThrow();
-    await expect(applySmartFix(world.ctx, view, linkVisitor, found.anchor)).rejects.toThrow();
+    await expect(applyCheckFix(world.ctx, view, viewer, found.anchor, 0)).rejects.toThrow();
+    await expect(applyCheckFix(world.ctx, view, linkVisitor, found.anchor, 0)).rejects.toThrow();
+  });
+});
+
+describe("applying a one tap delete from a check", () => {
+  async function overlapOf(world: Awaited<ReturnType<typeof setup>>) {
+    const view = await getTripView(world.ctx, TRIP_ID, kenny);
+    const found = present((await loadChecks(world.ctx, view, kenny)).open.find((f) => f.kind === "overlapping_stays"));
+    const fix = present(found.actions.fixes[0]);
+    if (fix.kind !== "apply" || fix.op.type !== "delete") throw new Error("expected a delete");
+    return { view, found, fix, itemId: fix.op.itemId };
+  }
+
+  const stays = async (world: Awaited<ReturnType<typeof setup>>) => (await getTripView(world.ctx, TRIP_ID, kenny)).items.filter((i) => i.type === "stay").map((i) => i.id);
+
+  it("deletes the stay it names through the normal delete path and says what it deleted", async () => {
+    const world = await setup();
+    const { view, found, fix, itemId } = await overlapOf(world);
+    const applied = await applyCheckFix(world.ctx, view, kenny, found.anchor, 0);
+    expect(applied.done).toBe(fix.done);
+    expect(await stays(world)).not.toContain(itemId);
+    const rows = await world.db.select().from(t.activity);
+    expect(rows.filter((r) => r.action === "deleted" && r.itemId === itemId)).toHaveLength(1);
+    expect(applied.undoActivityId).toBe(rows.find((r) => r.action === "deleted" && r.itemId === itemId)?.id);
+  });
+
+  it("Undo brings the stay back", async () => {
+    const world = await setup();
+    const { view, found, itemId } = await overlapOf(world);
+    const applied = await applyCheckFix(world.ctx, view, kenny, found.anchor, 0);
+    await undoActivity(world.ctx, TRIP_ID, kenny, present(applied.undoActivityId));
+    expect(await stays(world)).toContain(itemId);
+  });
+
+  it("changes nothing and says the check is gone when an involved stay changed since", async () => {
+    const world = await setup();
+    const { found, itemId } = await overlapOf(world);
+    await updateItem(world.ctx, TRIP_ID, found.itemIds.find((id) => id !== itemId) ?? itemId, jacob, { notes: "Changed since" });
+    const before = await stays(world);
+    const fresh = await getTripView(world.ctx, TRIP_ID, kenny);
+    await expect(applyCheckFix(world.ctx, fresh, kenny, found.anchor, 0)).rejects.toBeInstanceOf(CheckGone);
+    expect(await stays(world)).toEqual(before);
+  });
+
+  it("changes nothing for a fix number the check does not have or one that is only a link", async () => {
+    const world = await setup();
+    const { view, found } = await overlapOf(world);
+    const before = await stays(world);
+    await expect(applyCheckFix(world.ctx, view, kenny, found.anchor, 3)).rejects.toBeInstanceOf(CheckGone);
+    const city = present((await loadChecks(world.ctx, view, kenny)).open.find((f) => f.kind === "city_change_no_transport"));
+    await expect(applyCheckFix(world.ctx, view, kenny, city.anchor, 0)).rejects.toBeInstanceOf(CheckGone);
+    expect(await stays(world)).toEqual(before);
+  });
+
+  it("never lets a viewer or a link visitor delete, even holding the anchor", async () => {
+    const world = await setup();
+    const { view, found } = await overlapOf(world);
+    const before = await stays(world);
+    await expect(applyCheckFix(world.ctx, view, viewer, found.anchor, 0)).rejects.toThrow();
+    await expect(applyCheckFix(world.ctx, view, linkVisitor, found.anchor, 0)).rejects.toThrow();
+    const viewerView = await getTripView(world.ctx, TRIP_ID, viewer);
+    await expect(applyCheckFix(world.ctx, viewerView, viewer, found.anchor, 0)).rejects.toThrow();
+    expect(await stays(world)).toEqual(before);
+  });
+});
+
+describe("what a viewer and a hidden item see in the checks", () => {
+  it("a viewer who may see deadlines gets the sentences with no actions", async () => {
+    const world = await setup();
+    await world.db.update(t.trips).set({ viewersSeeDeadlines: true });
+    const view = await getTripView(world.ctx, TRIP_ID, viewer);
+    const open = (await loadChecks(world.ctx, view, viewer)).open;
+    expect(open.length).toBeGreaterThan(0);
+    for (const f of open) expect(f.actions).toEqual({ fixes: [], dismissLabel: null });
+  });
+
+  it("a stay hidden from the editor is not named in any label", async () => {
+    const world = await setup();
+    const view0 = await getTripView(world.ctx, TRIP_ID, jacob);
+    const airbnb = present(view0.items.find((i) => i.title.startsWith("Airbnb")));
+    await world.db.update(t.items).set({ visibility: "only_me", createdBy: USERS.jacob.id }).where(eq(t.items.id, airbnb.id));
+    const view = await getTripView(world.ctx, TRIP_ID, kenny);
+    expect(JSON.stringify((await loadChecks(world.ctx, view, kenny)).open)).not.toContain("Airbnb");
   });
 });

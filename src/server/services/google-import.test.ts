@@ -198,7 +198,7 @@ describe("importing the fixture through the real Google reader, a few events to 
       else await approveEntry(ctx, TRIP_ID, entry.id, kenny);
     }
     const sentences = runChecks(await getTripView(ctx, TRIP_ID, kenny)).map((f) => f.sentence);
-    expect(sentences).toContain("Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Total (USD) $1,183.22'. Check whether one is a duplicate.");
+    expect(sentences).toContain("Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Total (USD) $1,183.22'.");
   });
 
   it("proposes exactly the four cancellation deadlines the events name, each with its instant and its zone", async () => {

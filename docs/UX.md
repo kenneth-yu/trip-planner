@@ -24,7 +24,7 @@ Standards we cite: WCAG 2.2 AA as the floor; Nielsen's ten heuristics; Apple HIG
 | Information | Hidden until | Visible at a glance | Gone or folded when |
 |---|---|---|---|
 | Decision deadline | always listed on Deadlines | in the warning color, on the trip page, when within 3 days | it passes: folds into "Already passed" on Deadlines |
-| Check (overlap, missing transfer, airport switch, late arrival, wrong city) | always listed on Deadlines | on the trip page when it concerns the next 14 days, or the trip starts within 14 days | dismissed ("This is fine", WP-17) or the items change so it no longer applies |
+| Check (overlap, missing transfer, airport switch, late arrival, wrong city) | always listed on Deadlines | on the trip page when it concerns the next 14 days, or the trip starts within 14 days | dismissed with its worded answer ("Both are right", "That's right", WP-49), fixed, or the items change so it no longer applies |
 | Inbox entries | none | one alert on the trip page while any are pending; the nav shows "Inbox (2)" | the last one is decided: the alert and the count vanish |
 | Up next (phone) | none | before and during the trip: the next three things with "in 4 days" or "in 2 hours" | after the trip: replaced by one line, "You were back on Dec 15." |
 | Countdown | none | before the trip: "You leave in 4 days" | the trip starts: becomes "Day 3 of 15" |
@@ -76,6 +76,7 @@ Each screen answers one question. What follows is what answers it, in order, wha
 ### Deadlines (`/trips/[id]/deadlines`)
 - **Question:** what do I have to decide, and by when?
 - **Order:** "Decide in the next few days" (warning color); "Later"; then checks under one name everywhere: **"Worth a look"**. The phone alert, the desktop panel and this page all use it. "Already passed" folds at the bottom.
+- **Worth a look (WP-49):** every check is a sentence, sometimes a question ("Is one a duplicate?"), one fast fix and a dismiss worded as the true answer, never "This is fine". Fixes either change data in one tap with Undo (delete a duplicate stay) or open Add or Edit with the fields filled and the field that needs attention focused. The trip page panel and the Deadlines page show the same buttons; the phone alert links to the Deadlines page. Viewers see the sentence only. The buttons are outlined (rule 7), 44 px tall, and wrap on a 320 px screen.
 - **Times:** say "midnight" and "noon", never "12:00am". A deadline at local midnight reads "by the end of Fri Dec 4".
 
 ### Travel tips (trip page, item page)
