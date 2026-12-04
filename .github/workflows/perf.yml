@@ -25,6 +25,9 @@ on:
       - "!**/*.ico"
       - "!**/*.png"
       - "!**/*.svg"
+      - "public/**"
+      - "src/fixtures/**"
+      - "tsconfig.json"
       - "perf/**"
       - "**/*.perf.test.ts"
   schedule:
