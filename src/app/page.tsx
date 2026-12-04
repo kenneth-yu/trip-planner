@@ -1,6 +1,6 @@
 import { currentUser } from "@/server/auth/session";
 import { requestContext } from "@/server/app-context";
-import { listTrips } from "@/server/services/trip-service";
+import { listYourTrips } from "@/server/services/trip-service";
 import { signOutAction } from "./sign-out/actions";
 import { signInModel } from "./sign-in/model";
 import { SignInScreen } from "./sign-in/sign-in-screen";
@@ -17,11 +17,11 @@ export default async function Home() {
       </>
     );
   }
-  const trips = await listTrips(await requestContext(), user.id);
+  const listing = await listYourTrips(await requestContext(), { kind: "member", userId: user.id, homeZone: user.homeZone });
   return (
     <>
       <PendingNotice />
-      <TripList trips={trips} signOut={signOutAction} />
+      <TripList listing={listing} signOut={signOutAction} />
     </>
   );
 }

@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import * as t from "../db/schema";
 import { openJson, SealError, sealJson } from "../crypto/sealed";
 import { itemPrivateSchema } from "../crypto/schemas";
-import type { Deadline, Item, ItemPrivate, TripAggregate } from "@/domain/types";
+import type { Deadline, Item, ItemPrivate, Role, TripAggregate } from "@/domain/types";
 import { InputProblem } from "@/domain/import/problem";
 
 const iso = (d: Date) => d.toISOString();
@@ -184,5 +184,36 @@ export async function tripsForUser(db: DbOrTx, userId: string) {
     .select({ id: t.trips.id, name: t.trips.name, role: t.memberships.role })
     .from(t.memberships)
     .innerJoin(t.trips, eq(t.trips.id, t.memberships.tripId))
+    .where(eq(t.memberships.userId, userId))
+    .orderBy(asc(t.trips.name), asc(t.trips.id));
+}
+
+export async function tripOutlinesForUser(db: DbOrTx, userId: string): Promise<{ outline: TripAggregate; role: Role }[]> {
+  const trips = await db
+    .select({ trip: t.trips, role: t.memberships.role })
+    .from(t.memberships)
+    .innerJoin(t.trips, eq(t.trips.id, t.memberships.tripId))
     .where(eq(t.memberships.userId, userId));
+  if (trips.length === 0) return [];
+  const rows = await db
+    .select()
+    .from(t.items)
+    .where(inArray(t.items.tripId, trips.map((r) => r.trip.id)));
+  return trips.map(({ trip, role }) => ({
+    role,
+    outline: {
+      trip: {
+        id: trip.id,
+        name: trip.name,
+        ownerId: trip.ownerId,
+        viewersSeeDeadlines: trip.viewersSeeDeadlines,
+        createdAt: iso(trip.createdAt),
+        updatedAt: iso(trip.updatedAt),
+      },
+      memberships: [{ tripId: trip.id, userId, role }],
+      travelers: [],
+      items: rows.filter((r) => r.tripId === trip.id).map((r) => rowToItem(r, [], [])),
+      shareLink: null,
+    },
+  }));
 }

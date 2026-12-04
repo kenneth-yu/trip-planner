@@ -1,5 +1,6 @@
 import { DateTime } from "../time/luxon";
 import type { TripView, VisibleItem } from "../visibility/project";
+import type { ZonedTime } from "../types";
 import { buildDays, itemCity, whereAt } from "../time/days";
 import { flightCities } from "../time/flight-card";
 import { sleepPlan, type SleepPlan } from "./sleep-plan";
@@ -265,16 +266,32 @@ export function spanText(span: TripSpan): string {
   return span.countdown ? `${span.dates} · ${span.countdown}` : span.dates;
 }
 
+export interface TripBounds {
+  start: ZonedTime;
+  end: ZonedTime;
+}
+
+export function tripBounds(items: VisibleItem[]): TripBounds | null {
+  if (!items.length) return null;
+  const first = items.reduce((a, b) => (instantMs(b.start) < instantMs(a.start) ? b : a));
+  const last = items.reduce((a, b) => (instantMs(b.end) > instantMs(a.end) ? b : a));
+  return { start: first.start, end: last.end };
+}
+
+export function formatTripDates(bounds: TripBounds): string {
+  const first = toLocal(bounds.start);
+  const last = toLocal(bounds.end);
+  return first.month === last.month ? `${first.toFormat("LLL d")} to ${last.day}` : `${first.toFormat("LLL d")} to ${last.toFormat("LLL d")}`;
+}
+
 export function tripSpan(view: TripView, nowMs: number): TripSpan | null {
   const items = [...view.items].sort(byStart);
-  if (!items.length) return null;
-  const first = toLocal(items[0].start);
-  const lastItem = items.reduce((a, b) => (instantMs(b.end) > instantMs(a.end) ? b : a));
-  const last = toLocal(lastItem.end);
-  const dates = first.month === last.month ? `${first.toFormat("LLL d")} to ${last.day}` : `${first.toFormat("LLL d")} to ${last.toFormat("LLL d")}`;
+  const bounds = tripBounds(items);
+  if (!bounds) return null;
+  const dates = formatTripDates(bounds);
   if (items.every((item) => !item.booked)) return { dates, countdown: null, planning: true };
-  const startMs = instantMs(items[0].start);
-  const endMs = instantMs(lastItem.end);
+  const startMs = instantMs(bounds.start);
+  const endMs = instantMs(bounds.end);
   if (nowMs < startMs) {
     const days = Math.ceil((startMs - nowMs) / 86400_000);
     return { dates, countdown: days === 1 ? "You leave tomorrow" : `You leave in ${days} days`, planning: false };

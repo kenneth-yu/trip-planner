@@ -1,12 +1,36 @@
 import Link from "next/link";
+import type { TripListEntry, TripListing } from "@/domain/timeline/trip-order";
 import styles from "../ui/page.module.css";
 import signInStyles from "./sign-in.module.css";
 import accountStyles from "../account/account.module.css";
 
-export function TripList({ trips, signOut }: { trips: { id: string; name: string; role: "owner" | "editor" | "viewer" }[]; signOut: () => Promise<void> }) {
+function TripRows({ trips }: { trips: TripListEntry[] }) {
+  return (
+    <ul className={styles.list}>
+      {trips.map((t) => (
+        <li key={t.id} className={signInStyles.tripRow}>
+          <div className={signInStyles.tripText}>
+            <Link href={`/trips/${t.id}`} className={signInStyles.tripName}>
+              {t.name}
+            </Link>
+            <span className={signInStyles.tripDates}>{t.detail}</span>
+          </div>
+          {t.role !== "viewer" && (
+            <Link href={`/trips/${t.id}/settings`} className={signInStyles.settings} aria-label={`Settings for ${t.name}`}>
+              Settings
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function TripList({ listing, signOut }: { listing: TripListing; signOut: () => Promise<void> }) {
+  const { trips, past } = listing;
   return (
     <main className={styles.page}>
-      {trips.length === 0 ? (
+      {trips.length === 0 && past.length === 0 ? (
         <>
           <h1 className={styles.title}>No trips yet</h1>
           <Link href="/trips/new" className={signInStyles.primary}>
@@ -16,23 +40,16 @@ export function TripList({ trips, signOut }: { trips: { id: string; name: string
       ) : (
         <>
           <h1 className={styles.title}>Your trips</h1>
-          <ul className={styles.list}>
-            {trips.map((t) => (
-              <li key={t.id} className={signInStyles.tripRow}>
-                <Link href={`/trips/${t.id}`} className={signInStyles.tripName}>
-                  {t.name}
-                </Link>
-                {t.role !== "viewer" && (
-                  <Link href={`/trips/${t.id}/settings`} className={signInStyles.settings} aria-label={`Settings for ${t.name}`}>
-                    Settings
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
+          {trips.length > 0 && <TripRows trips={trips} />}
           <p className={styles.section}>
             <Link href="/trips/new">New trip</Link>
           </p>
+          {past.length > 0 && (
+            <section className={styles.section}>
+              <h2 className={styles.sectionTitle}>Past trips</h2>
+              <TripRows trips={past} />
+            </section>
+          )}
         </>
       )}
       <p className={styles.section}>
