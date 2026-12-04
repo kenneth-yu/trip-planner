@@ -30,6 +30,12 @@ The fallback for everything, and the way to fix imports.
 * Many booking emails include machine readable reservation data (schema.org `FlightReservation`, `LodgingReservation`, `EventReservation`, usually as JSON LD or microdata). Parse that first. It is reliable and needs no AI.
 * If none is present, extract only what simple patterns can find reliably (flight number, dates, confirmation code, "free cancellation until ...") and show a prefilled form for the user to complete.
 * Forwarding by email (a per user inbound address) is a later addition; pasting the email text or uploading the .eml file comes first.
+* Code: `src/domain/import/email/` (contract in `types.ts`; `parseReservations`, `extractFromText`, `planEmailImport`), and `readEml` in `src/server/import/eml.ts`, the only file that imports `postal-mime`. All of it runs on the server.
+* Structured data: JSON LD (`<script type="application/ld+json">`) only. Microdata needs an HTML parser and is left out until an email that needs it turns up.
+* Flight zones come from the airports' IATA codes in the dataset, never from the offset in the email or the reader's zone. An unknown airport leaves a problem on the proposal ("Which airport does this flight leave from?"), as for calendar events.
+* A cancelled reservation (`ReservationCancelled`, or a "has been cancelled" sentence in the text) makes no proposal. Removing the item stays a person's choice.
+* A date without a year is read as the next such date on or after the email's sending time. A pasted email has no sending time, so such a date is not read and its sentence shows in the inbox as one the import could not read.
+* The email itself is never stored: only what was extracted is sealed in `imported_items.raw`. Free text from the email never becomes notes. Nothing from the email is logged or put in a URL; pasted and uploaded emails are capped at 2 MB and share the per person `emailImport` rate rule.
 
 ## Review inbox
 Each imported item shows:

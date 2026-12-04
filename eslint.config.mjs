@@ -51,6 +51,8 @@ const icalOnlyInIcs = { name: "ical.js", message: icalMessage };
 
 const icalSubpaths = { group: ["ical.js/*", "ical.js/**"], message: icalMessage };
 
+const postalMimeOnlyInEml = { name: "postal-mime", message: "Import postal-mime only in src/server/import/eml.ts, which turns an uploaded .eml into an EmailInput. Call readEml instead. See docs/IMPORT.md, emails." };
+
 const luxonPath = { name: "luxon", message: "Import DateTime from src/domain/time/luxon." };
 
 const domainPatterns = [
@@ -75,7 +77,7 @@ export default defineConfig([
       "no-empty": ["error", { allowEmptyCatch: false }],
       "no-useless-catch": "error",
       "no-console": ["error", { allow: ["error"] }],
-      "no-restricted-imports": ["error", { paths: [{ name: "luxon", message: "Import DateTime from src/domain/time/luxon, which turns on throwOnInvalid." }, icalOnlyInIcs], patterns: [icalSubpaths] }],
+      "no-restricted-imports": ["error", { paths: [{ name: "luxon", message: "Import DateTime from src/domain/time/luxon, which turns on throwOnInvalid." }, icalOnlyInIcs, postalMimeOnlyInEml], patterns: [icalSubpaths] }],
     },
   },
   {
@@ -123,18 +125,30 @@ export default defineConfig([
   },
   {
     files: ["src/domain/**"],
-    rules: { "no-restricted-imports": ["error", { paths: [luxonPath, icalOnlyInIcs], patterns: [...domainPatterns, icalSubpaths] }] },
+    rules: { "no-restricted-imports": ["error", { paths: [luxonPath, icalOnlyInIcs, postalMimeOnlyInEml], patterns: [...domainPatterns, icalSubpaths] }] },
   },
   {
     files: ["src/domain/import/ics.ts"],
-    rules: { "no-restricted-imports": ["error", { paths: [luxonPath], patterns: domainPatterns }] },
+    rules: { "no-restricted-imports": ["error", { paths: [luxonPath, postalMimeOnlyInEml], patterns: domainPatterns }] },
   },
   {
     files: ["src/domain/time/luxon.ts"],
-    rules: { "no-restricted-imports": ["error", { paths: [icalOnlyInIcs], patterns: [icalSubpaths] }] },
+    rules: { "no-restricted-imports": ["error", { paths: [icalOnlyInIcs, postalMimeOnlyInEml], patterns: [icalSubpaths] }] },
   },
   {
     files: ["src/server/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [luxonPath, icalOnlyInIcs, postalMimeOnlyInEml],
+          patterns: [icalSubpaths, { group: outsideLayer(["app"]), message: "src/server must not depend on src/app. Move shared code down into src/server or src/domain. See docs/ARCHITECTURE.md, Layers." }],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/server/import/eml.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
