@@ -29,8 +29,10 @@ export interface SleepSpan {
 export interface TravelEntry {
   key: string;
   itemId: string | null;
-  kind: "departs" | "lands" | "transfer" | "missing";
+  kind: "departs" | "lands" | "transfer" | "missing" | "other";
   title: string;
+  names?: string;
+  href?: string;
   time: string | null;
   headline: string;
   clocks: string | null;
@@ -196,8 +198,25 @@ function nightMarks(plan: SleepPlan, keys: string[]): ("bed" | "plane" | null)[]
   return keys.map((k) => (bed.has(k) ? "bed" : plane.has(k) ? "plane" : null));
 }
 
-export function buildTripGrid(view: TripView, nowMs: number, plan: SleepPlan = sleepPlan(view)): TripGrid | null {
-  const days = buildDays(view);
+export interface OthersTravel {
+  key: string;
+  itemId: string;
+  dayKey: string;
+  names: string;
+  travel: string | null;
+}
+
+function othersOn(key: string, view: TripView, others: OthersTravel[]): TravelEntry[] {
+  return others.flatMap((o) =>
+    o.dayKey === key && o.travel
+      ? [{ key: o.key, itemId: o.itemId, kind: "other" as const, title: o.travel, names: o.names, href: `/trips/${view.trip.id}/items/${o.itemId}`, time: null, headline: `${o.names} ${o.travel}`, clocks: null, clockWords: null }]
+      : [],
+  );
+}
+
+export function buildTripGrid(view: TripView, nowMs: number, plan: SleepPlan = sleepPlan(view), others: OthersTravel[] = [], dayKeys: string[] = []): TripGrid | null {
+  const own = buildDays(view);
+  const days = dayKeys.length ? dayKeys.map((key) => own.find((d) => d.key === key) ?? { key, place: null }) : own;
   if (!days.length) return null;
   const keys = days.map((d) => d.key);
   const items = [...view.items].sort(byStart);
@@ -229,7 +248,7 @@ export function buildTripGrid(view: TripView, nowMs: number, plan: SleepPlan = s
       };
     }),
     sleep,
-    travel: keys.map((k) => travelOn(k, items, gaps)),
+    travel: keys.map((k) => [...travelOn(k, items, gaps), ...othersOn(k, view, others)]),
     plans: keys.map((k) => plansOn(k, view)),
     unsure,
     nights: nightMarks(plan, keys),
@@ -313,7 +332,7 @@ export function dayStrip(grid: TripGrid): StripDay[] {
       month: d.month,
       cityIndex: night ? night.cityIndex : null,
       city: night ? night.city : null,
-      busy: grid.plans[i].length > 0 || grid.travel[i].some((t) => t.kind !== "missing"),
+      busy: grid.plans[i].length > 0 || grid.travel[i].some((t) => t.kind !== "missing" && t.kind !== "other"),
       needsAttention: grid.travel[i].some((t) => t.kind === "missing") || grid.unsure.some((u) => u.from <= i && i < u.to),
       today: d.today,
     };
@@ -432,7 +451,8 @@ function candidatesFor(grid: TripGrid, i: number, checks: PhoneCheck[], gapAncho
   const transfers: Candidate[] = travel.filter((t) => t.kind === "transfer").map((t) => ({ line: { kind: "transfer" as const, text: t.headline, clocks: null }, words: null, anchor: null }));
   const gaps: Candidate[] = travel.filter((t) => t.kind === "missing").map((t) => ({ line: { kind: "check" as const, text: t.headline, clocks: null }, words: null, anchor: gapAnchors[t.key] ?? null }));
   const found: Candidate[] = checks.filter((c) => c.dayKey === grid.days[i].key).map((c) => ({ line: { kind: "check" as const, text: firstClause(c.sentence), clocks: null }, words: null, anchor: c.anchor }));
-  return [...flightLines, ...transfers, ...gaps, ...found];
+  const others: Candidate[] = travel.filter((t) => t.kind === "other").map((t) => ({ line: { kind: "travel" as const, text: t.headline, clocks: null }, words: null, anchor: null }));
+  return [...flightLines, ...transfers, ...gaps, ...found, ...others];
 }
 
 export function phoneOverview(grid: TripGrid, checks: PhoneCheck[], todayKey: string, gapAnchors: Record<string, string> = {}): PhoneOverview {

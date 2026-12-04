@@ -61,6 +61,14 @@ export type ItemFormResult =
 
 export const FORM_ERROR = "That did not save. Your entries are still here. Try again.";
 
+export const PICK_SOMEONE = "Pick at least one person.";
+
+export function whoFrom(entries: FormEntries, known: readonly string[]): string[] | null {
+  if (known.length < 2) return null;
+  const picked = entries.flatMap(([k, v]) => (k === "who" && known.includes(v) ? [v] : []));
+  return [...new Set(picked)];
+}
+
 export const MESSAGES = {
   flightNumber: "Enter the flight number.",
   flightNumberShape: "That does not look like a flight number. Try NH 159.",

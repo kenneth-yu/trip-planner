@@ -1,14 +1,7 @@
 import { TIP_KIND_NAMES, type TipKind } from "@/domain/smarts/kinds";
+import type { FlashKind, FlashLink, FlashMessage } from "./flash-kinds";
 
-export const FLASH_COOKIE = "trip-flash";
-
-export const FLASH_KINDS = ["saved", "deleted", "fixed", "tip_hidden_airport", "tip_hidden_bags", "tip_hidden_sleep", "tip_hidden_arrival", "tip_hidden_border"] as const;
-
-export type FlashKind = (typeof FLASH_KINDS)[number];
-
-export function flashPath(tripId: string): string {
-  return `/trips/${tripId}`;
-}
+export { FLASH_COOKIE, FLASH_KINDS, flashPath, type FlashKind, type FlashLink, type FlashMessage } from "./flash-kinds";
 
 export const TIP_HIDDEN_FLASH: Record<TipKind, FlashKind> = {
   airport: "tip_hidden_airport",
@@ -18,15 +11,6 @@ export const TIP_HIDDEN_FLASH: Record<TipKind, FlashKind> = {
   border: "tip_hidden_border",
 };
 
-export interface FlashLink {
-  label: string;
-  href: string;
-}
-
-export interface FlashMessage {
-  lead: string;
-  link?: FlashLink;
-}
 
 export const ACCOUNT_LINK: FlashLink = { label: "Account", href: "/account#travel-smarts" };
 

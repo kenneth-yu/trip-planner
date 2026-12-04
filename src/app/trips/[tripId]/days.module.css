@@ -387,3 +387,34 @@
     padding-bottom: 0;
   }
 }
+
+.other {
+  border-bottom: 1px solid var(--rule);
+}
+
+.otherLink {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--muted);
+  font-size: var(--size-small);
+  text-decoration: none;
+}
+
+.otherTime {
+  white-space: nowrap;
+}
+
+.otherNames {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.otherRest {
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 3px;
+}

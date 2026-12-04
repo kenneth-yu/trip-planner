@@ -64,12 +64,18 @@ export function TripGridView({ grid, dayHref, selectedKey, checkHref }: { grid: 
         {hasTravel && <span className={`${styles.rowLabel} ${styles.bandTravel}`} style={{ gridRow: rows.travel }}>Travel</span>}
         {hasTravel && grid.travel.map((entries, i) => (
           <div key={`travel-${grid.days[i].key}`} className={styles.cell} style={{ gridColumn: col(i), gridRow: rows.travel }}>
-            {entries.map((t) => (
-              <a key={t.key} href={checkHref(t.key) ?? dayHref(grid.days[i].key)} className={`${styles.entry} ${t.kind === "missing" ? styles.missing : ""} ${t.draft ? styles.draft : ""}`} title={t.draft ? `${t.title}. Not booked yet` : undefined}>
-                {t.title}
-                {t.time && <small>{t.time}</small>}
-              </a>
-            ))}
+            {entries.map((t) =>
+              t.kind === "other" ? (
+                <a key={t.key} href={t.href} className={`${styles.entry} ${styles.other}`}>
+                  <b>{t.names}</b> {t.title}
+                </a>
+              ) : (
+                <a key={t.key} href={checkHref(t.key) ?? dayHref(grid.days[i].key)} className={`${styles.entry} ${t.kind === "missing" ? styles.missing : ""} ${t.draft ? styles.draft : ""}`} title={t.draft ? `${t.title}. Not booked yet` : undefined}>
+                  {t.title}
+                  {t.time && <small>{t.time}</small>}
+                </a>
+              ),
+            )}
           </div>
         ))}
 

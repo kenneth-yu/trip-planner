@@ -23,7 +23,7 @@ async function createTrip(page: Page, name: string): Promise<string> {
   return new URL(page.url()).pathname;
 }
 
-async function addFlight(page: Page, tripPath: string, flight: { number: string; date: string }): Promise<string> {
+async function addFlight(page: Page, tripPath: string, flight: { number: string; date: string; alsoTick?: string[] }): Promise<string> {
   await page.goto(`${tripPath}/add`);
   await page.locator("[name=flightNumber]").fill(flight.number);
   await page.locator("[name=date]").fill(flight.date);
@@ -31,6 +31,7 @@ async function addFlight(page: Page, tripPath: string, flight: { number: string;
   await page.locator("[name=to]").fill("BOS");
   await page.locator("[name=departs]").fill("09:00");
   await page.locator("[name=arrives]").fill("10:20");
+  for (const name of flight.alsoTick ?? []) await page.getByRole("group", { name: "Who's flying" }).getByLabel(name, { exact: true }).check();
   await page.getByRole("button", { name: "Add flight" }).click();
   await expect(page).toHaveURL(/added=/);
   await page.getByRole("link", { name: new RegExp(flight.number) }).filter({ visible: true }).first().click();
@@ -65,7 +66,8 @@ async function setOwnCode(page: Page, itemPath: string, firstName: string, code:
   await page.goto(`${itemPath}/edit`);
   const details = page.getByRole("button", { name: "More details" });
   if (await details.isVisible()) await details.click();
-  const field = page.getByRole("group", { name: "Confirmation code" }).getByLabel(firstName, { exact: true });
+  const group = page.getByRole("group", { name: "Confirmation code" });
+  const field = (await group.count()) ? group.getByLabel(firstName, { exact: true }) : page.getByLabel("Confirmation code", { exact: true });
   await field.fill(code);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL(/\/items\/[0-9a-f-]{36}$/);
@@ -84,7 +86,7 @@ test("Kenneth and Jacob each see only their own code on a shared flight, and Lwi
   const trip = await createTrip(kenny, name);
   try {
     await inviteEditor(kenny, trip, jacob);
-    const shared = await addFlight(kenny, trip, { number: "B6431", date: newYorkDate(10) });
+    const shared = await addFlight(kenny, trip, { number: "B6431", date: newYorkDate(10), alsoTick: ["Jacob"] });
     await setOwnCode(kenny, shared, "Kenneth", KENNY_CODE);
 
     await jacob.goto(`${shared}/edit`);

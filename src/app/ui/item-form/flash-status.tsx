@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "@/app/ui/link";
 import { createPortal } from "react-dom";
 import styles from "./marks.module.css";
-import { FLASH_COOKIE, FLASH_KINDS, FLASH_MESSAGE, flashPath, type FlashKind, type FlashLink } from "./flash";
+import { FLASH_COOKIE, FLASH_KINDS, flashPath, type FlashKind, type FlashLink, type FlashMessage } from "./flash-kinds";
 
 const subscribeNever = () => () => undefined;
 
@@ -40,7 +40,7 @@ export function StatusLine({ text, link }: { text: string | null; link?: FlashLi
   );
 }
 
-export function FlashStatus({ kind, tripId, focusId }: { kind: FlashKind; tripId: string; focusId?: string }) {
+export function FlashStatus({ kind, tripId, focusId, message }: { kind: FlashKind; tripId: string; focusId?: string; message: FlashMessage }) {
   const raw = useSyncExternalStore(subscribeNever, readCookie, () => "");
   const matches = parseFlash(raw) === kind;
   const holder = useRef<HTMLDivElement>(null);
@@ -76,5 +76,5 @@ export function FlashStatus({ kind, tripId, focusId }: { kind: FlashKind; tripId
     [],
   );
 
-  return <div ref={holder}>{host && createPortal(<StatusLine text={announced ? FLASH_MESSAGE[kind].lead : null} link={FLASH_MESSAGE[kind].link} />, host)}</div>;
+  return <div ref={holder}>{host && createPortal(<StatusLine text={announced ? message.lead : null} link={message.link} />, host)}</div>;
 }

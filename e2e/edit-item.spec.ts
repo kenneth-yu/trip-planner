@@ -77,7 +77,7 @@ test("every field on the edit page has a label that attaches to its input", asyn
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/items/${STANFORD_HOTEL}/edit?focus=code`);
   await expect(kenny.getByLabel("Name")).toBeVisible();
   await expect(kenny.getByLabel("Booking reference")).toBeVisible();
-  await expect(kenny.getByLabel("Kenneth")).toBeVisible();
+  await expect(kenny.getByRole("textbox", { name: "Kenneth" })).toBeVisible();
 });
 
 test("on a 1280 wide screen the Deleted line is in view without scrolling", async ({ pageSignedInAs }) => {

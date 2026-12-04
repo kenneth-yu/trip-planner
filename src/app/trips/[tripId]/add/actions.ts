@@ -8,7 +8,7 @@ import { UnknownTraveler } from "@/server/repo/trip-repo";
 import { quickAddItem } from "@/server/services/trip-service";
 import { placeContextFor } from "@/server/services/place-service";
 import { RATE_RULES, consumeRateLimit } from "@/server/security/rate-limit";
-import { airportFor, FORM_ERROR, MESSAGES, parseItemForm, parseTripId, placeQueryFor, type FormEntries, type ZoneOf } from "@/domain/import/item-form";
+import { airportFor, FORM_ERROR, MESSAGES, parseItemForm, parseTripId, PICK_SOMEONE, placeQueryFor, whoFrom, type FormEntries, type ZoneOf } from "@/domain/import/item-form";
 import { airportByCode, airportShortName, airportsInCity } from "@/domain/time/places";
 import { resolvePlace, type PlaceQuery } from "@/domain/time/resolve-place";
 import { localDateKey, zoneLabel } from "@/domain/time/format";
@@ -42,12 +42,16 @@ export async function addItem(_prev: FormState, form: FormData): Promise<FormSta
     const resolved = resolvePlace(query, { contextZone: places.zoneOnDate?.(isoDate) ?? null, geocoded: places.geocode?.(query) ?? null });
     return resolved.status === "unknown" ? null : resolved.zone;
   };
-  const parsed = parseItemForm(entries, { memberIds: members.map((m) => m.userId), zoneOf });
-  if (!parsed.ok) return { errors: parsed.errors, message: parsed.errors.form ?? null, values: entries };
+  const parsed = parseItemForm(entries.filter(([k]) => k !== "who"), { memberIds: members.map((m) => m.userId), zoneOf });
+  const who = whoFrom(entries, view.travelers.map((x) => x.id));
+  const whoError: Record<string, string> = who !== null && who.length === 0 ? { who: PICK_SOMEONE } : {};
+  if (!parsed.ok) return { errors: { ...parsed.errors, ...whoError }, message: parsed.errors.form ?? null, values: entries };
+  if (who !== null && who.length === 0) return { errors: whoError, message: null, values: entries };
+  const input = who === null ? parsed.input : { ...parsed.input, travelers: who };
   const submission = Submission.safeParse(entries.find(([k]) => k === "submission")?.[1]);
   let landing: string;
   try {
-    const item = await quickAddItem(ctx, tripId, requester, parsed.input, parsed.sharing, { idempotencyKey: submission.success ? submission.data : undefined, endEstimated: parsed.endEstimated });
+    const item = await quickAddItem(ctx, tripId, requester, input, parsed.sharing, { idempotencyKey: submission.success ? submission.data : undefined, endEstimated: parsed.endEstimated });
     landing = `/trips/${tripId}?day=${localDateKey(item.start)}&added=${item.id}`;
   } catch (e) {
     if (e instanceof UnknownTraveler) return { errors: {}, message: e.message, values: entries };

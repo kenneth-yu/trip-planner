@@ -249,7 +249,7 @@ export function mergeRecords<T extends Mergeable>(existing: T, incoming: Mergeab
     merged.end = incoming.end;
     merged.endIsEstimated = false;
   }
-  merged.travelerIds = [...new Set([...existing.travelerIds, ...incoming.travelerIds])];
+  merged.travelerIds = existing.travelerIds.length === 0 ? [] : [...new Set([...existing.travelerIds, ...incoming.travelerIds])];
   merged.private = mergePrivate(existing, incoming);
   const seen = new Set(existing.deadlines.map((d) => `${d.kind}@${d.at.at}`));
   merged.deadlines = [...existing.deadlines, ...incoming.deadlines.filter((d) => !seen.has(`${d.kind}@${d.at.at}`))];
