@@ -70,7 +70,8 @@
   margin-left: 4px;
 }
 
-.deleteButton {
+.actions button.deleteButton,
+.doneActions button.deleteButton {
   color: var(--warning);
 }
 

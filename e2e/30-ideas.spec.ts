@@ -74,6 +74,7 @@ test("a deleted idea comes back with Undo, from the menu in two taps and from Do
   await kenny.getByRole("button", { name: "Add idea" }).click();
   await kenny.setViewportSize({ width: 390, height: 844 });
   await kenny.getByRole("button", { name: "More for Massage" }).click();
+  await expect(kenny.getByRole("button", { name: "Delete" })).toHaveCSS("color", "rgb(179, 38, 30)");
   await kenny.getByRole("button", { name: "Delete" }).click();
   await expect(kenny.getByRole("status").filter({ hasText: "Deleted Massage." })).toBeVisible();
   await expect(kenny.getByRole("button", { name: "Undo" })).toBeFocused();
