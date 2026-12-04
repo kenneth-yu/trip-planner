@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { buildFixtureTrip, FIXTURE_TODAY, USERS } from "@/fixtures/december-trip";
@@ -8,7 +8,7 @@ import { projectTrip } from "@/domain/visibility/project";
 import { PhoneOverviewList } from "./phone-overview";
 
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: unknown } & Record<string, unknown>) => createElement("a", { href, ...rest }, children as never),
+  default: (props: { href: string; children?: ReactNode; className?: string }) => createElement("a", { href: props.href, className: props.className }, props.children),
 }));
 
 const view = projectTrip(buildFixtureTrip(), { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" });
