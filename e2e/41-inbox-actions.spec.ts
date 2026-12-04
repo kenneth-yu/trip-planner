@@ -67,6 +67,7 @@ test("Edit first opens the prefilled form with the type to choose, and Cancel cl
   await kenny.getByRole("button", { name: "Cancel" }).click();
   await expect(kenny.getByRole("button", { name: "Edit first" })).toBeVisible();
   await kenny.getByRole("button", { name: "Discard" }).click();
+  await expect(kenny.locator("p[role=status]").filter({ hasText: /^Discarded / })).toBeVisible();
 });
 
 test("switching the type in Edit first keeps the date and times", async ({ pageSignedInAs }) => {
@@ -78,4 +79,5 @@ test("switching the type in Edit first keeps the date and times", async ({ pageS
   await expect(kenny.getByLabel("Starts")).toHaveValue("09:00");
   await kenny.getByRole("button", { name: "Cancel" }).click();
   await kenny.getByRole("button", { name: "Discard" }).click();
+  await expect(kenny.locator("p[role=status]").filter({ hasText: /^Discarded / })).toBeVisible();
 });

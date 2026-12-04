@@ -122,7 +122,10 @@ export function EntryForm({ tripId, entry, travelers, initial }: Props) {
                   value="1"
                   checked={used[line.field] ?? true}
                   aria-label={`Use ${line.now}`}
-                  onChange={(e) => setUsed((u) => ({ ...u, [line.field]: e.currentTarget.checked }))}
+                  onChange={(e) => {
+                    const checked = e.currentTarget.checked;
+                    setUsed((u) => ({ ...u, [line.field]: checked }));
+                  }}
                 />
                 <span>
                   {line.label} {line.was} → {line.now}
