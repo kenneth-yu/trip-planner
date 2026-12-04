@@ -10,7 +10,13 @@ describe("root metadata", () => {
     expect(metadata.appleWebApp).toMatchObject({ title: "Seecha" });
   });
 
-  it("keeps the current icons until the new mark ships", () => {
-    expect(metadata.icons).toEqual({ icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/favicon.ico" }], apple: "/apple-touch-icon.png" });
+  it("serves the Seecha mark as the favicon and apple touch icon", () => {
+    expect(metadata.icons).toEqual({
+      icon: [
+        { url: "/favicon.svg", type: "image/svg+xml" },
+        { url: "/favicon-32.png", type: "image/png", sizes: "32x32" },
+      ],
+      apple: "/apple-touch-icon.png",
+    });
   });
 });

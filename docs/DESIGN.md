@@ -56,7 +56,7 @@ Every element must have a reason to exist. When writing a component, be able to 
 * The wordmark is live text, "Seecha", in the app's sans serif at the large size, bold. It is never an image and never contains Chinese.
 * It appears on the sign in screen, above "Sign in". The last line of that screen, small and in the secondary text color, says where the name comes from, with 時差 marked `lang="yue-Hant"`. That line is the only Chinese in the app (`site.test.ts` fails on any other).
 * Tab titles: "{trip name} · Seecha" on a trip's pages, "{page} · Seecha" on pages with their own title, "Seecha" otherwise. The installed app's name and short name are both "Seecha".
-* The icon is unchanged until the owner picks a mark (WP-61 follow-up).
+* The icon is the Seecha mark (see App icon below).
 
 ### Layout
 * Phone first. Single column. Generous line height.
@@ -65,6 +65,11 @@ Every element must have a reason to exist. When writing a component, be able to 
 
 ### Motion
 * One purposeful transition at most (for example a day folding open). Nothing animates on load. Respect reduced motion.
+
+### App icon
+* The Seecha mark: a yellow sun wearing a white sleep mask, drawn with a plum marker outline, on a periwinkle rounded square.
+* Files in `public/`: `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (opaque, mark inside the 80% safe zone), `apple-touch-icon.png` (180, opaque), `favicon.svg` (the 16 px cut, plum ground in dark mode) and `favicon-32.png` as its fallback.
+* The brand colors (periwinkle, sun yellow, plum) appear only in the icon, never in the UI.
 
 ## Components
 

@@ -16,7 +16,7 @@ test("the service worker registers under the CSP and caches only the offline pag
     }
     return urls.sort();
   });
-  expect(cached).toEqual(["/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/icon.svg", "/offline"]);
+  expect(cached).toEqual(["/apple-touch-icon.png", "/favicon-32.png", "/favicon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/icon.svg", "/offline"]);
   expect(violations).toEqual([]);
 });
 
