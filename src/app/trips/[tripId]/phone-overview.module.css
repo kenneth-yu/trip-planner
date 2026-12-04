@@ -83,6 +83,15 @@
   color: var(--warning);
 }
 
+.plane {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--text);
+}
+
 .more {
   color: var(--muted);
   margin-left: 6px;

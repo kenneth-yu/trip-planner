@@ -22,6 +22,7 @@ export interface FlightEnd {
 
 export interface FlightCard {
   header: string;
+  label: string;
   dayKey: string;
   depart: FlightEnd;
   duration: string;
@@ -63,6 +64,14 @@ export function arrivalTag(item: Pick<Item, "start" | "end">): string | null {
   return arr.toFormat("HH:mm") < dep.toFormat("HH:mm") ? "Same day" : null;
 }
 
+export function flightLabel(item: FlightLike): string {
+  if (item.type !== "flight" || !item.flight) throw new Error(`Item ${item.id} is not a flight`);
+  const to = placeFor(item.flight.toAirport);
+  const number = item.flight.flightNumber;
+  const route = number ? `${number} to ${to.city}` : `Flight to ${to.city}`;
+  return item.booked !== false ? route : `${route} · not booked yet`;
+}
+
 export function buildFlightCard(item: FlightLike, homeZone: Zone | null, homeLabel?: string): FlightCard {
   if (item.type !== "flight" || !item.flight) throw new Error(`Item ${item.id} is not a flight`);
   const f = item.flight;
@@ -72,6 +81,7 @@ export function buildFlightCard(item: FlightLike, homeZone: Zone | null, homeLab
   const header = item.booked !== false ? named : named ? `${named} · not booked yet` : `Not booked yet · ${to.city}`;
   return {
     header,
+    label: flightLabel(item),
     dayKey: localDateKey(item.start),
     depart: { time: formatClock(toLocal(item.start)), ...from },
     duration: formatFlightDuration(item.start, item.end),

@@ -4,7 +4,7 @@ Every path a person or an assistant can take through the app, where it lives, an
 
 | Who | Path | Entry point | Service | Proven by |
 |---|---|---|---|---|
-| Member | See the trip day by day in local time | `/trips/[id]` | `getTripView` then `buildDays` | `days.test.ts`, `flight-card.test.ts` |
+| Member | See the trip day by day in local time | `/trips/[id]` | `getTripView` then `buildDays`; `travelLines` puts each flight that leaves or lands that day, with a plane icon, in the day header (two lines, then "and 1 more flight"; a hidden flight never appears) | `days.test.ts`, `flight-card.test.ts`, `travel-lines.test.ts`, `day-view-travel.test.ts` |
 | Member | See the whole trip as a day grid: where you sleep, travel with clock changes, plans, missing transfers, unclear bookings | `/trips/[id]` on desktop | `buildTripGrid`, `missingTransfers`, `pickDay` | `trip-grid.test.ts` |
 | Member | On a phone, see what is next and pick a day from a strip | `/trips/[id]` on phone | `upNext`, `dayStrip` | `trip-grid.test.ts` |
 | Member | On desktop, see what to decide and what to check beside the day list | `/trips/[id]` (1000px and wider) | `loadAttention` | `deadlines.test.ts`, `checks.test.ts` |
