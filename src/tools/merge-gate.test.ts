@@ -361,7 +361,10 @@ describe("merge gate", () => {
       [["src/app/trips/page.tsx"], ["qa", "product", "ux"]],
       [["src/app/trips/actions.ts"], ["qa", "security"]],
       [["src/server/services/a.ts"], ["qa", "security"]],
-      [["src/server/services/sharing-service.ts"], ["qa", "security"]],
+      [["src/server/services/sharing-service.ts"], high],
+      [["src/server/services/view-link-service.ts"], high],
+      [["src/server/services/member-service.ts"], high],
+      [["src/server/services/assistant-service.ts"], high],
       [["src/server/services/deletion-service.ts"], high],
       [["src/server/services/export-service.ts"], high],
       [["src/server/repo/trip-repo.ts"], high],
@@ -770,11 +773,31 @@ describe("risk tiers", () => {
   });
 
   it("puts services in Normal with Security still required by path, and keeps High for the paths that need Architect and no CI skips", () => {
-    for (const path of ["src/server/services/trip-service.ts", "src/server/services/sharing-service.ts", "src/server/security/rate-limit.ts", "src/app/api/feed/route.ts", "package.json"]) {
+    for (const path of ["src/server/services/trip-service.ts", "src/server/services/idea-service.ts", "src/server/security/rate-limit.ts", "src/app/api/feed/route.ts", "package.json"]) {
       expect(riskTier([path]).tier, path).toBe("normal");
       expect(requiredReviewers([path], { lines: 20 }), path).toContain("security");
     }
     for (const path of ["src/server/services/deletion-service.ts", "src/server/services/export-service.ts", "src/server/repo/activity-repo.ts", "src/server/db/schema.ts", "drizzle/0009_x.sql", "src/server/import/eml.ts", "src/server/auth/session.ts", "src/proxy.ts", "src/instrumentation.ts", "src/domain/visibility/project.ts", "tools/ci/release.mjs", ".github/workflows/ci.yml"]) {
+      expect(riskTier([path]).tier, path).toBe("high");
+    }
+  });
+
+  it("puts every piece of code that decides who sees what or who can do what in High", () => {
+    for (const path of [
+      "src/domain/visibility/project.ts",
+      "src/domain/ideas/ideas.ts",
+      "src/domain/state/item-visibility.machine.ts",
+      "src/domain/state/invite.machine.ts",
+      "src/domain/state/view-link.machine.ts",
+      "src/server/services/sharing-service.ts",
+      "src/server/services/view-link-service.ts",
+      "src/server/services/member-service.ts",
+      "src/server/services/assistant-service.ts",
+      "src/server/web.ts",
+      "src/server/auth/session.ts",
+      "src/app/invite/claim.ts",
+      "src/app/api/mcp/[[...token]]/route.ts",
+    ]) {
       expect(riskTier([path]).tier, path).toBe("high");
     }
   });
