@@ -578,15 +578,23 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
     return execFileSync("git", ["-c", "user.email=t@example.invalid", "-c", "user.name=T", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8", stdio: "pipe", env: { ...process.env, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when } }).trim();
   };
 
-  type Kind = "plain" | "conflict" | "foreign" | "conflict-plus-code" | "plain-plus-code" | "identical" | "code";
+  type Kind = "plain" | "conflict" | "foreign" | "conflict-plus-code" | "plain-plus-code" | "identical" | "code" | "nearby";
 
   function build(kind: Kind) {
     const harness = makeHarness({ pullRefs: [7] });
     const cwd = harness.cwd;
+    const shared = (lines: Record<number, string>) => ["a", "b", "c", "d", "e", "f", "g"].map((line, index) => lines[index] ?? line).join("\n") + "\n";
+    if (kind === "nearby") {
+      writeFileSync(path.join(cwd, "shared.txt"), shared({}));
+      git(cwd, "add", "-A");
+      git(cwd, "commit", "-qm", "shared file");
+      git(cwd, "push", "-q", "origin", "HEAD:main");
+    }
     const base = git(cwd, "rev-parse", "HEAD");
     git(cwd, "checkout", "-q", "-b", "pr");
     const conflicting = kind === "conflict" || kind === "conflict-plus-code";
-    writeFileSync(path.join(cwd, conflicting ? "README.md" : "feature.txt"), kind === "identical" ? "same on both sides\n" : "from the pull request\n");
+    if (kind === "nearby") writeFileSync(path.join(cwd, "shared.txt"), shared({ 1: "b from the pull request" }));
+    else writeFileSync(path.join(cwd, conflicting ? "README.md" : "feature.txt"), kind === "identical" ? "same on both sides\n" : "from the pull request\n");
     git(cwd, "add", "-A");
     git(cwd, "commit", "-qm", "code");
     const code = git(cwd, "rev-parse", "HEAD");
@@ -599,7 +607,8 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
       git(cwd, "merge", "-q", "--no-ff", "-m", "merge elsewhere", "elsewhere");
     }
     git(cwd, "checkout", "-q", "main");
-    writeFileSync(path.join(cwd, conflicting ? "README.md" : kind === "identical" ? "feature.txt" : "other.txt"), kind === "identical" ? "same on both sides\n" : "from main\n");
+    if (kind === "nearby") writeFileSync(path.join(cwd, "shared.txt"), shared({ 4: "e from main" }));
+    else writeFileSync(path.join(cwd, conflicting ? "README.md" : kind === "identical" ? "feature.txt" : "other.txt"), kind === "identical" ? "same on both sides\n" : "from main\n");
     git(cwd, "add", "-A");
     git(cwd, "commit", "-qm", "main moves");
     git(cwd, "push", "-q", "origin", "main");
@@ -619,7 +628,7 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
       writeFileSync(path.join(cwd, "smuggled.ts"), "export const unrelated = true;\n");
       git(cwd, "add", "-A");
       git(cwd, "commit", "-qm", "merge main");
-    } else if (kind === "plain" || kind === "identical") {
+    } else if (kind === "plain" || kind === "identical" || kind === "nearby") {
       git(cwd, "merge", "-q", "--no-ff", "-m", "merge main", "main");
     } else if (kind === "code") {
       writeFileSync(path.join(cwd, "feature.txt"), "from the pull request, changed after the review\n");
@@ -644,6 +653,10 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
   it("carries every verdict over a plain merge of main, as git sees it", () => {
     const result = run("plain", threeReviews);
     expect(result.stdout).toContain("#7: passes at");
+  });
+
+  it("carries every verdict over a clean merge of main that changed lines next to the pull request's own, because its own added and removed lines are the same", () => {
+    expect(run("nearby", threeReviews).stdout).toContain("#7: passes at");
   });
 
   it("re-stales every verdict after a merge that resolved a conflict by hand, because the own diff changed; a fresh Architect verdict alone is not enough", () => {

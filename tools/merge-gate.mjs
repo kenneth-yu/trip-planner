@@ -93,8 +93,8 @@ function ownDiff(sha) {
   let digest = null;
   try {
     const base = git(["merge-base", "origin/main", sha]);
-    const patch = git(["diff", "-U3", "--text", "--no-color", "--no-ext-diff", "--no-renames", base, sha]);
-    const kept = patch.split("\n").filter((line) => line.startsWith("diff --git") || line.startsWith("+") || line.startsWith("-") || line.startsWith(" "));
+    const patch = git(["diff", "-U0", "--text", "--no-color", "--no-ext-diff", "--no-renames", base, sha]);
+    const kept = patch.split("\n").filter((line) => line.startsWith("diff --git") || line.startsWith("+") || line.startsWith("-"));
     digest = createHash("sha256").update(kept.join("\n")).digest("hex");
   } catch (error) {
     if (!(error instanceof Error && "status" in error)) throw error;
