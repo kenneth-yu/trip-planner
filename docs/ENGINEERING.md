@@ -122,13 +122,28 @@ People and agents copy what they see. Delete dead code, deprecated paths, scaffo
 | 4. Types tell the truth | cast and `!` bans, `no-explicit-any`, `ban-ts-comment`, TypeScript strict | `eslint.config.mjs`, `tsconfig.json` |
 | 5. Boundaries | `no-restricted-imports` per directory | `eslint.config.mjs` |
 | 6. Wrong thing impossible | Types and APIs in `src/domain` and `src/server/services` | code |
-| 7. Verified | 100+ tests, `npm run check` | CI on every push and pull request |
+| 7. Verified | 100+ tests, `npm run check` | CI on every ready pull request (the full run) and every draft push (`test` only), nightly on main; see "When CI runs" below |
 | 7. Rate limits cannot be forgotten | A test lists every route handler and server action and fails when one has no rate limit rule, unless it is in the reasoned allowlist | `src/server/security/rate-limit-coverage.test.ts` |
 | UI copy | `copy/copy` lint rule over JSX text and string props in `src/app`: no emoji, no filler words, no exclamation marks, no "N/A" or "12:00pm", sentence case for headings and buttons | `tools/lint/copy.mjs`, `eslint.config.mjs` |
 | Accessibility | Playwright phone project: axe (zero serious or critical), 44 by 44 px tap targets and 3:1 form field borders on every page of the four demo trips, light and dark; fails when a new page is not on the list | `e2e/a11y.spec.ts`, `e2e/a11y-pages.ts` |
-| Branch is current | CI job fails a pull request that lacks a commit in `tools/ci/required-commits.txt` or is more than 40 commits behind main | `tools/ci/branch-current.sh`, `branch-current` job in `ci.yml` |
-| 9. Behavior has a model | State machines in `src/domain/state`, generated `docs/STATECHARTS.md`, `statecharts` CI job | `npm run docs:statecharts:check` |
+| Branch is current | CI job fails a pull request that lacks a commit in `tools/ci/required-commits.txt` or is more than 40 commits behind main | `tools/ci/branch-current.sh`, a step of the `test` job in `ci.yml` |
+| 9. Behavior has a model | State machines in `src/domain/state`, generated `docs/STATECHARTS.md`, a step of the `test` CI job | `npm run docs:statecharts:check` |
 | 1, 8, 10 to 12 | Pull request checklist and review | `.github/pull_request_template.md` |
+
+## When CI runs
+
+Runner minutes are spent only where they can change a merge. The triggers, and why each is safe, are in `docs/PIPELINE.md` (Draft pull requests and CI, The merge gate); in short:
+
+| Workflow | Runs on | Skips |
+|---|---|---|
+| `ci`: `changes`, `test` (lint, typecheck, statecharts, audit, migrations, branch-current, unit tests with coverage), `static` (passes only when `test` passed; keeps the name the ruleset requires), `postgres`, `prod-build` | every push to a pull request; nightly on main; by hand | Drafts run `test` and `static` only (`postgres` and `prod-build` are skipped under their unevaluated name expression, so they never count). On a ready pull request, documentation-only changes skip `test`, and `postgres` and `prod-build` pass in one step that says why; `postgres` does the same when `tools/ci/changed-paths.mjs postgres` says nothing that can reach the database changed. No run on a push to main: the gate merges only an up to date, green head |
+| `security` (gitleaks) | every pull request push, drafts included; nightly on main | pushes to main |
+| `perf` | ready pull requests that change client, server or bundle code (the workflow's `paths` filter, test files excluded); the `perf` label measures again, only within those paths (the filter applies to label events too); nightly on main | drafts, other labels, pushes to main, pull requests outside its paths (no run at all) |
+| `merge-gate` | a completed ci run of a pull request that was not cancelled, a verdict or reply comment, hourly, by hand | everything else, before a runner starts |
+| `deploy-on-merge` | push to main, then the `production-batch` environment's 15 minute wait timer, which holds no runner | |
+| `mutation` | weekly (Sunday) and by hand | |
+
+Billed time rounds each job up to the minute, so a check that fits in an existing job goes into it rather than into a new one.
 
 ## Stack defaults (ask before changing)
 

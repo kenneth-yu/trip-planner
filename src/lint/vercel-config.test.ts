@@ -22,16 +22,18 @@ describe("deploys happen only when the owner asks", () => {
     expect(workflow).toContain(':refs/heads/production"');
   });
 
-  it("deploy-on-merge deploys only main, waits so merges batch, and skips merges that do not change the app", () => {
+  it("deploy-on-merge deploys only main, waits on the production-batch environment's timer (no runner held) so merges batch, and skips merges that do not change the app", () => {
     const workflow = readFileSync(path.join(root, ".github", "workflows", "deploy-on-merge.yml"), "utf8");
     const triggers = workflow.slice(workflow.indexOf("\non:\n") + 5, workflow.indexOf("\npermissions:"));
     expect(triggers.trim()).toBe("push:\n    branches: [main]");
     expect(workflow).toContain("cancel-in-progress: true");
-    expect(workflow).toMatch(/sleep 900/);
+    expect(workflow).not.toMatch(/\bsleep\b/);
+    expect(workflow).toMatch(/^ {4}environment: production-batch$/m);
+    expect(workflow).toContain('if [ "$age" -lt 840 ]; then');
     expect(workflow).toContain("node tools/ci/deploy-needed.mjs");
     expect(workflow).toContain("git diff --name-only --no-renames origin/production");
     expect(workflow).toContain('"${head}:refs/heads/production"');
-    expect(workflow).not.toMatch(/^\s*environment:/m);
+    expect(workflow.match(/^\s*environment:.*$/gm)).toEqual(["    environment: production-batch"]);
   });
 
   it("prod-smoke runs on Vercel's own success status for the production commit, not on GitHub deployment records", () => {

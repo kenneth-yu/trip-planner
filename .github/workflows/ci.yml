@@ -1,8 +1,8 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "37 2 * * *"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -24,7 +24,23 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ steps.decide.outputs.code }}
+      postgres: ${{ steps.decide.outputs.postgres }}
+      draft: ${{ steps.draft.outputs.draft }}
     steps:
+      - name: Read whether the pull request is a draft now, not when the event fired
+        id: draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          EVENT_DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then echo "draft=false" >> "$GITHUB_OUTPUT"; echo "Not a pull request."; exit 0; fi
+          draft="$(gh api "repos/${GH_REPO}/pulls/${PR}" --jq .draft)" || { echo "::error::Could not read whether pull request #${PR} is a draft. Re-run this job."; exit 1; }
+          case "$draft" in true|false) ;; *) echo "::error::GitHub answered '${draft}' for the draft state of #${PR}. Re-run this job."; exit 1 ;; esac
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
+          echo "Draft now: $draft (the event that started this run said: $EVENT_DRAFT)."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -37,21 +53,26 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          if [ "$EVENT" != "pull_request" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; echo "Push: running everything."; exit 0; fi
-          if [ ! -f tools/ci/changed-paths.mjs ]; then echo "code=true" >> "$GITHUB_OUTPUT"; echo "No decision script on the base branch: running CI."; exit 0; fi
+          if [ "$EVENT" != "pull_request" ]; then printf 'code=true\npostgres=true\n' >> "$GITHUB_OUTPUT"; echo "Not a pull request: running everything."; exit 0; fi
+          if [ ! -f tools/ci/changed-paths.mjs ]; then printf 'code=true\npostgres=true\n' >> "$GITHUB_OUTPUT"; echo "No decision script on the base branch: running CI."; exit 0; fi
           files="$(gh api "repos/${GH_REPO}/pulls/${PR}/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')" || files=""
           total="$(gh api "repos/${GH_REPO}/pulls/${PR}" --jq .changed_files)" || total=""
           code="$(printf '%s\n' "$files" | CHANGED_TOTAL="$total" node tools/ci/changed-paths.mjs docs)" || code=true
           [ "$code" = "false" ] || code=true
+          postgres="$(printf '%s\n' "$files" | CHANGED_TOTAL="$total" node tools/ci/changed-paths.mjs postgres 2>/dev/null)" || postgres=true
+          [ "$postgres" = "false" ] || postgres=true
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "Code changed: $code"
+          echo "postgres=$postgres" >> "$GITHUB_OUTPUT"
+          echo "Code changed: $code. Something that can reach the database changed: $postgres."
 
-  static:
-    name: static
+  test:
+    name: test
     runs-on: ubuntu-latest
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !(needs.changes.result == 'success' && needs.changes.outputs.code == 'false'))) }}
-    timeout-minutes: 15
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !(needs.changes.result == 'success' && needs.changes.outputs.code == 'false'))) }}
+    timeout-minutes: 25
+    env:
+      VITEST_MAX_WORKERS: "2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,24 +106,6 @@ jobs:
           done
           git checkout --detach "${{ github.event.pull_request.head.sha }}"
           bash "$RUNNER_TEMP/branch-current.sh" origin/main "$RUNNER_TEMP/required-commits.txt" 40
-
-  test:
-    name: test
-    runs-on: ubuntu-latest
-    needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !(needs.changes.result == 'success' && needs.changes.outputs.code == 'false'))) }}
-    timeout-minutes: 15
-    env:
-      VITEST_MAX_WORKERS: "2"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
       - run: npm run test:coverage
       - name: Coverage summary
         if: always()
@@ -123,11 +126,29 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  static:
+    name: static
+    runs-on: ubuntu-latest
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Pass only when test, which runs the static checks, passed
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          if [ "$TEST_RESULT" != "success" ]; then
+            echo "::error::test ended with $TEST_RESULT. It runs lint, typecheck, the statecharts check, audit and the migration checks, so static passes only when test passed."
+            exit 1
+          fi
+          echo "test passed, and it ran lint, typecheck, the statecharts check, audit and the migration checks."
+
   postgres:
-    name: postgres
+    name: ${{ needs.changes.outputs.draft != 'false' && 'postgres (draft, runs when ready)' || 'postgres' }}
     runs-on: ubuntu-latest
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !(needs.changes.result == 'success' && needs.changes.outputs.code == 'false'))) }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.draft == 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     timeout-minutes: 15
     services:
       postgres:
@@ -145,27 +166,37 @@ jobs:
           --health-retries 10
     env:
       VITEST_MAX_WORKERS: "2"
+      RUN: ${{ github.event_name != 'pull_request' || needs.changes.result != 'success' || (needs.changes.outputs.code != 'false' && needs.changes.outputs.postgres != 'false') }}
     steps:
+      - name: Report passed without running, because nothing that can reach the database changed
+        if: env.RUN != 'true'
+        run: echo "changed-paths.mjs found only documentation or paths that cannot reach the database, so the Postgres run is not needed."
       - name: Point at this job's Postgres port
+        if: env.RUN == 'true'
         run: echo "TEST_DATABASE_URL=postgres://postgres:ci-only-postgres@localhost:${{ job.services.postgres.ports[5432] }}/trip_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: env.RUN == 'true'
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - if: env.RUN == 'true'
+        run: npm ci
       - name: Migrate an empty database with drizzle
+        if: env.RUN == 'true'
         run: npx vitest run src/server/db/migrate.test.ts
       - name: Run every other test against Postgres
+        if: env.RUN == 'true'
         run: npm test -- --exclude src/server/db/migrate.test.ts
 
   prod-build:
-    name: prod-build
+    name: ${{ needs.changes.outputs.draft != 'false' && 'prod-build (draft, runs when ready)' || 'prod-build' }}
     runs-on: ubuntu-latest
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !(needs.changes.result == 'success' && needs.changes.outputs.code == 'false'))) }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.draft == 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     timeout-minutes: 30
     services:
       postgres:
@@ -183,28 +214,39 @@ jobs:
           --health-retries 10
     env:
       NEXT_TELEMETRY_DISABLED: "1"
+      RUN: ${{ github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}
     steps:
+      - name: Report passed without running, because only documentation changed
+        if: env.RUN != 'true'
+        run: echo "changed-paths.mjs found only documentation, so the production build and end to end tests are not needed."
       - name: Point at this job's Postgres port
+        if: env.RUN == 'true'
         run: |
           base="postgres://postgres:ci-only-postgres@localhost:${{ job.services.postgres.ports[5432] }}"
           echo "DATABASE_URL=$base/trip_prod_guard" >> "$GITHUB_ENV"
           echo "E2E_DATABASE_URL=$base/trip_e2e" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: env.RUN == 'true'
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - if: env.RUN == 'true'
+        run: npm ci
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: env.RUN == 'true'
         with:
           path: .next/cache
           key: next-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'next.config.ts') }}
           restore-keys: |
             next-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-      - run: npx playwright install --with-deps chromium
+      - if: env.RUN == 'true'
+        run: npx playwright install --with-deps chromium
       - name: Generate masked throwaway secrets
+        if: env.RUN == 'true'
         run: |
           for name in SESSION_SECRET:hex AUTH_SECRET:hex TOKEN_ENCRYPTION_KEY:base64 DATA_ENCRYPTION_KEY:base64; do
             for prefix in "" "E2E_"; do
@@ -214,11 +256,14 @@ jobs:
             done
           done
       - name: Create the e2e database
+        if: env.RUN == 'true'
         run: |
           node -e "const { Client } = require('pg'); const c = new Client({ connectionString: process.env.DATABASE_URL }); c.connect().then(() => c.query('create database trip_e2e')).then(() => c.end())"
       - id: build
+        if: env.RUN == 'true'
         run: npx next build
       - name: End to end tests against the production build
+        if: env.RUN == 'true'
         env:
           E2E_PRODUCTION_BUILD: "1"
         run: npx playwright test --project=phone

@@ -43,9 +43,97 @@ describe("the checks that can be started by hand on a branch", () => {
     expect(text).toMatch(/^ {4}concurrency:\n {6}group: merge-gate\n {6}cancel-in-progress: false\n/m);
   });
 
-  it("the merge gate does not run on every push, and event runs wait for a burst to settle", () => {
+  it("the merge gate does not run on every push, and event runs wait briefly for a burst to settle while staying inside one billed minute", () => {
     const text = read("merge-gate.yml");
     expect(text).not.toContain("synchronize");
-    expect(text).toMatch(/if: github\.event_name != 'schedule' && github\.event_name != 'workflow_dispatch'\n {8}run: sleep 60/);
+    expect(text).toMatch(/if: github\.event_name != 'schedule' && github\.event_name != 'workflow_dispatch'\n {8}run: sleep 15/);
+  });
+
+  it("the merge gate wakes only for what can change a merge: a successful ci run of a pull request, a verdict or reply, and an hourly backstop; no pull_request_target, which GitHub now refuses at startup on public repositories", () => {
+    const text = read("merge-gate.yml");
+    expect(text).toContain("workflows: [ci]");
+    expect(text).not.toContain("pull_request_target");
+    expect(text).toContain('- cron: "41 * * * *"');
+    expect(text).toContain("github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped'");
+    expect(text).toContain("github.event.comment.user.type != 'Bot' && github.event.comment.user.login == github.repository_owner");
+  });
+});
+
+describe("CI spends runner time only where it can change a merge", () => {
+  it("ci, perf and gitleaks do not run on pushes to main; ci and gitleaks run nightly on main as a safety net", () => {
+    for (const name of ["ci.yml", "perf.yml", "security.yml"]) expect(read(name), name).not.toMatch(/^ {2}push:/m);
+    expect(read("security.yml")).toMatch(/^ {2}schedule:\n {4}- cron: "53 2 \* \* \*"/m);
+    expect(read("ci.yml")).toMatch(/^ {2}schedule:\n {4}- cron: "37 2 \* \* \*"/m);
+    expect(read("perf.yml")).toMatch(/^ {2}schedule:\n {4}- cron: "17 3 \* \* \*"/m);
+  });
+
+  it("a draft run reports postgres and prod-build under another name, so a draft run never stands in for the full checks", () => {
+    const text = read("ci.yml");
+    expect(text).toContain("name: ${{ needs.changes.outputs.draft != 'false' && 'postgres (draft, runs when ready)' || 'postgres' }}");
+    expect(text).toContain("name: ${{ needs.changes.outputs.draft != 'false' && 'prod-build (draft, runs when ready)' || 'prod-build' }}");
+  });
+
+  it("decides draft from the pull request as it is when the run starts, not from the event, so a push marked ready seconds later still runs everything", () => {
+    const text = read("ci.yml");
+    const changes = text.slice(text.indexOf("\n  changes:\n"), text.indexOf("\n  test:\n"));
+    expect(changes).toContain("      pull-requests: read\n");
+    expect(changes).toContain("      draft: ${{ steps.draft.outputs.draft }}\n");
+    expect(changes).toContain('draft="$(gh api "repos/${GH_REPO}/pulls/${PR}" --jq .draft)" || {');
+    expect(changes).toMatch(/case "\$draft" in true\|false\) ;; \*\) [^\n]*exit 1 ;; esac/);
+    const decisions = text.replace("EVENT_DRAFT: ${{ github.event.pull_request.draft }}", "");
+    expect(decisions).not.toContain("github.event.pull_request.draft");
+    for (const job of ["postgres", "prod-build"]) {
+      const start = text.indexOf(`\n  ${job}:\n`);
+      const condition = text.slice(start).match(/^ {4}if: (.*)$/m)?.[1] ?? "";
+      expect(condition, job).toContain("needs.changes.result == 'success' && needs.changes.outputs.draft == 'false'");
+    }
+  });
+
+  it("keeps a check named static, which the main ruleset requires, and it can only pass when test passed", () => {
+    const text = read("ci.yml");
+    const job = text.slice(text.indexOf("\n  static:\n"), text.indexOf("\n  postgres:\n"));
+    expect(job).toContain("    name: static\n");
+    expect(job).toContain("    needs: test\n");
+    expect(job).toContain("if: ${{ !cancelled() && needs.test.result != 'skipped' }}");
+    expect(job).toContain("TEST_RESULT: ${{ needs.test.result }}");
+    expect(job).toMatch(/if \[ "\$TEST_RESULT" != "success" \]; then\n[^\n]*\n\s+exit 1/);
+    expect(job).not.toContain("continue-on-error");
+  });
+
+  it("the test job runs the static checks too, so a required check covers them", () => {
+    const text = read("ci.yml");
+    const test = text.slice(text.indexOf("\n  test:\n"), text.indexOf("\n  static:\n"));
+    for (const step of ["npm run lint", "npm run typecheck", "npm run docs:statecharts:check", "npm audit --omit=dev --audit-level=high", "npx drizzle-kit check", "branch-current.sh", "npm run test:coverage"]) expect(test, step).toContain(step);
+  });
+
+  it("postgres and prod-build skip their work, not the job, when nothing they cover changed, so they still report passed under their own names", () => {
+    const text = read("ci.yml");
+    expect(text).toContain("node tools/ci/changed-paths.mjs postgres");
+    for (const job of ["postgres", "prod-build"]) {
+      const start = text.indexOf(`\n  ${job}:\n`);
+      const end = text.indexOf("\n\n  ", start + 1);
+      const block = text.slice(start, end < 0 ? undefined : end);
+      const condition = block.match(/^ {4}if: (.*)$/m)?.[1] ?? "";
+      expect(condition, job).not.toMatch(/needs\.changes\.outputs\.(code|postgres)/);
+      expect(block, job).toMatch(/Report passed without running/);
+      const steps = block.slice(block.indexOf("    steps:\n")).split(/\n {6}- /).slice(2);
+      for (const step of steps) expect(step, `${job}: ${step.split("\n")[0]}`).toMatch(/if: (env\.RUN == 'true'|failure\(\)|\$\{\{ !cancelled\(\) && steps\.build\.outcome == 'success' \}\})/);
+    }
+    expect(text).toContain("needs.changes.outputs.postgres != 'false'");
+  });
+
+  it("perf starts only for pull requests that touch client, server or bundle code, by a path filter that costs no runner, and test files other than perf tests do not count", () => {
+    const text = read("perf.yml");
+    const paths = text.slice(text.indexOf("    paths:\n"), text.indexOf("  schedule:")).split("\n").map((line) => line.trim().replace(/^- "|"$/g, "")).filter((line) => line.length > 0 && line !== "paths:");
+    for (const path of ["src/app/**", "src/server/**", "src/domain/**", "next.config.*", "package-lock.json", ".github/workflows/perf.yml"]) expect(paths, path).toContain(path);
+    expect(paths.indexOf("!**/*.test.ts")).toBeGreaterThan(paths.indexOf("src/app/**"));
+    expect(paths.indexOf("perf/**")).toBeGreaterThan(paths.indexOf("!**/*.test.ts"));
+    expect(paths.indexOf("**/*.perf.test.ts")).toBeGreaterThan(paths.indexOf("!**/*.test.ts"));
+    expect(text).not.toMatch(/^ {2}gate:/m);
+    expect(text).toContain("(github.event.action != 'labeled' || github.event.label.name == 'perf')");
+  });
+
+  it("mutation testing runs weekly", () => {
+    expect(read("mutation.yml")).toContain('- cron: "47 4 * * 0"');
   });
 });
