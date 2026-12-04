@@ -82,11 +82,12 @@ test("a deleted idea comes back with Undo, from the menu in two taps and from Do
   await kenny.getByRole("button", { name: "Mark Massage as done" }).click();
   await expect(kenny.getByRole("status").filter({ hasText: "Marked Massage as done." })).toBeVisible();
   await kenny.getByText(/^Done \(\d+\)$/).click();
-  await kenny.getByRole("button", { name: "Delete" }).click();
+  const doneMassage = kenny.getByRole("listitem").filter({ hasText: "Massage" });
+  await doneMassage.getByRole("button", { name: "Delete" }).click();
   await expect(kenny.getByRole("status").filter({ hasText: "Deleted Massage." })).toBeVisible();
   await kenny.getByRole("button", { name: "Undo" }).click();
   await expect(kenny.getByRole("status").filter({ hasText: "Massage is back in Done." })).toBeVisible();
-  await kenny.getByRole("button", { name: "Delete" }).click();
+  await doneMassage.getByRole("button", { name: "Delete" }).click();
   await expect(kenny.getByRole("status").filter({ hasText: "Deleted Massage." })).toBeVisible();
 });
 
