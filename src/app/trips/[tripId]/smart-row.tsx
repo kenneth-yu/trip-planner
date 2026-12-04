@@ -4,7 +4,8 @@ import { FlashStatus } from "@/app/ui/item-form/flash-status";
 import { TIP_HIDDEN_FLASH } from "@/app/ui/item-form/flash";
 import { TIP_KINDS } from "@/domain/smarts/kinds";
 import { SmartLine } from "./smart-line";
-import { CheckButtons, TipButtons } from "./smart-buttons";
+import { TipButtons } from "./smart-buttons";
+import { CheckActions } from "./check-actions";
 import type { RowLine } from "@/domain/smarts/rows";
 
 export interface SmartRows {
@@ -24,7 +25,6 @@ export function SmartFlashes({ tripId }: { tripId: string }) {
   return (
     <>
       <FlashStatus kind="fixed" tripId={tripId} />
-      <FlashStatus kind="fine" tripId={tripId} />
       {TIP_KINDS.map((kind) => (
         <FlashStatus key={kind} kind={TIP_HIDDEN_FLASH[kind]} tripId={tripId} />
       ))}
@@ -38,7 +38,7 @@ export function SmartRow({ tripId, row, canEdit }: { tripId: string; row: RowLin
   const isCheck = main.source === "check";
   return (
     <SmartLine kind={isCheck ? "check" : "tip"} tipKind={isCheck ? undefined : main.tipKind} line={main.line} why={main.why} also={row.also}>
-      {canEdit && isCheck && <CheckButtons tripId={tripId} anchor={main.anchor} fix={main.fix} />}
+      {isCheck && main.actions && <CheckActions tripId={tripId} anchor={main.anchor} sentence={main.line} actions={main.actions} canEdit={canEdit} />}
       {canEdit && !isCheck && main.tipKind && <TipButtons tripId={tripId} kind={main.tipKind} />}
     </SmartLine>
   );

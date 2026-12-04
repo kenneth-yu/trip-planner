@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { DEMO_TRIPS } from "./a11y-pages";
-import { DECEMBER_TRIP, LISBON_TRIP } from "./trips";
+import { DECEMBER_TRIP, LISBON_TRIP, STANFORD_HOTEL } from "./trips";
 
 const WIDTHS = [320, 390];
 
@@ -25,12 +25,19 @@ async function undersizedTargets(page: Page): Promise<string[]> {
 
 for (const width of WIDTHS) {
   for (const trip of DEMO_TRIPS) {
-    test(`${trip.name} at ${width} wide: Your trips above the name, one nav line, 44px targets, axe clean`, async ({ pageSignedInAs }) => {
+    test(`${trip.name} at ${width} wide: a "‹ Your trips" back link above the name, one nav line, 44px targets, axe clean`, async ({ pageSignedInAs }) => {
       const page = await pageSignedInAs("kenny", `/trips/${trip.id}`);
       await page.setViewportSize({ width, height: 800 });
       await page.goto(`/trips/${trip.id}`);
       const back = page.getByRole("link", { name: "Your trips", exact: true });
       await expect(back).toHaveAttribute("href", "/");
+      const look = await back.evaluate((el) => {
+        const chevron = getComputedStyle(el, "::before");
+        const own = getComputedStyle(el);
+        return { chevron: chevron.borderLeftStyle, weight: own.fontWeight, color: own.color, text: getComputedStyle(document.body).color };
+      });
+      expect(look).toMatchObject({ chevron: "solid", weight: "600" });
+      expect(look.color).toBe(look.text);
       const backBox = await back.boundingBox();
       const nameBox = await page.getByRole("heading", { level: 1 }).boundingBox();
       expect(backBox && nameBox && backBox.y + backBox.height <= nameBox.y + 1).toBe(true);
@@ -98,3 +105,21 @@ test("Activity, Connect and Share are under More, which shows as current on Conn
   await expect(nav.locator("summary")).toHaveAttribute("aria-current", "page");
   await expect(nav.locator("details")).not.toHaveAttribute("open", "");
 });
+
+const BACK_LINKS = [
+  { screen: "Account", path: "/account", name: "Your trips", chevron: true, weight: "600" },
+  { screen: "New trip", path: "/trips/new", name: "Back to trips", chevron: true, weight: "400" },
+  { screen: "Delete trip", path: `/trips/${DECEMBER_TRIP}/settings/delete`, name: "Back to the trip", chevron: true, weight: "400" },
+  { screen: "Add", path: `/trips/${DECEMBER_TRIP}/add`, name: "Back to trip", chevron: true, weight: "400" },
+  { screen: "Item", path: `/trips/${DECEMBER_TRIP}/items/${STANFORD_HOTEL}`, name: /^Back to /, chevron: true, weight: "400" },
+  { screen: "Edit item, Cancel", path: `/trips/${DECEMBER_TRIP}/items/${STANFORD_HOTEL}/edit`, name: "Cancel", chevron: false, weight: "400" },
+];
+
+for (const link of BACK_LINKS) {
+  test(`${link.screen}: ${link.chevron ? "the back link has a chevron" : "Cancel has no chevron"}`, async ({ pageSignedInAs }) => {
+    const page = await pageSignedInAs("kenny", link.path);
+    const back = page.getByRole("link", { name: link.name, exact: typeof link.name === "string" });
+    const look = await back.evaluate((el) => ({ chevron: getComputedStyle(el, "::before").borderLeftStyle, weight: getComputedStyle(el).fontWeight }));
+    expect(look).toEqual({ chevron: link.chevron ? "solid" : "none", weight: link.weight });
+  });
+}

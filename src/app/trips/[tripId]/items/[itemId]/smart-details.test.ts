@@ -36,7 +36,7 @@ describe("smart lines on the item page and the day list", () => {
     const html = renderToStaticMarkup(createElement(ItemDetails, { view, item: present(itemOf(view, moved.id)), nowMs: Date.parse("2027-03-01T12:00:00Z"), viewerTravelerId: null, smart }));
     expect(html).toContain("Dinner at 6:30am? Did you mean 6:30pm?");
     expect(html).toContain("Change to 6:30pm");
-    expect(html).toContain("This is fine");
+    expect(html).toContain("That&#x27;s right");
     expect(html).toContain("Why?");
   });
 

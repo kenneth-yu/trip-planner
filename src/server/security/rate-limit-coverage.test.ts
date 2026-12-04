@@ -44,8 +44,8 @@ const ACTION_ALLOWLIST: Record<string, string> = {
   "src/app/trips/[tripId]/activity/actions.ts#undoAction": "Editors only, checked in the service; each call undoes one activity row and is refused if the item changed since, so a repeat does nothing.",
   "src/app/trips/[tripId]/import/google/actions.ts#runGoogleImport": "Posted to the import page path, which the googleImport rule limits per client address in the proxy (30 per 15 minutes); it still refuses if no rule covers that path (importIsRateLimited).",
   "src/app/account/travel-tips-actions.ts#saveTravelTipsAction": "Signed in and writes only the caller's own tip preferences, one row for the account; idempotent and harmless.",
-  "src/app/trips/[tripId]/smart-actions.ts#applyFixAction": "Editors only, checked in the service; the anchor must match a check that is showing now or it is refused, and each call changes the one item that check names.",
-  "src/app/trips/[tripId]/smart-actions.ts#markFineAction": "Editors only (dismissCheck checks it); idempotent, and the anchor must match a check that is showing now.",
+  "src/app/trips/[tripId]/smart-actions.ts#applyFixAction": "Editors only, checked in the service; the check is found again by its anchor and must be showing now with that fix, or nothing changes, and each call changes the one item that fix names (a repeat finds the check gone).",
+  "src/app/trips/[tripId]/smart-actions.ts#undoFixAction": "Editors only, checked in the service; undoes one activity row and is refused if the item changed since, so a repeat does nothing.",
   "src/app/trips/[tripId]/smart-actions.ts#hideTipKindAction": "Editors only; writes one preference row for the caller and repeating it changes nothing.",
   "src/app/trips/[tripId]/actions.ts#mirrorAction": "Signed in and acts only on the caller's own mirror, but can start Google Calendar API calls with no per person limit; Google's quota is the only brake. Known gap; add a rule if it is abused.",
 };

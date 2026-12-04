@@ -24,7 +24,7 @@ Standards we cite: WCAG 2.2 AA as the floor; Nielsen's ten heuristics; Apple HIG
 | Information | Hidden until | Visible at a glance | Gone or folded when |
 |---|---|---|---|
 | Decision deadline | always listed on Deadlines | in the warning color, on the trip page, when within 3 days | it passes: folds into "Already passed" on Deadlines |
-| Check (overlap, missing transfer, airport switch, late arrival, wrong city) | always listed on Deadlines | on the trip page when it concerns the next 14 days, or the trip starts within 14 days | dismissed ("This is fine", WP-17) or the items change so it no longer applies |
+| Check (overlap, missing transfer, airport switch, late arrival, wrong city) | always listed on Deadlines | on the trip page when it concerns the next 14 days, or the trip starts within 14 days | dismissed with its worded answer ("Both are right", "That's right", WP-49), fixed, or the items change so it no longer applies |
 | Inbox entries | none | one alert on the trip page while any are pending; the nav shows "Inbox (2)" | the last one is decided: the alert and the count vanish |
 | Up next (phone) | none | before and during the trip: the next three things with "in 4 days" or "in 2 hours" | after the trip: replaced by one line, "You were back on Dec 15." |
 | Countdown | none | before the trip: "You leave in 4 days" | the trip starts: becomes "Day 3 of 15" |
@@ -47,7 +47,7 @@ Each screen answers one question. What follows is what answers it, in order, wha
 
 ### Trip, phone (`/trips/[id]`, under 1000px)
 - **Question:** what's next, where am I and when, and what does my day look like?
-- **Order:** "Your trips" link; trip name, one line of dates and countdown; the nav; the "You need a place to stay" summary, only while a night has no stay, with "Night by night" folded under it; at most one alert; Up next (three rows); Trip at a glance; the day strip; the chosen day in its panel.
+- **Order:** "‹ Your trips" back link (a drawn chevron, text color, semibold: it must read as the way back, not a label); trip name, one line of dates and countdown; the nav; the "You need a place to stay" summary, only while a night has no stay, with "Night by night" folded under it; at most one alert; Up next (three rows); Trip at a glance; the day strip; the chosen day in its panel.
 - **Trip at a glance:** one row per day: the date (bold with "Today" on today's row), where you sleep that night (a 4px bar in the city's color, the city name on the first row of a run, "On the plane", or "Nowhere booked" in the warning color), and the day's one most important line: travel with its clock change, then a transfer, then a check (a ring marker and the sentence's first clause), else "2 plans" or "Free day". More than one shows "+1", never a second item. Nothing is truncated: the line wraps (the clock change stays whole), and the city name, on the first row of a run, sits above it, so a row is at most three lines and at least 44px. The whole row opens that day in place, like the strip. It starts at today (or the first day before the trip) and shows 7 rows with "Show all 15 days"; earlier days fold behind "Show 3 earlier days"; after the trip, everything folds behind "Show the whole trip". A check drawn on a shown row is not counted again in the alert's "and 2 more". Hidden items count only as plans, never by title. Phone only; an empty trip shows nothing.
 - **Where you'll sleep:** an unbooked night outranks every alert, because everything else on the trip depends on a bed (owner decision, Nov 28; `.pipeline/specs/planning-mode.md`). On desktop it heads the attention column, with "Night by night" open.
 - **Alert:** when something is pending, one alert. Order of precedence: deadlines within 3 days, then inbox entries, then checks in the next 14 days. It shows the most urgent sentence and "and 2 more" beneath. The warning tint is used only for deadlines within 3 days. Inbox entries and checks use the neutral soft panel.
@@ -57,7 +57,7 @@ Each screen answers one question. What follows is what answers it, in order, wha
 
 ### Trip, desktop (1000px and wider)
 - **Question:** where am I, and when?
-- **Order:** "Your trips" link; trip name with dates and countdown; nav; the grid at full content width; below it, the chosen day (left, wider column) and the attention panel (right, narrower).
+- **Order:** "‹ Your trips" back link; trip name with dates and countdown; nav; the grid at full content width; below it, the chosen day (left, wider column) and the attention panel (right, narrower).
 - **Grid:** fits the trip without sideways scrolling whenever the window can hold every day at the minimum day width. The content cap widens to the window for the grid only. Text in cells is never under 13px (DESIGN.md type floor).
 - **Attention panel:** at most five lines: deadlines within 3 days, then checks in the next 14 days, then "See 6 more" to Deadlines. A check that the grid already shows as a bubble (a missing transfer, a second booking) is not repeated here (rule 3). The bubble is where it belongs, and it links to the check.
 - **Left out:** the route line under the title (the Sleeping in row is the route).
@@ -76,6 +76,7 @@ Each screen answers one question. What follows is what answers it, in order, wha
 ### Deadlines (`/trips/[id]/deadlines`)
 - **Question:** what do I have to decide, and by when?
 - **Order:** "Decide in the next few days" (warning color); "Later"; then checks under one name everywhere: **"Worth a look"**. The phone alert, the desktop panel and this page all use it. "Already passed" folds at the bottom.
+- **Worth a look (WP-49):** every check is a sentence, sometimes a question ("Is one a duplicate?"), one fast fix and a dismiss worded as the true answer, never "This is fine". Fixes either change data in one tap with Undo (delete a duplicate stay) or open Add or Edit with the fields filled and the field that needs attention focused. The trip page panel and the Deadlines page show the same buttons; the phone alert links to the Deadlines page. Viewers see the sentence only. The buttons are outlined (rule 7), 44 px tall, and wrap on a 320 px screen.
 - **Times:** say "midnight" and "noon", never "12:00am". A deadline at local midnight reads "by the end of Fri Dec 4".
 
 ### Travel tips (trip page, item page)
