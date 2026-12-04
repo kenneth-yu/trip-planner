@@ -20,7 +20,7 @@ vi.mock("@/server/web", () => ({
   },
 }));
 
-const idle: IdeaState = { status: null, error: null, undo: null };
+const idle: IdeaState = { status: null, error: null, undo: null, day: null };
 
 function form(title: string) {
   const f = new FormData();
@@ -43,7 +43,7 @@ describe("changing ideas", () => {
     expect(RATE_RULES.ideaChange).toMatchObject({ limit: 60, windowMs: 60_000 });
     for (let i = 0; i < 60; i++) expect((await ideaAction(idle, form(`Idea ${i}`))).error).toBeNull();
     const refused = await ideaAction(idle, form("Idea 61"));
-    expect(refused).toEqual({ status: null, error: "Too many changes just now. Wait a minute and try again.", undo: null });
+    expect(refused).toEqual({ status: null, error: "Too many changes just now. Wait a minute and try again.", undo: null, day: null });
     const kept = await listIdeas(ctx, TRIP_ID, { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" });
     expect(kept).toHaveLength(60);
   });

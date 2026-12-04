@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { ideasForDay } from "@/domain/ideas/ideas";
 import { buildMirrorEvents } from "@/domain/mirror/calendar-mirror";
+import { buildDays } from "@/domain/time/days";
 import { TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { AccessDenied, projectTrip } from "@/domain/visibility/project";
 import { present } from "@/testing/present";
@@ -43,6 +45,19 @@ describe("capturing ideas", () => {
     expect(spa.location).toMatchObject({ name: "Tianyuan Foot Spa, Luohu, Shenzhen" });
     expect(spa.note).toBe("Ask for Ms Lin");
     for (const who of [kenny, jacob, viewer]) expect((await listIdeas(ctx, TRIP_ID, who)).map((i) => i.title).sort()).toEqual(["Buy gold", "Massage"]);
+  });
+
+  it("matches what was typed to a city the trip visits whatever the case, so the idea shows on that city's days", async () => {
+    const { ctx } = await testContext();
+    for (const where of ["Hong Kong", "hong kong", "tokyo", "SHENZHEN"]) {
+      const idea = await createIdea(ctx, TRIP_ID, kenny, { title: `Idea in ${where}`, where });
+      expect(idea).toMatchObject({ city: { "hong kong": "Hong Kong", tokyo: "Tokyo", shenzhen: "Shenzhen" }[where.toLowerCase()], location: null });
+    }
+  });
+
+  it("leaves a country or a name for one that the trip does not visit in Anywhere, keeping the text as the place", async () => {
+    const { ctx } = await testContext();
+    for (const where of ["Japan", "Hong Kong SAR"]) expect(await createIdea(ctx, TRIP_ID, kenny, { title: `Idea in ${where}`, where })).toMatchObject({ city: null, location: { name: where } });
   });
 
   it("makes an idea with no place at all, and trims and limits what is typed", async () => {
@@ -245,8 +260,22 @@ describe("deleting a done idea, and undoing it", () => {
   });
 });
 
+describe("ideas under a day for someone who cannot see them", () => {
+  it("leaves out another member's only me idea, through the list the trip page uses", async () => {
+    const { ctx } = await testContext();
+    await createIdea(ctx, TRIP_ID, kenny, { title: "Surprise", where: "Shenzhen", visibility: "only_me" });
+    const under = async (who: typeof kenny) => {
+      const view = await getTripView(ctx, TRIP_ID, who);
+      const day = buildDays(view).find((d) => d.key === "2026-12-08");
+      return ideasForDay(present(day, "Dec 8"), await listIdeas(ctx, TRIP_ID, who)).flatMap((group) => group.ideas.map((idea) => idea.title));
+    };
+    expect(await under(kenny)).toEqual(["Surprise"]);
+    expect(await under(jacob)).toEqual([]);
+  });
+});
+
 describe("scheduling an idea", () => {
-  const plan = { type: "plan", title: "Buy gold", city: "Shenzhen", startLocal: "2026-12-08T14:00", endLocal: "2026-12-08T15:00" };
+  const plan = { startLocal: "2026-12-08T14:00", endLocal: "2026-12-08T15:00" };
 
   it("makes the plan and removes the idea in one step, and the plan follows the idea's sharing", async () => {
     const { ctx, db } = await testContext({ withItems: false });
@@ -284,10 +313,10 @@ describe("scheduling an idea", () => {
     const { ctx, db, viewer } = await withViewer();
     const idea = await createIdea(ctx, TRIP_ID, kenny, { title: "Buy gold" });
     await expect(scheduleIdea(ctx, TRIP_ID, idea.id, viewer, plan)).rejects.toThrow(AccessDenied);
-    await expect(scheduleIdea(ctx, TRIP_ID, idea.id, kenny, { type: "plan" })).rejects.toThrow();
+    await expect(scheduleIdea(ctx, TRIP_ID, idea.id, kenny, { startLocal: "not a time" })).rejects.toThrow();
     expect(await db.select().from(t.ideas)).toHaveLength(1);
     await markIdeaDone(ctx, TRIP_ID, idea.id, kenny);
-    await expect(scheduleIdea(ctx, TRIP_ID, idea.id, kenny, plan)).rejects.toThrow("already changed");
+    await expect(scheduleIdea(ctx, TRIP_ID, idea.id, kenny, plan)).rejects.toThrow("That changed since. Nothing was done.");
   });
 });
 
@@ -302,7 +331,7 @@ describe("the activity log", () => {
     await markIdeaNotDone(ctx, TRIP_ID, gold.id, jacob);
     await dropIdea(ctx, TRIP_ID, spa.id, kenny);
     await restoreIdea(ctx, TRIP_ID, spa.id, kenny);
-    await scheduleIdea(ctx, TRIP_ID, gold.id, kenny, { type: "plan", title: "Buy gold", city: "Shenzhen", startLocal: "2026-12-08T14:00", endLocal: "2026-12-08T15:00" });
+    await scheduleIdea(ctx, TRIP_ID, gold.id, kenny, { startLocal: "2026-12-08T14:00", endLocal: "2026-12-08T15:00" });
     expect((await lines(ctx, kenny)).sort()).toEqual(["Jacob idea_done Buy gold", "Jacob idea_reopened Buy gold", "You idea_dropped Massage", "You idea_reopened Massage", "You idea_scheduled Buy gold"].sort());
   });
 
@@ -403,7 +432,7 @@ describe("deleting an account", () => {
   it("carries a specific idea's sharing onto its plan, with the idea's creator on the list when someone else schedules it", async () => {
     const { ctx } = await testContext({ withItems: false });
     const idea = await createIdea(ctx, TRIP_ID, kenny, { title: "Dinner", where: "Shenzhen", visibility: "specific", visibleToUserIds: [USERS.jacob.id] });
-    const item = await scheduleIdea(ctx, TRIP_ID, idea.id, jacob, { type: "plan", title: "Dinner", city: "Shenzhen", startLocal: "2026-12-08T19:00", endLocal: "2026-12-08T21:00" });
+    const item = await scheduleIdea(ctx, TRIP_ID, idea.id, jacob, { startLocal: "2026-12-08T19:00", endLocal: "2026-12-08T21:00" });
     expect(item).toMatchObject({ visibility: "specific", createdBy: USERS.jacob.id });
     expect(item.visibleToUserIds).toEqual(expect.arrayContaining([USERS.kenny.id]));
     expect((await getTripView(ctx, TRIP_ID, kenny)).items.map((i) => i.title)).toContain("Dinner");

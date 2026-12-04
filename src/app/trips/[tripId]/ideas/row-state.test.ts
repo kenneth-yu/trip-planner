@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { IdeaState } from "./actions";
 import { closesRow } from "./row-state";
 
-const state = (over: Partial<IdeaState>): IdeaState => ({ status: null, error: null, undo: null, ...over });
+const state = (over: Partial<IdeaState>): IdeaState => ({ status: null, error: null, undo: null, day: null, ...over });
 
 describe("when the open row closes", () => {
   it("closes after an action that worked, with or without an undo", () => {
