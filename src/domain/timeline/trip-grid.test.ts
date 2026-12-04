@@ -3,8 +3,8 @@ import { buildFixtureTrip, FIXTURE_TODAY, TRIP_ID, USERS } from "@/fixtures/dece
 import { present } from "@/testing/present";
 import { projectTrip } from "../visibility/project";
 import { DateTime } from "../time/luxon";
-import { fromLocal } from "../time/format";
-import { buildTripGrid, dayStrip, pickDay, spanText, tripSpan, upNext } from "./trip-grid";
+import { fromLocal, localDateKey } from "../time/format";
+import { buildTripGrid, dayStrip, drawnOnOverview, firstClause, phoneChecks, phoneOverview, pickDay, spanText, tripSpan, upNext } from "./trip-grid";
 
 const NY = "America/New_York";
 const now = new Date(FIXTURE_TODAY).getTime();
@@ -201,5 +201,102 @@ describe("up next", () => {
 
   it("after the trip: nothing", () => {
     expect(upNext(view, DateTime.fromISO("2027-01-01").toMillis())).toEqual([]);
+  });
+});
+
+describe("the phone overview", () => {
+  const todayKey = "2026-11-26";
+  const overview = phoneOverview(grid, [], todayKey);
+  const row = (key: string) => present(overview.rows.find((r) => r.key === key));
+
+  it("has one row per day and shows the first 7 before the trip", () => {
+    expect(overview.rows).toHaveLength(15);
+    expect(overview).toMatchObject({ phase: "before", start: 0, visible: 7 });
+    expect(overview.rows[0].date).toBe("Tue Dec 1");
+  });
+
+  it("reads Tokyo, Hong Kong and Shenzhen as runs of nights", () => {
+    expect(overview.rows.map((r) => r.city)).toEqual([
+      null, "Tokyo", "Tokyo", "Tokyo", "Hong Kong", "Shenzhen", "Shenzhen", "Shenzhen", "Shenzhen", "Hong Kong", "Hong Kong", "Hong Kong", "Tokyo", "Tokyo", null,
+    ]);
+    expect(row("2026-12-02").cityIndex).toBe(0);
+    expect(row("2026-12-05").cityIndex).toBe(1);
+    expect(row("2026-12-06").cityIndex).toBe(2);
+  });
+
+  it("puts the flight and its clock change on the travel days", () => {
+    expect(row("2026-12-01").line).toEqual({ kind: "travel", text: "NH159 departs 12:55am", clocks: null });
+    expect(row("2026-12-02").line).toEqual({ kind: "travel", text: "NH159 lands 5:25am", clocks: "+14h" });
+    expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo, NH159 lands 5:25am, clocks forward 14 hours");
+  });
+
+  it("shows a flight that leaves and lands on one day once, with its clocks, and counts nothing else", () => {
+    expect(row("2026-12-05").line).toEqual({ kind: "travel", text: "CX509 lands 1:25pm", clocks: "\u22121h" });
+    expect(row("2026-12-05").more).toBe(0);
+  });
+
+  it("marks the missing transfer with a check line", () => {
+    expect(row("2026-12-06").line).toEqual({ kind: "check", text: "No way to Shenzhen booked", clocks: null });
+  });
+
+  it("counts plans, and says Free day when there are none", () => {
+    expect(row("2026-12-03").line).toEqual({ kind: "free", text: "Free day", clocks: null });
+  });
+
+  it("folds earlier days during the trip and marks today", () => {
+    const at = DateTime.fromISO("2026-12-04T12:00", { zone: "Asia/Tokyo" }).toMillis();
+    const g = present(buildTripGrid(view, at));
+    const during = phoneOverview(g, [], "2026-12-04");
+    expect(during).toMatchObject({ phase: "during", start: 3, visible: 7 });
+    expect(during.rows[3].today).toBe(true);
+    expect(during.rows[3].label).toContain("today");
+  });
+
+  it("folds the whole trip once it is over", () => {
+    expect(phoneOverview(grid, [], "2027-01-01")).toMatchObject({ phase: "after", start: 0, visible: 0 });
+  });
+
+  it("puts another check on its day and shortens it to the first clause", () => {
+    const stays = view.items.filter((i) => i.type === "stay").sort((x, y) => x.start.at.localeCompare(y.start.at));
+    const [first, second] = [stays[0], stays[1]];
+    const found = phoneChecks(view, [
+      { anchor: "a1", kind: "overlapping_stays", sentence: "Two stays overlap", itemIds: [first.id, second.id] },
+      { anchor: "a2", kind: "nowhere_to_sleep", sentence: "Nowhere booked for the night of Dec 3.", itemIds: [] },
+      { anchor: "a3", kind: "city_change_no_transport", sentence: "Nothing booked.", itemIds: [first.id] },
+    ]);
+    expect(found).toEqual([{ anchor: "a1", sentence: "Two stays overlap", dayKey: localDateKey(second.start) }]);
+    const o = phoneOverview(grid, [{ anchor: "a9", sentence: "Two stays overlap Dec 10 to 13: A and 'B'. Check it.", dayKey: "2026-12-07" }], todayKey);
+    expect(o.rows.find((r) => r.key === "2026-12-07")).toMatchObject({ checkAnchor: "a9", line: { kind: "check", text: "Two stays overlap Dec 10 to 13" } });
+    expect(firstClause("Two stays overlap")).toBe("Two stays overlap");
+  });
+
+  it("lists the checks drawn in the rows that start out shown", () => {
+    const o = phoneOverview(grid, [], todayKey, { "gap:2026-12-06:Shenzhen": "anchor-1", "gap:2026-12-10:Hong Kong": "anchor-2" });
+    expect([...drawnOnOverview(o)]).toEqual(["anchor-1"]);
+  });
+
+  it("never shows a hidden item's title, only a Busy plan, for someone it is hidden from", () => {
+    const agg = buildFixtureTrip();
+    const base = present(agg.items.find((i) => i.type === "plan"));
+    agg.items.push({
+      ...base, id: "item-secret", title: "Ring shopping", createdBy: USERS.jacob.id, visibility: "only_me", showAsBusy: true,
+      start: fromLocal("2026-12-11T15:00", "Asia/Hong_Kong"), end: fromLocal("2026-12-11T16:00", "Asia/Hong_Kong"),
+    });
+    agg.items.push({
+      ...base, id: "item-secret-2", title: "Surprise dinner", createdBy: USERS.jacob.id, visibility: "only_me", showAsBusy: false,
+      start: fromLocal("2026-12-12T19:00", "Asia/Hong_Kong"), end: fromLocal("2026-12-12T21:00", "Asia/Hong_Kong"),
+    });
+    const g = present(buildTripGrid(projectTrip(agg, kenny), now));
+    const o = phoneOverview(g, [], todayKey);
+    const text = JSON.stringify(o);
+    expect(text).not.toContain("Ring");
+    expect(text).not.toContain("Surprise");
+    expect(o.rows.find((r) => r.key === "2026-12-11")?.line).toEqual({ kind: "plans", text: "1 plan", clocks: null });
+    expect(o.rows.find((r) => r.key === "2026-12-12")?.line.kind).not.toBe("plans");
+  });
+
+  it("carries no codes, seats or prices", () => {
+    const text = JSON.stringify(overview);
+    expect(text).not.toMatch(/confirmation|seat|price|\$\d/i);
   });
 });
