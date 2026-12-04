@@ -1,0 +1,39 @@
+name: deploy-on-merge
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-on-merge
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - name: Wait 15 minutes so a burst of merges becomes one deploy (a newer merge cancels this run)
+        run: sleep 900
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Deploy only when main changes the app since the last production deploy
+        run: |
+          git fetch origin production
+          head="$(git rev-parse origin/main)"
+          if [ "$(git rev-parse origin/production)" = "$head" ]; then echo "Production already runs ${head}."; exit 0; fi
+          changed="$(git diff --name-only --no-renames origin/production "$head")"
+          needed="$(printf '%s\n' "$changed" | node tools/ci/deploy-needed.mjs)"
+          if [ "$needed" != "yes" ]; then echo "Nothing since the last deploy changes the app (docs, tests, tooling or CI only). No deploy."; exit 0; fi
+          git push --force origin "${head}:refs/heads/production"
+          echo "Vercel deploys production from ${head}. prod-smoke runs when that deployment succeeds."
