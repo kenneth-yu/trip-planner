@@ -23,7 +23,7 @@ describe("day by day", () => {
     if (first.kind === "arrival") expect(`${first.time} ${first.text}`).toBe("5:25am Landed from New York");
   });
 
-  it("travel days name both cities", () => {
+  it("travel days name both of their cities", () => {
     expect(day("2026-12-01").place).toBe("New York to Tokyo");
     expect(day("2026-12-05").place).toBe("Tokyo to Hong Kong");
     expect(day("2026-12-03").place).toBe("Tokyo");
