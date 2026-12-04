@@ -34,3 +34,17 @@ describe("the neutral panel", () => {
     }
   }
 });
+
+describe("the tip callout", () => {
+  for (const [mode, block] of Object.entries(modes)) {
+    const pick = (name: string) => (new RegExp(`--${name}:\\s*#`).test(block) ? colour(block, name) : colour(modes.light, name));
+    it(`text on the caution background is at least 4.5 to 1 in ${mode} mode`, () => {
+      expect(ratio(pick("text"), pick("caution-soft"))).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`the caution bar and icon are at least 3 to 1 against the callout and the day panel in ${mode} mode`, () => {
+      expect(ratio(pick("caution"), pick("caution-soft"))).toBeGreaterThanOrEqual(3);
+      expect(ratio(pick("caution"), pick("soft"))).toBeGreaterThanOrEqual(3);
+      expect(ratio(pick("caution"), pick("ground"))).toBeGreaterThanOrEqual(3);
+    });
+  }
+});

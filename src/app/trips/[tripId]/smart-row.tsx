@@ -37,7 +37,7 @@ export function SmartRow({ tripId, row, canEdit }: { tripId: string; row: RowLin
   const main = row.main;
   const isCheck = main.source === "check";
   return (
-    <SmartLine kind={isCheck ? "check" : "tip"} line={main.line} why={main.why} also={row.also}>
+    <SmartLine kind={isCheck ? "check" : "tip"} tipKind={isCheck ? undefined : main.tipKind} line={main.line} why={main.why} also={row.also}>
       {canEdit && isCheck && <CheckButtons tripId={tripId} anchor={main.anchor} fix={main.fix} />}
       {canEdit && !isCheck && main.tipKind && <TipButtons tripId={tripId} kind={main.tipKind} />}
     </SmartLine>

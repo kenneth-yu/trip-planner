@@ -5,6 +5,8 @@
   --rule: #e4e6e9;
   --field-border: #868d96;
   --warning: #b3261e;
+  --caution: #a86b00;
+  --caution-soft: #fff5d6;
   --link: #16181b;
   --hatch: #c9ccd2;
   --soft: #f6f5f2;
@@ -34,6 +36,8 @@
     --rule: #262a2f;
     --field-border: #6b727b;
     --warning: #ff8a80;
+    --caution: #f2c14e;
+    --caution-soft: #2b2410;
     --link: #eceef0;
     --hatch: #3a3f46;
     --soft: #181a1e;

@@ -74,7 +74,13 @@ test("tips show under flights and check ins, and Hide tips like this hides that 
   await kenny.goto(`/trips/${DECEMBER_TRIP}?day=2026-12-02`);
   const tip = "About 8 hours before check-in. Store your bags?";
   await expect(visible(kenny, tip)).toBeVisible();
+  const callout = kenny.getByRole("note", { name: "Tip" }).filter({ hasText: tip }).filter({ visible: true }).first();
+  await expect(callout).toBeVisible();
+  await expect(callout.locator("strong")).toHaveText("About 8 hours before check-in.");
+  await expect(callout.locator("svg[aria-hidden=true]")).toBeVisible();
+  await expectNoSeriousViolations(kenny);
   await kenny.getByRole("button", { name: `Why? ${tip}` }).filter({ visible: true }).first().click();
+  await expect(callout.getByRole("button", { name: "Hide tips like this" })).toBeVisible();
   await kenny.getByRole("button", { name: "Hide tips like this" }).filter({ visible: true }).first().click();
   const message = kenny.getByRole("status").filter({ hasText: "Bag storage tips are off. Turn them back on in Account." });
   await expect(message).toBeVisible();
