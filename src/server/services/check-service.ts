@@ -4,10 +4,11 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import * as t from "../db/schema";
 import type { ServiceContext } from "./context";
+import type { DbOrTx } from "../repo/trip-repo";
 import { disagreementFindings } from "./inbox-service";
 import { requireAggregate } from "./trip-service";
 import { formatShortDate, toLocal } from "@/domain/time/format";
-import { runChecks, type Finding } from "@/domain/checks/checks";
+import { allFindings, type Finding } from "@/domain/checks/checks";
 import { AccessDenied, assertCanEditTrip, projectTrip, type TripView } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
 
@@ -46,17 +47,22 @@ function withAnchors(tripId: string, findings: Finding[]): OpenCheck[] {
   return findings.map((f) => ({ ...f, anchor: anchorOf(tripId, f.key) }));
 }
 
-async function findingsFor(ctx: ServiceContext, view: TripView, requester: Requester): Promise<OpenCheck[]> {
-  return withAnchors(view.trip.id, runChecks(view, { extra: await disagreementFindings(ctx, view.trip.id, requester) }));
+async function dismissedKeys(db: DbOrTx, tripId: string): Promise<Set<string>> {
+  const rows = await db.select({ key: t.checkDismissals.checkKey }).from(t.checkDismissals).where(eq(t.checkDismissals.tripId, tripId));
+  return new Set(rows.map((r) => r.key));
+}
+
+async function findingsFor(ctx: ServiceContext, view: TripView, requester: Requester, dismissed: Set<string>): Promise<OpenCheck[]> {
+  return withAnchors(view.trip.id, allFindings(view, { dismissedKeys: dismissed, extra: await disagreementFindings(ctx, view.trip.id, requester) }));
 }
 
 async function readChecks(ctx: ServiceContext, view: TripView, requester: Requester): Promise<CheckState> {
-  const everyFinding = await findingsFor(ctx, view, requester);
-  if (!everyFinding.length) return { open: [], dismissed: [], everyFinding };
   const rows = await ctx.db
     .select({ key: t.checkDismissals.checkKey, by: t.checkDismissals.dismissedBy, at: t.checkDismissals.dismissedAt })
     .from(t.checkDismissals)
     .where(eq(t.checkDismissals.tripId, view.trip.id));
+  const everyFinding = await findingsFor(ctx, view, requester, new Set(rows.map((r) => r.key)));
+  if (!everyFinding.length) return { open: [], dismissed: [], everyFinding };
   const members = await ctx.db
     .select({ userId: t.users.id, name: t.users.name })
     .from(t.memberships)
@@ -97,7 +103,8 @@ export async function dismissCheck(ctx: ServiceContext, tripId: string, requeste
     const agg = await requireAggregate(tx, tripId);
     assertCanEditTrip(agg, requester);
     const parsed = CheckAnchor.safeParse(anchor);
-    const target = parsed.success ? withAnchors(tripId, runChecks(projectTrip(agg, requester), { extra })).find((f) => f.anchor === parsed.data) : undefined;
+    const dismissed = await dismissedKeys(tx, tripId);
+    const target = parsed.success ? withAnchors(tripId, allFindings(projectTrip(agg, requester), { dismissedKeys: dismissed, extra })).find((f) => f.anchor === parsed.data) : undefined;
     if (!target) throw new CheckGone();
     await tx
       .insert(t.checkDismissals)
@@ -111,7 +118,7 @@ export async function restoreCheck(ctx: ServiceContext, tripId: string, requeste
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
   if (!parsed.success) throw new CheckGone();
-  const candidates = await findingsFor(ctx, projectTrip(agg, requester), requester);
+  const candidates = await findingsFor(ctx, projectTrip(agg, requester), requester, await dismissedKeys(ctx.db, tripId));
   const target = candidates.find((c) => c.anchor === parsed.data);
   if (!target) throw new CheckGone();
   await ctx.db.delete(t.checkDismissals).where(and(eq(t.checkDismissals.tripId, tripId), eq(t.checkDismissals.checkKey, target.key)));

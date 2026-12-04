@@ -10,6 +10,14 @@ Checks run per viewer, using only the items that viewer can see (see `SHARING.md
 Two stays for the same traveler overlap by at least one night.
 "Two stays overlap Dec 10 to 13: Airbnb 528 Nathan Road and 'Stay at Total (USD) $1,183.22'." Then the question: "Is one a duplicate?"
 
+**Same booking, two records** (`likely_duplicate_stay`)
+Two stays in the same city whose nights overlap and that share a strong signal (the same full street address, house number plus street name, after normalising; the same confirmation code; or the same normalised property name) are one booking, not two. A shared street, postcode, district, unit or floor on its own is not a signal.
+"These look like the same booking: Airbnb, 528 Nathan Road." The overlap line is not shown for that pair while this line is open; after "They're different" the overlap comes back. The record offered to keep is the one with fuller details (booked first, then exact times, address and code).
+
+**A stay that outlasts its city** (`stay_after_leaving`)
+A stay continues past the start of a flight or transfer that leaves its city, on an earlier day than its check-out, and nothing brings the traveler back before the stay ends. Usually a calendar end date read one day late.
+"Airbnb, 528 Nathan Road runs to Mon Dec 14, but you fly to Tokyo on Sun Dec 13." While it shows, the overlap for the same nights is not listed again (one fact, one place); marking it right brings the overlap back.
+
 **Night with nowhere to sleep**
 A night where the traveler is on the ground with no stay covering it.
 "Nowhere booked for the night of Dec 8 in Shenzhen."
@@ -59,6 +67,8 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 | Kind | Question | Fix | Second fix | Dismiss |
 |---|---|---|---|---|
 | Overlapping stays | Is one a duplicate? | Delete {B}, one tap, with Undo | Delete {A} | Both are right |
+| Same booking, two records | | Keep {A}, one tap (deletes the other), with Undo | | They're different |
+| Stay outlasts its city | | End it on {Dec 13}, one tap (check-out that day at 11:00, estimated), with Undo | | That's right |
 | Nowhere to sleep | | Add a stay (Add, stay, city, check in and out filled) | | I have somewhere |
 | City change, no transport | How are you getting to {to}? | Add a train or bus (transfer, from, to, date) | Add a flight | Already sorted |
 | Different airport | | Add a transfer (airport to airport, date of the next flight) | | That's planned |
@@ -72,7 +82,7 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 | Risky connection | | Change the plan (start time focused) | | I'll make it |
 
 * B in "Delete {B}" is the stay with fewer details (booked, codes, deadlines, notes, a place, late arrival or airport time), then the later created. A stay that is booked is never offered when the other is not. Titles in labels are cut at 32 characters.
-* Two kinds of fix. A one tap fix (`apply`) changes data through a server action and only when it has Undo: the delete goes through the normal delete path (activity `deleted`), and the line then says "Deleted {B}." with Undo, which uses the normal undo. The wrong time fix keeps its own flow ("Time changed."). A link fix opens Add or Edit with fields filled and `focus=` naming the field to focus; nothing changes until the person saves.
+* Two kinds of fix. A one tap fix (`apply`) changes data through a server action and only when it has Undo: the delete goes through the normal delete path (activity `deleted`), and the line then says "Deleted {B}." with Undo, which uses the normal undo. "End it on {Dec 13}" goes through the normal update path (activity `updated`) and says "{Stay} now ends Dec 13." with Undo. Every one tap fix and its Undo revalidate the whole trip page, so Sleeping in, the grid and the other lines update at once. The wrong time fix keeps its own flow ("Time changed."). A link fix opens Add or Edit with fields filled and `focus=` naming the field to focus; nothing changes until the person saves.
 * The server re-derives the finding by its anchor, checks the person can edit and that the fix still exists on a finding that is showing now. If anything changed since (an item edited or deleted, the check dismissed), nothing is done and the line says "That changed since. Nothing was done."
 * Only items the person can see are ever named or deleted. A hidden item is never in a label or link.
 * The same component (`check-actions.tsx`) is used by the trip page panel, the Deadlines page and the lines under rows.

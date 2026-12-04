@@ -13,7 +13,7 @@ import { parseEditForm, placeQueryFor, type FormEntries, type ZoneOf } from "@/d
 import { resolvePlace, type PlaceQuery } from "@/domain/time/resolve-place";
 import { assertCanEditItem, assertCanEditTrip, canSeeItem, permissionsFor, projectTrip } from "@/domain/visibility/project";
 import { isClean, planCalendarImport, planProposals, type InboxEntryDraft } from "@/domain/import/pipeline";
-import { applyDifference, mergeRecords, sharedDifferences, type Choices, type Mergeable } from "@/domain/import/matching";
+import { applyDifference, completeness, mergeRecords, sharedDifferences, type Choices, type Mergeable } from "@/domain/import/matching";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
 import type { Difference, ImportSource, ProposedItem } from "@/domain/import/proposal";
 import type { Finding } from "@/domain/checks/checks";
@@ -108,7 +108,7 @@ export interface InboxEntry {
   source: ImportSource;
   label: string;
   proposed: ProposedItem;
-  match: { itemId: string; strength: "strong" | "possible"; title: string; differences: Difference[] } | null;
+  match: { itemId: string; strength: "strong" | "possible"; title: string; differences: Difference[]; keepIsFuller: boolean } | null;
   differences: Difference[];
   unparsed: string[];
   repeat: boolean;
@@ -133,6 +133,13 @@ function addsNothingNew(existing: Mergeable, incoming: Mergeable): boolean {
   return seen(merged) === seen(existing);
 }
 
+function withStoredPreference(fresh: Difference[], stored: Difference[]): Difference[] {
+  return fresh.map((d) => {
+    const before = stored.find((x) => x.field === d.field && x.preferred !== undefined && JSON.stringify(x.options) === JSON.stringify(d.options));
+    return before?.preferred === undefined ? d : { ...d, preferred: before.preferred };
+  });
+}
+
 export async function listInbox(ctx: ServiceContext, tripId: string, requester: Requester): Promise<InboxEntry[]> {
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
@@ -147,14 +154,16 @@ export async function listInbox(ctx: ServiceContext, tripId: string, requester: 
     const matched = e.matchItemId ? agg.items.find((i) => i.id === e.matchItemId) : undefined;
     const visibleMatch = matched && e.matchStrength && canSeeItem(matched, requester) ? { item: matched, strength: e.matchStrength } : undefined;
     const opened = openImport(e);
-    const matchDifferences = visibleMatch ? (e.differences.length ? e.matchDifferences : sharedDifferences(visibleMatch.item, opened.proposed)) : [];
+    const matchDifferences = visibleMatch ? (e.differences.length ? e.matchDifferences : withStoredPreference(sharedDifferences(visibleMatch.item, opened.proposed), e.matchDifferences)) : [];
     const entry = {
       id: e.id,
       batchId: b.id,
       source: b.source,
       label: b.label,
       proposed: opened.proposed,
-      match: visibleMatch ? { itemId: visibleMatch.item.id, strength: visibleMatch.strength, title: visibleMatch.item.title, differences: matchDifferences } : null,
+      match: visibleMatch
+        ? { itemId: visibleMatch.item.id, strength: visibleMatch.strength, title: visibleMatch.item.title, differences: matchDifferences, keepIsFuller: completeness(visibleMatch.item) >= completeness(opened.proposed) }
+        : null,
       differences: e.differences,
       unparsed: opened.unparsed,
       createdAt: e.createdAt.toISOString(),

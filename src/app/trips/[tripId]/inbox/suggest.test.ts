@@ -5,7 +5,7 @@ import { caseOf, changeLines, disagreementLegend, fieldLabel, fixFieldFor } from
 const time = (at: string) => ({ at, zone: "Asia/Tokyo" });
 const start: Difference = { field: "start", values: ["8:50am", "9:00am"], options: [time("2026-12-04T23:50:00.000Z"), time("2026-12-05T00:00:00.000Z")] };
 const airport: Difference = { field: "toAirport", values: ["HKG", "SZX"], options: ["HKG", "SZX"] };
-const match = (strength: "strong" | "possible") => ({ itemId: "x", strength, title: "CX509", differences: [] });
+const match = (strength: "strong" | "possible") => ({ itemId: "x", strength, title: "CX509", differences: [], keepIsFuller: true });
 
 describe("which suggestion an entry gets", () => {
   it.each([
@@ -13,6 +13,8 @@ describe("which suggestion an entry gets", () => {
     [{ match: match("possible"), repeat: false }, "possible"],
     [{ match: match("strong"), repeat: false }, "change"],
     [{ match: match("strong"), repeat: true }, "repeat"],
+    [{ match: match("strong"), repeat: false, proposed: { type: "stay" } }, "same_booking"],
+    [{ match: match("strong"), repeat: true, proposed: { type: "stay" } }, "repeat"],
   ] as const)("%j is %s", (entry, expected) => {
     expect(caseOf(entry)).toBe(expected);
   });
@@ -21,9 +23,14 @@ describe("which suggestion an entry gets", () => {
 describe("the change lines", () => {
   it("name the field for the kind of item and read to a screen reader as to", () => {
     expect(changeLines("flight", [start, airport])).toEqual([
-      { field: "start", label: "Departure", was: "8:50am", now: "9:00am", aria: "Departure, 8:50am to 9:00am" },
-      { field: "toAirport", label: "To", was: "HKG", now: "SZX", aria: "To, HKG to SZX" },
+      { field: "start", label: "Departure", was: "8:50am", now: "9:00am", aria: "Departure, 8:50am to 9:00am", used: true },
+      { field: "toAirport", label: "To", was: "HKG", now: "SZX", aria: "To, HKG to SZX", used: true },
     ]);
+  });
+
+  it("starts unchecked when the record already on the trip is the more trusted one", () => {
+    expect(changeLines("stay", [{ ...start, field: "end", preferred: 0 }])[0]?.used).toBe(false);
+    expect(changeLines("stay", [{ ...start, field: "end", preferred: 1 }])[0]?.used).toBe(true);
   });
 
   it.each([

@@ -35,10 +35,9 @@ describe("day by day", () => {
   });
 
   it("free days say so, and only fixture items appear", () => {
-    for (const key of ["2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-11", "2026-12-12"]) {
+    for (const key of ["2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-11", "2026-12-12", "2026-12-14"]) {
       expect(day(key).isFree, key).toBe(true);
     }
-    expect(day("2026-12-14").entries.map((e) => e.kind)).toEqual(["check_out"]);
   });
 
   it("stays show check in on the first day and check out on the last, estimated wording", () => {
@@ -81,6 +80,7 @@ describe("grouping free days", () => {
       ["Thu Dec 3 to Fri Dec 4", "Tokyo", 2],
       ["Mon Dec 7 to Wed Dec 9", "Shenzhen", 3],
       ["Fri Dec 11 to Sat Dec 12", "Hong Kong", 2],
+      ["Mon Dec 14", "Tokyo", 1],
     ]);
   });
 

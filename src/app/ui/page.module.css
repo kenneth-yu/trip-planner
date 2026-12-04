@@ -317,6 +317,10 @@
   margin-bottom: 28px;
 }
 
+.panel:empty {
+  display: none;
+}
+
 .panel .list > li:first-child {
   border-top: 0;
 }
