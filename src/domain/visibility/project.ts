@@ -1,5 +1,5 @@
 import { whereAt } from "../time/days";
-import { CODE_FIELDS, SENSITIVE_FIELDS, type Deadline, type Item, type ItemPrivate, type Requester, type Role, type TripAggregate, type Traveler, type ZonedTime } from "../types";
+import { SENSITIVE_FIELDS, type Deadline, type Item, type ItemPrivate, type Requester, type Role, type TripAggregate, type Traveler, type ZonedTime } from "../types";
 
 export interface VisibleDeadline extends Omit<Deadline, "confirmedBy"> {
   confirmed: boolean;
@@ -74,6 +74,8 @@ export function canSeeItem(item: Item, requester: Requester): boolean {
   if (item.createdBy === requester.userId) return true;
   return item.visibility === "specific" && item.visibleToUserIds.includes(requester.userId);
 }
+
+export const CODE_FIELDS = ["confirmationCode", "bookingReference"] as const satisfies readonly (keyof ItemPrivate)[];
 
 export interface CodeAccess {
   ownerId: string;

@@ -65,8 +65,6 @@ export const SENSITIVE_FIELDS = [
   "notes",
 ] as const satisfies readonly (keyof ItemPrivate)[];
 
-export const CODE_FIELDS = ["confirmationCode", "bookingReference"] as const satisfies readonly (keyof ItemPrivate)[];
-
 export type DeadlineKind = "free_cancellation" | "partial_refund" | "change" | "other";
 
 export interface Deadline {

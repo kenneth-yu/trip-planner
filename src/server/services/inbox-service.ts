@@ -11,7 +11,7 @@ import { inputToProposal } from "@/domain/import/quick-add";
 import { InputProblem } from "@/domain/import/problem";
 import { parseEditForm, placeQueryFor, type FormEntries, type ZoneOf } from "@/domain/import/item-form";
 import { resolvePlace, type PlaceQuery } from "@/domain/time/resolve-place";
-import { assertCanEditItem, assertCanEditTrip, codeAccessOf, canSeeItem, importedCodeHidden, keptCodesIn, mergeKeptCodes, permissionsFor, projectTrip, withoutCodes, type KeptCodes } from "@/domain/visibility/project";
+import { assertCanEditItem, assertCanEditTrip, codeAccessOf, canSeeItem, importedCodeHidden, keptCodesIn, mergeKeptCodes, permissionsFor, projectTrip, visiblePrivate, withoutCodes, type KeptCodes } from "@/domain/visibility/project";
 import { isClean, planCalendarImport, planProposals, type InboxEntryDraft } from "@/domain/import/pipeline";
 import { applyDifference, completeness, mergeRecords, sharedDifferences, type Choices, type Mergeable } from "@/domain/import/matching";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
@@ -166,7 +166,7 @@ export async function listInbox(ctx: ServiceContext, tripId: string, requester: 
       label: b.label,
       proposed: opened.proposed,
       match: visibleMatch
-        ? { itemId: visibleMatch.item.id, strength: visibleMatch.strength, title: visibleMatch.item.title, differences: matchDifferences, keepIsFuller: completeness(visibleMatch.item) >= completeness(opened.proposed) }
+        ? { itemId: visibleMatch.item.id, strength: visibleMatch.strength, title: visibleMatch.item.title, differences: matchDifferences, keepIsFuller: completeness({ ...visibleMatch.item, private: visiblePrivate(visibleMatch.item.private, visibleMatch.item.travelerIds, codeAccessOf(agg), requester, permissionsFor(agg, requester)) }) >= completeness(opened.proposed) }
         : null,
       differences: e.differences,
       unparsed: opened.unparsed,
