@@ -12,7 +12,7 @@ import { stayCities } from "@/domain/timeline/trip-grid";
 import { groupFreeDays } from "@/domain/time/days";
 import { rowKey } from "@/domain/smarts/rows";
 import { SmartFlashes, SmartRow, TipsIntro, type SmartRows } from "./smart-row";
-import { ideasForDay, localTime, type Idea } from "@/domain/ideas/ideas";
+import { ideasForDay, type Idea } from "@/domain/ideas/ideas";
 import { DayIdeas } from "./day-ideas";
 
 const CITY_CLASSES = [styles.city1, styles.city2, styles.city3, styles.city4, styles.city5];
@@ -165,7 +165,7 @@ export function DayView({ view, days, todayKey, only, anchors = true, smart, ide
           )}
           <DayIdeas
             tripId={view.trip.id}
-            lines={ideasForDay(day, ideas).map((found) => ({ city: found.city, line: found.line, ideas: found.ideas.map((idea) => ({ id: idea.id, title: idea.title, second: [localTime(idea), idea.location?.name, idea.note.split("\n")[0]].filter(Boolean).join(" · ") || null })) }))}
+            lines={ideasForDay(day, ideas).map((found) => ({ city: found.city, line: found.line }))}
           />
         </details>
       ))}

@@ -10,6 +10,7 @@ import * as t from "@/server/db/schema";
 import { listIdeas } from "@/server/services/idea-service";
 import { listTripMembers } from "@/server/services/member-service";
 import { loadTripPage } from "@/server/web";
+import { ideaGroupAnchor } from "./anchor";
 import { IdeasBoard, type DoneRow, type IdeaGroupData, type IdeaRow } from "./ideas-board";
 
 export const metadata: Metadata = { title: "Ideas", robots: { index: false, follow: false } };
@@ -50,7 +51,7 @@ export default async function IdeasPage({ params, searchParams }: PageProps<"/tr
       suggestions: city ? freeTime(view, days, city) : [],
     };
   };
-  const groups: IdeaGroupData[] = groupIdeas(view, days, open).map((group) => ({ title: group.title, ideas: group.ideas.map(row) }));
+  const groups: IdeaGroupData[] = groupIdeas(view, days, open).map((group) => ({ title: group.title, anchor: ideaGroupAnchor(group.city), ideas: group.ideas.map(row) }));
   const doers = finished.flatMap((idea) => (idea.doneBy ? [idea.doneBy] : []));
   const names = new Map((doers.length > 0 ? await ctx.db.select({ id: t.users.id, name: t.users.name }).from(t.users).where(inArray(t.users.id, doers)) : []).map((u) => [u.id, u.name]));
   const done: DoneRow[] = finished.map((idea) => {

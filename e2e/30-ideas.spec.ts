@@ -28,16 +28,16 @@ test("ideas are captured, recalled on the city's days, scheduled, finished and d
   await expect(kenny.getByRole("heading", { name: "Anywhere" })).toBeVisible();
 
   await kenny.goto(`/trips/${DECEMBER_TRIP}?day=2026-12-08`);
-  const line = kenny.getByRole("button", { name: "1 idea for Shenzhen" }).first();
-  await expect(line).toHaveAttribute("aria-expanded", "false");
+  const line = kenny.getByRole("link", { name: "1 idea for Shenzhen" }).first();
   expect((await line.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  await line.click();
-  await expect(kenny.getByText("Buy gold").first()).toBeVisible();
   expect(await seriousViolations(kenny)).toEqual([]);
-  await expect(kenny.getByRole("button", { name: /idea.* for (Hong Kong|Tokyo)/ })).toHaveCount(0);
+  await expect(kenny.getByRole("link", { name: /idea.* for (Hong Kong|Tokyo)/ })).toHaveCount(0);
+  await line.click();
+  await expect(kenny).toHaveURL(/\/ideas#ideas-shenzhen$/);
+  await expect(kenny.getByRole("heading", { name: /^Shenzhen, Dec 6 to 10$/ })).toBeInViewport();
 
   await kenny.goto(IDEAS);
-  await kenny.getByRole("button", { name: "Buy gold" }).click();
+  await kenny.getByRole("button", { name: "More for Buy gold" }).click();
   await expect(kenny.getByRole("button", { name: "Schedule it" })).toBeFocused();
   expect(await seriousViolations(kenny)).toEqual([]);
   await kenny.getByRole("button", { name: "Schedule it" }).click();
@@ -48,10 +48,9 @@ test("ideas are captured, recalled on the city's days, scheduled, finished and d
   expect(await seriousViolations(kenny)).toEqual([]);
   await kenny.getByRole("button", { name: "Schedule it" }).last().click();
   await expect(kenny.getByRole("status").filter({ hasText: /^Scheduled Buy gold for / })).toBeVisible();
-  await expect(kenny.getByRole("button", { name: "Buy gold" })).toHaveCount(0);
+  await expect(kenny.getByRole("button", { name: "More for Buy gold" })).toHaveCount(0);
 
-  await kenny.getByRole("button", { name: "Try the local beer" }).click();
-  await kenny.getByRole("button", { name: "Did it" }).click();
+  await kenny.getByRole("button", { name: "Mark Try the local beer as done" }).click();
   await expect(kenny.getByRole("status").filter({ hasText: "Marked Try the local beer as done." })).toBeVisible();
   await kenny.getByText("Done (1)").click();
   await expect(kenny.getByRole("button", { name: "Not done" })).toBeVisible();
@@ -66,21 +65,31 @@ test("the Add page leads to the idea form, with focus on What and the choice of 
   expect(await seriousViolations(kenny)).toEqual([]);
 });
 
-test("a dropped idea comes back with Undo, and nothing is left open for the other specs", async ({ pageSignedInAs }) => {
+test("a deleted idea comes back with Undo, from the menu in two taps and from Done in one, and nothing is left open for the other specs", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", IDEAS);
   await kenny.getByRole("button", { name: "Add an idea" }).click();
   await kenny.getByLabel("What").fill("Massage");
   await kenny.getByLabel("Where").fill("Shenzhen");
   await kenny.getByLabel("Only me").check();
   await kenny.getByRole("button", { name: "Add idea" }).click();
-  await kenny.getByRole("button", { name: "Massage" }).click();
-  await kenny.getByRole("button", { name: "Drop it" }).click();
-  await expect(kenny.getByRole("status").filter({ hasText: "Dropped Massage." })).toBeVisible();
+  await kenny.setViewportSize({ width: 390, height: 844 });
+  await kenny.getByRole("button", { name: "More for Massage" }).click();
+  await expect(kenny.getByRole("button", { name: "Delete" })).toHaveCSS("color", "rgb(179, 38, 30)");
+  await kenny.getByRole("button", { name: "Delete" }).click();
+  await expect(kenny.getByRole("status").filter({ hasText: "Deleted Massage." })).toBeVisible();
+  await expect(kenny.getByRole("button", { name: "Undo" })).toBeFocused();
   await kenny.getByRole("button", { name: "Undo" }).click();
-  await expect(kenny.getByRole("button", { name: "Massage" })).toBeVisible();
-  await kenny.getByRole("button", { name: "Massage" }).click();
-  await kenny.getByRole("button", { name: "Drop it" }).click();
-  await expect(kenny.getByRole("status").filter({ hasText: "Dropped Massage." })).toBeVisible();
+  await expect(kenny.getByRole("button", { name: "More for Massage" })).toBeVisible();
+  await kenny.getByRole("button", { name: "Mark Massage as done" }).click();
+  await expect(kenny.getByRole("status").filter({ hasText: "Marked Massage as done." })).toBeVisible();
+  await kenny.getByText(/^Done \(\d+\)$/).click();
+  const doneMassage = kenny.getByRole("listitem").filter({ hasText: "Massage" });
+  await doneMassage.getByRole("button", { name: "Delete" }).click();
+  await expect(kenny.getByRole("status").filter({ hasText: "Deleted Massage." })).toBeVisible();
+  await kenny.getByRole("button", { name: "Undo" }).click();
+  await expect(kenny.getByRole("status").filter({ hasText: "Massage is back in Done." })).toBeVisible();
+  await doneMassage.getByRole("button", { name: "Delete" }).click();
+  await expect(kenny.getByRole("status").filter({ hasText: "Deleted Massage." })).toBeVisible();
 });
 
 test("a schedule that fails keeps its form open with what was typed, next to the error", async ({ pageSignedInAs }) => {
@@ -90,7 +99,7 @@ test("a schedule that fails keeps its form open with what was typed, next to the
   await kenny.getByLabel("Where").fill("Shenzhen");
   await kenny.getByLabel("Only me").check();
   await kenny.getByRole("button", { name: "Add idea" }).click();
-  await kenny.getByRole("button", { name: "Silver shopping" }).click();
+  await kenny.getByRole("button", { name: "More for Silver shopping" }).click();
   await kenny.getByRole("button", { name: "Schedule it" }).click();
   await kenny.getByLabel("Starts").fill("2026-12-08T15:00");
   await kenny.getByLabel("Ends").fill("2026-12-08T14:00");
@@ -101,7 +110,7 @@ test("a schedule that fails keeps its form open with what was typed, next to the
   await kenny.getByLabel("Ends").fill("2026-12-08T16:00");
   await kenny.getByRole("button", { name: "Schedule it" }).last().click();
   await expect(kenny.getByRole("status").filter({ hasText: /^Scheduled Silver shopping for / })).toBeVisible();
-  await expect(kenny.getByRole("button", { name: "Silver shopping" })).toHaveCount(0);
+  await expect(kenny.getByRole("button", { name: "More for Silver shopping" })).toHaveCount(0);
 });
 
 test("an idea with a date and a time is listed first, counted on its day, and prefills Schedule it; a time with no date is refused with focus on Date", async ({ pageSignedInAs }) => {
@@ -115,9 +124,9 @@ test("an idea with a date and a time is listed first, counted on its day, and pr
   await expect(kenny.getByLabel("Date")).toBeFocused();
   await kenny.getByLabel("Date").fill("2026-12-07");
   await kenny.getByRole("button", { name: "Add idea" }).click();
-  await expect(kenny.getByRole("button", { name: /^Dated spa/ })).toContainText("Mon Dec 7, 2:00pm");
+  await expect(kenny.getByRole("listitem").filter({ hasText: "Dated spa" })).toContainText("Mon Dec 7, 2:00pm");
   expect(await seriousViolations(kenny)).toEqual([]);
-  await kenny.getByRole("button", { name: /^Dated spa/ }).click();
+  await kenny.getByRole("button", { name: "More for Dated spa" }).click();
   await kenny.getByRole("button", { name: "Schedule it" }).click();
   await expect(kenny.getByLabel("Starts")).toHaveValue("2026-12-07T14:00");
   await kenny.getByRole("button", { name: "Schedule it" }).last().click();
