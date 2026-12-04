@@ -41,12 +41,17 @@ async function addFlight(page: Page, tripPath: string, flight: { number: string;
 async function inviteEditor(owner: Page, tripPath: string, invitee: Page): Promise<void> {
   await owner.goto(`${tripPath}/share`);
   await owner.getByLabel("Editor: can add and change things.").check();
-  await owner.getByLabel("Someone new").check();
   await owner.getByRole("button", { name: "Create invite link" }).click();
   const link = await owner.getByLabel("Invite link").inputValue();
   await invitee.goto(link);
   await invitee.getByRole("button", { name: "Join this trip" }).click();
   await expect(invitee).toHaveURL(new RegExp(tripPath));
+  const joined = invitee.getByRole("status").filter({ hasText: /^You joined as / });
+  await expect(joined).toBeVisible();
+  const cleared = invitee.waitForResponse((r) => r.request().method() === "POST" && r.ok());
+  await joined.click();
+  await expect(joined).toHaveCount(0);
+  await cleared;
 }
 
 async function setOwnCode(page: Page, itemPath: string, firstName: string, code: string): Promise<void> {
