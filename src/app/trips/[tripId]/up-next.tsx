@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import styles from "./phone.module.css";
 import type { UpNextEntry } from "@/domain/timeline/trip-grid";
 import { phoneAlert, type Attention } from "@/server/attention";

@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import styles from "../../../ui/page.module.css";
 import { undoAction } from "../activity/actions";
 import { noUndo } from "../activity/undo-state";
 import type { Outcome } from "./messages";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 
 interface Shown {
   show: (outcome: Outcome | null) => void;
@@ -19,13 +20,11 @@ export function useResults(): Shown {
 }
 
 function UndoForm({ undo, show }: { undo: NonNullable<Outcome["undo"]>; show: Shown["show"] }) {
-  const [pending, start] = useTransition();
-  function submit(form: FormData) {
-    start(async () => {
-      const state = await undoAction(noUndo, form);
-      show({ text: state.parts.map((p) => p.text).join(""), role: "status" });
-    });
-  }
+  const [, submit, pending, kept] = useSaveAction<null>(async (_state, form) => {
+    const state = await undoAction(noUndo, form);
+    show({ text: state.parts.map((p) => p.text).join(""), role: "status" });
+    return null;
+  }, null);
   return (
     <form action={submit} className={styles.resultLine}>
       <input type="hidden" name="tripId" value={undo.tripId} />
@@ -33,6 +32,7 @@ function UndoForm({ undo, show }: { undo: NonNullable<Outcome["undo"]>; show: Sh
       <button className="quiet" disabled={pending}>
         {pending ? "Undoing" : "Undo"}
       </button>
+      <NotSaved kept={kept} />
     </form>
   );
 }

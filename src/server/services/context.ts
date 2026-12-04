@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "../db/client";
 import { serverEnv } from "../env";
+import { systemNow } from "../clock";
 import type { GoogleCalendarApi } from "../google/calendar-api";
 import type { Geocoder } from "../places/geocoder";
 
@@ -21,7 +22,7 @@ export function defaultContext(
 ): ServiceContext {
   return {
     db,
-    now: () => new Date(),
+    now: systemNow,
     newId: () => randomUUID(),
     appUrl: serverEnv().appUrl,
     ...overrides,

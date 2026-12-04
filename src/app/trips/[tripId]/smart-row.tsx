@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/ui/link";
 import styles from "./smart-line.module.css";
 import { FlashStatus } from "@/app/ui/item-form/flash-status";
 import { TIP_HIDDEN_FLASH } from "@/app/ui/item-form/flash";

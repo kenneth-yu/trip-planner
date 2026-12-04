@@ -16,7 +16,7 @@ const group = (over: Partial<DayIdeaGroup> = {}): DayIdeaGroup => ({
   ...over,
 });
 const html = (groups: DayIdeaGroup[], addLabel: string | null = "Dec 8") => renderToStaticMarkup(createElement(DayIdeas, { tripId: TRIP_ID, addLabel, groups }));
-const form = (day: DayChoice) => renderToStaticMarkup(createElement(AddToDayForm, { tripId: TRIP_ID, idea: { id: "a", onDate: null, time: null }, days: [day], action: () => undefined, pending: false, chooseDay: false }));
+const form = (day: DayChoice) => renderToStaticMarkup(createElement(AddToDayForm, { tripId: TRIP_ID, idea: { id: "a", onDate: null, time: null }, days: [day], action: () => undefined, pending: false, kept: null, chooseDay: false }));
 
 describe("the ideas under a day", () => {
   it("lists each idea as a link to it on the Ideas page, with its quieter second line", () => {

@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState } from "react";
+import Link from "@/app/ui/link";
 import styles from "../../ui/item-form/item-form.module.css";
 import { createTripAction, type NewTripState } from "./actions";
+import { NotSaved, useSaveAction } from "@/app/ui/connection/save";
 
 export function NewTripForm() {
-  const [state, action, pending] = useActionState<NewTripState, FormData>(createTripAction, { error: null, name: "" });
+  const [state, action, pending, kept] = useSaveAction<NewTripState>(createTripAction, { error: null, name: "" });
   return (
     <form action={action} className={styles.tripName} noValidate>
       <div className={styles.field} data-invalid={state.error ? "true" : undefined}>
@@ -26,6 +26,7 @@ export function NewTripForm() {
           Back to trips
         </Link>
       </div>
+      <NotSaved kept={kept} />
     </form>
   );
 }

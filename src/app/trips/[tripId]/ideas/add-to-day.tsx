@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import styles from "./add-to-day.module.css";
+import { NotSaved } from "@/app/ui/connection/save";
 
 export interface TimeChoice {
   span: string;
@@ -24,7 +25,7 @@ export interface AddToDayIdea {
 
 const OTHER = "other";
 
-export function AddToDayForm({ tripId, idea, days, action, pending, chooseDay }: { tripId: string; idea: AddToDayIdea; days: DayChoice[]; action: (form: FormData) => void; pending: boolean; chooseDay: boolean }) {
+export function AddToDayForm({ tripId, idea, days, action, pending, kept, chooseDay }: { tripId: string; idea: AddToDayIdea; days: DayChoice[]; action: (form: FormData) => void; pending: boolean; kept: FormData | null; chooseDay: boolean }) {
   const first = days.find((day) => day.key === idea.onDate) ?? (chooseDay ? undefined : days[0]);
   const [picked, setPicked] = useState<string | null>(first?.key ?? (chooseDay && idea.onDate !== null ? OTHER : null));
   const [otherDate, setOtherDate] = useState(first === undefined && idea.onDate !== null ? idea.onDate : "");
@@ -97,6 +98,7 @@ export function AddToDayForm({ tripId, idea, days, action, pending, chooseDay }:
         </label>
       </div>
       <button disabled={pending}>Add</button>
+      <NotSaved kept={kept} />
     </form>
   );
 }

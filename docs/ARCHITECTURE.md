@@ -260,6 +260,37 @@ flowchart TB
 4. Overview plus one day. Showing the grid, every day in full and every check at once repeated each fact three times. Desktop now shows the grid, one chosen day, and a short list of what needs attention.
 5. On phones, the grid became a day strip and the page opens on what is next. A full grid or a full list was too much to take in on a small screen.
 
+## Bad connections (WP-62)
+
+Nothing is stored on the device for offline use. What stays on screen comes from the page already rendered and from Next's in-memory router cache, which ends with the tab.
+
+```mermaid
+flowchart TB
+  N["Navigation"] --> K{"Hard? reload, fresh load,<br/>or from another site"}
+  K -- yes --> H["sw.js: network with a 15 s cut-off<br/>then the cached /offline page"]
+  K -- "no: in-app (Next fell back<br/>to a browser navigation)" --> S["sw.js: network, no cut-off"]
+  S -- fails --> E["204: the page stays,<br/>postMessage navigation-failed"]
+  E --> L["ConnectionProvider: the line"]
+  W["Server action or fetch"] -- "TypeError from the network" --> NS["useSend: not sent, form keeps input,<br/>Not saved words, lost()"]
+  NS --> L
+  O["window offline"] --> L
+  L -- "online event, Try again, or backoff timer" --> P{"HEAD /offline<br/>no cookies"}
+  P -- ok --> R["router.refresh() once, line clears"]
+  P -- fails --> L
+```
+
+- `ConnectionProvider` (`src/app/ui/connection/connection.tsx`) wraps the root layout. It renders the empty `role="status"` slot on every page so the announcement is heard when it fills. It never refreshes without a successful probe: a refresh that fails makes Next fall back to a browser navigation, and that stalls the router queue until the next successful refresh.
+- `ShownAt` (a server component on every `page.tsx`, a test checks) passes the render time to the provider, so the line says when the page on screen loaded, also when it was served from the router cache.
+- `useSaveAction` and `SendForm` (`src/app/ui/connection/save.tsx`) wrap `useActionState`. React resets an uncontrolled form after every action, so the wrapper keeps a copy of the `FormData` when a send fails and `NotSaved` puts the typed values back in that form only (a hidden `keep:form` field marks which). Calls outside forms go through `useSend`. Only a `TypeError` from the network counts; any other error still reaches the error boundary. The `.ics` upload is a native multipart post, so it checks `navigator.onLine` before sending.
+- `@/app/ui/link` wraps `next/link` (lint forbids importing `next/link` elsewhere in `src/app`) and reports a pending navigation through `useLinkStatus`, which drives the 3px cue.
+- `experimental.staleTimes.dynamic = 300` lets a page seen in the last 5 minutes open from the router cache, offline or not. Back and forward ignore the limit. `router.refresh()` and server action revalidation clear it. Next disables prefetching in dev, so in dev only pages the router already knows the route tree of open offline; the e2e test for it runs on the production build.
+- A cached page is the person's own projected view, held in that tab's memory. Signing out deletes the session cookie inside a server action, which makes Next drop the router cache of that tab, and every sign in ends in a full page load (OAuth callback, email link). Other open tabs keep their own router cache, so sign out, account deletion and the start of a sign in (a provider button or a demo account) post a message on a `BroadcastChannel` named `account`, and `ConnectionProvider` in every other tab reloads on it. One channel object per tab both sends and listens, because a channel never receives its own messages, so the tab that signs out does not reload itself. The message goes out once the server action has answered with its redirect (a thrown redirect, not a network `TypeError`), so a sign out that never reached the server reloads nothing. Sign in always starts signed out (the sign in page redirects a signed in person), so a reload it causes lands signed out or in the new account.
+- How `sw.js` tells an in-app navigation from a hard one: Next's own client navigations are RSC fetches (`mode: "cors"`, header `RSC: 1`), which the worker does not touch. A `mode: "navigate"` request reaches it only when Next falls back to a browser navigation after an RSC fetch fails, or on a real load. The fallback is `location.assign` from inside the router's render, with no hook to mark it, so the worker can only tell it from a typed address, a bookmark or a link from another site by its same-origin referrer. That is why `/v/` and `/invite/`, which carry a token in the URL, send `Referrer-Policy: same-origin` rather than `no-referrer`: the token still never goes to another site, and taps on a share link keep the page like everywhere else.
+- Reconnecting refreshes exactly once. The `online` event only moves the next probe to 1 second; probes come from the backoff timer or Try again, one at a time, and after a probe succeeds no other probe runs until the connection is lost again.
+- `isConnectionFailure` matches the browsers' exact network messages ("Failed to fetch" in Chrome, "Load failed" in Safari, "NetworkError when attempting to fetch resource." in Firefox), or any `TypeError` while the phone reports offline, so a code bug that mentions `fetch` still reaches the error boundary.
+- A lost response is possible: the request reached the server and saved, but the answer never arrived. Adds are not idempotent (there is no request key), so resending could make a duplicate. The words therefore say "May not have saved" rather than promising nothing was saved. Making adds idempotent would need a client generated key stored with each item, a follow up.
+- `experimental.useOffline` is not used: it replays server actions after reconnecting, which queues writes.
+
 ## Data model (stored)
 
 ```mermaid
@@ -299,6 +330,10 @@ erDiagram
 | Item details read only `getTripView` output; `CopyButton` is the only client component and gets sensitive values only when the server rendered them for an owner or editor; `item.notes` is projected for owners and editors only | One projection decides what anyone sees; a component never hides data the server sent | n/a |
 | `deletion-service.ts` is the only code that deletes a trip or an account; `TRIP_DATA_TABLES` lists every table with a `trip_id`, and a test fails when a new one is missing. Google calendars are torn down before the database transaction, so a transient Google failure deletes nothing | Deletion must be complete and retryable; later packages extend the list instead of writing their own deletes | n/a |
 | Postgres migrates as a build step (`vercel-build` runs `db:migrate`), never on first request; `serverEnv()` validates secrets once at startup from `src/instrumentation.ts` and names a missing variable, never its value | A request must not race a migration, and a misconfigured deployment must refuse to serve instead of half working | Many deployments share one database: move migration to a separate release job |
+| On a bad connection, keep what loaded in memory only; no device cache (WP-62 part 6 not built) | Privacy first: a lost or shared phone must not hold trip data the person did not save | A traveler asks to open a trip that was never loaded on this device while offline |
+| In-app navigations that fail get a 204 from `sw.js`, so the page stays; only hard navigations get the offline page and the 15 s cut-off | Slow is not offline, and a tap must never blank a page that loaded | Next exposes a client hook for failed RSC navigations |
+| `staleTimes.dynamic` is 300 s, so "seen this session" means seen in the last 5 minutes in this tab | Long enough to go back and forth between Trip and Deadlines; short enough that "in 2 hours" on a reused page, an edit by the other traveler, a removed member or a newly hidden item is at most 5 minutes stale while online | Travelers edit the same trip at the same time and expect each other's changes at once (collaborative freshness), or the owner asks that every page seen this session reopen offline, whatever its age |
+| Other tabs reload on a `BroadcastChannel` message at sign out and sign in | The router cache is per tab and in memory; a message between open tabs stores nothing, and a reload is the only public way to empty another tab's router cache | Next exposes a way to clear the router cache without a reload |
 | Signed cookie session with a dev sign in | Lets the app run and be tested now | Replace with Auth.js (Google, Apple, email link) per CLAUDE.md before anyone but the builders uses it |
 
 ## Open questions (need an answer from the trip owner)
