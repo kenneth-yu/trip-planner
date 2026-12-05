@@ -16,7 +16,7 @@ beforeEach(() => {
 const calendar = toIcs(fixture.calendarEvents.slice(0, 6));
 const anyDates = { from: "", to: "" };
 const stranger: Requester = { kind: "member", userId: "00000000-0000-4000-8100-0000000000fe", homeZone: "UTC" };
-const rule = { name: "quickAdd" as const, limit: 2, windowMs: 60_000 };
+const rule = { id: "quickAdd" as const, limit: 2, windowMs: 60_000 };
 
 function deps(over: Partial<UrlImportDeps> = {}) {
   const fetched: string[] = [];

@@ -1,5 +1,5 @@
 import { inspect } from "node:util";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { TRIP_ID } from "@/fixtures/december-trip";
 import * as t from "./schema";
@@ -57,6 +57,24 @@ describe("a failed query carries no values, so nothing typed reaches a log", () 
     expect(error).toMatchObject({ name: "QueryFailed", code: "23505", message: "A database query failed (23505) on insert into trips." });
     expect(everythingLogged(error)).not.toContain("Probe Lane");
     expect(everythingLogged(error)).not.toContain(TRIP_ID);
+  });
+
+  it("a failed update is labelled an update, though drizzle tags its update builder as an insert", async () => {
+    const { db } = await testContext({ withItems: false });
+    const error = await failure(() => db.update(t.trips).set({ name: `${PERSONAL}\u0000` }).where(eq(t.trips.id, TRIP_ID)));
+    expect(error).toBeInstanceOf(QueryFailed);
+    expect(error).toMatchObject({ message: "A database query failed (22021) on update trips.", statement: { type: "update", tables: ["trips"] } });
+    const logged = everythingLogged(error);
+    for (const leak of [PERSONAL, "Probe Lane", TRIP_ID, 'update "trips"', "set ", "$1", "params", "Failed query"]) expect(logged, leak).not.toContain(leak);
+  });
+
+  it("a failed delete and a failed select keep their own labels", async () => {
+    const { db } = await testContext({ withItems: false });
+    const deleted = await failure(() => db.delete(t.trips).where(eq(t.trips.name, `${PERSONAL}\u0000`)));
+    expect(deleted).toMatchObject({ message: "A database query failed (22021) on delete from trips." });
+    const selected = await failure(() => db.select().from(t.trips).where(eq(t.trips.name, `${PERSONAL}\u0000`)));
+    expect(selected).toMatchObject({ message: "A database query failed (22021) on select from trips." });
+    expect(everythingLogged(deleted) + everythingLogged(selected)).not.toContain("Probe Lane");
   });
 
   it("a failure inside a transaction is rolled back and reaches the caller the same way", async () => {

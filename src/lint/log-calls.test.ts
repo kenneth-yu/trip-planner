@@ -1,26 +1,71 @@
-import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { ESLint, RuleTester } from "eslint";
+import tsParser from "@typescript-eslint/parser";
 import { describe, expect, it } from "vitest";
+import plugin from "../../tools/lint/log-calls.mjs";
 
-function files(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) return files(full);
-    return /\.(ts|tsx)$/.test(e.name) && !e.name.includes(".test.") ? [full] : [];
-  });
-}
+RuleTester.describe = describe;
+RuleTester.it = it;
 
-describe("what the app writes to its logs", () => {
-  const src = path.join(import.meta.dirname, "..");
-  const calls = files(src).flatMap((file) => (readFileSync(file, "utf8").match(/console\.\w+\([^;]*\);/g) ?? []).map((c) => ({ file: path.relative(src, file), call: c })));
+const tester = new RuleTester({ languageOptions: { parser: tsParser } });
 
-  it("never includes an error's message, which can carry stored text or query values", () => {
-    expect(calls.filter((c) => /\.message\b|\bJSON\.stringify\b|\berror\)|\be\)/.test(c.call))).toEqual([]);
-  });
+const inCatch = (line: string) => `try { run(); } catch (e) { ${line} }`;
 
-  it("logs only fixed text, ids and error names", () => {
-    const interpolated = calls.flatMap((c) => [...c.call.matchAll(/\$\{([^}]*)\}/g)].map((m) => m[1] ?? ""));
-    const allowed = /^(rule\.name|RATE_RULES\.signIn\.name|mirrorId|user\.id|tripId|mirror\.userId|o\.userId|o\.errorName|intent|e instanceof Error \? e\.name : "unknown( error)?"|error instanceof Error \? error\.name : "unknown( error)?"|e\.name|[a-z]+Id)$/;
-    expect(interpolated.filter((x) => !allowed.test(x.trim()))).toEqual([]);
+tester.run("logs/no-data", plugin.rules["no-data"], {
+  valid: [
+    `console.error("sealed legacy rows");`,
+    "console.error(`rate limit unavailable for rule ${rule.id}`);",
+    "console.error(`Calendar mirror for ${o.userId} on ${tripId} failed: ${o.errorName}`);",
+    `console.error("Quick add failed", { tripId, error: "unknown" });`,
+    `console.error("sealed legacy rows", { itemPrivateCount, activityCount: 2 });`,
+    `console.error("skipped", rows.length, "of", totalCount);`,
+    inCatch('console.error("Delete failed", { tripId, error: e instanceof Error ? e.name : "unknown" });'),
+    inCatch("console.error(`Trip ${tripId} was not deleted: ${e instanceof Error ? e.name : \"unknown error\"}`);"),
+    inCatch('console.error("Query failed with code " + (e instanceof Error && "code" in e ? e.code : "none"));'),
+    inCatch('console.error(`Calendar link ${intent === "make" ? "make" : "rotate"} failed`);'),
+    `logger.info("mirror synced", { mirrorId });`,
+    `this.logger.warn("sync slow", { tripId, count });`,
+    `items.push(name);`,
+    `const actions = log.map((a) => a.action); log.find((a) => a.title === title);`,
+    `catalog.add(e.message);`,
+  ],
+  invalid: [
+    { code: inCatch("console.error(e.message);"), errors: [{ messageId: "errorText" }] },
+    { code: inCatch("console.error(`Sync failed: ${e.message}`);"), errors: [{ messageId: "errorText" }] },
+    { code: inCatch('console.error("Sync failed", e instanceof Error ? e.stack : "none");'), errors: [{ messageId: "errorText" }] },
+    { code: inCatch('console.error("Sync failed: " + e.message);'), errors: [{ messageId: "errorText" }] },
+    { code: `console.error("Sync failed", { error: outcome.error.message });`, errors: [{ messageId: "errorText" }] },
+    { code: inCatch("console.error(e);"), errors: [{ messageId: "wholeError" }] },
+    { code: inCatch('console.error("Sync failed", e);'), errors: [{ messageId: "wholeError" }] },
+    { code: inCatch("console.error(`Sync failed: ${e}`);"), errors: [{ messageId: "wholeError" }] },
+    { code: inCatch('console.error("Sync failed", { tripId, error: e });'), errors: [{ messageId: "wholeError" }] },
+    { code: `try { run(); } catch (error) { if (ready) { logger.error("failed", error); } }`, errors: [{ messageId: "wholeError" }] },
+    { code: "console.error(`Trip ${trip.name} was not deleted`);", errors: [{ messageId: "data" }] },
+    { code: 'console.error("Bad import for " + email);', errors: [{ messageId: "data" }] },
+    { code: 'console.error("Bad query", params);', errors: [{ messageId: "data" }] },
+    { code: 'console.error("Bad query", JSON.stringify(input));', errors: [{ messageId: "data" }] },
+    { code: 'console.error("Bad query", String(input));', errors: [{ messageId: "data" }] },
+    { code: "console.error(`Calendar link ${intent} failed`);", errors: [{ messageId: "data" }] },
+    { code: 'console.error("Sealed", sealed);', errors: [{ messageId: "data" }] },
+    { code: 'console.error("Row", row[key]);', errors: [{ messageId: "data" }] },
+    { code: 'console.error("Row", { ...row });', errors: [{ messageId: "data" }] },
+    { code: "console.error(...parts);", errors: [{ messageId: "data" }] },
+    { code: 'console.error("Visitor zone", zone ?? "UTC");', errors: [{ messageId: "data" }] },
+    { code: 'console.error("Signed in", user.name);', errors: [{ messageId: "data" }] },
+    { code: 'console.error("Signed in", user.code);', errors: [{ messageId: "data" }] },
+    { code: 'logger.info("Imported", { title: entry.title });', errors: [{ messageId: "data" }] },
+    { code: `console.error("Asked", req.query);`, errors: [{ messageId: "data" }] },
+    { code: `console.warn("Asked", query);`, errors: [{ messageId: "data" }] },
+    { code: `log.info("Imported", title);`, errors: [{ messageId: "data" }] },
+  ],
+});
+
+describe("the log rule is on for the app", () => {
+  const root = path.join(import.meta.dirname, "..", "..");
+  const eslint = new ESLint({ cwd: root, overrideConfigFile: path.join(root, "eslint.config.mjs") });
+
+  it.each(["src/server/services/example.ts", "src/app/trips/example/actions.ts", "src/app/example/view.tsx", "src/server/example.test.ts"])("flags a logged error message in %s", async (file) => {
+    const [result] = await eslint.lintText('export function f() {\n  try {\n    return 1;\n  } catch (e) {\n    console.error("failed", e);\n    throw e;\n  }\n}\n', { filePath: path.join(root, file), warnIgnored: false });
+    expect(result.messages.filter((m) => m.ruleId === "logs/no-data").map((m) => m.messageId)).toEqual(["wholeError"]);
   });
 });

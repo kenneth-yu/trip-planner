@@ -9,7 +9,7 @@ beforeAll(() => {
   process.env.SESSION_SECRET = "test-secret-test-secret-test-secret-0123";
 });
 
-const rule: RateRule = { name: "signIn", limit: 3, windowMs: 60_000 };
+const rule: RateRule = { id: "signIn", limit: 3, windowMs: 60_000 };
 const t0 = new Date("2026-11-27T10:00:00.000Z");
 const after = (ms: number) => new Date(t0.getTime() + ms);
 
@@ -36,7 +36,7 @@ describe("consumeRateLimit", () => {
     const db = await createPgliteDb();
     for (let i = 0; i < 4; i++) await consumeRateLimit(db, rule, "203.0.113.7", t0);
     expect((await consumeRateLimit(db, rule, "203.0.113.8", t0)).allowed).toBe(true);
-    expect((await consumeRateLimit(db, { ...rule, name: "viewLink" }, "203.0.113.7", t0)).allowed).toBe(true);
+    expect((await consumeRateLimit(db, { ...rule, id: "viewLink" }, "203.0.113.7", t0)).allowed).toBe(true);
   });
 
   it("does not overshoot when consumes run at the same time", async () => {
@@ -76,7 +76,7 @@ describe("consumeRateLimit", () => {
 });
 
 describe("ruleForRequest", () => {
-  it.each<[string, string, RateRule["name"]]>([
+  it.each<[string, string, RateRule["id"]]>([
     ["GET", "/api/auth/signin/google", "signIn"],
     ["POST", "/api/auth/signin/email", "signIn"],
     ["GET", "/api/auth/callback/google", "signIn"],
@@ -93,8 +93,8 @@ describe("ruleForRequest", () => {
     ["GET", "/api/google/import/callback", "googleImport"],
     ["GET", "/trips/abc/import/google", "googleImport"],
     ["POST", "/trips/abc/import/google", "googleImport"],
-  ])("%s %s uses the %s rule", (method, path, name) => {
-    expect(ruleForRequest(method, path)).toEqual(RATE_RULES[name]);
+  ])("%s %s uses the %s rule", (method, path, id) => {
+    expect(ruleForRequest(method, path)).toEqual(RATE_RULES[id]);
   });
 
   it.each<[string, string]>([
@@ -124,7 +124,7 @@ describe("ruleForRequest", () => {
 describe("resetting the limits for a test run", () => {
   it("starts every rule's count again", async () => {
     const db = await createPgliteDb();
-    const tight: RateRule = { name: "feed", limit: 1, windowMs: 60_000 };
+    const tight: RateRule = { id: "feed", limit: 1, windowMs: 60_000 };
     const now = new Date("2026-11-29T12:00:00Z");
     await consumeRateLimit(db, tight, "a", now);
     expect((await consumeRateLimit(db, tight, "a", now)).allowed).toBe(false);
@@ -135,8 +135,8 @@ describe("resetting the limits for a test run", () => {
 
 describe("the import rules", () => {
   it("allow 30 Google import requests and 10 calendar link fetches in a 15 minute window", () => {
-    expect(RATE_RULES.googleImport).toEqual({ name: "googleImport", limit: 30, windowMs: 15 * 60_000 });
-    expect(RATE_RULES.icsUrl).toEqual({ name: "icsUrl", limit: 10, windowMs: 15 * 60_000 });
+    expect(RATE_RULES.googleImport).toEqual({ id: "googleImport", limit: 30, windowMs: 15 * 60_000 });
+    expect(RATE_RULES.icsUrl).toEqual({ id: "icsUrl", limit: 10, windowMs: 15 * 60_000 });
   });
 });
 

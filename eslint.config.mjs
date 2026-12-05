@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import copyPlugin from "./tools/lint/copy.mjs";
+import logsPlugin from "./tools/lint/log-calls.mjs";
 
 const noComments = {
   meta: {
@@ -89,6 +90,11 @@ export default defineConfig([
     files: ["src/app/**/*.{ts,tsx}"],
     ignores: ["src/app/ui/link.tsx"],
     rules: { "no-restricted-imports": ["error", { paths: [{ name: "luxon", message: "Import DateTime from src/domain/time/luxon, which turns on throwOnInvalid." }, icalOnlyInIcs, postalMimeOnlyInEml, nextLinkOnlyInUiLink], patterns: [icalSubpaths] }] },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { logs: logsPlugin },
+    rules: { "logs/no-data": "error" },
   },
   {
     files: ["src/app/**/*.tsx"],
