@@ -54,6 +54,21 @@
   flex: none;
 }
 
+@media (max-width: 359px) {
+  .tip .line {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .tip .text {
+    flex-basis: 100%;
+  }
+
+  .tip .why {
+    margin: 0;
+  }
+}
+
 .lead {
   font-weight: 600;
 }

@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import pageStyles from "../../ui/page.module.css";
 import styles from "./check-actions.module.css";
 import { markDeadlineDoneAction, restoreDeadlineAction } from "./deadlines/actions";
-import { startOf } from "./deadlines/check-controls";
+import { startOf } from "./start-of";
 import { SectionTitle } from "./check-list";
 import { keepHeldBy } from "./held-list";
 import { deadlineDoneLabel } from "@/domain/deadlines/done-label";

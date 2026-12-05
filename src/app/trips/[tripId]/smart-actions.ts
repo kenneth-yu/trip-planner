@@ -7,15 +7,15 @@ import { CheckAnchor, CheckGone } from "@/server/services/check-service";
 import { hideTipKind, TipKindSchema } from "@/server/services/preference-service";
 import { applyCheckFix, type AppliedFix } from "@/server/services/smarts-service";
 import { undoActivity, UndoRefused } from "@/server/services/activity-service";
+import { dismissFlag, FlagGone, restoreFlag } from "@/server/services/flag-service";
+import { FlagAnchor } from "@/server/services/flag-store";
+import { consumeRateLimit, RATE_RULES } from "@/server/security/rate-limit";
+import { MESSAGES } from "@/domain/import/item-form";
 import { MAX_FIXES } from "@/domain/checks/actions";
 import { setFlash } from "@/app/ui/item-form/set-flash";
 import { TIP_HIDDEN_FLASH, type FlashKind } from "@/app/ui/item-form/flash";
 import { InputProblem } from "@/domain/import/quick-add";
 import { AccessDenied } from "@/domain/visibility/project";
-
-export interface SmartResult {
-  ok: boolean;
-}
 
 export type FixResult = { ok: true; done: string; undoActivityId: string | null } | { ok: false; stale: boolean };
 
@@ -24,11 +24,14 @@ export type UndoFixResult = { ok: true; text: string } | { ok: false; text: stri
 const Applied = z.object({ tripId: z.string().uuid(), anchor: CheckAnchor, index: z.number().int().min(0).max(MAX_FIXES - 1) });
 const Hide = z.object({ tripId: z.string().uuid(), kind: TipKindSchema });
 const Undo = z.object({ tripId: z.string().uuid(), activityId: z.string().uuid() });
+const Flag = z.object({ tripId: z.string().uuid(), anchor: FlagAnchor, hide: z.boolean() });
+const Choice = z.union([Flag, Hide]);
 
-async function finish(tripId: string, flash: FlashKind): Promise<SmartResult> {
+const FLAG_FAILED = "That did not save. Try again.";
+
+async function finish(tripId: string, flash: FlashKind): Promise<void> {
   await setFlash(flash, tripId);
   revalidatePath(`/trips/${tripId}`, "layout");
-  return { ok: true };
 }
 
 export async function applyFixAction(raw: unknown): Promise<FixResult> {
@@ -61,10 +64,21 @@ export async function undoFixAction(raw: unknown): Promise<UndoFixResult> {
   }
 }
 
-export async function hideTipKindAction(raw: unknown): Promise<SmartResult> {
-  const input = Hide.parse(raw);
-  const { ctx, requester, view } = await loadTripPage(input.tripId);
-  if (requester.kind !== "member" || !view.permissions.canEdit) return { ok: false };
-  await hideTipKind(ctx, requester.userId, input.kind);
-  return finish(input.tripId, TIP_HIDDEN_FLASH[input.kind]);
+export async function flagAction(raw: unknown): Promise<string> {
+  const input = Choice.parse(raw);
+  const { ctx, user, requester, view } = await loadTripPage(input.tripId);
+  if (!(await consumeRateLimit(ctx.db, RATE_RULES.flagChange, user.id, ctx.now())).allowed) return MESSAGES.tooMany;
+  if ("kind" in input) {
+    if (!view.permissions.canEdit) return FLAG_FAILED;
+    await hideTipKind(ctx, user.id, input.kind);
+    await finish(input.tripId, TIP_HIDDEN_FLASH[input.kind]);
+    return "";
+  }
+  try {
+    await (input.hide ? dismissFlag : restoreFlag)(ctx, view, requester, input.anchor);
+  } catch (e) {
+    if (e instanceof FlagGone || e instanceof AccessDenied) return FLAG_FAILED;
+    throw e;
+  }
+  return "";
 }

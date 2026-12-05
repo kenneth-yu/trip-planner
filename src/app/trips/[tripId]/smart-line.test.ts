@@ -1,8 +1,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SmartLine, splitLead } from "./smart-line";
 import { tipIconFor } from "./tip-icon";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
+vi.mock("./smart-actions", () => ({ flagAction: vi.fn() }));
 
 const render = (props: Partial<Parameters<typeof SmartLine>[0]> = {}) =>
   renderToStaticMarkup(createElement(SmartLine, { kind: "check", line: "Tight: 55 min to change planes at HKG.", why: "You land at Hong Kong at 1:25pm.", ...props }));
@@ -89,5 +92,22 @@ describe("a tip is a callout", () => {
     expect(html).not.toContain("role=");
     expect(html).not.toContain("<svg");
     expect(html).not.toContain("<strong");
+  });
+});
+
+describe("Got it on a tip (WP-60)", () => {
+  const flag = { tripId: "00000000-0000-4000-8300-000000000001", anchor: "0123456789abcdef" };
+  const tip = (withFlag: boolean) => render({ kind: "tip", tipKind: "bags", line: "About 8 hours before check-in. Store your bags?", flag: withFlag ? flag : undefined });
+
+  it("sits on the line next to Why?, outside the folded panel, as an outlined 44px button named after the line", () => {
+    const html = tip(true);
+    const line = html.slice(0, html.indexOf("hidden=\"\""));
+    expect(line).toMatch(/Why\?<\/button><button type="button" class="[^"]+" aria-label="Got it: About 8 hours before check-in. Store your bags\?">Got it<\/button>/);
+  });
+
+  it("is not there without a flag to dismiss, and never on a check", () => {
+    expect(tip(false)).not.toContain("Got it");
+    expect(render({ flag })).toContain("Got it");
+    expect(render()).not.toContain("Got it");
   });
 });

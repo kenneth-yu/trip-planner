@@ -38,7 +38,7 @@ function data(deadlines: ListedDeadline[], findings: number, canEdit: boolean): 
   return { deadlines, findings: all, dismissed: [], everyFinding: all, canEdit, pending: 0, pendingFrom: [], beforeTrip: false, tripStartMs: null };
 }
 
-const html = (deadlines: ListedDeadline[], findings: number, canEdit = true) => renderToStaticMarkup(createElement(AttentionPage, { data: data(deadlines, findings, canEdit), tripId: TRIP }));
+const html = (deadlines: ListedDeadline[], findings: number, canEdit = true) => renderToStaticMarkup(createElement(AttentionPage, { data: data(deadlines, findings, canEdit), tripId: TRIP, flags: [] }));
 
 const headings = (markup: string) => [...markup.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
 

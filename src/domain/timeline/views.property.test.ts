@@ -1,3 +1,4 @@
+import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { expectedBusyIntervals, fcParams, forbiddenStrings, instantMsArb, oracleFor, scenario } from "@/testing/arbitraries";
@@ -16,7 +17,7 @@ describe("view builders for any requester", () => {
       fc.property(withNow, ([{ agg, requester }, now]) => {
         if (!oracleFor(agg, requester).allowed) return;
         const view = projectTrip(agg, requester);
-        const grid = buildTripGrid(view, now);
+        const grid = buildTripGrid(view, now, sleepPlan(view));
         const out = json([buildDays(view), grid, grid ? dayStrip(grid) : null, upNext(view, now, 10), buildDeadlineLines(view, now)]);
         for (const forbidden of forbiddenStrings(agg, requester)) expect(out).not.toContain(forbidden);
       }),
@@ -64,7 +65,7 @@ describe("view builders for any requester", () => {
       fc.property(withNow, ([{ agg, requester }, now]) => {
         if (!oracleFor(agg, requester).allowed) return;
         const view = projectTrip(agg, requester);
-        const grid = buildTripGrid(view, now);
+        const grid = buildTripGrid(view, now, sleepPlan(view));
         if (!grid) {
           expect(buildDays(view)).toEqual([]);
           return;

@@ -11,7 +11,8 @@ import * as t from "../db/schema";
 import { jacob, kenny, testContext } from "../testing";
 import { CheckGone, dismissCheck, loadChecks } from "./check-service";
 import { saveTipPreferences } from "./preference-service";
-import { acknowledgeTipsIntro, applyCheckFix, loadTipsForPage, tipAnchor } from "./smarts-service";
+import { acknowledgeTipsIntro, applyCheckFix, loadTipsForPage } from "./smarts-service";
+import { flagAnchor } from "./flag-store";
 import { undoActivity } from "./activity-service";
 import { getTripView, quickAddItem, updateItem } from "./trip-service";
 
@@ -45,7 +46,7 @@ describe("tips on the trip page", () => {
     const view = await getTripView(world.ctx, TRIP_ID, kenny);
     const shown = await loadTipsForPage(world.ctx, view, kenny);
     expect(shown.tips.map((x) => x.key)).toEqual(smartTips(view).map((x) => x.key));
-    for (const tip of shown.tips) expect(tip.anchor).toBe(tipAnchor(TRIP_ID, tip.key));
+    for (const tip of shown.tips) expect(tip.anchor).toBe(flagAnchor(TRIP_ID, tip.key));
   });
 
   it("never reach viewers or link visitors", async () => {

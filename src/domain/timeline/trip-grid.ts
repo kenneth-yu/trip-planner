@@ -3,7 +3,7 @@ import type { TripView, VisibleItem } from "../visibility/project";
 import type { ZonedTime } from "../types";
 import { buildDays, cityAfter, cityBefore, itemCity, whereAt } from "../time/days";
 import { flightCities } from "../time/flight-card";
-import { sleepPlan, type SleepPlan } from "./sleep-plan";
+import type { SleepPlan } from "./sleep-plan";
 import { formatClock, formatTimeUntil, instantMs, localDateKey, offsetAt, toLocal } from "../time/format";
 
 export interface GridDay {
@@ -238,7 +238,7 @@ function othersOn(key: string, view: TripView, others: OthersTravel[]): TravelEn
   );
 }
 
-export function buildTripGrid(view: TripView, nowMs: number, plan: SleepPlan = sleepPlan(view), others: OthersTravel[] = [], dayKeys: string[] = []): TripGrid | null {
+export function buildTripGrid(view: TripView, nowMs: number, plan: SleepPlan, others: OthersTravel[] = [], dayKeys: string[] = []): TripGrid | null {
   const own = buildDays(view);
   const days = dayKeys.length ? dayKeys.map((key) => own.find((d) => d.key === key) ?? { key, place: null }) : own;
   if (!days.length) return null;
