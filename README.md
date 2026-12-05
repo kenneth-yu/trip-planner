@@ -17,7 +17,7 @@ Fill in `.env.local`:
 |---|---|
 | `SESSION_SECRET` | `openssl rand -hex 32` |
 | `TOKEN_ENCRYPTION_KEY` | `openssl rand -base64 32` |
-| `DATA_ENCRYPTION_KEY` | `openssl rand -base64 32`. Encrypts booking details, activity copies and imports at rest. The app will not start without it, and losing it makes that data unreadable |
+| `DATA_ENCRYPTION_KEY` | `openssl rand -base64 32`. Encrypts booking details, activity copies and imports at rest. The app will not start without it, and losing it makes that data unreadable. The deploy step (`vercel-build`, through `npm run db:migrate`) needs it too: it checks the key before migrating and strips decided inbox entries, so set it for builds as well as at runtime (Vercel applies environment variables to builds) |
 | `AUTH_SECRET` | `openssl rand -base64 32`. Signs Auth.js sign in state |
 | `APP_URL` | The address people open, `http://localhost:3000` locally. Emailed sign in links are built on it; required in production |
 | `DEV_SIGN_IN` | `1` to show "Demo accounts" (Kenneth, Jacob) on the sign in screen and the email link through a local outbox (never in production) |

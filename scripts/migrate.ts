@@ -17,10 +17,10 @@ let exitCode = 0;
 try {
   const pool = new Pool({ connectionString: url, max: 1 });
   try {
+    assertDataKey();
     const db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
     process.stdout.write("Migrations are up to date.\n");
-    assertDataKey();
     const { settled, skipped } = await settleDecidedImports(db);
     process.stdout.write(`Decided inbox entries stripped: ${settled}, skipped: ${skipped}.\n`);
   } finally {

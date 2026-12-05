@@ -1,16 +1,33 @@
 import { PgPreparedQuery } from "drizzle-orm/pg-core";
+import { z } from "zod";
 
 const DATA_FREE_CODE = /^([0-9A-Z]{5}|E[A-Z]{3,20})$/;
 const MAX_CAUSE_DEPTH = 3;
 
+const statementSchema = z.object({ type: z.enum(["select", "insert", "update", "delete"]), tables: z.array(z.string().regex(/^[a-z_][a-z0-9_]*$/)).min(1) });
+export type Statement = z.infer<typeof statementSchema>;
+
+const PHRASE: Record<Statement["type"], string> = { select: "select from", insert: "insert into", update: "update", delete: "delete from" };
+
+function described(statement: Statement | undefined): string {
+  return statement ? ` on ${PHRASE[statement.type]} ${statement.tables.join(", ")}` : "";
+}
+
 export class QueryFailed extends Error {
   readonly code: string | undefined;
+  readonly statement: Statement | undefined;
 
-  constructor(code: string | undefined) {
-    super(code ? `A database query failed (${code}).` : "A database query failed.");
+  constructor(code: string | undefined, statement?: Statement) {
+    super(`A database query failed${code ? ` (${code})` : ""}${described(statement)}.`);
     this.name = "QueryFailed";
     this.code = code;
+    this.statement = statement;
   }
+}
+
+function statementOf(prepared: unknown): Statement | undefined {
+  const parsed = statementSchema.safeParse(Reflect.get(Object(prepared), "queryMetadata"));
+  return parsed.success ? parsed.data : undefined;
 }
 
 function dataFreeCode(error: unknown): string | undefined {
@@ -22,8 +39,8 @@ function dataFreeCode(error: unknown): string | undefined {
   return undefined;
 }
 
-export function queryFailed(error: unknown): QueryFailed {
-  return error instanceof QueryFailed ? error : new QueryFailed(dataFreeCode(error));
+export function queryFailed(error: unknown, statement?: Statement): QueryFailed {
+  return error instanceof QueryFailed ? error : new QueryFailed(dataFreeCode(error), statement);
 }
 
 const WRAPPED = Symbol.for("seecha.queryValuesKeptOut");
@@ -38,7 +55,7 @@ export function keepQueryValuesOutOfErrors(): void {
     try {
       return await Reflect.apply(original, this, args);
     } catch (e) {
-      throw queryFailed(e);
+      throw queryFailed(e, statementOf(this));
     }
   }
   Reflect.defineProperty(proto, "queryWithCache", { value: queryWithCache, writable: true, configurable: true });

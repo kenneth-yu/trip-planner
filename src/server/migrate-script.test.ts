@@ -26,9 +26,17 @@ describe("scripts/migrate.ts", { timeout: 60000 }, () => {
   });
 
   it("prints a fixed failure when it cannot connect, never the address or password", () => {
-    const result = run("scripts/migrate.ts", { DATABASE_URL: unreachable });
+    const result = run("scripts/migrate.ts", { DATABASE_URL: unreachable, DATA_ENCRYPTION_KEY: Buffer.alloc(32, 5).toString("base64") });
     expect(result.status).toBe(1);
     expect(result.output).toContain("Migration failed");
+    expectNoLeak(result.output);
+  });
+
+  it("refuses with the key's setup message before touching the database when DATA_ENCRYPTION_KEY is missing", () => {
+    const result = run("scripts/migrate.ts", { DATABASE_URL: unreachable, DATA_ENCRYPTION_KEY: "" });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("DATA_ENCRYPTION_KEY is not set");
+    expect(result.output).not.toContain("Migration failed");
     expectNoLeak(result.output);
   });
 });
@@ -36,6 +44,8 @@ describe("scripts/migrate.ts", { timeout: 60000 }, () => {
 describe("the deploy step strips decided inbox entries", () => {
   it("scripts/migrate.ts, which vercel-build runs, strips them after migrating, and opening the database does not", () => {
     const script = readFileSync(path.join(process.cwd(), "scripts", "migrate.ts"), "utf8");
+    expect(script.indexOf("assertDataKey();")).toBeGreaterThan(-1);
+    expect(script.indexOf("assertDataKey();")).toBeLessThan(script.indexOf("await migrate(db,"));
     expect(script.indexOf("await settleDecidedImports(db)")).toBeGreaterThan(script.indexOf("await migrate(db,"));
     expect(JSON.parse(readFileSync(path.join(process.cwd(), "package.json"), "utf8")).scripts["vercel-build"]).toMatch(/^npm run db:migrate && /);
     expect(readFileSync(path.join(process.cwd(), "src", "server", "db", "client.ts"), "utf8")).not.toContain("settleDecidedImports");
