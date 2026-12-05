@@ -175,7 +175,8 @@ describe("risk tiers in ci", () => {
         writeFileSync(path.join(dir, "tools", "ci", "changed-paths.mjs"), script);
         const out = path.join(dir, "out");
         writeFileSync(out, "");
-        const result = spawnSync("bash", ["-c", step], {
+        const actionsBashFlags = ["--noprofile", "--norc", "-eo", "pipefail"];
+        const result = spawnSync("bash", [...actionsBashFlags, "-c", step], {
           cwd: dir,
           encoding: "utf8",
           env: { NODE_ENV: "development", PATH: `${path.join(dir, "bin")}:${process.env.PATH ?? ""}`, GITHUB_OUTPUT: out, EVENT: "pull_request", PR: "1", GH_REPO: "o/r", GH_TOKEN: "x" },
