@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import pageStyles from "../ui/page.module.css";
 import styles from "./sign-in.module.css";
 import { isInvitePath } from "@/domain/auth/next-path";
-import { APP_NAME } from "@/domain/site";
 import { continueWithProvider, sendEmailLink, type EmailLinkState } from "./actions";
 import type { SignInModel } from "./model";
 import { NotSaved, SendForm, useSaveAction } from "@/app/ui/connection/save";
@@ -31,11 +30,7 @@ function ProviderButton({ provider, next, label, primary }: { provider: "google"
   );
 }
 
-function Wordmark() {
-  return <p className={styles.wordmark}>{APP_NAME}</p>;
-}
-
-export function SignInScreen({ providers, next, problem, demoAccounts }: SignInModel) {
+export function SignInScreen({ providers, next, problem, demoAccounts, lockup }: SignInModel & { lockup: ReactNode }) {
   const [state, action, pending, kept] = useSaveAction<EmailLinkState>(sendEmailLink, idle);
   const [dismissed, setDismissed] = useState<EmailLinkState | null>(null);
   const hasGoogle = providers.includes("google");
@@ -45,7 +40,7 @@ export function SignInScreen({ providers, next, problem, demoAccounts }: SignInM
   if (state.status === "sent" && state !== dismissed) {
     return (
       <main className={pageStyles.page}>
-        <Wordmark />
+        {lockup}
         <h1 className={pageStyles.title}>Check your email</h1>
         <p>We sent a sign in link to {state.email}. It works once and expires in 15 minutes.</p>
         <button type="button" className={styles.secondary} onClick={() => setDismissed(state)}>
@@ -59,7 +54,7 @@ export function SignInScreen({ providers, next, problem, demoAccounts }: SignInM
 
   return (
     <main className={pageStyles.page}>
-      <Wordmark />
+      {lockup}
       <h1 className={pageStyles.title}>Sign in</h1>
       {isInvitePath(next) && <p className={pageStyles.muted}>Sign in to join this trip. New here? Signing in creates your account.</p>}
       {next.startsWith("/trips/") && <p className={pageStyles.muted}>Sign in to see this trip.</p>}

@@ -12,11 +12,11 @@ test("dev sign in as Kenny lands on the trip list", async ({ page, signIn }) => 
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 });
 
-test("the sign in page names the app Seecha and ends with where the name comes from", async ({ page }) => {
+test("the sign in page names the app seecha in its lockup and ends with where the name comes from", async ({ page }) => {
   await page.goto("/sign-in");
   await expect(page).toHaveTitle("Sign in · Seecha");
   const main = page.getByRole("main");
-  await expect(main.getByText("Seecha", { exact: true })).toBeVisible();
+  await expect(main.getByText("seecha", { exact: true })).toBeVisible();
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Sign in");
   const meaning = main.locator("p").last();
   await expect(meaning).toHaveText(MEANING);
