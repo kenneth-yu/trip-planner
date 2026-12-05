@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const MAX_BLOCKS = 20;
-export const MAX_BLOCK_CHARS = 256 * 1024;
+export const MAX_BLOCK_BYTES = 256 * 1024;
 export const MAX_RESERVATIONS = 50;
 
 const MAX_WALK_NODES = 2000;
@@ -21,6 +21,12 @@ function isJsonLd(attributes: string): boolean {
   if (!match) return false;
   const value = (match[1] ?? match[2] ?? match[3] ?? "").split(";")[0].trim().toLowerCase();
   return value === "application/ld+json";
+}
+
+const utf8 = new TextEncoder();
+
+function overBlockLimit(body: string): boolean {
+  return body.length > MAX_BLOCK_BYTES || utf8.encode(body).length > MAX_BLOCK_BYTES;
 }
 
 export function extractBlocks(source: string): ExtractedBlocks {
@@ -44,7 +50,7 @@ export function extractBlocks(source: string): ExtractedBlocks {
       break;
     }
     const body = source.slice(bodyStart, close.index);
-    if (body.length > MAX_BLOCK_CHARS) skipped = true;
+    if (overBlockLimit(body)) skipped = true;
     else blocks.push(body);
   }
   return { blocks, skipped };
@@ -74,6 +80,40 @@ function kindOf(names: string[]): ReservationKind | null {
   if (names.includes("LodgingReservation")) return "LodgingReservation";
   if (names.includes("EventReservation")) return "EventReservation";
   return null;
+}
+
+function canonical(value: unknown, depth: number): string | null {
+  if (depth > MAX_WALK_DEPTH) return null;
+  if (Array.isArray(value)) {
+    const items: string[] = [];
+    for (const item of value) {
+      const text = canonical(item, depth + 1);
+      if (text === null) return null;
+      items.push(text);
+    }
+    return `[${items.join(",")}]`;
+  }
+  if (isRecord(value)) {
+    const entries: string[] = [];
+    for (const key of Object.keys(value).sort()) {
+      const text = canonical(value[key], depth + 1);
+      if (text === null) return null;
+      entries.push(`${JSON.stringify(key)}:${text}`);
+    }
+    return `{${entries.join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export function distinctCandidates(candidates: Candidate[]): Candidate[] {
+  const seen = new Set<string>();
+  return candidates.filter((candidate) => {
+    const key = canonical(candidate.node, 0);
+    if (key === null) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export function findReservations(root: unknown): Candidate[] {
@@ -220,9 +260,22 @@ export type EventReservationData = z.infer<typeof eventReservationSchema>;
 
 export type PlaceData = z.infer<typeof place>;
 
+const STATUS_KEYS = ["@id", "@type", "name", "url"];
+
+function statusText(raw: unknown): string | null {
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof first === "string") return first;
+  if (!isRecord(first)) return null;
+  for (const key of STATUS_KEYS) {
+    const value = first[key];
+    if (typeof value === "string") return value;
+  }
+  return null;
+}
+
 export function statusOf(node: Record<string, unknown>): "cancelled" | "unconfirmed" | "confirmed" {
-  const raw = node.reservationStatus;
-  if (typeof raw !== "string") return "confirmed";
+  const raw = statusText(node.reservationStatus);
+  if (raw === null) return "confirmed";
   const last = raw.trim().split(/[/:#]/).pop()?.toLowerCase() ?? "";
   if (last === "reservationcancelled") return "cancelled";
   if (last === "reservationpending" || last === "reservationhold") return "unconfirmed";

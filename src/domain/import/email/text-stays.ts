@@ -102,7 +102,7 @@ export function readStays(units: Unit[], yearless: YearlessDates, ctx: MapContex
     const start = fromLocal(`${inDate}T${checkIn ?? DEFAULT_CHECK_IN}`, placed.zone);
     const end = fromLocal(`${outDate}T${checkOut ?? DEFAULT_CHECK_OUT}`, placed.zone);
     if (Date.parse(end.at) < Date.parse(start.at)) problems.push("This ends before it starts. Check both times.");
-    if (stay.name === null) problems.push("What is this stay called?");
+    if (stay.name === null) problems.push("What's it called? The email didn't say.");
     const title = stay.name ?? "Stay";
     const paragraphUnits = paragraphs.get(stay.para) ?? all;
     const paragraph = sharedFor(paragraphUnits);

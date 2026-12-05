@@ -7,6 +7,7 @@ import { airlineFor } from "../airlines";
 import type { ProposedItem } from "../proposal";
 import {
   MAX_RESERVATIONS,
+  distinctCandidates,
   eventReservationSchema,
   extractBlocks,
   findReservations,
@@ -23,11 +24,12 @@ import {
 import { Unreadable, atClock, endsBeforeStart, isDateOnly, localDay, readDateTime, readDay } from "./jsonld-time";
 import type { EmailInput, EmailParseResult } from "./types";
 
-const TOO_MUCH = "This email has more booking data than we read at once. Add the rest by hand.";
-const BAD_JSON = "Part of the booking data in this email could not be read.";
-const BAD_BOOKING = "A booking in this email could not be read. Add it by hand.";
-const NOT_CONFIRMED = "This booking is not confirmed yet.";
+const TOO_MUCH = "This email has more bookings than we read at once. Add the rest by hand.";
+const BAD_JSON = "Some booking details in this email couldn't be read.";
+const BAD_BOOKING = "One booking in this email couldn't be read. Add it by hand.";
+const NOT_CONFIRMED = "The email says this booking isn't confirmed yet.";
 const ENDS_BEFORE = "This ends before it starts. Check both times.";
+const NO_NAME = "What's it called? The email didn't say.";
 
 type Confirmation = "confirmed" | "unconfirmed";
 
@@ -162,7 +164,7 @@ function mapLodging(data: LodgingReservationData, confirmation: Confirmation, ct
   if (endsBeforeStart(start.time, end.time)) problems.push(ENDS_BEFORE);
   const propertyTypes = Array.isArray(l["@type"]) ? l["@type"] : l["@type"] ? [l["@type"]] : [];
   const kind = propertyTypes.some((t) => RENTAL_TYPES.has(t.replace(SCHEMA_PREFIX, ""))) ? "rental" : "hotel";
-  if (!l.name) problems.push("What is this stay called?");
+  if (!l.name) problems.push(NO_NAME);
   const title = l.name ?? "Stay";
   const item = finish(
     {
@@ -221,12 +223,12 @@ function mapEvent(data: EventReservationData, confirmation: Confirmation, ctx: M
   const end = e.endDate ? read(e.endDate) : { time: start.time, estimated: true };
   if (needsClock) problems.push("What time is this?");
   if (endsBeforeStart(start.time, end.time)) problems.push(ENDS_BEFORE);
-  if (!e.name) problems.push("What is this event called?");
+  if (!e.name) problems.push(NO_NAME);
   const hasLocation = Boolean(address || placeName);
   const item = finish(
     {
       type: "plan",
-      title: e.name ?? "Event",
+      title: e.name ?? "Plan",
       start: start.time,
       end: end.time,
       startIsEstimated: start.estimated,
@@ -256,16 +258,25 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
   }
 }
 
+function samePassengerRow(a: ItemPrivate, b: ItemPrivate): boolean {
+  if (a.seat === undefined || b.seat === undefined) return false;
+  return a.seat === b.seat && a.confirmationCode === b.confirmationCode && a.price?.amount === b.price?.amount && a.price?.currency === b.price?.currency;
+}
+
 function mergeFlight(group: FlightGroup, mapped: Mapped) {
-  group.count += 1;
-  if (group.count === 2) group.item.private = group.item.private.map((row) => ({ ...row, travelerId: null }));
-  if (mapped.row) group.item.private.push({ ...mapped.row, travelerId: null });
+  const row = mapped.row;
+  if (!row || !group.item.private.some((known) => samePassengerRow(known, row))) {
+    group.count += 1;
+    if (group.count === 2) group.item.private = group.item.private.map((known) => ({ ...known, travelerId: null }));
+    if (row) group.item.private.push({ ...row, travelerId: null });
+  }
   for (const problem of mapped.item.problems) if (!group.item.problems.includes(problem)) group.item.problems.push(problem);
   if (group.item.problems.length) group.item.status = "needs_review";
 }
 
 function sourceOf(input: EmailInput): string {
-  return input.html ?? input.text ?? "";
+  const html = input.html !== null && input.html.trim() !== "" ? input.html : null;
+  return html ?? input.text ?? "";
 }
 
 export function parseReservations(input: EmailInput, ctx: MapContext): EmailParseResult {
@@ -284,21 +295,22 @@ export function parseReservations(input: EmailInput, ctx: MapContext): EmailPars
     }
     candidates.push(...findReservations(json.value));
   }
-  if (candidates.length > MAX_RESERVATIONS) {
-    candidates.length = MAX_RESERVATIONS;
+  let cancelled = 0;
+  const live: { candidate: Candidate; confirmation: Confirmation }[] = [];
+  for (const candidate of distinctCandidates(candidates)) {
+    const status = statusOf(candidate.node);
+    if (status === "cancelled") cancelled += 1;
+    else live.push({ candidate, confirmation: status });
+  }
+  if (live.length > MAX_RESERVATIONS) {
+    live.length = MAX_RESERVATIONS;
     tooMuch = true;
   }
   const proposals: ProposedItem[] = [];
   const flights = new Map<string, FlightGroup>();
-  let cancelled = 0;
-  for (const candidate of candidates) {
-    const status = statusOf(candidate.node);
-    if (status === "cancelled") {
-      cancelled += 1;
-      continue;
-    }
+  for (const { candidate, confirmation } of live) {
     try {
-      const mapped = mapCandidate(candidate, status === "unconfirmed" ? "unconfirmed" : "confirmed", ctx);
+      const mapped = mapCandidate(candidate, confirmation, ctx);
       const group = mapped.key === null ? undefined : flights.get(mapped.key);
       if (group) {
         mergeFlight(group, mapped);
