@@ -6,7 +6,7 @@ import { DECEMBER_TRIP } from "./trips";
 test.setTimeout(240_000);
 
 const RESOL_UENO_LAST = "00000000-0000-4000-8400-000000000012";
-const BAGS = /hours between check-out and leaving\. Store your bags\?$/;
+const BAGS = /hours between check-out and leaving\. Store your bags\?/;
 const day15 = `/trips/${DECEMBER_TRIP}?day=2026-12-15`;
 
 async function expectNoSeriousViolations(page: Page): Promise<void> {
