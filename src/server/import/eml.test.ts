@@ -50,6 +50,11 @@ describe("readEml", () => {
     expect((await readEml(encode(["Date: someday", "Content-Type: text/plain", "", "Hello", ""]))).receivedAt).toBeNull();
   });
 
+  it("reads a message forwarded once as an inline message/rfc822 part", async () => {
+    const once = encode(["Subject: Fwd", "Content-Type: message/rfc822", "", "Subject: Your trip", "Content-Type: text/plain", "", "Flight XX123 on Dec 1.", ""]);
+    expect((await readEml(once)).text).toContain("Flight XX123 on Dec 1.");
+  });
+
   it("refuses more than the size cap before parsing", async () => {
     await expect(readEml(new Uint8Array(MAX_EMAIL_BYTES + 1))).rejects.toMatchObject({ name: "EmlError", reason: "too_large" });
   });
@@ -60,7 +65,9 @@ describe("readEml", () => {
     const nested = (depth: number): string[] => (depth === 0 ? ["Content-Type: text/plain", "", "PLACEHOLDER_DEEP"] : [`Content-Type: multipart/mixed; boundary="n${depth}"`, "", `--n${depth}`, ...nested(depth - 1), `--n${depth}--`]);
     const deep = encode(nested(20));
     const bigHeaders = encode([`X-Note: PLACEHOLDER_HEADER ${"a".repeat(300 * 1024)}`, "Content-Type: text/plain", "", "Hello", ""]);
-    for (const bytes of [manyParts, deep, bigHeaders]) {
+    const forwarded = (depth: number): string[] => (depth === 0 ? ["Content-Type: text/plain", "", "PLACEHOLDER_FORWARDED"] : ["Content-Type: message/rfc822", "", "Subject: Fwd", ...forwarded(depth - 1)]);
+    const nestedMessages = encode(["Subject: Fwd", ...forwarded(5), ""]);
+    for (const bytes of [manyParts, deep, bigHeaders, nestedMessages]) {
       const error = await readEml(bytes).then(
         () => null,
         (e: unknown) => e,

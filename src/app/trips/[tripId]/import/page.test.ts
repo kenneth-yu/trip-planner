@@ -4,7 +4,9 @@ import { TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { kenny, testContext } from "@/server/testing";
 import { getTripView } from "@/server/services/trip-service";
 import type { ServiceContext } from "@/server/services/context";
-import ImportPage from "./page";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import ImportPage, { metadata } from "./page";
 
 const world = vi.hoisted(() => {
   const holder: { ctx: ServiceContext | null; canEdit: boolean; google: boolean; items: boolean } = { ctx: null, canEdit: true, google: true, items: true };
@@ -33,6 +35,10 @@ async function page(query: Record<string, string> = {}) {
   return renderToStaticMarkup(await ImportPage({ params: Promise.resolve({ tripId: TRIP_ID }), searchParams: Promise.resolve(query) }));
 }
 
+function formOf(html: string, label: string): string {
+  return html.match(new RegExp(`<form[^>]*aria-label="${label}"[^>]*>`))?.[0] ?? "";
+}
+
 beforeEach(async () => {
   world.holder.ctx = (await testContext({ withItems: true })).ctx;
   world.holder.canEdit = true;
@@ -41,13 +47,50 @@ beforeEach(async () => {
 });
 
 describe("the import page", () => {
-  it("with Google configured, starts with a Google Calendar row that links to its import page", async () => {
+  it("is Bring in bookings, in order: paste, a file, a calendar link, then Google Calendar", async () => {
     const html = await page();
-    expect(html).toContain(`href="/trips/${TRIP_ID}/import/google"`);
-    expect(html).toContain("Google Calendar");
+    const at = (text: string) => {
+      const i = html.indexOf(text);
+      expect(i, text).toBeGreaterThan(-1);
+      return i;
+    };
+    expect(at("Bring in bookings")).toBeLessThan(at("Paste a booking email or message"));
+    expect(at("Paste a booking email or message")).toBeLessThan(at("Or choose a file (.eml or .ics)"));
+    expect(at("Or choose a file (.eml or .ics)")).toBeLessThan(at("Calendar link"));
+    expect(at("Calendar link")).toBeLessThan(at(`href="/trips/${TRIP_ID}/import/google"`));
     expect(html).toContain("Pick calendars and dates. Read only.");
-    expect(html.indexOf("Google Calendar")).toBeLessThan(html.indexOf("Calendar file"));
-    expect(html.indexOf("Import bookings")).toBeLessThan(html.indexOf("Google Calendar"));
+  });
+
+  it("has one filled button, Find bookings, and quiet buttons for a file and a link", async () => {
+    const buttons = [...(await page()).matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map((m) => ({ quiet: /class="quiet"/.test(m[1]), text: m[2] }));
+    expect(buttons).toEqual([
+      { quiet: false, text: "Find bookings" },
+      { quiet: true, text: "Import file" },
+      { quiet: true, text: "Import link" },
+    ]);
+  });
+
+  it("pastes into a plain textarea posted to the email route, and never reads the clipboard", async () => {
+    const html = await page();
+    expect(formOf(html, "Paste a booking")).toContain(`action="/trips/${TRIP_ID}/import/email"`);
+    expect(html).toMatch(/<textarea[^>]*name="text"/);
+    expect(html).toContain("Have a screenshot? Copy its text with Live Text (iPhone) or Lens (Android), then paste it here.");
+    expect(html).toContain("We read the booking details and keep nothing else.");
+    expect(html).toContain("up to 2\u00a0MB.");
+    const source = readFileSync(path.join(import.meta.dirname, "import-form.tsx"), "utf8");
+    expect(source).not.toContain("clipboard");
+  });
+
+  it("has one picker for .eml and .ics posted to the email route, and the link posted to the .ics route", async () => {
+    const html = await page();
+    expect(html).toContain('accept=".eml,.ics,message/rfc822,text/calendar"');
+    expect(html.match(/type="file"/g)).toHaveLength(1);
+    expect(formOf(html, "File or link import")).toContain(`action="/trips/${TRIP_ID}/import/email"`);
+    expect(html).toMatch(new RegExp(`<button[^>]*formAction="/trips/${TRIP_ID}/import/ics"[^>]*>Import link</button>`, "i"));
+  });
+
+  it("has no title of its own, so the trip layout's title applies", () => {
+    expect(metadata.title).toBeUndefined();
   });
 
   it("without Google configured, the row is not there", async () => {
@@ -55,33 +98,42 @@ describe("the import page", () => {
     const html = await page();
     expect(html).not.toContain("/import/google");
     expect(html).not.toContain("Pick calendars and dates. Read only.");
-    expect(html).toContain("Calendar file");
+    expect(html).toContain("Or choose a file (.eml or .ics)");
   });
 
-  it("prefills the dates around the trip, with the hint for a trip that has dates", async () => {
+  it("asks for the dates once, closed under Only these dates, prefilled around the trip", async () => {
     const html = await page();
+    expect(html.match(/name="from"/g)).toHaveLength(1);
+    expect(html).toMatch(/<details[^>]*><summary class="[^"]*summaryRow[^"]*">Only these dates<\/summary>/);
+    expect(html).not.toMatch(/<details[^>]*open/);
     expect(html).toContain('name="from" value="2026-11-30"');
-    expect(html).toContain("Events outside these dates are left out.");
+    expect(html).toContain("Calendar events outside these dates are left out. Emails keep their own dates.");
   });
 
   it("leaves the dates empty on a trip with none, with the other hint", async () => {
     world.holder.items = false;
     const html = await page();
     expect(html).toContain('name="from" value=""');
-    expect(html).toContain("Leave empty to bring in every event.");
+    expect(html).toContain("Leave empty to bring in every calendar event.");
   });
 
   it("offers the link form, because its per person rate limit rule exists", async () => {
     expect(await page()).toContain("Calendar link");
   });
 
-  it("is a 404 for someone who cannot edit", async () => {
+  it("is a 404 for someone who cannot edit, so a viewer never sees the paste section", async () => {
     world.holder.canEdit = false;
     await expect(page()).rejects.toThrow("notFound");
   });
 
   it("shows the problem for a known code and ignores an unknown one", async () => {
     expect(await page({ problem: "from_after_to" })).toContain("The From date is after the To date.");
+    expect(await page({ problem: "unreadable" })).toContain("That could not be read as an email. Paste the booking text instead.");
     expect(await page({ problem: "<script>" })).not.toContain('role="alert"');
+  });
+
+  it("says when nothing was found, with a link to add it by hand", async () => {
+    const html = await page({ problem: "no_bookings" });
+    expect(html).toMatch(new RegExp(`role="alert"[^>]*>We found no bookings to add in that\\. <a[^>]*href="/trips/${TRIP_ID}/add"[^>]*>Add it by hand</a>`));
   });
 });

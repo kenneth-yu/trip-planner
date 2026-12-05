@@ -84,9 +84,9 @@ test("Inbox shows its count only while entries wait, under a marked More on phon
   const more = nav.locator("summary");
   await expect(nav.getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
   await expect(more).toHaveText("More");
-  const file = kenny.getByRole("form", { name: "Calendar file import" });
-  await file.getByLabel("Calendar file").setInputFiles({ name: "tokyo.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
-  await file.getByRole("button", { name: "Import" }).click();
+  const file = kenny.getByRole("form", { name: "File or link import" });
+  await file.getByLabel("Or choose a file (.eml or .ics)").setInputFiles({ name: "tokyo.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
+  await file.getByRole("button", { name: "Import file" }).click();
   await expect(kenny).toHaveURL(new RegExp(`/trips/${TOKYO_TRIP}/inbox`));
   await expect(nav.getByRole("link", { name: /^Inbox/ })).toHaveCount(0);
   await expect(more).toHaveAccessibleName(MORE_WITH_INBOX);
