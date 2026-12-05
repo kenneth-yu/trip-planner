@@ -927,6 +927,25 @@ describe("risk tiers", () => {
     }
   });
 
+  it("puts the invite, export and import route handlers outside src/app/api in High, with Security and Architect, and Product as before", () => {
+    for (const path of ["src/app/invite/accept/route.ts", "src/app/invite/[token]/route.ts", "src/app/account/export/route.ts"]) {
+      expect(riskTier([path]).tier, path).toBe("high");
+      expect(requiredReviewers([path], { lines: 20 }), path).toEqual(["qa", "security", "product", "architect"]);
+    }
+    expect(riskTier(["src/app/invite/accept/nested/deeper.ts"]).tier).toBe("high");
+    const ics = "src/app/trips/[tripId]/import/ics/route.ts";
+    expect(requiredReviewers([ics], { lines: 20 })).toEqual(["qa", "security", "product"]);
+  });
+
+  it("maps every route handler under src/app to Security and Product, whatever the folder", () => {
+    for (const path of ["src/app/anything/new/route.ts", "src/app/trips/[tripId]/feed/route.ts", "src/app/health/route.ts"]) {
+      const reviewers = requiredReviewers([path], { lines: 20 });
+      expect(reviewers, path).toContain("security");
+      expect(reviewers, path).toContain("product");
+    }
+    expect(requiredReviewers(["src/app/anything/new/route.test.ts"], { lines: 20 })).toEqual(["qa"]);
+  });
+
   it("keeps the service worker out of Low, because it is code that runs on every request", () => {
     expect(riskTier(["public/sw.js"]).tier).toBe("normal");
   });
@@ -949,6 +968,16 @@ describe("risk tiers", () => {
     const tier = riskTier(["src/app/trips/day.module.css"]);
     expect(tierLine(tier, ["qa", "ux"], ["src/app/trips/day.module.css"])).toMatch(/^Risk: low\. Required: QA, UX\. Checks: test and static \(lint and types\), gitleaks, and prod-build with the e2e smoke set/);
     expect(tierLine(riskTier(["docs/UX.md"]), [], ["docs/UX.md"])).toMatch(/^Risk: docs\. Required: none\. Checks: gitleaks;/);
+  });
+
+  it("states the checks ci runs, so a docs/PIPELINE.md change, which is Normal but which ci treats as documentation, says test is skipped", () => {
+    const paths = ["docs/PIPELINE.md"];
+    const tier = riskTier(paths);
+    expect(tier.tier).toBe("normal");
+    expect(tierLine(tier, ["qa", "architect"], paths)).toMatch(/Checks: gitleaks; test and static are skipped/);
+    expect(checksFor("normal", ["docs/PIPELINE.md", "src/domain/a.ts"])).toMatch(/^test and static/);
+    expect(checksFor("low", ["src/app/trips/share.test.ts"])).toContain("postgres runs, because a test under src/app/ changed");
+    expect(checksFor("high", ["docs/PIPELINE.md"])).toMatch(/^everything, with no path skips/);
   });
 
   describe("in the gate", () => {

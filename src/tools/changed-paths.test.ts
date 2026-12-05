@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { codeChanged, decide, isDocsPath, LISTING_CAP, postgresNeeded } from "../../tools/ci/changed-paths-lib.mjs";
@@ -92,6 +93,19 @@ describe("the risk tier decision for ci", () => {
   it("runs the smoke set and skips Postgres in the low tier, unless e2e/ changed", () => {
     expect(of(["src/app/x.module.css", "public/icon.svg"])).toEqual({ code: true, postgres: false, tier: "low", e2e: "smoke", specs: ["e2e/a11y.spec.ts", "e2e/pwa.spec.ts", "e2e/sign-in.spec.ts"] });
     expect(of(["e2e/49-check-fixes.spec.ts"])).toEqual({ code: true, postgres: false, tier: "low", e2e: "full", specs: [] });
+  });
+
+  it("keeps Postgres for a low-tier test under src/app/, which may use the database test context, and skips it for other low files", () => {
+    expect(of(["src/app/trips/[tripId]/share/share.test.ts"])).toMatchObject({ tier: "low", postgres: true });
+    expect(of(["src/domain/time/zones.test.ts"])).toMatchObject({ tier: "low", postgres: false });
+  });
+
+  it("has no import cycle: the tier rules sit in risk-tier.mjs, which imports neither the gate nor ci", () => {
+    const root = path.join(process.cwd(), "tools");
+    const source = readFileSync(path.join(root, "risk-tier.mjs"), "utf8");
+    expect(source).not.toMatch(/from "\.\/(merge-gate|ci\/)/);
+    expect(readFileSync(path.join(root, "ci", "changed-paths-lib.mjs"), "utf8")).toContain('from "../risk-tier.mjs"');
+    expect(readFileSync(path.join(root, "ci", "changed-paths-lib.mjs"), "utf8")).not.toContain("merge-gate-lib");
   });
 
   it("keeps WP-66's path gating in the normal tier", () => {

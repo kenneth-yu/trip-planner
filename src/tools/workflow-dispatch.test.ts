@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -151,6 +153,56 @@ describe("risk tiers in ci", () => {
     expect(changes).toContain('case "$tier" in docs|low|normal|high) ;; *) tier=high ;; esac');
     expect(changes).toContain('if [ "$tier" = "high" ]; then code=true; postgres=true; fi');
     for (const output of ["tier", "e2e", "specs"]) expect(changes).toContain(`${output}: \${{ steps.decide.outputs.${output} }}`);
+  });
+
+  describe("the decide step, run with a fake gh and a fake base script", () => {
+    const step = (() => {
+      const changes = job("changes", "test");
+      const start = changes.indexOf("        run: |\n", changes.indexOf("id: decide"));
+      return changes
+        .slice(start + "        run: |\n".length)
+        .split("\n")
+        .map((line) => line.replace(/^ {10}/, ""))
+        .join("\n");
+    })();
+
+    const runStep = (script: string) => {
+      const dir = mkdtempSync(path.join(tmpdir(), "decide-"));
+      try {
+        mkdirSync(path.join(dir, "bin"));
+        mkdirSync(path.join(dir, "tools", "ci"), { recursive: true });
+        writeFileSync(path.join(dir, "bin", "gh"), `#!/bin/bash\ncase "$*" in\n  *changed_files*) echo 1 ;;\n  *events*) ;;\n  *) echo docs/PIPELINE.md ;;\nesac\n`, { mode: 0o755 });
+        writeFileSync(path.join(dir, "tools", "ci", "changed-paths.mjs"), script);
+        const out = path.join(dir, "out");
+        writeFileSync(out, "");
+        const result = spawnSync("bash", ["-c", step], {
+          cwd: dir,
+          encoding: "utf8",
+          env: { NODE_ENV: "development", PATH: `${path.join(dir, "bin")}:${process.env.PATH ?? ""}`, GITHUB_OUTPUT: out, EVENT: "pull_request", PR: "1", GH_REPO: "o/r", GH_TOKEN: "x" },
+        });
+        return { status: result.status, outputs: readFileSync(out, "utf8") };
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+
+    it("runs everything when decide crashes, and does not fall back to the path-only logic", () => {
+      const { status, outputs } = runStep(`process.stderr.write("boom\\n");\nprocess.exit(1);\n`);
+      expect(status).toBe(0);
+      expect(outputs).toBe("code=true\npostgres=true\ntier=high\ne2e=full\nspecs=\n");
+    });
+
+    it("falls back to the WP-66 logic only when the base script reports an unknown mode (exit 2)", () => {
+      const legacy = `if (process.argv[2] === "decide") process.exit(2);\nprocess.stdout.write("false\\n");\n`;
+      const { status, outputs } = runStep(legacy);
+      expect(status).toBe(0);
+      expect(outputs).toBe("code=false\npostgres=false\ntier=normal\ne2e=full\nspecs=\n");
+    });
+
+    it("uses the decision when decide works", () => {
+      const { outputs } = runStep(`process.stdout.write("code=true\\npostgres=false\\ntier=low\\ne2e=smoke\\nspecs=e2e/a11y.spec.ts\\n");\n`);
+      expect(outputs).toBe("code=true\npostgres=false\ntier=low\ne2e=smoke\nspecs=e2e/a11y.spec.ts\n");
+    });
   });
 
   it("high tier skips nothing by path, and only low tier runs the e2e smoke set, under the same check names", () => {

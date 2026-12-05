@@ -1,17 +1,14 @@
-import { readFileSync } from "node:fs";
 import { decide } from "./ci/changed-paths-lib.mjs";
+import { compile, CONFIG, DOCS_ONLY, MAPPING, matchesAny, mappedTo, RISK_LABEL, riskTier, SMOKE_SPECS, TIER_ORDER, TIERS } from "./risk-tier.mjs";
 
-export const CONFIG = JSON.parse(readFileSync(new URL("./merge-gate-config.json", import.meta.url), "utf8"));
+export { CONFIG, RISK_LABEL, riskTier, SMOKE_SPECS, TIER_ORDER };
 
 export const REQUIRED_CHECKS = CONFIG.requiredChecks;
 
-const compile = (patterns) => patterns.map((pattern) => new RegExp(pattern));
-const DOCS_ONLY = compile(CONFIG.docsOnly);
 const OWNER_ONLY = compile(CONFIG.ownerOnly);
 const WORKFLOW_FILES = compile(CONFIG.workflowFiles);
 const SEMVER_PATHS = compile(CONFIG.semver.paths);
 const SEMVER_EXCLUDE = compile(CONFIG.semver.exclude);
-const MAPPING = Object.fromEntries(Object.entries(CONFIG.reviewers).map(([key, rule]) => [key, { paths: compile(rule.paths), exclude: compile(rule.exclude) }]));
 
 export class GateDataError extends Error {
   constructor(message) {
@@ -41,42 +38,7 @@ export function isDocsOnly(paths) {
   return paths.length > 0 && paths.every((path) => DOCS_ONLY.some((pattern) => pattern.test(path)));
 }
 
-const TIERS = {
-  low: compile(CONFIG.tiers.low),
-  lowNeedsUx: compile(CONFIG.tiers.lowNeedsUx),
-  high: compile(CONFIG.tiers.high),
-  knownTopLevel: new Set(CONFIG.tiers.knownTopLevel),
-};
 const SMALL_CHANGE_EXEMPT = Object.entries(CONFIG.reviewers.architect.smallChangeExempt ?? {}).map(([pattern, most]) => ({ pattern: new RegExp(pattern), most }));
-export const RISK_LABEL = CONFIG.riskLabel;
-export const TIER_ORDER = ["docs", "low", "normal", "high"];
-export const SMOKE_SPECS = CONFIG.tiers.smoke;
-
-const matchesAny = (patterns, path) => patterns.some((pattern) => pattern.test(path));
-const mappedTo = (key, path) => matchesAny(MAPPING[key].paths, path) && !matchesAny(MAPPING[key].exclude, path);
-
-function tierOfPath(path) {
-  const top = path.split("/")[0];
-  if (!TIERS.knownTopLevel.has(top)) return { tier: "high", why: `${path} is under a new top-level path that is not mapped yet` };
-  if (matchesAny(TIERS.high, path)) return { tier: "high", why: `${path} is a high-risk path` };
-  if (DOCS_ONLY.some((pattern) => pattern.test(path))) return { tier: "docs", why: "" };
-  if (matchesAny(TIERS.low, path) && !matchesAny(MAPPING.security.paths, path)) return { tier: "low", why: "" };
-  return { tier: "normal", why: `${path} is app or tooling code` };
-}
-
-const NO_LABELS = CONFIG.holdLabels.filter(() => false);
-
-export function riskTier(paths, { labels = NO_LABELS, raised = false } = {}) {
-  if (!Array.isArray(paths) || paths.length === 0) return { tier: "high", why: "the changed paths are not known" };
-  let result = { tier: "docs", why: "only documentation changed" };
-  for (const path of paths) {
-    const next = tierOfPath(path);
-    if (TIER_ORDER.indexOf(next.tier) > TIER_ORDER.indexOf(result.tier)) result = next;
-  }
-  if (result.tier === "low") result = { tier: "low", why: "only tests, end to end specs, assets or CSS changed" };
-  if (result.tier !== "high" && (raised || labels.includes(RISK_LABEL))) result = { tier: "high", why: `the ${RISK_LABEL} label raised it` };
-  return result;
-}
 
 function exemptSmallChange(path, files) {
   const rule = SMALL_CHANGE_EXEMPT.find((r) => r.pattern.test(path));
@@ -107,11 +69,13 @@ export function requiredReviewers(paths, context = {}) {
 }
 
 export function checksFor(tier, paths = []) {
-  if (tier === "docs") return "gitleaks; test and static are skipped, and postgres and prod-build pass without running";
+  const skipsCode = tier !== "high" && paths.length > 0 && decide({ files: paths, total: paths.length, raised: false }).code === false;
+  if (tier === "docs" || skipsCode) return "gitleaks; test and static are skipped, and postgres and prod-build pass without running";
   if (tier === "low") {
+    const postgres = decide({ files: paths, total: paths.length, raised: false }).postgres ? "postgres runs, because a test under src/app/ changed" : "postgres passes without running";
     return paths.some((path) => path.startsWith("e2e/"))
-      ? "test and static (lint and types), gitleaks, and the full prod-build with every e2e spec, because e2e/ changed, and the bundle budget; postgres passes without running"
-      : `test and static (lint and types), gitleaks, and prod-build with the e2e smoke set (${SMOKE_SPECS.map((s) => s.replace(/^e2e\//, "")).join(", ")}) and the bundle budget; postgres passes without running`;
+      ? `test and static (lint and types), gitleaks, and the full prod-build with every e2e spec, because e2e/ changed, and the bundle budget; ${postgres}`
+      : `test and static (lint and types), gitleaks, and prod-build with the e2e smoke set (${SMOKE_SPECS.map((s) => s.replace(/^e2e\//, "")).join(", ")}) and the bundle budget; ${postgres}`;
   }
   if (tier === "normal") return "test and static (lint and types), postgres when something that can reach the database changed, prod-build with every e2e spec and the bundle budget, gitleaks, and perf (not required) when client or bundle code changed";
   return "everything, with no path skips: test and static (lint and types), postgres, prod-build with every e2e spec and the bundle budget, gitleaks, and perf (not required) for any client or bundle change";

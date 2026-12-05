@@ -74,7 +74,9 @@ jobs:
             e2e="$(printf '%s\n' "$decision" | sed -n 's/^e2e=//p')"
             specs="$(printf '%s\n' "$decision" | sed -n 's/^specs=//p')"
           else
-            # The base branch's script predates risk tiers: decide as before, in the normal tier.
+            status=$?
+            if [ "$status" != "2" ]; then everything "The decision script failed (exit $status): running everything."; fi
+            # Exit 2 is the script's answer to a mode it does not know: the base branch predates risk tiers. Decide as before, in the normal tier.
             code="$(printf '%s\n' "$files" | CHANGED_TOTAL="$total" node tools/ci/changed-paths.mjs docs)" || code=true
             postgres="$(printf '%s\n' "$files" | CHANGED_TOTAL="$total" node tools/ci/changed-paths.mjs postgres 2>/dev/null)" || postgres=true
             tier=normal

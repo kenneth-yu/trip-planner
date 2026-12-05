@@ -19,6 +19,7 @@
         "^src/instrumentation\\.ts$",
         "^src/app/api/",
         "^src/app/.*actions\\.ts$",
+        "^src/app/(.+/)?route\\.ts$",
         "^drizzle/",
         "^package(-lock)?\\.json$",
         "^scripts/(migrate|seed|import-trip)\\.ts$",
@@ -32,7 +33,7 @@
       "exclude": ["\\.test\\.tsx?$"]
     },
     "product": {
-      "paths": ["^src/app/.+\\.tsx$", "^src/domain/checks/", "^src/domain/import/"],
+      "paths": ["^src/app/.+\\.tsx$", "^src/app/(.+/)?route\\.ts$", "^src/domain/checks/", "^src/domain/import/"],
       "exclude": ["\\.test\\.tsx?$"]
     },
     "ux": {
@@ -101,7 +102,8 @@
       "^src/server/web\\.ts$",
       "^src/domain/state/(invite|view-link)\\.machine",
       "^src/domain/ideas/ideas\\.ts$",
-      "^src/app/invite/[^/]+\\.ts$",
+      "^src/app/invite/.+\\.ts$",
+      "^src/app/account/export/",
       "^src/app/api/mcp/",
       "^src/server/import/",
       "^docs/SECURITY\\.md$",

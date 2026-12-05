@@ -1,4 +1,4 @@
-import { riskTier, SMOKE_SPECS } from "../merge-gate-lib.mjs";
+import { riskTier, SMOKE_SPECS } from "../risk-tier.mjs";
 
 export const LISTING_CAP = 3000;
 
@@ -44,6 +44,8 @@ export function postgresNeeded({ files, total }) {
   return !files.every((path) => isDocsPath(path) || NO_DATABASE.some((pattern) => pattern.test(path)));
 }
 
+const isAppTest = (path) => /^src\/app\/.+\.test\.tsx?$/.test(path);
+
 export function decide({ files, total, raised }) {
   if (!listingTrusted(files, total)) return { code: true, postgres: true, tier: "high", e2e: "full", specs: [] };
   const { tier } = riskTier(files, { raised: raised !== false });
@@ -51,7 +53,7 @@ export function decide({ files, total, raised }) {
   const smoke = tier === "low" && !files.some((path) => path.startsWith("e2e/"));
   return {
     code: codeChanged({ files, total }),
-    postgres: tier === "low" ? false : postgresNeeded({ files, total }),
+    postgres: tier === "low" ? files.some(isAppTest) : postgresNeeded({ files, total }),
     tier,
     e2e: smoke ? "smoke" : "full",
     specs: smoke ? SMOKE_SPECS : [],
