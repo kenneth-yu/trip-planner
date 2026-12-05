@@ -56,19 +56,19 @@ async function discardAll(page: Page) {
   }
 }
 
-test("Bring in bookings has one filled button on a phone, paste first, and is axe clean", async ({ pageSignedInAs }) => {
+test("Bring in bookings has one filled button per section on a phone (Find bookings, and Gmail sync's own), paste first, and is axe clean", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", IMPORT);
   await expect(kenny.getByRole("heading", { name: "Bring in bookings" })).toBeVisible();
   const filled = await kenny.locator("main button").evaluateAll((buttons) =>
     buttons.filter((b) => b.getBoundingClientRect().width > 0 && getComputedStyle(b).backgroundColor !== "rgba(0, 0, 0, 0)").map((b) => b.textContent),
   );
-  expect(filled).toEqual(["Find bookings"]);
+  expect(filled).toEqual(["Find bookings", "Keep in sync with Gmail"]);
   const paste = kenny.getByLabel("Paste a booking email or message");
   const file = kenny.getByLabel("Or choose a file (.eml or .ics)");
   expect(((await paste.boundingBox())?.y ?? Infinity) < ((await file.boundingBox())?.y ?? 0)).toBe(true);
   await expect(file).toHaveAttribute("accept", ".eml,.ics,message/rfc822,text/calendar");
   await expect(kenny.getByText("Only these dates")).toBeVisible();
-  await expect(kenny.getByLabel("From")).toBeHidden();
+  await expect(kenny.getByLabel("From", { exact: true })).toBeHidden();
   expect(await seriousViolations(kenny)).toEqual([]);
   expect(await kenny.title()).not.toContain("Import bookings");
 });
@@ -83,7 +83,7 @@ for (const width of [320, 390, 1280]) {
         await expect(page.getByRole("heading", { name: "Bring in bookings" })).toBeVisible();
         expect(await page.locator("summary", { hasText: "Only these dates" }).evaluate((el) => getComputedStyle(el).display)).toBe("list-item");
         await page.getByText("Only these dates").click();
-        await expect(page.getByLabel("From")).toBeVisible();
+        await expect(page.getByLabel("From", { exact: true })).toBeVisible();
         expect(await seriousViolations(page)).toEqual([]);
         const small = await page.locator("main button, main summary, main input, main textarea").evaluateAll((els) =>
           els

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useEffect, useId, useState } from "react";
 import pageStyles from "../../../../ui/page.module.css";
 import styles from "../import.module.css";
 import { gmailSyncAction, type GmailActionState } from "./actions";
@@ -20,6 +20,9 @@ export function GmailSection({ tripId, view, connectHref }: { tripId: string; vi
     setDoing(null);
     return next;
   }, IDLE);
+  useEffect(() => {
+    if (state.goTo) window.location.assign(state.goTo);
+  }, [state.goTo]);
   const label = (action: string, idle: string) => (pending && doing === action ? BUSY[action] : idle);
   const button = (action: string, text: string, quiet: boolean) => (
     <button name="action" value={action} className={quiet ? "quiet" : undefined} disabled={pending} onClick={() => setDoing(action)}>

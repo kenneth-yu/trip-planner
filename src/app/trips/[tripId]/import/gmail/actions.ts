@@ -1,6 +1,6 @@
 "use server";
 
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { loadTripPage } from "@/server/web";
@@ -13,6 +13,7 @@ import { checkedText, GMAIL_COPY } from "./copy";
 export interface GmailActionState {
   message: string | null;
   error: boolean;
+  goTo?: string;
 }
 
 const Form = z.object({ tripId: z.string().uuid(), action: z.enum(["on", "check", "stop", "disconnect"]) });
@@ -35,7 +36,7 @@ export async function gmailSyncAction(_previous: GmailActionState, form: FormDat
   if (!(await consumeRateLimit(ctx.db, rule, user.id, ctx.now())).allowed) return { message: GMAIL_COPY.limited, error: true };
   let state: GmailActionState = { message: null, error: false };
   if (action === "on") {
-    if ((await turnOnGmailSync(ctx, tripId, requester)) === "needs_google") redirect(`${IMPORT_CONNECT_PATH}?trip=${tripId}&mode=sync`);
+    if ((await turnOnGmailSync(ctx, tripId, requester)) === "needs_google") return { message: null, error: false, goTo: `${IMPORT_CONNECT_PATH}?trip=${tripId}&mode=sync` };
   } else if (action === "check") state = outcomeState(await checkGmailNow(ctx, tripId, requester));
   else if (action === "stop") {
     await stopGmailSync(ctx, tripId, requester);
