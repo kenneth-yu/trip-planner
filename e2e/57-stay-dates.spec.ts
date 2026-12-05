@@ -166,9 +166,9 @@ test("an imported stay that is already on the trip reads as the same booking and
     "END:VCALENDAR",
   ].join("\r\n");
   await page.goto(`${tripUrl}/import`);
-  const file = page.getByRole("form", { name: "Calendar file import" });
-  await file.getByLabel("Calendar file").setInputFiles({ name: "flat.ics", mimeType: "text/calendar", buffer: Buffer.from(calendar) });
-  await file.getByRole("button", { name: "Import" }).click();
+  const file = page.getByRole("form", { name: "File or link import" });
+  await file.getByLabel("Or choose a file (.eml or .ics)").setInputFiles({ name: "flat.ics", mimeType: "text/calendar", buffer: Buffer.from(calendar) });
+  await file.getByRole("button", { name: "Import file" }).click();
   await expect(page).toHaveURL(/\/inbox\?imported=1/);
 
   await expect(page.getByText("Looks like Sample Flat Kowloon, which you already have.").first()).toBeVisible();

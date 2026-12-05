@@ -19,9 +19,9 @@ const CALENDAR = [
 
 async function importChange(page: Page) {
   await page.goto(`/trips/${DECEMBER_TRIP}/import`);
-  const file = page.getByRole("form", { name: "Calendar file import" });
-  await file.getByLabel("Calendar file").setInputFiles({ name: "change.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
-  await file.getByRole("button", { name: "Import" }).click();
+  const file = page.getByRole("form", { name: "File or link import" });
+  await file.getByLabel("Or choose a file (.eml or .ics)").setInputFiles({ name: "change.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
+  await file.getByRole("button", { name: "Import file" }).click();
   await expect(page).toHaveURL(new RegExp(`/trips/${DECEMBER_TRIP}/inbox`));
 }
 
