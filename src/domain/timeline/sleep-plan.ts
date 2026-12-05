@@ -171,7 +171,7 @@ function buildStretch(group: NightStatus[], legs: Leg[], homeZone: Zone, statuse
     const checkOutAt = DateTime.fromISO(`${checkOut}T${String(USUAL_CHECK_OUT.hour).padStart(2, "0")}:00`, { zone: departure.start.zone }).toMillis();
     if (leaveLocal.hour < VERY_EARLY_LEAVE_BEFORE_HOUR) {
       warn("leave_very_early", departure, `You leave for the airport around ${formatClockExact(leaveLocal)}. Stay near the airport the last night, or check the hotel's front desk hours.`);
-    } else if (leave - checkOutAt >= LONG_GAP_MS) {
+    } else if (leaveLocal.toISODate() === checkOut && leave - checkOutAt >= LONG_GAP_MS) {
       const hours = Math.round((leave - checkOutAt) / HOUR);
       warn("late_check_out", departure, `Check-out is usually ${USUAL_CHECK_OUT.label} and you leave for the airport around ${formatClockExact(leaveLocal)}. Ask for a late check-out, or plan ${hours} hours with your bags.`);
     }
