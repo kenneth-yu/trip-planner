@@ -1,7 +1,7 @@
 import type { DeadlineKind, Zone } from "../../types";
 import { DateTime } from "../../time/luxon";
 import { readClock, readNamedZone } from "../patterns";
-import { findDates, type YearlessDates } from "./text-dates";
+import { clockAfterDate, clockBeforeDate, countClockShapes, findDates, type DateMention, type YearlessDates } from "./text-dates";
 
 interface DeadlinePattern {
   re: RegExp;
@@ -36,14 +36,27 @@ export interface TextDeadline {
 
 export type DeadlineRead = { status: "none" } | { status: "unreadable" } | { status: "read"; deadline: TextDeadline };
 
+type ClockRead = { status: "unreadable" } | { status: "read"; clock: string | null };
+
+function readTime(clause: string, date: DateMention): ClockRead {
+  const amPm = readClock(clause);
+  const twentyFour = clockAfterDate(clause, date) ?? clockBeforeDate(clause, date);
+  if (countClockShapes(clause) !== (twentyFour === null ? 0 : 1)) return { status: "unreadable" };
+  if (amPm !== null && twentyFour !== null && amPm !== twentyFour) return { status: "unreadable" };
+  return { status: "read", clock: twentyFour ?? amPm };
+}
+
 export function readDeadline(sentence: string, itemZone: Zone | null, yearless: YearlessDates): DeadlineRead {
   for (const p of PATTERNS) {
     const m = p.re.exec(sentence);
     if (!m) continue;
     const zone = readNamedZone(sentence) ?? itemZone;
-    const date = findDates(m[1], yearless)[0]?.iso ?? null;
-    if (date === null || zone === null) return { status: "unreadable" };
-    const clock = readClock(m[1]);
+    const mention = findDates(m[1], yearless)[0];
+    const date = mention?.iso ?? null;
+    if (mention === undefined || date === null || zone === null) return { status: "unreadable" };
+    const time = readTime(m[1], mention);
+    if (time.status === "unreadable") return time;
+    const { clock } = time;
     const local = clock === null && p.whenNoTime === "end" ? DateTime.fromISO(date).plus({ days: 1 }).toFormat("yyyy-MM-dd'T'00:00") : `${date}T${clock ?? "00:00"}`;
     return { status: "read", deadline: { kind: p.kind, local, zone, consequence: CONSEQUENCE[p.kind] } };
   }

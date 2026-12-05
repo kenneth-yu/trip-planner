@@ -489,3 +489,39 @@ describe("limits", () => {
     }
   });
 });
+
+describe("a deadline with a 24-hour time next to an SMS-style flight", () => {
+  const sms = "CX 524 HKG-NRT 13 Dec 09:10";
+
+  it.each(["Free cancellation until 10 Dec 18:00", "Free cancellation until 18:00 10 Dec"])("gives the flight and a deadline at 18:00 in the flight's zone: %s", (line) => {
+    const result = extractFromText(textEmail(`${sms}\n${line}`), ctx);
+    const flight = only(result);
+    expect(flight.start).toEqual(fromLocal("2026-12-13T09:10", "Asia/Hong_Kong"));
+    expect(flight.deadlines).toEqual([{ kind: "free_cancellation", at: fromLocal("2026-12-10T18:00", "Asia/Hong_Kong"), consequence: "Non refundable after this", source: "parsed" }]);
+    expect(result.unparsed).toEqual([]);
+  });
+
+  it("uses the zone the text names", () => {
+    const flight = only(extractFromText(textEmail(`${sms}\nFree cancellation until 10 Dec 18:00 (Japan time)`), ctx));
+    expect(flight.deadlines.map((d) => d.at)).toEqual([fromLocal("2026-12-10T18:00", "Asia/Tokyo")]);
+  });
+
+  it.each(["Free cancellation until 10 Dec 25:00", "Free cancellation until 10 Dec 18:75"])("gives no deadline and lists the sentence when the time is invalid: %s", (line) => {
+    const result = extractFromText(textEmail(`${sms}\n${line}`), ctx);
+    expect(only(result).deadlines).toEqual([]);
+    expect(result.unparsed).toEqual([line]);
+  });
+
+  it("does not read a duration as the deadline's time", () => {
+    const flight = only(extractFromText(textEmail(`${sms}\nFree cancellation until 10 Dec 2:45 hrs`), ctx));
+    expect(flight.deadlines.map((d) => d.at)).toEqual([fromLocal("2026-12-10T00:00", "Asia/Hong_Kong")]);
+  });
+});
+
+describe("a deadline with a 24-hour time next to a stay", () => {
+  it("gives a deadline at 18:00 in the stay's zone", () => {
+    const stay = only(extractFromText(textEmail(`${stayEmail}\nFree cancellation until 3 Dec 18:00`), ctx));
+    expect(stay.type).toBe("stay");
+    expect(stay.deadlines.map((d) => [d.kind, d.at])).toEqual([["free_cancellation", fromLocal("2026-12-03T18:00", "Asia/Hong_Kong")]]);
+  });
+});

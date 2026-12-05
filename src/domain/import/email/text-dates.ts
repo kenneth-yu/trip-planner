@@ -91,15 +91,30 @@ export function findDates(text: string, yearless: YearlessDates): DateMention[] 
   return found;
 }
 
-const CLOCK_AFTER_DATE = /^,?\s+(\d{1,2}):(\d{2})(?![\d:])(?!\s*[ap]\.?m\b)(?!\s*(?:h|hrs?|hours?|m|mins?|minutes?)\b)/i;
+const NOT_AM_PM_OR_DURATION = "(?!\\s*[ap]\\.?m\\b)(?!\\s*(?:h|hrs?|hours?|m|mins?|minutes?)\\b)";
+const CLOCK_24 = `(\\d{1,2}):(\\d{2})(?![\\d:])${NOT_AM_PM_OR_DURATION}`;
+const CLOCK_AFTER_DATE = new RegExp(`^,?\\s+${CLOCK_24}`, "i");
+const CLOCK_BEFORE_DATE = new RegExp(`(?<![\\d:])${CLOCK_24},?\\s+$`, "i");
+const CLOCK_SHAPE = new RegExp(`\\d:\\d{2}(?::\\d+)*${NOT_AM_PM_OR_DURATION}`, "gi");
 
-export function clockAfterDate(text: string, mention: DateMention): string | null {
-  const m = CLOCK_AFTER_DATE.exec(text.slice(mention.index + mention.length));
+function clock24(m: RegExpExecArray | null): string | null {
   if (!m) return null;
   const hour = Number(m[1]);
   const minute = Number(m[2]);
   if (hour > 23 || minute > 59) return null;
   return `${String(hour).padStart(2, "0")}:${m[2]}`;
+}
+
+export function clockAfterDate(text: string, mention: DateMention): string | null {
+  return clock24(CLOCK_AFTER_DATE.exec(text.slice(mention.index + mention.length)));
+}
+
+export function clockBeforeDate(text: string, mention: DateMention): string | null {
+  return clock24(CLOCK_BEFORE_DATE.exec(text.slice(0, mention.index)));
+}
+
+export function countClockShapes(text: string): number {
+  return [...text.matchAll(CLOCK_SHAPE)].length;
 }
 
 export function receivedDay(receivedAt: string | null): string | null {
