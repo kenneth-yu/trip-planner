@@ -27,10 +27,18 @@ export interface PersonalFlag {
   hidden: string;
 }
 
+export async function settledNights(ctx: ServiceContext, tripId: string, seen: Pick<TripView, "items">): Promise<SettledNight> {
+  const dismissed = await dismissedCheckKeys(ctx, tripId);
+  return (night) => dismissed.has(nowhereKey(seen, night));
+}
+
+export async function loadVisitorSleepPlan(ctx: ServiceContext, view: TripView): Promise<SleepPlan> {
+  return sleepPlan(view, { settled: await settledNights(ctx, view.trip.id, view) });
+}
+
 async function planOptions(ctx: ServiceContext, view: TripView, mine: Pick<TripView, "items">): Promise<{ from?: string; settled: SettledNight }> {
   const now = ctx.now();
-  const dismissed = await dismissedCheckKeys(ctx, view.trip.id);
-  const settled: SettledNight = (night) => dismissed.has(nowhereKey(mine, night));
+  const settled = await settledNights(ctx, view.trip.id, mine);
   return isBeforeTrip(view, now) ? { settled } : { from: DateTime.fromJSDate(now, { zone: view.homeZone }).toISODate(), settled };
 }
 

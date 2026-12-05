@@ -10,12 +10,13 @@ import { jacob, kenny, testContext } from "../testing";
 import { personalOf } from "../personal";
 import { dismissCheck, loadChecks, restoreCheck } from "./check-service";
 import { deleteAccount, deleteTrip } from "./deletion-service";
-import { dismissFlag, FlagGone, listHiddenFlags, loadSleepPlan, restoreFlag } from "./flag-service";
+import { buildTripGrid } from "@/domain/timeline/trip-grid";
+import { dismissFlag, FlagGone, listHiddenFlags, loadSleepPlan, loadVisitorSleepPlan, restoreFlag } from "./flag-service";
 import { flagAnchor } from "./flag-store";
 import { saveTipPreferences } from "./preference-service";
 import { removeMember } from "./sharing-service";
 import { loadTipsForPage } from "./smarts-service";
-import { getTripView, removeItem, updateItem } from "./trip-service";
+import { getTripView, quickAddItem, removeItem, updateItem } from "./trip-service";
 
 const VIEWER = { id: "00000000-0000-4000-8100-000000000c02", name: "Mom Feldman" };
 const viewer: Requester = { kind: "member", userId: VIEWER.id, homeZone: "America/New_York" };
@@ -153,6 +154,31 @@ describe("I have somewhere on a Nowhere booked night", () => {
 
     for (const f of open) await restoreCheck(world.ctx, TRIP_ID, kenny, f.anchor);
     expect(await planOf(world)).toEqual(before);
+  });
+
+  it("reaches the view link grid too: with every night answered a visitor's grid has no bed to find", async () => {
+    const world = await setup();
+    await removeItem(world.ctx, TRIP_ID, RESOL_UENO_FIRST, kenny);
+    const visitorView = await viewOf(world, linkVisitor);
+    const beds = async () => present(buildTripGrid(visitorView, world.ctx.now().getTime(), await loadVisitorSleepPlan(world.ctx, visitorView))).nights.filter((n) => n === "bed");
+    expect((await beds()).length).toBeGreaterThan(0);
+    for (const f of await nowhere(world)) await dismissCheck(world.ctx, TRIP_ID, kenny, f.anchor);
+    expect(await beds()).toEqual([]);
+  });
+
+  it("keys each night on the visitor's own view, so an answer that depends on a stay hidden from them changes nothing they see", async () => {
+    const world = await setup();
+    await removeItem(world.ctx, TRIP_ID, RESOL_UENO_FIRST, kenny);
+    const visitorView = await viewOf(world, linkVisitor);
+    const before = await loadVisitorSleepPlan(world.ctx, visitorView);
+    const kennyBefore = await planOf(world);
+    await quickAddItem(world.ctx, TRIP_ID, jacob, { type: "stay", name: "Quiet room", city: "Tokyo", checkInDate: "2026-12-03", checkOutDate: "2026-12-04" }, { visibility: "only_me" });
+    const jacobView = await viewOf(world, jacob);
+    const jacobs = (await loadChecks(world.ctx, personalOf(jacobView).mine, jacob)).everyFinding.filter((f) => f.kind === "nowhere_to_sleep");
+    expect(jacobs.length).toBeGreaterThan(0);
+    for (const f of jacobs) await dismissCheck(world.ctx, TRIP_ID, jacob, f.anchor);
+    expect(await loadVisitorSleepPlan(world.ctx, await viewOf(world, linkVisitor))).toEqual(before);
+    expect(await planOf(world)).toEqual(kennyBefore);
   });
 
   it("is the trip's answer, so a viewer's panel follows it too", async () => {

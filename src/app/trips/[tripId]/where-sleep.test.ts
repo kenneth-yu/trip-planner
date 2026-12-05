@@ -97,7 +97,7 @@ describe("when nothing is open", () => {
 });
 
 describe("the grid", () => {
-  const grid = buildTripGrid(view(flights), Date.parse("2027-01-01T00:00:00Z"));
+  const grid = buildTripGrid(view(flights), Date.parse("2027-01-01T00:00:00Z"), sleepPlan(view(flights)));
 
   it("marks the plane night and every night that needs a bed", () => {
     expect(grid).not.toBeNull();

@@ -93,7 +93,7 @@ test("Got it hides the Dec 15 Store your bags? tip for Kenny only, Undo and Show
   }
 });
 
-test("a Where you'll sleep hint and warning dismiss the same way, and leave after 10 seconds", async ({ pageSignedInAs }) => {
+test("a Where you'll sleep hint and warning dismiss the same way, and leave after 10 seconds", async ({ pageSignedInAs, browser }) => {
   const name = "Hong Kong, dismissed";
   const kenny = await pageSignedInAs("kenny", "/trips/new");
   await kenny.getByLabel("Trip name").fill(name);
@@ -136,6 +136,16 @@ test("a Where you'll sleep hint and warning dismiss the same way, and leave afte
 
     const needStay = /^You need a place to stay: \d+ nights?$/;
     await expect(kenny.getByText(needStay).filter({ visible: true }).first()).toBeVisible();
+    await kenny.goto(`${trip}/share`);
+    const toggle = kenny.getByRole("switch", { name: /Anyone with the link can see this trip/ });
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    const link = new URL(await kenny.getByLabel("Link for family and friends").inputValue()).pathname;
+    const visitor = await browser.newContext();
+    const guest = await visitor.newPage();
+    await guest.goto(`${link}?view=grid`);
+    await expect(guest.getByText("Need a bed").first()).toBeAttached();
+
     const somewhere = kenny.getByRole("button", { name: /^I have somewhere: Nowhere booked/ });
     await kenny.goto(`${trip}/deadlines`);
     while ((await somewhere.count()) > 0) {
@@ -147,6 +157,9 @@ test("a Where you'll sleep hint and warning dismiss the same way, and leave afte
     await expect(kenny.getByText(needStay)).toHaveCount(0);
     await expect(kenny.getByText("Nowhere booked", { exact: true })).toHaveCount(0);
     await expectNoSeriousViolations(kenny);
+    await guest.goto(`${link}?view=grid`);
+    await expect(guest.getByText("Need a bed")).toHaveCount(0);
+    await visitor.close();
 
     await kenny.goto(`${trip}/deadlines`);
     await kenny.getByText(/^Hidden \(\d+\)$/).click();
