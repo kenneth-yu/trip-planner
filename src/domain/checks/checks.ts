@@ -28,21 +28,24 @@ import {
 import type { Zone } from "../types";
 import { wholeTripView, type PersonalTripView } from "../people/personal";
 
-export type CheckKind =
-  | "overlapping_stays"
-  | "likely_duplicate_stay"
-  | "stay_after_leaving"
-  | "nowhere_to_sleep"
-  | "airport_switch"
-  | "city_change_no_transport"
-  | "records_disagree"
-  | "late_arrival"
-  | "plan_outside_places"
-  | "tight_connection"
-  | "busy_overlap"
-  | "unsure_place"
-  | "wrong_time"
-  | "risky_connection";
+export const CHECK_KINDS = [
+  "overlapping_stays",
+  "likely_duplicate_stay",
+  "stay_after_leaving",
+  "nowhere_to_sleep",
+  "airport_switch",
+  "city_change_no_transport",
+  "records_disagree",
+  "late_arrival",
+  "plan_outside_places",
+  "tight_connection",
+  "busy_overlap",
+  "unsure_place",
+  "wrong_time",
+  "risky_connection",
+] as const;
+
+export type CheckKind = (typeof CHECK_KINDS)[number];
 
 export interface Finding {
   key: string;

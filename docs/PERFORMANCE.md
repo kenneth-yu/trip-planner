@@ -127,6 +127,10 @@ The scroll was trimmed before asking for more. It is a ref callback on the marke
 
 The trip page budget goes from 151,000 B to 151,100 B, and no other route changes. That leaves 74 B of headroom. The next change that adds client code to the trip page has to remove some first, or re-measure and argue for a raise here.
 
+### Got it on every tip and sleep warning, inside the budget (WP-60, Dec 5)
+
+WP-60 adds "Got it" with "Hidden. Undo" to every travel tip and Where you'll sleep line. As first built, the trip page measured 151,580 B, 480 B over. Two removals paid for it without touching the budget. `startOf` (the first eight words used in button names) moved out of the Deadlines page's `check-controls.tsx` into its own `start-of.ts`: the trip page imported that client module for this one function and so shipped the Deadlines page's Show again component (-366 B). And Hide tips like this now goes through the same server action as Got it (`flagAction`), so the trip page carries one server action reference instead of two and the tip buttons lost their own result handling (-131 B). The trip page measures 151,080 B (`npx next build`, then `npm run perf:bundle`), 20 B under its 151,100 B budget; Deadlines measures 146,048 B. No number in `perf/budgets.json` changed.
+
 ## Lighthouse
 
 `lighthouserc.json` (mobile) and `perf/lighthouserc.desktop.json` (desktop preset), five runs each on the December trip page, deadlines and inbox, signed in as the demo traveller: `perf/prepare-db.ts` writes a session row for the demo user into the throwaway database and the cookie is sent as a request header. The server is the built app started by `perf/serve.ts` on 127.0.0.1 in production mode with the production environment checks on (a placeholder https `APP_URL`, throwaway keys, `TRUST_PROXY=0`); the dev sign in route is not used, because production mode forbids it. `perf/summary.ts` fails the job if any run was redirected away from the page it asked for (a dropped cookie would otherwise measure the sign in page).

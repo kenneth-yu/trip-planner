@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildDemoTrip, type DemoTripSpec } from "@/fixtures/demo-trips";
 import { buildFixtureTrip, USERS } from "@/fixtures/december-trip";
 import { buildTripGrid } from "@/domain/timeline/trip-grid";
@@ -9,8 +9,12 @@ import { projectTrip } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
 import { WhereSleep } from "./where-sleep";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
+vi.mock("./smart-actions", () => ({ flagAction: vi.fn() }));
+
 const kenny: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" };
 const TRIP = "00000000-0000-4000-8300-000000000109";
+const anchorOf = (key: string) => `a${key.length.toString(16).padStart(15, "0")}`;
 
 const flights = [
   { input: { type: "flight" as const, flightNumber: "CX845", fromAirport: "JFK", toAirport: "HKG", departLocal: "2027-01-15T09:00", arriveLocal: "2027-01-16T14:00" } },
@@ -23,7 +27,7 @@ function view(items: DemoTripSpec["items"]) {
   return { ...projected, items: projected.items.map((i) => (i.type === "flight" ? { ...i, endIsEstimated: true } : i)) };
 }
 
-const render = (canEdit: boolean, folded: boolean, items: DemoTripSpec["items"] = flights) => renderToStaticMarkup(createElement(WhereSleep, { plan: sleepPlan(view(items)), tripId: TRIP, canEdit, folded }));
+const render = (canEdit: boolean, folded: boolean, items: DemoTripSpec["items"] = flights) => renderToStaticMarkup(createElement(WhereSleep, { plan: sleepPlan(view(items)), tripId: TRIP, canEdit, folded, anchorOf }));
 
 describe("the section as an editor sees it on a phone", () => {
   const html = render(true, true);
@@ -87,7 +91,7 @@ describe("when nothing is open", () => {
 
   it("draws nothing for the December fixture when its own check finds no open nights", () => {
     const plan = sleepPlan(projectTrip(buildFixtureTrip(), kenny));
-    const html = renderToStaticMarkup(createElement(WhereSleep, { plan, tripId: TRIP, canEdit: true, folded: false }));
+    const html = renderToStaticMarkup(createElement(WhereSleep, { plan, tripId: TRIP, canEdit: true, folded: false, anchorOf }));
     expect(html === "").toBe(plan.summary === null);
   });
 });
@@ -102,5 +106,20 @@ describe("the grid", () => {
     expect(marks[keys.indexOf("2027-01-15")]).toBe("plane");
     expect(marks.filter((m) => m === "bed")).toHaveLength(11);
     expect(marks[keys.indexOf("2027-01-27")]).toBeNull();
+  });
+});
+
+describe("Got it on each sleep warning and hint (WP-60)", () => {
+  const html = render(false, false);
+
+  it("puts Got it on the hint, beside its Why?, and on each per night warning, even for a viewer", () => {
+    expect(html).toMatch(/Not Fri Jan 15: you&#x27;re on the plane\. <button[^>]*>Why\?<\/button><button[^>]*aria-label="Got it: Not Fri Jan 15: you&#x27;re on the plane"[^>]*>Got it<\/button>/);
+    expect(html).toMatch(/Ask for a late check-out, or plan 2 hours with your bags\. <button[^>]*>Got it<\/button>/);
+    expect(html.match(/>Got it</g)).toHaveLength(2);
+  });
+
+  it("leaves the facts alone: the heading, the dates and the arrival line have no Got it", () => {
+    expect(html).not.toMatch(/You need a place to stay: 11 nights[^<]*<button/);
+    expect(html).not.toMatch(/You land Sat Jan 16[^<]*<button/);
   });
 });

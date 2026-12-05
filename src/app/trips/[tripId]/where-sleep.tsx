@@ -8,7 +8,9 @@ export function addStayHref(tripId: string, city: string, checkIn: string, check
   return `/trips/${tripId}/add?${new URLSearchParams({ type: "stay", city, checkIn, checkOut, booked: "no" }).toString()}`;
 }
 
-function Summary({ summary, tripId, canEdit }: { summary: SleepSummary; tripId: string; canEdit: boolean }) {
+type AnchorOf = (key: string) => string;
+
+function Summary({ summary, tripId, canEdit, anchorOf }: { summary: SleepSummary; tripId: string; canEdit: boolean; anchorOf: AnchorOf }) {
   const several = summary.stretchLines.length > 1;
   return (
     <div className={styles.summary}>
@@ -27,7 +29,7 @@ function Summary({ summary, tripId, canEdit }: { summary: SleepSummary; tripId: 
         </p>
       ))}
       {summary.hints.map((h) => (
-        <WhyHint key={h.text} hint={h.text} why={h.why} />
+        <WhyHint key={h.key} hint={h.text} why={h.why} flag={{ tripId, anchor: anchorOf(h.key) }} />
       ))}
       {summary.moreHints > 0 && <p className={styles.hint}>and {summary.moreHints} more</p>}
       {!several && canEdit && (
@@ -41,7 +43,7 @@ function Summary({ summary, tripId, canEdit }: { summary: SleepSummary; tripId: 
   );
 }
 
-function Blocks({ plan }: { plan: SleepPlan }) {
+function Blocks({ plan, tripId, anchorOf }: { plan: SleepPlan; tripId: string; anchorOf: AnchorOf }) {
   return (
     <>
       <ul className={styles.blocks}>
@@ -52,9 +54,7 @@ function Blocks({ plan }: { plan: SleepPlan }) {
             {s.arrivalLine && <p className={styles.hint}>{s.arrivalLine}</p>}
             {s.departureLine && <p className={styles.hint}>{s.departureLine}</p>}
             {s.warnings.map((w) => (
-              <p key={w} className={styles.warning}>
-                {w}
-              </p>
+              <WhyHint key={w.key} hint={w.text} flag={{ tripId, anchor: anchorOf(w.key) }} warn />
             ))}
           </li>
         ))}
@@ -68,20 +68,20 @@ function Blocks({ plan }: { plan: SleepPlan }) {
   );
 }
 
-export function WhereSleep({ plan, tripId, canEdit, folded }: { plan: SleepPlan; tripId: string; canEdit: boolean; folded: boolean }) {
+export function WhereSleep({ plan, tripId, canEdit, folded, anchorOf }: { plan: SleepPlan; tripId: string; canEdit: boolean; folded: boolean; anchorOf: AnchorOf }) {
   if (!plan.summary) return null;
   return (
     <section className={styles.panel} aria-label="Where you'll sleep">
-      <Summary summary={plan.summary} tripId={tripId} canEdit={canEdit} />
+      <Summary summary={plan.summary} tripId={tripId} canEdit={canEdit} anchorOf={anchorOf} />
       {folded ? (
         <details className={styles.detail}>
           <summary className={styles.detailSummary}>Night by night</summary>
-          <Blocks plan={plan} />
+          <Blocks plan={plan} tripId={tripId} anchorOf={anchorOf} />
         </details>
       ) : (
         <div className={styles.detail}>
           <h3 className={styles.detailTitle}>Night by night</h3>
-          <Blocks plan={plan} />
+          <Blocks plan={plan} tripId={tripId} anchorOf={anchorOf} />
         </div>
       )}
     </section>
