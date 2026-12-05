@@ -147,6 +147,72 @@ describe("a flight with parts missing", () => {
   });
 });
 
+describe("an SMS-style flight with a 24-hour time after the date", () => {
+  const sms = "CX 524 HKG-NRT 13 Dec 09:10";
+  const departs = fromLocal("2026-12-13T09:10", "Asia/Hong_Kong");
+
+  it("reads the time as the departure, local to the departure airport", () => {
+    const flight = only(extractFromText(textEmail(sms), ctx));
+    expect(flight.flight).toEqual({ flightNumber: "CX524", fromAirport: "HKG", toAirport: "NRT", airline: "Cathay Pacific" });
+    expect(flight.start).toEqual(departs);
+    expect(flight.start.at).toBe("2026-12-13T01:10:00.000Z");
+    expect(flight.startIsEstimated).toBe(false);
+  });
+
+  it("leaves the landing for the person to fill in", () => {
+    const flight = only(extractFromText(textEmail(sms), ctx));
+    expect(flight.endIsEstimated).toBe(true);
+    expect(flight.end).toEqual({ at: departs.at, zone: "Asia/Tokyo" });
+    expect(flight.problems).toEqual(["What time does this flight land?"]);
+  });
+
+  it("reads the time inside the trip's span without a sending date", () => {
+    const span = { start: "2026-12-01", end: "2026-12-15" };
+    expect(only(extractFromTextWithin(textEmail(`${sms}, ref PLACEHOLDER2`, null), ctx, span)).start).toEqual(departs);
+  });
+
+  it.each(["CX 524 HKG-NRT 13 Dec 2026 09:10", "CX 524 HKG-NRT Dec 13 09:10", "CX 524 HKG-NRT Dec 13, 2026 09:10", "CX 524 HKG-NRT 13 Dec 9:10", "CX 524 HKG-NRT 2026-12-13 09:10"])("reads %s", (text) => {
+    expect(only(extractFromText(textEmail(text), ctx)).start).toEqual(departs);
+  });
+
+  it.each(["CX 524 HKG-NRT 13 Dec 25:10", "CX 524 HKG-NRT 13 Dec 09:75"])("does not read %s as a time", (text) => {
+    const flight = only(extractFromText(textEmail(text), ctx));
+    expect(flight.start).toEqual(fromLocal("2026-12-13T00:00", "Asia/Hong_Kong"));
+    expect(flight.startIsEstimated).toBe(true);
+    expect(flight.problems).toContain("What time does this flight leave?");
+  });
+
+  it.each(["CX 524 HKG-NRT 13 Dec 2:45 hrs", "CX 524 HKG-NRT 13 Dec 2:45h"])("does not read the duration in %s as the departure", (text) => {
+    const flight = only(extractFromText(textEmail(text), ctx));
+    expect(flight.start).toEqual(fromLocal("2026-12-13T00:00", "Asia/Hong_Kong"));
+    expect(flight).toMatchObject({ startIsEstimated: true, endIsEstimated: true });
+    expect(flight.problems).toEqual(["What time does this flight leave?", "What time does this flight land?"]);
+  });
+
+  it("flags an unlabelled overnight line and lists it, as with am and pm", () => {
+    const result = extractFromText(textEmail("CX 524 HKG-NRT 13 Dec 23:50 - 14 Dec 04:30"), ctx);
+    const flight = only(result);
+    expect(flight.start).toEqual(fromLocal("2026-12-13T23:50", "Asia/Hong_Kong"));
+    expect(flight.problems).toEqual(["This ends before it starts. Check both times."]);
+    expect(result.unparsed).toEqual(["CX 524 HKG-NRT 13 Dec 23:50 - 14 Dec 04:30"]);
+    const twelveHour = extractFromText(textEmail("CX 524 HKG-NRT 13 Dec 11:50pm - 14 Dec 4:30am"), ctx);
+    expect(only(twelveHour).problems).toEqual(flight.problems);
+    expect(twelveHour.unparsed).toEqual(["CX 524 HKG-NRT 13 Dec 11:50pm - 14 Dec 4:30am"]);
+  });
+
+  it("with no time keeps the date only", () => {
+    const flight = only(extractFromText(textEmail("CX 524 HKG-NRT 13 Dec"), ctx));
+    expect(flight.start).toEqual(fromLocal("2026-12-13T00:00", "Asia/Hong_Kong"));
+    expect(flight).toMatchObject({ startIsEstimated: true, endIsEstimated: true });
+    expect(flight.problems).toEqual(["What time does this flight leave?", "What time does this flight land?"]);
+  });
+
+  it("does not read a 24-hour time after a boarding date", () => {
+    const flight = only(extractFromText(textEmail("CX 524 HKG-NRT 13 Dec 2026. Boarding 13 Dec 08:30"), ctx));
+    expect(flight.startIsEstimated).toBe(true);
+  });
+});
+
 describe("flight numbers", () => {
   it("makes one proposal per distinct flight number", () => {
     const text = "Flight NH159 JFK to HND departs 12:55am Dec 1, 2026.\n\nFlight CX509 NRT to HKG departs 8:50am Dec 5, 2026.\n\nFlight CX509 again on Dec 5, 2026 lands 1:25pm.";
