@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { AccessDenied } from "@/domain/visibility/project";
@@ -126,15 +126,14 @@ describe("activity lines", () => {
     tick();
     await insertActivity(db, { tripId: TRIP_ID, actorId: USERS.jacob.id, action: "updated", itemId: flight.id, before: flight, after: { nonsense: true } });
     const logged: string[] = [];
-    const original = console.error;
-    console.error = (...args: unknown[]) => {
+    const spy = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
       logged.push(args.join(" "));
-    };
+    });
     try {
       const { lines } = await listActivityLines(ctx, TRIP_ID, kenny);
       expect(lines[0]).toMatchObject({ kind: "updated", canUndo: false, changed: [] });
     } finally {
-      console.error = original;
+      spy.mockRestore();
     }
     expect(logged.some((l) => l.includes("activity snapshot unreadable"))).toBe(true);
     expect(logged.join(" ")).not.toMatch(/nonsense|CX509/);
