@@ -89,6 +89,7 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 * The server re-derives the finding by its anchor, checks the person can edit and that the fix still exists on a finding that is showing now. If anything changed since (an item edited or deleted, the check dismissed), nothing is done and the line says "That changed since. Nothing was done."
 * Only items the person can see are ever named or deleted. A hidden item is never in a label or link, and "I'm staying here" never offers a stay hidden from you.
 * "I'm staying here: {stay}" goes through the normal update path (activity `updated`), adds only your own traveler, and says "You're staying at {stay} now." with Undo. A stay that then lists every traveler is stored as the group's.
+* "I'm staying here" is offered only in your own view, never on another traveler's nights or item page, and the join is read inside the item lock (WP-72).
 * The same component (`check-actions.tsx`) is used by the trip page panel, the Deadlines page and the lines under rows.
 
 ## Deadlines view
