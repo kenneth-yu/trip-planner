@@ -39,7 +39,7 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const full = path.join(dir, e.name);
     if (e.isDirectory()) return sourceFiles(full);
-    return /\.(ts|tsx|mts|mjs)$/.test(e.name) && !e.name.includes(".test.") ? [full] : [];
+    return /\.(ts|tsx|mts|mjs|js)$/.test(e.name) && !e.name.includes(".test.") ? [full] : [];
   });
 }
 

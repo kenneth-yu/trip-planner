@@ -7,7 +7,7 @@ import { z } from "zod";
 import plugin from "../../tools/lint/log-calls.mjs";
 
 const SCRIPT_FILE = /\.(ts|mts|mjs|js)$/;
-const DEPLOY_ROOTS = ["vercel-build", "db:migrate"];
+const DEPLOY_ROOTS = ["preinstall", "install", "postinstall", "prepare", "vercel-build", "db:migrate"];
 
 function deployScripts(npmScripts: Record<string, string>, roots: string[]): { files: string[]; unclassified: string[] } {
   const seen = new Set<string>();
@@ -30,7 +30,7 @@ function deployScripts(npmScripts: Record<string, string>, roots: string[]): { f
       else if (segment !== "next build") unclassified.push(segment);
     }
   };
-  roots.forEach(visit);
+  roots.filter((root) => root in npmScripts).forEach(visit);
   return { files: [...files].sort(), unclassified };
 }
 
@@ -64,6 +64,7 @@ tester.run("logs/no-data", plugin.rules["no-data"], {
     `const url = process.env.DATABASE_URL; process.stderr.write(table);`,
     `const { fetch } = globalThis; globalThis["fetch"]; globalThis.queueMicrotask(run);`,
     `import { readFileSync } from "node:fs"; const mod = await import("./local");`,
+    `import type { Console } from "node:console"; export type { Console as Printer } from "node:console";`,
   ],
   invalid: [
     { code: inCatch("console.error(e.message);"), errors: [{ messageId: "errorText" }] },
@@ -109,6 +110,9 @@ tester.run("logs/no-data", plugin.rules["no-data"], {
     { code: `globalThis["console"].error(email);`, errors: [{ messageId: "indirect" }] },
     { code: `const c = globalThis.console; c.error(email);`, errors: [{ messageId: "indirect" }] },
     { code: `import { error } from "node:console"; error(email);`, errors: [{ messageId: "indirect" }] },
+    { code: `export { error } from "node:console";`, errors: [{ messageId: "indirect" }] },
+    { code: `export * from "console";`, errors: [{ messageId: "indirect" }] },
+    { code: `export * as c from "console";`, errors: [{ messageId: "indirect" }] },
     { code: `import c from "node:console"; c.error(email);`, errors: [{ messageId: "indirect" }] },
     { code: `import * as c from "console"; c.error(email);`, errors: [{ messageId: "indirect" }] },
     { code: `const c = require("node:console"); c.error(email);`, errors: [{ messageId: "indirect" }] },
@@ -135,6 +139,7 @@ tester.run("logs/no-data with stream writes and a vetted formatter", plugin.rule
     script('vi.spyOn(process, "exit");'),
     script('process.emitWarning("Fixed warning.");'),
     script('import { argv, env } from "node:process"; const url = env.DATABASE_URL;'),
+    script('export { env } from "node:process";'),
   ],
   invalid: [
     { ...script("process.stdout.write(`Stripped: ${settled}`);"), errors: [{ messageId: "data" }] },
@@ -159,6 +164,10 @@ tester.run("logs/no-data with stream writes and a vetted formatter", plugin.rule
     { ...script("const { emitWarning } = process; emitWarning(email);"), errors: [{ messageId: "indirect" }] },
     { ...script('import { stderr } from "node:process"; stderr.write(url);'), errors: [{ messageId: "indirect" }] },
     { ...script('import proc from "process"; proc.stderr.write(url);'), errors: [{ messageId: "indirect" }] },
+    { ...script('export { stderr } from "node:process";'), errors: [{ messageId: "indirect" }] },
+    { ...script('export { default as proc } from "node:process";'), errors: [{ messageId: "indirect" }] },
+    { ...script('export * from "node:process";'), errors: [{ messageId: "indirect" }] },
+    { ...script('export * as p from "process";'), errors: [{ messageId: "indirect" }] },
     { ...script("const { process: p } = globalThis; p.stderr.write(url);"), errors: [{ messageId: "indirect" }] },
     { ...script('globalThis["process"].stderr.write(url);'), errors: [{ messageId: "indirect" }] },
     { ...script("if (process.stdout.isTTY) process.stdout.write(\"fixed\");"), errors: [{ messageId: "indirect" }] },
@@ -262,6 +271,14 @@ describe("the deploy script walker", () => {
       DEPLOY_ROOTS,
     );
     expect(walked).toEqual({ files: ["check.ts", "migrate.ts", "seed.ts", "warm.ts"], unclassified: [] });
+  });
+
+  it("follows the install-time lifecycle scripts Vercel runs on every install", () => {
+    const walked = deployScripts(
+      { postinstall: "tsx scripts/after-install.ts", prepare: "npm run setup", setup: "node scripts/setup.mjs", "vercel-build": "next build" },
+      DEPLOY_ROOTS,
+    );
+    expect(walked).toEqual({ files: ["after-install.ts", "setup.mjs"], unclassified: [] });
   });
 
   it("reports every command it cannot classify, so a new kind of deploy step fails until it is", () => {

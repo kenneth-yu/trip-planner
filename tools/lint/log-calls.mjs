@@ -108,7 +108,7 @@ const logCalls = {
       wholeError:
         "Do not log a caught error whole: Next prints its message, cause and query values. Log the error name and an id, never its message, for example e instanceof Error ? e.name : \"unknown\". See docs/SECURITY.md, rule 4.",
       indirect:
-        'Call the logger directly, as console.error("fixed text", { tripId }) (or process.stderr.write("fixed text") where stream writes are checked). Importing console (or process, where streams are checked), passing it as a value, aliasing or destructuring it (also from globalThis), computed access, .call, .apply, .bind or Reflect.apply hide the call from this check, so its arguments could carry an error or typed text. Harmless reads such as process.stdout.isTTY or typeof console are reported too: restructure the code rather than work around the rule. See docs/SECURITY.md, rule 4.',
+        'Call the logger directly, as console.error("fixed text", { tripId }) (or process.stderr.write("fixed text") where stream writes are checked). Importing or re-exporting console (or process, where streams are checked), passing it as a value, aliasing or destructuring it (also from globalThis), computed access, .call, .apply, .bind or Reflect.apply hide the call from this check, so its arguments could carry an error or typed text. Harmless reads such as process.stdout.isTTY or typeof console are reported too: restructure the code rather than work around the rule. See docs/SECURITY.md, rule 4.',
       data: `A log call carries only ${ALLOWED}. This value could be stored or typed text: log an id or a count instead, or write the words out as fixed text. See docs/SECURITY.md, rule 4.`,
     },
     schema: [
@@ -249,6 +249,19 @@ const logCalls = {
       return node.specifiers.some((s) => s.type !== "ImportSpecifier" || s.imported.type !== "Identifier" || PROCESS_LOGGERS.has(s.imported.name));
     }
 
+    function isTypeOnly(node) {
+      return node.importKind === "type" || node.exportKind === "type";
+    }
+
+    function reexportsLogger(node) {
+      if (!node.source || isTypeOnly(node)) return false;
+      const source = node.source.value;
+      if (CONSOLE_MODULES.has(source)) return true;
+      if (!streams || !PROCESS_MODULES.has(source)) return false;
+      if (node.type === "ExportAllDeclaration") return true;
+      return node.specifiers.some((s) => s.exportKind !== "type" && (s.local.type !== "Identifier" || s.local.name === "default" || PROCESS_LOGGERS.has(s.local.name)));
+    }
+
     return {
       CallExpression(node) {
         const callee = node.callee;
@@ -260,7 +273,14 @@ const logCalls = {
         for (const argument of node.arguments) check(argument);
       },
       ImportDeclaration(node) {
+        if (isTypeOnly(node)) return;
         if (CONSOLE_MODULES.has(node.source.value) || checkProcessImport(node)) context.report({ node, messageId: "indirect" });
+      },
+      ExportNamedDeclaration(node) {
+        if (reexportsLogger(node)) context.report({ node, messageId: "indirect" });
+      },
+      ExportAllDeclaration(node) {
+        if (reexportsLogger(node)) context.report({ node, messageId: "indirect" });
       },
       ImportExpression(node) {
         if (node.source.type !== "Literal" || isWatchedModule(node.source.value)) context.report({ node, messageId: "indirect" });
