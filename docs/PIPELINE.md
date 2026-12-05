@@ -160,6 +160,8 @@ python3 -m http.server 8766 --directory tools/phone-frame --bind 127.0.0.1
 
 Then open `http://localhost:8766/?url=http://localhost:3000/trips/<trip id>`. The frame is 390 by 844 and the app inside it uses its phone layout. Use `localhost` (not `127.0.0.1`) for both, so the sign in cookie is sent.
 
+The frame works only against `npm run dev` or `node tools/review-server.mjs --dev`. The production review server refuses to be framed, and its framing headers stay as they are. To check phone layouts against a production review server, use a 390 by 844 browser viewport instead: a Playwright viewport, or the browser pane's viewport, reset to its own size afterwards.
+
 ## Running an app from a worktree
 
 Use the review server. It picks a free port, seeds the demo trips into a scratch database, and prints the URL:
