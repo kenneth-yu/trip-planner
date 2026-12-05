@@ -15,9 +15,23 @@ function loggerName(object) {
   return object.type === "MemberExpression" && !object.computed && object.property.type === "Identifier" ? object.property.name : undefined;
 }
 
-function isLogCall(node) {
+function isStreamWrite(callee) {
+  const stream = callee.object;
+  return (
+    callee.property.name === "write" &&
+    stream.type === "MemberExpression" &&
+    !stream.computed &&
+    stream.object.type === "Identifier" &&
+    stream.object.name === "process" &&
+    stream.property.type === "Identifier" &&
+    (stream.property.name === "stdout" || stream.property.name === "stderr")
+  );
+}
+
+function isLogCall(node, streams) {
   const callee = node.callee;
   if (callee.type !== "MemberExpression" || callee.computed || callee.property.type !== "Identifier") return false;
+  if (streams && isStreamWrite(callee)) return true;
   const name = loggerName(callee.object);
   if (name === "console") return true;
   return name !== undefined && LOGGER_OBJECT.test(name) && LOG_LEVEL.has(callee.property.name);
@@ -38,9 +52,41 @@ const logCalls = {
         "Do not log a caught error whole: Next prints its message, cause and query values. Log the error name and an id, never its message, for example e instanceof Error ? e.name : \"unknown\". See docs/SECURITY.md, rule 4.",
       data: `A log call carries only ${ALLOWED}. This value could be stored or typed text: log an id or a count instead, or write the words out as fixed text. See docs/SECURITY.md, rule 4.`,
     },
-    schema: [],
+    schema: [
+      {
+        type: "object",
+        properties: {
+          streams: { type: "boolean" },
+          formatters: {
+            type: "array",
+            items: { type: "object", properties: { name: { type: "string" }, from: { type: "string" } }, required: ["name", "from"], additionalProperties: false },
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
   },
   create(context) {
+    const streams = context.options[0]?.streams ?? false;
+    const formatters = context.options[0]?.formatters ?? [];
+
+    function isVettedFormatter(call) {
+      const callee = call.callee;
+      if (callee.type !== "Identifier") return false;
+      const formatter = formatters.find((f) => f.name === callee.name);
+      if (!formatter) return false;
+      for (let scope = context.sourceCode.getScope(callee); scope; scope = scope.upper) {
+        const variable = scope.set.get(callee.name);
+        if (!variable) continue;
+        return variable.defs.some((d) => {
+          if (d.type !== "ImportBinding" || d.node.type !== "ImportSpecifier" || d.node.imported.type !== "Identifier" || d.node.imported.name !== formatter.name) return false;
+          const source = d.parent.source.value;
+          return source === formatter.from || source.endsWith(`/${formatter.from}`);
+        });
+      }
+      return false;
+    }
+
     function isCaughtError(identifier) {
       for (let scope = context.sourceCode.getScope(identifier); scope; scope = scope.upper) {
         const variable = scope.set.get(identifier.name);
@@ -84,6 +130,9 @@ const logCalls = {
           if (isCaughtError(node)) context.report({ node, messageId: "wholeError" });
           else if (!isAllowedName(node.name)) context.report({ node, messageId: "data" });
           return;
+        case "CallExpression":
+          if (isVettedFormatter(node)) return;
+          break;
         case "MemberExpression": {
           const name = propertyName(node);
           if (name !== undefined && ERROR_TEXT.has(name)) context.report({ node, messageId: "errorText" });
@@ -97,7 +146,7 @@ const logCalls = {
 
     return {
       CallExpression(node) {
-        if (!isLogCall(node)) return;
+        if (!isLogCall(node, streams)) return;
         for (const argument of node.arguments) check(argument);
       },
     };

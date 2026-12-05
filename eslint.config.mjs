@@ -97,6 +97,11 @@ export default defineConfig([
     rules: { "logs/no-data": "error" },
   },
   {
+    files: ["scripts/migrate.ts"],
+    plugins: { logs: logsPlugin },
+    rules: { "logs/no-data": ["error", { streams: true, formatters: [{ name: "failureMessage", from: "server/script-failure" }] }] },
+  },
+  {
     files: ["src/app/**/*.tsx"],
     plugins: { copy: copyPlugin },
     rules: { "copy/copy": ["error", { properNouns: ["Google Calendar", "Google", "Apple", "New York", "Hong Kong", "Tokyo", "Shenzhen", "Kyoto", "Lisbon", "Chicago"] }] },
