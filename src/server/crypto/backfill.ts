@@ -1,7 +1,9 @@
-import { eq, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 import type { Db } from "../db/client";
 import * as t from "../db/schema";
-import { sealJson } from "./sealed";
+import { importPayloadSchema } from "./schemas";
+import { openJson, sealJson } from "./sealed";
+import { settledImport } from "./settled-import";
 
 export interface BackfillCounts {
   itemPrivate: number;
@@ -44,4 +46,22 @@ export async function sealLegacyRows(db: Db): Promise<BackfillCounts> {
     return rows.length;
   });
   return { itemPrivate, activity, imported };
+}
+
+export async function settleDecidedImports(db: Db): Promise<number> {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: t.importedItems.id, sealed: t.importedItems.sealed })
+      .from(t.importedItems)
+      .where(and(ne(t.importedItems.state, "pending"), isNotNull(t.importedItems.sealed)));
+    let settled = 0;
+    for (const row of rows) {
+      const payload = openJson(row.sealed ?? "", importPayloadSchema, "import", row.id);
+      const next = importPayloadSchema.parse(JSON.parse(JSON.stringify(settledImport(payload))));
+      if (JSON.stringify(next) === JSON.stringify(payload)) continue;
+      await tx.update(t.importedItems).set({ sealed: sealJson(next, "import", row.id) }).where(eq(t.importedItems.id, row.id));
+      settled++;
+    }
+    return settled;
+  });
 }

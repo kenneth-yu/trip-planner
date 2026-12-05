@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "zod";
@@ -7,7 +7,7 @@ import { AboutPageBody, dataHandlers, LandingBody } from "./about-content";
 import robots from "../robots";
 import { securityHeaders } from "@/server/security/headers";
 
-vi.mock("@/app/ui/brand/brand", () => ({ Lockup: () => null }));
+vi.mock("@/app/ui/brand/brand", () => ({ Lockup: () => createElement("p", null, "lockup"), BackMark: () => createElement("span", null, "mark") }));
 
 const env = {};
 const about = (signedIn: boolean) => renderToStaticMarkup(createElement(AboutPageBody, { signedIn, env }));
@@ -29,6 +29,12 @@ describe("the about page and the landing page render without a session", () => {
     expect(about(false)).not.toContain("Your trips");
     expect(about(true)).toContain("Your trips");
     expect(about(true)).not.toContain('href="/sign-in"');
+  });
+
+  it("about page signed in: one back link led by the mark, no lockup row above it", () => {
+    expect(about(true)).toMatch(/<a [^>]*href="\/"[^>]*><span>mark<\/span>Your trips<\/a>/);
+    expect(about(true)).not.toContain("lockup");
+    expect(about(false)).toContain("lockup");
   });
 
   it("both carry the same sections, the name line with the Cantonese marked as such", () => {
@@ -70,6 +76,19 @@ describe("the about page and the landing page render without a session", () => {
 
 describe("claims the page makes that code can prove", () => {
   const manifest = z.object({ dependencies: z.record(z.string(), z.string()) }).parse(JSON.parse(readFileSync(`${import.meta.dirname}/../../../package.json`, "utf8")));
+
+  it("while the app has AI assistant links, both pages say an assistant reads a trip only if you connect one", () => {
+    const assistants = existsSync(`${import.meta.dirname}/../../server/mcp`);
+    for (const html of [landing(), about(false), about(true)]) {
+      expect(html).toContain("<strong>Seecha runs no AI.</strong>");
+      expect(!assistants || html.includes("An AI assistant reads your trip only if you connect one, from Connect."), "src/server/mcp exists, so the page must say assistants read a trip only when connected").toBe(true);
+      expect(html).not.toContain("No AI reads your trip");
+    }
+  });
+
+  it("a confirmation code is shown to the people on that booking, as SECURITY.md says", () => {
+    expect(about(false)).toContain("a confirmation code is shown only to the people on that booking.");
+  });
 
   it("Seecha runs no AI: no model SDK is a dependency", () => {
     const names = Object.keys(manifest.dependencies);

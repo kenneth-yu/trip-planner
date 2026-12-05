@@ -6,6 +6,7 @@ import { placeContextFor } from "./place-service";
 import { NotFound, proposalToItem, requireAggregate, withTravelers } from "./trip-service";
 import { openJson, SealError, sealJson } from "../crypto/sealed";
 import { importPayloadSchema } from "../crypto/schemas";
+import { settledImport } from "../crypto/settled-import";
 import { insertActivity } from "../repo/activity-repo";
 import { inputToProposal } from "@/domain/import/quick-add";
 import { InputProblem } from "@/domain/import/problem";
@@ -199,17 +200,13 @@ async function loadEntry(db: DbOrTx, tripId: string, entryId: string, event: Inb
   return { ...row, importerId, proposed: { ...proposed, private: proposed.private.map((p) => ({ ...p, addedBy: p.addedBy ?? importerId })) } };
 }
 
-function settledProposal(p: ProposedItem): ProposedItem {
-  return { ...p, private: [], notes: "", location: null, deadlines: [], travelerIds: [], problems: [], transfer: undefined, stay: p.stay && { propertyName: p.stay.propertyName, kind: p.stay.kind } };
-}
-
 async function settleSealed(db: DbOrTx, entryId: string) {
   const [row] = await db.select().from(t.importedItems).where(eq(t.importedItems.id, entryId));
   if (!row) throw new EntryGone();
   const payload = openImport(row);
   await db
     .update(t.importedItems)
-    .set({ sealed: sealJson({ raw: [], proposed: settledProposal(payload.proposed), unparsed: [] }, "import", entryId) })
+    .set({ sealed: sealJson(settledImport(payload), "import", entryId) })
     .where(eq(t.importedItems.id, entryId));
 }
 

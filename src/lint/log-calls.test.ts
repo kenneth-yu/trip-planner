@@ -20,7 +20,7 @@ describe("what the app writes to its logs", () => {
 
   it("logs only fixed text, ids and error names", () => {
     const interpolated = calls.flatMap((c) => [...c.call.matchAll(/\$\{([^}]*)\}/g)].map((m) => m[1] ?? ""));
-    const allowed = /^(rule\.name|RATE_RULES\.signIn\.name|mirrorId|user\.id|tripId|mirror\.userId|o\.userId|o\.error|intent|e instanceof Error \? e\.name : "unknown( error)?"|error instanceof Error \? error\.name : "unknown( error)?"|e\.name|[a-z]+Id)$/;
+    const allowed = /^(rule\.name|RATE_RULES\.signIn\.name|mirrorId|user\.id|tripId|mirror\.userId|o\.userId|o\.errorName|intent|e instanceof Error \? e\.name : "unknown( error)?"|error instanceof Error \? error\.name : "unknown( error)?"|e\.name|[a-z]+Id)$/;
     expect(interpolated.filter((x) => !allowed.test(x.trim()))).toEqual([]);
   });
 });

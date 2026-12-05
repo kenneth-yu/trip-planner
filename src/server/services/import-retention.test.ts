@@ -1,10 +1,12 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { present } from "@/testing/present";
+import { frozenNow } from "@/testing/clock";
 import { fixture, TRIP_ID } from "@/fixtures/december-trip";
 import * as t from "../db/schema";
 import { importPayloadSchema } from "../crypto/schemas";
 import { openJson } from "../crypto/sealed";
+import { settleDecidedImports } from "../crypto/backfill";
 import { kenny, testContext } from "../testing";
 import { approveEntry, decidedEntry, discardEntry, importCalendarEvents, listInbox } from "./inbox-service";
 
@@ -71,5 +73,41 @@ describe("an inbox entry keeps what it read only while it waits", () => {
     const [first, second] = await listInbox(env.ctx, TRIP_ID, kenny);
     await approveEntry(env.ctx, TRIP_ID, present(first).id, kenny);
     expect((await storedPayload(env, present(second).id)).unparsed).toEqual([UNREADABLE]);
+  });
+});
+
+describe("entries decided before deciding stripped the payload", () => {
+  it("are stripped at open, waiting entries are untouched, and a second pass changes nothing", async () => {
+    const env = await testContext({ withItems: false });
+    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [event, { ...fixture.calendarEvents[2], description: DESCRIPTION }], { source: "google_calendar", label: "k" });
+    const [old, waiting] = (await listInbox(env.ctx, TRIP_ID, kenny)).map((e) => present(e));
+    const [oldId, waitingId] = [present(old).id, present(waiting).id];
+    await env.db.update(t.importedItems).set({ state: "approved", decidedAt: frozenNow() }).where(eq(t.importedItems.id, oldId));
+    expect(JSON.stringify(await storedPayload(env, oldId))).toContain("SETTLE99");
+    const sealedOf = async (id: string) => present((await env.db.select().from(t.importedItems).where(eq(t.importedItems.id, id)))[0]).sealed;
+    const waitingBefore = await sealedOf(waitingId);
+
+    expect(await settleDecidedImports(env.db)).toBe(1);
+
+    const payload = await storedPayload(env, oldId);
+    expect(payload.raw).toEqual([]);
+    expect(payload.unparsed).toEqual([]);
+    expect(payload.proposed.private).toEqual([]);
+    expect(payload.proposed.notes).toBe("");
+    expect(payload.proposed.location).toBeNull();
+    expect(payload.proposed.title).toBe(present(old).proposed.title);
+    expect(JSON.stringify(payload)).not.toContain("SETTLE99");
+    expect(await sealedOf(waitingId)).toBe(waitingBefore);
+    expect((await storedPayload(env, waitingId)).unparsed).toEqual([UNREADABLE]);
+
+    const settledOnce = await sealedOf(oldId);
+    expect(await settleDecidedImports(env.db)).toBe(0);
+    expect(await sealedOf(oldId)).toBe(settledOnce);
+  });
+
+  it("leaves an entry decided through the inbox as it is", async () => {
+    const { env, entry } = await importedEntry();
+    await discardEntry(env.ctx, TRIP_ID, entry.id, kenny);
+    expect(await settleDecidedImports(env.db)).toBe(0);
   });
 });

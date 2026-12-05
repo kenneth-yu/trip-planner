@@ -72,7 +72,7 @@ export async function teardownMirror(ctx: ServiceContext, tripId: string, userId
 
 export type MirrorOutcome =
   | { userId: string; status: "synced"; result: SyncResult }
-  | { userId: string; status: "failed"; error: string };
+  | { userId: string; status: "failed"; error: string; errorName: string };
 
 class MirrorUnavailable extends Error {}
 
@@ -149,6 +149,6 @@ export async function syncTripMirrors(ctx: ServiceContext, tripId: string): Prom
   return settled.map((s, i): MirrorOutcome =>
     s.status === "fulfilled"
       ? { userId: mirrors[i].userId, status: "synced", result: s.value }
-      : { userId: mirrors[i].userId, status: "failed", error: errorText(s.reason) },
+      : { userId: mirrors[i].userId, status: "failed", error: errorText(s.reason), errorName: s.reason instanceof Error ? s.reason.name : "unknown" },
   );
 }

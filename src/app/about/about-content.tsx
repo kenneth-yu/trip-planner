@@ -1,7 +1,7 @@
 import Link from "@/app/ui/link";
 import type { ReactNode } from "react";
 import { APP_NAME } from "@/domain/site";
-import { Lockup } from "@/app/ui/brand/brand";
+import { BackMark, Lockup } from "@/app/ui/brand/brand";
 import pageStyles from "../ui/page.module.css";
 import signInStyles from "../sign-in/sign-in.module.css";
 import styles from "./about.module.css";
@@ -30,12 +30,12 @@ export const PRIVACY_PROMISES: PrivacyPromise[] = [
     rest: "No third-party scripts, fonts or images load on Seecha.",
   },
   {
-    lead: "No AI reads your trip.",
-    rest: "Seecha runs no AI or language model. Bookings are read with fixed patterns, and anything unclear comes back to you to fill in.",
+    lead: "Seecha runs no AI.",
+    rest: "Bookings are read with fixed patterns, and anything unclear comes back to you to fill in. An AI assistant reads your trip only if you connect one, from Connect.",
   },
   {
     lead: "Codes stay private.",
-    rest: "Confirmation codes, seats, phone numbers and prices are encrypted in storage. Viewers and share links never see them, and a confirmation code is shown only to the person it belongs to.",
+    rest: "Confirmation codes, seats, phone numbers and prices are encrypted in storage. Viewers and share links never see them, and a confirmation code is shown only to the people on that booking.",
   },
   {
     lead: "Emails you paste or upload are never kept.",
@@ -129,18 +129,14 @@ export function SignInButton() {
 export function AboutPageBody({ signedIn, env }: { signedIn: boolean; env: { ADDRESS_LOOKUP?: string } }) {
   return (
     <main className={pageStyles.page}>
-      <Header
-        lockup={<Lockup size="small" />}
-        action={
-          signedIn ? (
-            <p>
-              <Link href="/" className={pageStyles.back}>
-                Your trips
-              </Link>
-            </p>
-          ) : null
-        }
-      />
+      {signedIn ? (
+        <Link href="/" className={pageStyles.back}>
+          <BackMark />
+          Your trips
+        </Link>
+      ) : (
+        <Header lockup={<Lockup size="small" />} action={null} />
+      )}
       <h1 className={pageStyles.title}>{`About ${APP_NAME}`}</h1>
       <p className={styles.tagline}>{TAGLINE}</p>
       {!signedIn && <SignInButton />}
