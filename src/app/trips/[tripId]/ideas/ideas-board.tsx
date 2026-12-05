@@ -7,7 +7,10 @@ import pageStyles from "../../../ui/page.module.css";
 import styles from "./ideas.module.css";
 import { ideaAction, type IdeaState } from "./actions";
 import { AddToDayForm, type DayChoice } from "./add-to-day";
+import { rememberToken, type PlaceOption } from "@/domain/ideas/where-options";
 import { closesRow } from "./row-state";
+import { rememberWhereNow } from "./where-memory";
+import { WherePicker } from "./where-picker";
 
 export interface IdeaRow {
   id: string;
@@ -85,7 +88,7 @@ function Sharing({ idea, people }: { idea?: IdeaRow; people: Person[] }) {
 
 const NEEDS_DATE = "Add a date for that time.";
 
-function Fields({ idea, people, sharing, focus = false, error = null }: { idea?: IdeaRow; people: Person[]; sharing: boolean; focus?: boolean; error?: string | null }) {
+function Fields({ tripId, places, idea, people, sharing, focus = false, error = null }: { tripId: string; places: PlaceOption[]; idea?: IdeaRow; people: Person[]; sharing: boolean; focus?: boolean; error?: string | null }) {
   const dateInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (error === NEEDS_DATE) dateInput.current?.focus();
@@ -93,7 +96,6 @@ function Fields({ idea, people, sharing, focus = false, error = null }: { idea?:
   const [date, setDate] = useState(idea?.onDate ?? "");
   const [time, setTime] = useState(idea?.time ?? "");
   const [title, setTitle] = useState(idea?.title ?? "");
-  const [where, setWhere] = useState(idea?.where ?? "");
   const [note, setNote] = useState(idea?.note ?? "");
   return (
     <>
@@ -101,13 +103,7 @@ function Fields({ idea, people, sharing, focus = false, error = null }: { idea?:
         What
         <input name="title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} placeholder="Buy gold" autoFocus={focus} />
       </label>
-      <label className={styles.field}>
-        Where
-        <input name="where" value={where} onChange={(e) => setWhere(e.target.value)} maxLength={300} aria-describedby="idea-where-hint" />
-        <span id="idea-where-hint" className={pageStyles.muted}>
-          A city, or a specific place. Leave it blank if it could be anywhere.
-        </span>
-      </label>
+      <WherePicker tripId={tripId} options={places} own={idea ? idea.where : null} />
       <fieldset className={styles.suggestions}>
         <legend>When</legend>
         <p className={pageStyles.muted}>Optional. Leave it empty if any day works.</p>
@@ -139,7 +135,7 @@ function Dots() {
   );
 }
 
-function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, error, kept }: { tripId: string; idea: IdeaRow; people: Person[]; canEdit: boolean; open: boolean; onToggle: () => void; action: (form: FormData) => void; pending: boolean; error: string | null; kept: FormData | null }) {
+function Row({ tripId, places, idea, people, canEdit, open, onToggle, action, pending, error, kept }: { tripId: string; places: PlaceOption[]; idea: IdeaRow; people: Person[]; canEdit: boolean; open: boolean; onToggle: () => void; action: (form: FormData) => void; pending: boolean; error: string | null; kept: FormData | null }) {
   const [mode, setMode] = useState<Mode>("menu");
   const menuButton = useRef<HTMLButtonElement>(null);
   const panel = `idea-${idea.id}`;
@@ -220,7 +216,7 @@ function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, e
           {canEdit && mode === "edit" && (
             <form action={action}>
               <Hidden tripId={tripId} ideaId={idea.id} intent="edit" />
-              <Fields idea={idea} people={people} sharing={idea.mine} error={error} />
+              <Fields tripId={tripId} places={places} idea={idea} people={people} sharing={idea.mine} error={error} />
               <button disabled={pending}>Save changes</button>
               <NotSaved kept={kept} />
             </form>
@@ -242,8 +238,19 @@ function Row({ tripId, idea, people, canEdit, open, onToggle, action, pending, e
   );
 }
 
-export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding = false }: { tripId: string; groups: IdeaGroupData[]; done: DoneRow[]; canEdit: boolean; people: Person[]; startAdding?: boolean }) {
-  const [state, action, pending, kept] = useSaveAction<IdeaState>(ideaAction, idle);
+export function IdeasBoard({ tripId, groups, done, canEdit, people, places, startAdding = false }: { tripId: string; groups: IdeaGroupData[]; done: DoneRow[]; canEdit: boolean; people: Person[]; places: PlaceOption[]; startAdding?: boolean }) {
+  const [state, save, pending, kept] = useSaveAction<IdeaState>(ideaAction, idle);
+  const addedAt = useRef<string | null>(null);
+  const action = (form: FormData) => {
+    const where = form.get("where");
+    addedAt.current = form.get("intent") === "add" && typeof where === "string" ? rememberToken(places, where) : null;
+    save(form);
+  };
+  useEffect(() => {
+    if (!closesRow(state)) return;
+    rememberWhereNow(tripId, addedAt.current);
+    addedAt.current = null;
+  }, [state, tripId]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(startAdding && canEdit);
   const toggle = (id: string) => setOpenId((now) => (now === id ? null : id));
@@ -293,7 +300,7 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
           <h3 className={pageStyles.sectionTitle}>{group.title}</h3>
           <ul className={styles.list}>
             {group.ideas.map((idea) => (
-              <Row key={idea.id} tripId={tripId} idea={idea} people={people} canEdit={canEdit} open={openId === idea.id} onToggle={() => toggle(idea.id)} action={action} pending={pending} error={state.error} kept={kept} />
+              <Row key={idea.id} tripId={tripId} places={places} idea={idea} people={people} canEdit={canEdit} open={openId === idea.id} onToggle={() => toggle(idea.id)} action={action} pending={pending} error={state.error} kept={kept} />
             ))}
           </ul>
         </section>
@@ -303,7 +310,7 @@ export function IdeasBoard({ tripId, groups, done, canEdit, people, startAdding 
           {adding ? (
             <form action={action}>
               <Hidden tripId={tripId} intent="add" />
-              <Fields people={people} sharing focus error={state.error} />
+              <Fields tripId={tripId} places={places} people={people} sharing focus error={state.error} />
               <button disabled={pending}>Add idea</button>
               <NotSaved kept={kept} />
             </form>

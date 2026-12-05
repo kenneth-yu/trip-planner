@@ -16,6 +16,7 @@ This app holds personal data that can hurt people if it leaks: who is travelling
 | Session, invite, view link, assistant tokens | cookies, hashed columns | Account and trip access | Nobody; only hashes are stored |
 | Travel tip settings (tips on, kinds off, intro seen) | users | Preferences only, no trip data; read and written only for the signed in person, in their data export, deleted with the account | The person themselves |
 | What a person has seen on Deadlines | attention_seen | Opaque deadline ids and check anchors per person and trip, to count what is new to them; no titles or text | The person themselves (only their own counts are computed); never shown to others |
+| Last choices on the add forms | sessionStorage in the person's tab (`trip-planner:last-add-type`, `trip-planner:last-idea-where:{tripId}`) | The last item type, and an opaque id (`c` plus 12 hex of SHA-256 of the trip id and city, computed on the server) or `anywhere` for the last idea place; no place names, and a typed place is never kept | The person, in that tab only; never read by or sent to the server, never in a URL; gone when the tab closes, cleared on sign out (every `trip-planner:` key, here and in other tabs on the account change) |
 | Activity log | activity | Before and after copies of items | Filtered by the same projection as items |
 
 ## Rules

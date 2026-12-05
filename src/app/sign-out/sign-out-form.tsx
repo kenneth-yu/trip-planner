@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { announceAccountChange } from "@/app/ui/connection/connection";
+import { clearSessionKeys } from "@/app/ui/connection/session-keys";
 import { isConnectionFailure, useSaveAction } from "@/app/ui/connection/save";
 import styles from "@/app/ui/connection/connection.module.css";
 
@@ -18,6 +19,7 @@ export async function changingAccount<T>(run: () => Promise<T>): Promise<T> {
 
 export function SignOutForm({ signOut, children }: { signOut: () => Promise<void>; children: ReactNode }) {
   const [, dispatch, , kept] = useSaveAction<null>(async () => {
+    clearSessionKeys();
     await changingAccount(signOut);
     return null;
   }, null);
