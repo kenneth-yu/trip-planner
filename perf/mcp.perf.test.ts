@@ -7,7 +7,7 @@ import { testContext } from "@/server/testing";
 import { createAssistantToken, resolveAssistantToken } from "@/server/services/assistant-service";
 import { createMcpServer } from "@/server/mcp/server";
 import { budgets } from "./budgets";
-import { check, measureAsync } from "./harness";
+import { check, measureAsync, withinBudget } from "./harness";
 
 function budgetFor(name: string): number {
   const entry = budgets.mcp[name];
@@ -30,7 +30,7 @@ describe("MCP get_trip", () => {
     await client.connect(clientSide);
     const call = () => client.callTool({ name: "get_trip", arguments: { trip_id: TRIP_ID } });
     const budgetMs = budgetFor("get_trip/in-memory");
-    check("mcp", "get_trip/in-memory", await measureAsync(call, { name: "get_trip/in-memory", target: { name: "get_trip/in-memory", file: "mcp", budgetMs } }), budgetMs);
+    check("mcp", "get_trip/in-memory", await withinBudget(() => measureAsync(call, { name: "get_trip/in-memory", target: { name: "get_trip/in-memory", file: "mcp", budgetMs } }), budgetMs), budgetMs);
   });
 
   it("answers over HTTP from the built app inside its budget", async () => {
@@ -46,6 +46,6 @@ describe("MCP get_trip", () => {
       expect(reply.result.content[0]?.text).toContain("NH159");
     };
     const budgetMs = budgetFor("get_trip/http");
-    check("mcp", "get_trip/http", await measureAsync(call, { name: "get_trip/http", target: { name: "get_trip/http", file: "mcp", budgetMs } }), budgetMs);
+    check("mcp", "get_trip/http", await withinBudget(() => measureAsync(call, { name: "get_trip/http", target: { name: "get_trip/http", file: "mcp", budgetMs } }), budgetMs), budgetMs);
   });
 });
