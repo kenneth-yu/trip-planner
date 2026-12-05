@@ -93,13 +93,31 @@ export default defineConfig([
   },
   {
     files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/tools/**"],
+    plugins: { logs: logsPlugin },
+    rules: { "logs/no-data": ["error", { streams: true }] },
+  },
+  {
+    files: ["src/tools/**/*.{ts,tsx}"],
     plugins: { logs: logsPlugin },
     rules: { "logs/no-data": "error" },
   },
   {
-    files: ["scripts/migrate.ts"],
+    files: ["scripts/*.ts"],
+    ignores: ["scripts/*.test.ts", "scripts/seed.ts", "scripts/statecharts.ts", "scripts/bundle-budget.ts"],
     plugins: { logs: logsPlugin },
-    rules: { "logs/no-data": ["error", { streams: true, formatters: [{ name: "failureMessage", from: "server/script-failure" }] }] },
+    rules: {
+      "logs/no-data": [
+        "error",
+        {
+          streams: true,
+          formatters: [
+            { name: "failureMessage", from: "../src/server/script-failure", formats: 1 },
+            { name: "formatImportSummary", from: "../src/server/import-trip", formats: 0 },
+          ],
+        },
+      ],
+    },
   },
   {
     files: ["src/app/**/*.tsx"],

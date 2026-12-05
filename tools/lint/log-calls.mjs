@@ -1,5 +1,5 @@
 const LOGGER_OBJECT = /^(logger|log)$|Logger$/;
-const LOG_LEVEL = new Set(["trace", "debug", "info", "log", "warn", "error", "fatal"]);
+const LOGGER_METHOD = new Set(["trace", "debug", "info", "log", "warn", "error", "fatal", "child"]);
 const ID_NAME = /^(id|ids)$|[a-z0-9](Id|Ids)$/;
 const COUNT_NAME = /^(count|length)$|[a-z0-9]Count$/;
 const ERROR_FIELD_NAME = /^error(Name|Code)$/;
@@ -10,7 +10,17 @@ const PASS_THROUGH = new Set(["TSAsExpression", "TSSatisfiesExpression", "TSNonN
 const ALLOWED =
   "fixed text, ids (a name that is id or ends in Id), counts (count, length or a name ending in Count), and an error's name or code (e.name or e.code of a caught error, or a field named errorName or errorCode)";
 
+const GLOBAL_OBJECTS = new Set(["globalThis", "window", "self", "global"]);
+const STREAMS = new Set(["stdout", "stderr"]);
+const SPY = new Set(["vi", "jest"]);
+
+function isGlobalName(node, name) {
+  if (node.type === "Identifier") return node.name === name;
+  return node.type === "MemberExpression" && !node.computed && node.object.type === "Identifier" && GLOBAL_OBJECTS.has(node.object.name) && node.property.type === "Identifier" && node.property.name === name;
+}
+
 function loggerName(object) {
+  if (isGlobalName(object, "console")) return "console";
   if (object.type === "Identifier") return object.name;
   return object.type === "MemberExpression" && !object.computed && object.property.type === "Identifier" ? object.property.name : undefined;
 }
@@ -21,10 +31,9 @@ function isStreamWrite(callee) {
     callee.property.name === "write" &&
     stream.type === "MemberExpression" &&
     !stream.computed &&
-    stream.object.type === "Identifier" &&
-    stream.object.name === "process" &&
+    isGlobalName(stream.object, "process") &&
     stream.property.type === "Identifier" &&
-    (stream.property.name === "stdout" || stream.property.name === "stderr")
+    STREAMS.has(stream.property.name)
   );
 }
 
@@ -34,7 +43,47 @@ function isLogCall(node, streams) {
   if (streams && isStreamWrite(callee)) return true;
   const name = loggerName(callee.object);
   if (name === "console") return true;
-  return name !== undefined && LOGGER_OBJECT.test(name) && LOG_LEVEL.has(callee.property.name);
+  return name !== undefined && LOGGER_OBJECT.test(name) && LOGGER_METHOD.has(callee.property.name);
+}
+
+function isCalleeOf(member) {
+  return member.parent.type === "CallExpression" && member.parent.callee === member;
+}
+
+function isNonComputedMember(node, object) {
+  return node.type === "MemberExpression" && node.object === object && !node.computed && node.property.type === "Identifier";
+}
+
+function isSpiedOn(node) {
+  const call = node.parent;
+  if (call.type !== "CallExpression" || call.arguments[0] !== node) return false;
+  const callee = call.callee;
+  return isNonComputedMember(callee, callee.object) && callee.object.type === "Identifier" && SPY.has(callee.object.name) && callee.property.name === "spyOn";
+}
+
+function isDirectConsoleCall(node) {
+  const member = node.parent;
+  return isNonComputedMember(member, node) && isCalleeOf(member);
+}
+
+function isDirectStreamUse(node) {
+  const member = node.parent;
+  if (member.type !== "MemberExpression" || member.object !== node) return false;
+  if (member.computed) return false;
+  if (member.property.type !== "Identifier" || !STREAMS.has(member.property.name)) return true;
+  const write = member.parent;
+  return isNonComputedMember(write, member) && write.property.name === "write" && isCalleeOf(write);
+}
+
+function isStreamSafeDeclaration(declarator) {
+  if (declarator.id.type !== "ObjectPattern") return false;
+  return declarator.id.properties.every((p) => p.type === "Property" && !p.computed && p.key.type === "Identifier" && !STREAMS.has(p.key.name));
+}
+
+function isDirectProcessUse(node) {
+  const parent = node.parent;
+  if (parent.type === "VariableDeclarator" && parent.init === node) return isStreamSafeDeclaration(parent);
+  return isDirectStreamUse(node) || isSpiedOn(node);
 }
 
 function propertyName(member) {
@@ -50,6 +99,8 @@ const logCalls = {
         "Do not log an error's message or stack: it can carry stored text, typed text or query values. Log the error name and an id, never its message, for example `Delete failed`, { tripId, error: e instanceof Error ? e.name : \"unknown\" }. See docs/SECURITY.md, rule 4.",
       wholeError:
         "Do not log a caught error whole: Next prints its message, cause and query values. Log the error name and an id, never its message, for example e instanceof Error ? e.name : \"unknown\". See docs/SECURITY.md, rule 4.",
+      indirect:
+        'Call the logger directly, as console.error("fixed text", { tripId }) (or process.stderr.write("fixed text") where stream writes are checked). Passing it as a value, aliasing or destructuring it, computed access, .call, .apply, .bind or Reflect.apply hide the call from this check, so its arguments could carry an error or typed text. See docs/SECURITY.md, rule 4.',
       data: `A log call carries only ${ALLOWED}. This value could be stored or typed text: log an id or a count instead, or write the words out as fixed text. See docs/SECURITY.md, rule 4.`,
     },
     schema: [
@@ -59,7 +110,12 @@ const logCalls = {
           streams: { type: "boolean" },
           formatters: {
             type: "array",
-            items: { type: "object", properties: { name: { type: "string" }, from: { type: "string" } }, required: ["name", "from"], additionalProperties: false },
+            items: {
+              type: "object",
+              properties: { name: { type: "string" }, from: { type: "string" }, formats: { type: "integer", minimum: 0 } },
+              required: ["name", "from", "formats"],
+              additionalProperties: false,
+            },
           },
         },
         additionalProperties: false,
@@ -70,21 +126,21 @@ const logCalls = {
     const streams = context.options[0]?.streams ?? false;
     const formatters = context.options[0]?.formatters ?? [];
 
-    function isVettedFormatter(call) {
+    function vettedFormatter(call) {
       const callee = call.callee;
-      if (callee.type !== "Identifier") return false;
+      if (callee.type !== "Identifier") return undefined;
       const formatter = formatters.find((f) => f.name === callee.name);
-      if (!formatter) return false;
+      if (!formatter) return undefined;
       for (let scope = context.sourceCode.getScope(callee); scope; scope = scope.upper) {
         const variable = scope.set.get(callee.name);
         if (!variable) continue;
-        return variable.defs.some((d) => {
+        const imported = variable.defs.some((d) => {
           if (d.type !== "ImportBinding" || d.node.type !== "ImportSpecifier" || d.node.imported.type !== "Identifier" || d.node.imported.name !== formatter.name) return false;
-          const source = d.parent.source.value;
-          return source === formatter.from || source.endsWith(`/${formatter.from}`);
+          return d.parent.source.value === formatter.from;
         });
+        return imported ? formatter : undefined;
       }
-      return false;
+      return undefined;
     }
 
     function isCaughtError(identifier) {
@@ -130,9 +186,14 @@ const logCalls = {
           if (isCaughtError(node)) context.report({ node, messageId: "wholeError" });
           else if (!isAllowedName(node.name)) context.report({ node, messageId: "data" });
           return;
-        case "CallExpression":
-          if (isVettedFormatter(node)) return;
-          break;
+        case "CallExpression": {
+          const formatter = vettedFormatter(node);
+          if (!formatter) break;
+          node.arguments.forEach((argument, index) => {
+            if (index !== formatter.formats) check(argument);
+          });
+          return;
+        }
         case "MemberExpression": {
           const name = propertyName(node);
           if (name !== undefined && ERROR_TEXT.has(name)) context.report({ node, messageId: "errorText" });
@@ -144,10 +205,40 @@ const logCalls = {
       context.report({ node, messageId: "data" });
     }
 
+    function globalUses(scope, name) {
+      const uses = scope.through.filter((r) => r.identifier.name === name).map((r) => r.identifier);
+      const declared = scope.set.get(name);
+      if (declared && declared.defs.length === 0) uses.push(...declared.references.map((r) => r.identifier));
+      return uses;
+    }
+
+    function usesOf(scope, name) {
+      const uses = globalUses(scope, name);
+      for (const globalObject of GLOBAL_OBJECTS) {
+        for (const identifier of globalUses(scope, globalObject)) {
+          const member = identifier.parent;
+          if (member.type !== "MemberExpression" || member.object !== identifier) continue;
+          if (!member.computed && member.property.type === "Identifier" && member.property.name === name) uses.push(member);
+          else if (member.computed && member.property.type === "Literal" && member.property.value === name) context.report({ node: member, messageId: "indirect" });
+        }
+      }
+      return uses;
+    }
+
     return {
       CallExpression(node) {
         if (!isLogCall(node, streams)) return;
         for (const argument of node.arguments) check(argument);
+      },
+      "Program:exit"(program) {
+        const globalScope = context.sourceCode.scopeManager.globalScope ?? context.sourceCode.getScope(program);
+        for (const use of usesOf(globalScope, "console")) {
+          if (!isDirectConsoleCall(use) && !isSpiedOn(use)) context.report({ node: use, messageId: "indirect" });
+        }
+        if (!streams) return;
+        for (const use of usesOf(globalScope, "process")) {
+          if (!isDirectProcessUse(use)) context.report({ node: use, messageId: "indirect" });
+        }
       },
     };
   },

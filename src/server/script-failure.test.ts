@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SealError } from "./crypto/sealed";
 import { SetupError } from "./env";
-import { failureMessage } from "./script-failure";
+import { ImportRefused } from "./import-trip";
+import { failureMessage, ScriptRefused } from "./script-failure";
 
 describe("script failure message", () => {
   it("names the task and a driver code, nothing else", () => {
@@ -21,5 +22,10 @@ describe("script failure message", () => {
   it("keeps the fixed setup hints, which hold no values", () => {
     expect(failureMessage("Import", new SetupError("AUTH_SECRET is not set"))).toBe("AUTH_SECRET is not set\n");
     expect(failureMessage("Import", new SealError("DATA_ENCRYPTION_KEY is not set"))).toBe("DATA_ENCRYPTION_KEY is not set\n");
+  });
+
+  it("keeps a script's own fixed refusal, such as the trip import's", () => {
+    expect(failureMessage("Import", new ScriptRefused("Run again with --allow-production."))).toBe("Run again with --allow-production.\n");
+    expect(failureMessage("Import", new ImportRefused("That account already owns this trip, so nothing was imported."))).toBe("That account already owns this trip, so nothing was imported.\n");
   });
 });

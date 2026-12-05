@@ -6,8 +6,9 @@ import { looksLikeProduction } from "./env";
 import { saveItem } from "./repo/trip-repo";
 import { buildFixtureTrip, TRAVELERS, USERS } from "@/fixtures/december-trip";
 import type { Item } from "@/domain/types";
+import { ScriptRefused } from "./script-failure";
 
-export class ImportRefused extends Error {
+export class ImportRefused extends ScriptRefused {
   constructor(message: string) {
     super(message);
     this.name = "ImportRefused";
