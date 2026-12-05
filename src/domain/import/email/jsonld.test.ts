@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TRAVELERS } from "@/fixtures/december-trip";
 import { isValidZone } from "../../time/format";
 import { FUZZ_SEED, fuzzParams, garbageInstant, garbageText } from "../fuzz-config";
-import { MAX_BLOCKS, MAX_BLOCK_CHARS, extractBlocks, findReservations } from "./jsonld";
+import { MAX_BLOCKS, MAX_BLOCK_BYTES, extractBlocks, findReservations, statusOf } from "./jsonld";
 import { parseReservations } from "./reservations";
 import type { MapContext } from "../calendar-event";
 
@@ -31,10 +31,54 @@ describe("extractBlocks", () => {
   });
 
   it("skips a block over the size cap and flags it", () => {
-    const html = `<script type="application/ld+json">${"x".repeat(MAX_BLOCK_CHARS + 1)}</script><script type="application/ld+json">ok</script>`;
+    const html = `<script type="application/ld+json">${"x".repeat(MAX_BLOCK_BYTES + 1)}</script><script type="application/ld+json">ok</script>`;
     expect(extractBlocks(html)).toEqual({ blocks: ["ok"], skipped: true });
-    const exact = `<script type="application/ld+json">${"x".repeat(MAX_BLOCK_CHARS)}</script>`;
+    const exact = `<script type="application/ld+json">${"x".repeat(MAX_BLOCK_BYTES)}</script>`;
     expect(extractBlocks(exact).skipped).toBe(false);
+  });
+
+  it("counts the size cap in UTF-8 bytes, not characters", () => {
+    expect(MAX_BLOCK_BYTES).toBe(256 * 1024);
+    const threeByte = "あ".repeat(Math.floor(MAX_BLOCK_BYTES / 3));
+    expect(extractBlocks(`<script type="application/ld+json">${threeByte}</script>`).skipped).toBe(false);
+    expect(extractBlocks(`<script type="application/ld+json">${threeByte}あ</script>`)).toEqual({ blocks: [], skipped: true });
+    const fourByte = "\u{20000}".repeat(MAX_BLOCK_BYTES / 4);
+    expect(extractBlocks(`<script type="application/ld+json">${fourByte}</script>`).skipped).toBe(false);
+    expect(extractBlocks(`<script type="application/ld+json">${fourByte}x</script>`).skipped).toBe(true);
+  });
+});
+
+describe("statusOf", () => {
+  const status = (reservationStatus: unknown) => statusOf({ "@type": "FlightReservation", reservationStatus });
+
+  it("reads a status given as a string, with or without a prefix and in any case", () => {
+    for (const value of ["ReservationCancelled", "schema:ReservationCancelled", "http://schema.org/ReservationCancelled", "https://schema.org/reservationcancelled", " ReservationCancelled "]) {
+      expect(status(value)).toBe("cancelled");
+    }
+    expect(status("http://schema.org/ReservationPending")).toBe("unconfirmed");
+    expect(status("schema:ReservationHold")).toBe("unconfirmed");
+    expect(status("http://schema.org/ReservationConfirmed")).toBe("confirmed");
+  });
+
+  it("reads a status given as an object by its @id, @type, name or url", () => {
+    expect(status({ "@id": "http://schema.org/ReservationCancelled" })).toBe("cancelled");
+    expect(status({ "@type": "ReservationCancelled" })).toBe("cancelled");
+    expect(status({ name: "schema:ReservationPending" })).toBe("unconfirmed");
+    expect(status({ url: "https://schema.org/ReservationHold" })).toBe("unconfirmed");
+    expect(status({ "@id": 4, "@type": ["x"], name: "ReservationCancelled", url: "ReservationConfirmed" })).toBe("cancelled");
+    expect(status({ "@id": "http://schema.org/ReservationConfirmed", name: "ReservationCancelled" })).toBe("confirmed");
+  });
+
+  it("reads the first entry of an array", () => {
+    expect(status(["schema:ReservationCancelled", "ReservationConfirmed"])).toBe("cancelled");
+    expect(status([{ "@id": "http://schema.org/ReservationCancelled" }])).toBe("cancelled");
+    expect(status(["ReservationConfirmed", "ReservationCancelled"])).toBe("confirmed");
+  });
+
+  it("treats anything else as confirmed", () => {
+    for (const value of [undefined, null, 4, true, {}, { "@id": 4 }, { other: "ReservationCancelled" }, [], [[["ReservationCancelled"]]], [null, "ReservationCancelled"], "something else"]) {
+      expect(status(value)).toBe("confirmed");
+    }
   });
 
   it("ignores a script that never closes", () => {
