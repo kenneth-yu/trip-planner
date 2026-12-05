@@ -1,15 +1,36 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildFixtureTrip, TRAVELERS, USERS } from "@/fixtures/december-trip";
 import { itemToFormValues } from "@/domain/import/item-form";
 import { keptCodes, projectTrip, type KeptCodes } from "@/domain/visibility/project";
 import { present } from "@/testing/present";
-import { ItemForm } from "./item-form";
+import { answeredInto, formType, ItemForm, rememberedInto } from "./item-form";
+import type { FormState } from "./form-state";
 import { parseFlash, StatusLine } from "./flash-status";
 import { FLASH_COOKIE, FLASH_TEXT } from "./flash";
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+
+const answer = vi.hoisted((): { state: FormState | null } => ({ state: null }));
+
+vi.mock("@/app/ui/connection/save", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/app/ui/connection/save")>();
+  const { useState } = await import("react");
+  return {
+    ...actual,
+    useSaveAction: (...args: Parameters<typeof actual.useSaveAction<FormState>>) => {
+      const real = actual.useSaveAction<FormState>(...args);
+      const [state, setState] = useState(real[0]);
+      if (answer.state && state !== answer.state) setState(answer.state);
+      return [state, real[1], false, null];
+    },
+  };
+});
+
+afterEach(() => {
+  answer.state = null;
+});
 
 const trip = buildFixtureTrip();
 const kenny = { kind: "member" as const, userId: USERS.kenny.id, homeZone: "America/New_York" };
@@ -166,5 +187,60 @@ describe("who's on this", () => {
 
   it("is not shown on a trip with one traveler", () => {
     expect(addForm("flight", { travelers: three.slice(0, 1), picked })).not.toContain('name="who"');
+  });
+});
+
+describe("add form after an error, rendered first with nothing submitted and then again with the error answer", () => {
+  function addForm(): string {
+    return renderToStaticMarkup(
+      createElement(ItemForm, {
+        tripId: view.trip.id,
+        travelers: view.travelers,
+        members: [],
+        action: async () => ({ errors: {}, message: null, values: [] }),
+        hint: async () => ({ status: "empty" as const }),
+        canChangeSharing: false,
+        backHref: `/trips/${view.trip.id}`,
+      }),
+    );
+  }
+  const checkedType = (html: string) => [...html.matchAll(/<input type="radio" name="type" checked="" value="([a-z]+)"/g)].map((m) => m[1]);
+
+  it("keeps a remembered Plan and the title after an error, without asking memory again", () => {
+    const atMount = rememberedInto({}, "plan");
+    const typed = { ...atMount, title: "Tim Ho Wan" };
+    const afterError = answeredInto(typed, [["type", "plan"], ["title", "Tim Ho Wan"]]);
+    expect(formType(afterError, null)).toBe("plan");
+    expect(afterError.title).toBe("Tim Ho Wan");
+
+    answer.state = { errors: { place: "Enter a city or address.", date: "Choose a date.", starts: "Enter a time like 8:50am." }, message: null, values: [["type", "plan"], ["title", "Tim Ho Wan"]] };
+    const html = addForm();
+    expect(checkedType(html)).toEqual(["plan"]);
+    expect(html).toContain('name="title" value="Tim Ho Wan"');
+    expect(html).not.toContain('name="flightNumber"');
+    expect(html).toContain("Check the 3 fields marked below.");
+  });
+
+  it("checks Stay and keeps the Stay fields after a tap on Stay and an error", () => {
+    expect(formType(answeredInto({ type: "stay", name: "Hotel Resol Ueno" }, [["type", "stay"], ["name", "Hotel Resol Ueno"]]), null)).toBe("stay");
+    answer.state = { errors: { place: "Add a city or address.", checkInDate: "Add a date." }, message: null, values: [["type", "stay"], ["name", "Hotel Resol Ueno"]] };
+    const html = addForm();
+    expect(checkedType(html)).toEqual(["stay"]);
+    expect(html).toContain('name="name" value="Hotel Resol Ueno"');
+  });
+
+  it("lets the submitted type win over memory, and a later tap win over the submitted type", () => {
+    const afterError = answeredInto({}, [["type", "stay"]]);
+    expect(formType(afterError, "plan")).toBe("stay");
+    expect(formType({ ...afterError, type: "transfer" }, "plan")).toBe("transfer");
+    expect(formType(rememberedInto({ type: "flight" }, "plan"), "plan")).toBe("flight");
+    expect(formType(answeredInto({}, [["title", "Tim Ho Wan"]]), null)).toBe("flight");
+  });
+
+  it("leaves the edit form as it was: a hidden type and no type radios after an error", () => {
+    answer.state = { errors: { date: "Add a date." }, message: null, values: [["type", "flight"], ["date", ""]] };
+    const html = editForm(view.travelers);
+    expect(html).toContain('<input type="hidden" name="type" value="flight"/>');
+    expect(html).not.toContain('type="radio" name="type"');
   });
 });
