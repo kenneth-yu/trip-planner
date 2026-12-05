@@ -178,19 +178,7 @@ export function pushStart(commits, codeSha, runsFor) {
 }
 
 function carriedState(input, after) {
-  if (after.every((c) => isVerifiedMerge(c, input.verifiedMerges))) return "same";
-  const conflicts = input.conflictMerges ?? new Set();
-  if (after.every((c) => isVerifiedMerge(c, input.verifiedMerges) || (c.parents.length === 2 && conflicts.has(c.sha)))) return "merge-changed";
-  return "stale";
-}
-
-function architectIsFresh(input, trusted) {
-  const verdicts = trusted.map((comment) => ({ comment, verdict: parseVerdict(comment.body) })).filter((x) => x.verdict && x.verdict.reviewer === "architect");
-  const latest = verdicts[verdicts.length - 1];
-  if (!latest || !latest.verdict.reviewedSha || (latest.verdict.outcome !== "positive" && latest.verdict.outcome !== "conditional")) return false;
-  const index = input.commits.findIndex((c) => c.sha.startsWith(latest.verdict.reviewedSha));
-  if (index < 0 || carriedState(input, input.commits.slice(index + 1)) !== "same") return false;
-  return latest.verdict.outcome === "positive" || trusted.some((c) => c.time > latest.comment.time && isReplyTo("architect", c.body));
+  return after.every((c) => isVerifiedMerge(c, input.verifiedMerges)) ? "same" : "stale";
 }
 
 function reasonsForVerdicts(input, paths) {
@@ -202,7 +190,6 @@ function reasonsForVerdicts(input, paths) {
     .sort((a, b) => a.time - b.time);
   const lastCode = lastCodeCommit(input.commits, input.verifiedMerges);
   const reasons = [];
-  const changedByMerge = [];
   for (const reviewer of required) {
     const verdicts = trusted.map((comment) => ({ comment, verdict: parseVerdict(comment.body) })).filter((x) => x.verdict && x.verdict.reviewer === reviewer.key);
     const latest = verdicts[verdicts.length - 1];
@@ -225,22 +212,13 @@ function reasonsForVerdicts(input, paths) {
       continue;
     }
     const state = carriedState(input, input.commits.slice(index + 1));
-    if (state === "merge-changed" && reviewer.key === "architect") {
-      reasons.push("The Architect verdict is older than the head: a merge of main resolved a conflict after it, so the Architect needs to review again at or after that merge.");
-      continue;
-    }
     if (verdict.outcome === "positive") {
-      if (state === "stale") reasons.push(`The ${reviewer.label} verdict is older than the head: it reviewed ${verdict.reviewedSha.slice(0, 7)} and code was pushed after it.`);
-      else if (state === "merge-changed") changedByMerge.push(reviewer.label);
+      if (state === "stale") reasons.push(`The ${reviewer.label} verdict is older than the head: it reviewed ${verdict.reviewedSha.slice(0, 7)} and code was pushed after it, or a merge changed the pull request's own diff.`);
       continue;
     }
     const reply = trusted.find((c) => c.time > comment.time && isReplyTo(reviewer.key, c.body));
     if (!reply) {
       reasons.push(`The latest ${reviewer.label} verdict asks for changes ("${verdict.text}") and no reply naming ${reviewer.label} with Applied or Declined follows it. ${REPLY_FORMAT}`);
-      continue;
-    }
-    if (state === "merge-changed") {
-      changedByMerge.push(reviewer.label);
       continue;
     }
     if (lastCode && !input.commits.slice(0, index + 1).includes(lastCode)) {
@@ -250,9 +228,6 @@ function reasonsForVerdicts(input, paths) {
         reasons.push(`The ${reviewer.label} verdict is older than the head: code was pushed after the Applied/Declined reply.`);
       }
     }
-  }
-  if (changedByMerge.length > 0 && !architectIsFresh(input, trusted)) {
-    reasons.push(`A merge of main resolved a conflict and changed this pull request's own diff since ${changedByMerge.join(", ")} reviewed it. The Architect needs a fresh verdict at or after that merge; the others carry over.`);
   }
   return reasons;
 }
@@ -317,7 +292,6 @@ export function buildInput(raw, reviewerLogin, repo) {
     checkRuns: checkRuns.map((r) => ({ id: r.id, name: r.name, status: r.status, conclusion: r.conclusion, appSlug: r.app ? r.app.slug : "" })),
     behindBy: compare.behind_by,
     verifiedMerges: raw.verifiedMerges ?? new Set(),
-    conflictMerges: raw.conflictMerges ?? new Set(),
     lastCodePushedAt: raw.lastCodePushedAt ?? null,
   };
 }

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { codeChanged, isDocsPath, LISTING_CAP, perfNeeded } from "../../tools/ci/changed-paths-lib.mjs";
+import { codeChanged, isDocsPath, LISTING_CAP, postgresNeeded } from "../../tools/ci/changed-paths-lib.mjs";
 
 describe("docs only paths", () => {
   it.each(["README.md", "CLAUDE.md", "docs/UX.md", "docs/deep/notes.md", ".pipeline/status.md", ".pipeline/scratch/a.json"])("%s is documentation", (file) => {
@@ -37,24 +37,19 @@ describe("whether code changed", () => {
   });
 });
 
-describe("whether performance needs measuring", () => {
-  it.each(["src/app/page.tsx", "src/server/db/client.ts", "src/components/x.tsx", "src/lib/a.ts", "src/domain/a.ts", "src/proxy.ts", "src/instrumentation.ts", "drizzle/0001.sql", "perf/serve.ts", "next.config.ts", "package.json", "package-lock.json", "lighthouserc.json", "vitest.perf.config.mts", "scripts/bundle-budget.ts", ".github/workflows/perf.yml"])("%s needs it", (file) => {
-    expect(perfNeeded({ files: [file], total: 1, labels: [] })).toBe(true);
+describe("whether the Postgres run is needed", () => {
+  it.each(["src/server/repo/items.ts", "src/server/db/schema.ts", "src/server/services/a.ts", "src/server/services/a.test.ts", "src/app/trips/[tripId]/ideas/page.tsx", "src/app/x/actions.ts", "src/proxy.ts", "drizzle/0001.sql", "drizzle.config.ts", "scripts/migrate.ts", "package.json", "package-lock.json", "vitest.config.mts", "src/testing/clock.ts", "src/fixtures/december-trip.json", ".github/workflows/ci.yml", "tools/ci/changed-paths.mjs", "tools/review-server.mjs", "src/tools/review-server.test.ts", "somewhere/new.ts"])("%s needs it, because it can reach the database or the test harness", (file) => {
+    expect(postgresNeeded({ files: ["docs/UX.md", file], total: 2 })).toBe(true);
   });
 
-  it.each(["docs/UX.md", "e2e/a.spec.ts", "tools/x.mjs", "tsconfig.json", ".github/workflows/ci.yml"])("%s does not", (file) => {
-    expect(perfNeeded({ files: [file], total: 1, labels: [] })).toBe(false);
-  });
-
-  it("is needed with the exact perf label and not with a look-alike", () => {
-    expect(perfNeeded({ files: ["docs/UX.md"], total: 1, labels: ["perf"] })).toBe(true);
-    expect(perfNeeded({ files: ["docs/UX.md"], total: 1, labels: ["x,perf", "performance", "Perf"] })).toBe(false);
+  it.each(["docs/UX.md", ".pipeline/status.md", "e2e/a.spec.ts", "public/icon.png", "src/app/x/page.module.css", "perf/serve.ts", "src/domain/time/zone.ts", "src/domain/time/zone.test.ts", "src/lint/copy.test.ts", "tools/dashboard-lib.mjs", "tools/merge-gate-lib.mjs", ".github/workflows/perf.yml", ".github/pull_request_template.md", "lighthouserc.json", "playwright.config.ts", ".gitleaks.toml"])("%s does not, because it cannot reach the database", (file) => {
+    expect(postgresNeeded({ files: [file], total: 1 })).toBe(false);
   });
 
   it("fails closed when the listing is missing or capped", () => {
-    expect(perfNeeded({ files: [], total: 0, labels: [] })).toBe(true);
-    expect(perfNeeded({ files: ["docs/UX.md"], total: LISTING_CAP, labels: [] })).toBe(true);
-    expect(perfNeeded({ files: ["docs/UX.md"], total: undefined, labels: [] })).toBe(true);
+    expect(postgresNeeded({ files: [], total: 0 })).toBe(true);
+    expect(postgresNeeded({ files: ["e2e/a.spec.ts"], total: LISTING_CAP })).toBe(true);
+    expect(postgresNeeded({ files: ["e2e/a.spec.ts"], total: undefined })).toBe(true);
   });
 });
 
@@ -62,6 +57,12 @@ describe("the command line step", () => {
   const tool = path.join(process.cwd(), "tools", "ci", "changed-paths.mjs");
   const run = (mode: string, input: string, env: Record<string, string> = {}) =>
     spawnSync(process.execPath, [tool, mode], { input, env: { NODE_ENV: "development", PATH: process.env.PATH ?? "", ...env }, encoding: "utf8" });
+
+  it("prints the Postgres decision, failing closed on an empty listing", () => {
+    expect(run("postgres", "e2e/a.spec.ts\n", { CHANGED_TOTAL: "1" }).stdout.trim()).toBe("false");
+    expect(run("postgres", "src/server/repo/a.ts\n", { CHANGED_TOTAL: "1" }).stdout.trim()).toBe("true");
+    expect(run("postgres", "", { CHANGED_TOTAL: "" }).stdout.trim()).toBe("true");
+  });
 
   it("prints false for a docs-only pull request and true for a code one", () => {
     expect(run("docs", "docs/UX.md\nREADME.md\n", { CHANGED_TOTAL: "2" }).stdout.trim()).toBe("false");
@@ -73,13 +74,8 @@ describe("the command line step", () => {
     expect(run("docs", "docs/UX.md\n", {}).stdout.trim()).toBe("true");
   });
 
-  it("reads the labels as exact names and treats unreadable labels as needing a run", () => {
-    expect(run("perf", "docs/UX.md\n", { CHANGED_TOTAL: "1", LABELS_JSON: '["perf"]' }).stdout.trim()).toBe("true");
-    expect(run("perf", "docs/UX.md\n", { CHANGED_TOTAL: "1", LABELS_JSON: '["x,perf"]' }).stdout.trim()).toBe("false");
-    expect(run("perf", "docs/UX.md\n", { CHANGED_TOTAL: "1", LABELS_JSON: "not json" }).stdout.trim()).toBe("true");
-  });
-
-  it("refuses an unknown mode", () => {
+  it("refuses an unknown mode, including the perf mode that the perf workflow's path filter replaced", () => {
     expect(run("other", "").status).toBe(2);
+    expect(run("perf", "").status).toBe(2);
   });
 });

@@ -86,6 +86,16 @@ function isAncestorOfMain(sha) {
   }
 }
 
+function isCleanMerge(sha, first, second) {
+  try {
+    const merged = git(["merge-tree", "--write-tree", "--no-messages", first, second]).split("\n")[0];
+    return /^[0-9a-f]{40,64}$/.test(merged) && merged === git(["rev-parse", `${sha}^{tree}`]);
+  } catch (error) {
+    if (error instanceof Error && "status" in error) return false;
+    throw error;
+  }
+}
+
 const ownDiffs = new Map();
 
 function ownDiff(sha) {
@@ -101,30 +111,6 @@ function ownDiff(sha) {
   }
   ownDiffs.set(sha, digest);
   return digest;
-}
-
-function mergeOutput(commit) {
-  try {
-    return git(["merge-tree", "--write-tree", "--name-only", "--no-messages", commit.parents[0], commit.parents[1]]);
-  } catch (error) {
-    if (error instanceof Error && "status" in error && error.status === 1 && typeof error.stdout === "string") return error.stdout.trim();
-    if (error instanceof Error && "status" in error) return null;
-    throw error;
-  }
-}
-
-function resolvesOnly(commit) {
-  const output = mergeOutput(commit);
-  if (output === null) return null;
-  const [tree, ...names] = output.split("\n");
-  const conflicted = new Set(names.filter((name) => name.length > 0));
-  try {
-    const differing = git(["diff-tree", "-r", "--name-only", "--no-renames", tree, `${commit.sha}^{tree}`]).split("\n").filter((name) => name.length > 0);
-    return differing.every((name) => conflicted.has(name)) ? { conflicted: conflicted.size > 0 } : null;
-  } catch (error) {
-    if (error instanceof Error && "status" in error) return null;
-    throw error;
-  }
 }
 
 function checkRunPages(sha) {
@@ -154,20 +140,16 @@ function gather(number) {
   const compare = api(`repos/${REPO}/compare/main...${head}`);
   git(["fetch", "-q", "origin", "main", `pull/${number}/head`]);
   const verifiedMerges = new Set();
-  const conflictMerges = new Set();
   for (const commit of commits.filter((c) => c.parents.length === 2)) {
     if (!isAncestorOfMain(commit.parents[1].sha)) continue;
-    const parents = commit.parents.map((p) => p.sha);
-    const resolution = resolvesOnly({ sha: commit.sha, parents });
-    if (resolution === null) continue;
-    const unchanged = ownDiff(commit.sha) !== null && ownDiff(commit.sha) === ownDiff(parents[0]);
-    if (!resolution.conflicted || unchanged) verifiedMerges.add(commit.sha);
-    else conflictMerges.add(commit.sha);
+    if (!isCleanMerge(commit.sha, commit.parents[0].sha, commit.parents[1].sha)) continue;
+    const own = ownDiff(commit.sha);
+    if (own !== null && own === ownDiff(commit.parents[0].sha)) verifiedMerges.add(commit.sha);
   }
   const normalized = commits.map((c) => ({ sha: c.sha, parents: c.parents.map((p) => p.sha) }));
   const lastCode = lastCodeCommit(normalized, verifiedMerges);
   const lastCodePushedAt = lastCode ? pushStart(normalized, lastCode.sha, (sha) => (sha === head ? checkRuns : checkRunPages(sha).runs)) : null;
-  return { pr, files, comments, commits, checkRuns, checkRunsTotal, compare, verifiedMerges, conflictMerges, lastCodePushedAt };
+  return { pr, files, comments, commits, checkRuns, checkRunsTotal, compare, verifiedMerges, lastCodePushedAt };
 }
 
 function commentAuthor() {
@@ -217,9 +199,10 @@ function evaluateAndAct(number, defer) {
   }
   const verdict = evaluate(input);
   const branch = raw.pr.head.ref;
-  const updatable = verdict.behind && verdict.approved;
+  const running = verdict.approved && (verdict.behind || !verdict.ok) && checksRunning(input.checkRuns);
+  const updatable = verdict.approved && (verdict.behind || running);
   if (!verdict.ok && !updatable) {
-    say(`#${number}: blocked\n${verdict.reasons.map((r) => `  - ${r}`).join("\n")}`);
+    say(`#${number}: blocked${verdict.behind ? `, and ${input.behindBy} commits behind main` : ""}\n${verdict.reasons.map((r) => `  - ${r}`).join("\n")}`);
     if (!dryRun) {
       upsertComment(number, ["Not merging yet. What is missing:", "", ...verdict.reasons.map((r) => `- ${r}`)]);
       if (verdict.needsOwner && !input.labels.includes("needs-owner")) gh(["api", "-X", "POST", `repos/${REPO}/issues/${number}/labels`, "-f", "labels[]=needs-owner"]);
@@ -227,29 +210,42 @@ function evaluateAndAct(number, defer) {
     return "blocked";
   }
   const gate = gateToken();
-  if (verdict.behind) {
-    if (checksRunning(input.checkRuns)) {
-      say(`#${number}: behind main, but its checks are running, so it is not updated again`);
-      return "waiting";
-    }
-    say(verdict.ok ? `#${number}: passes, but the branch is behind main` : `#${number}: approved, but the branch is behind main and its checks have not passed, so it is updated to run them again`);
-    if (dryRun) return "updated";
-    const update = () => {
-      if (!gate.ok) return missingToken(number);
-      try {
-        gh(["api", "-X", "PUT", `repos/${REPO}/pulls/${number}/update-branch`, "-f", `expected_head_sha=${raw.pr.head.sha}`], gate.token);
-      } catch (error) {
-        return refused(number, "update the branch with main", error, input.labels);
-      }
-      upsertComment(number, ["The reviews pass. The branch was behind main, so the gate updated it. The checks run again, and it merges once they pass."]);
-      say(`#${number}: updated`);
+  const update = () => {
+    if (dryRun) {
+      say(`#${number}: would be updated with main`);
       return "updated";
-    };
-    return defer ? { status: "behind", number, run: update } : update();
+    }
+    if (!gate.ok) return missingToken(number);
+    try {
+      gh(["api", "-X", "PUT", `repos/${REPO}/pulls/${number}/update-branch`, "-f", `expected_head_sha=${raw.pr.head.sha}`], gate.token);
+    } catch (error) {
+      return refused(number, "update the branch with main", error, input.labels);
+    }
+    upsertComment(number, ["The reviews pass. The branch was behind main, so the gate updated it. The checks run again, and it merges once they pass."]);
+    say(`#${number}: updated`);
+    return "updated";
+  };
+  if (running) {
+    if (verdict.behind) say(`#${number}: behind main, but its checks are running, so it is not updated again`);
+    else {
+      say(`#${number}: blocked\n${verdict.reasons.map((r) => `  - ${r}`).join("\n")}`);
+      if (!dryRun) upsertComment(number, ["Not merging yet. What is missing:", "", ...verdict.reasons.map((r) => `- ${r}`)]);
+    }
+    if (defer) return { status: "running", number, run: update };
+    return verdict.behind ? "waiting" : "blocked";
+  }
+  if (verdict.behind) {
+    say(verdict.ok ? `#${number}: passes, but the branch is behind main` : `#${number}: approved, but the branch is behind main and its checks have not passed, so it is updated to run them again`);
+    return defer ? { status: verdict.ok ? "behind" : "behind-red", number, run: update } : update();
   }
   say(`#${number}: passes at ${raw.pr.head.sha}`);
-  if (dryRun) return "merged";
-  const merge = () => mergeNow(number, raw, input, gate, branch);
+  const merge = () => {
+    if (dryRun) {
+      say(`#${number}: would be merged`);
+      return "merged";
+    }
+    return mergeNow(number, raw, input, gate, branch);
+  };
   return defer ? { status: "ready", number, run: merge } : merge();
 }
 
@@ -425,13 +421,27 @@ function main() {
     say(`#${item.number}: ${apiCalls - callsBefore} API calls to ${item.status === "ready" ? "merge" : "update"}`);
     return outcome;
   };
+  let merged = false;
   for (const ready of pending.filter((item) => item.status === "ready")) {
     const outcome = act(ready);
     if (outcome === "missing-token") return 1;
-    if (outcome === "merged") break;
+    if (outcome === "merged") {
+      merged = true;
+      break;
+    }
   }
-  for (const behind of pending.filter((item) => item.status === "behind")) {
-    if (act(behind) === "missing-token") return 1;
+  const order = ["running", "behind", "behind-red"];
+  const queue = pending.filter((item) => order.includes(item.status)).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.number - b.number);
+  const inFlight = queue.filter((item) => item.status === "running");
+  if (!merged && inFlight.length > 0) {
+    if (queue.length > inFlight.length) say(`Updating nothing: the checks of #${inFlight.map((item) => item.number).join(", #")} are running, and the gate updates one pull request at a time.`);
+    return 0;
+  }
+  const next = queue.find((item) => merged || item.status !== "running");
+  if (next) {
+    const waiting = queue.filter((item) => item !== next).map((item) => `#${item.number}`);
+    if (waiting.length > 0) say(`Updating #${next.number} first; ${waiting.join(", ")} wait for it, because the gate updates one pull request at a time.`);
+    if (act(next) === "missing-token") return 1;
   }
   return 0;
 }

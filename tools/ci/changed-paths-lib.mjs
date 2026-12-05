@@ -2,23 +2,24 @@ export const LISTING_CAP = 3000;
 
 const DOCS_ONLY = [/^docs\/(?!STATECHARTS\.md$).+\.md$/, /^[^/]+\.md$/, /^\.pipeline\//];
 
-const PERF_PATHS = [
-  /^src\/app\//,
-  /^src\/server\//,
-  /^src\/components\//,
-  /^src\/lib\//,
-  /^src\/domain\//,
-  /^src\/proxy\.ts$/,
-  /^src\/instrumentation\.ts$/,
-  /^drizzle\//,
+const NO_DATABASE = [
+  /^\.pipeline\//,
+  /^e2e\//,
+  /^public\//,
+  /\.css$/,
   /^perf\//,
-  /^next\.config\./,
-  /^package\.json$/,
-  /^package-lock\.json$/,
+  /^src\/domain\//,
+  /^src\/lint\//,
+  /^tools\/(dashboard|lint|merge-gate|phone-frame|pipeline-metrics)/,
+  /^\.github\/workflows\/(?!ci\.yml$)/,
+  /^\.github\/(?!workflows\/)/,
   /^lighthouserc\.json$/,
+  /^playwright\.config\.ts$/,
   /^vitest\.perf\.config\.mts$/,
-  /^scripts\/bundle-budget\.ts$/,
-  /^\.github\/workflows\/perf\.yml$/,
+  /^vitest\.mutation\.config\.mts$/,
+  /^stryker\.config\.json$/,
+  /^scripts\/bundle-budget(\.test)?\.ts$/,
+  /^\.gitleaks(\.toml|ignore)$/,
 ];
 
 function listingTrusted(files, total) {
@@ -36,8 +37,7 @@ export function codeChanged({ files, total }) {
   return !files.every(isDocsPath);
 }
 
-export function perfNeeded({ files, total, labels }) {
-  if (Array.isArray(labels) && labels.includes("perf")) return true;
+export function postgresNeeded({ files, total }) {
   if (!listingTrusted(files, total)) return true;
-  return files.some((path) => PERF_PATHS.some((pattern) => pattern.test(path)));
+  return !files.every((path) => isDocsPath(path) || NO_DATABASE.some((pattern) => pattern.test(path)));
 }
