@@ -465,13 +465,36 @@ describe("parseReservations: forms of JSON LD", () => {
     expect(present(result.proposals[0]).private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "30K" }]);
   });
 
-  it("adds no second identical private row when the same flight differs only in fields it does not read", () => {
-    const result = parseReservations(email(page(flight({ url: "https://example.test/a" }), flight({ url: "https://example.test/b" }))), ctx);
+  it("adds no second private row for the same seat when the same flight differs only in fields it does not read", () => {
+    const seat = { reservedTicket: { ticketedSeat: { seatNumber: "30K" } } };
+    const result = parseReservations(email(page(flight({ ...seat, url: "https://example.test/a" }), flight({ ...seat, url: "https://example.test/b" }))), ctx);
     expect(result.proposals).toHaveLength(1);
-    expect(present(result.proposals[0]).private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A" }]);
-    const pending = present(parseReservations(email(page(flight(), flight({ reservationStatus: "ReservationPending" }))), ctx).proposals[0]);
-    expect(pending.private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A" }]);
+    expect(present(result.proposals[0]).private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "30K" }]);
+    const pending = present(parseReservations(email(page(flight(seat), flight({ ...seat, reservationStatus: "ReservationPending" }))), ctx).proposals[0]);
+    expect(pending.private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "30K" }]);
     expect(pending.problems).toEqual([NOT_CONFIRMED]);
+  });
+
+  it("keeps two rows for two passengers sharing one code with no seats", () => {
+    const passenger = (name: string) => flight({ underName: { "@type": "Person", name } });
+    const result = parseReservations(email(page(passenger("PLACEHOLDER PASSENGER ONE"), passenger("PLACEHOLDER PASSENGER TWO"))), twoTravelers);
+    expect(result.proposals).toHaveLength(1);
+    expect(present(result.proposals[0]).private).toEqual([
+      { travelerId: null, confirmationCode: "PLACEHOLDER_A" },
+      { travelerId: null, confirmationCode: "PLACEHOLDER_A" },
+    ]);
+    expect(JSON.stringify(result)).not.toContain("PLACEHOLDER PASSENGER");
+    const unnamed = parseReservations(email(page(flight({ url: "https://example.test/a" }), flight({ url: "https://example.test/b" }))), ctx);
+    expect(present(unnamed.proposals[0]).private).toHaveLength(2);
+  });
+
+  it("keeps two rows for two passengers sharing one code with different seats", () => {
+    const seated = (seatNumber: string) => flight({ reservedTicket: { ticketedSeat: { seatNumber } } });
+    const p = present(parseReservations(email(page(seated("30K"), seated("30J"))), twoTravelers).proposals[0]);
+    expect(p.private).toEqual([
+      { travelerId: null, confirmationCode: "PLACEHOLDER_A", seat: "30K" },
+      { travelerId: null, confirmationCode: "PLACEHOLDER_A", seat: "30J" },
+    ]);
   });
 
   it("counts a cancellation repeated in two blocks once", () => {

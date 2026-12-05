@@ -258,13 +258,14 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
   }
 }
 
-function sameRow(a: ItemPrivate, b: ItemPrivate): boolean {
-  return a.confirmationCode === b.confirmationCode && a.seat === b.seat && a.price?.amount === b.price?.amount && a.price?.currency === b.price?.currency;
+function samePassengerRow(a: ItemPrivate, b: ItemPrivate): boolean {
+  if (a.seat === undefined || b.seat === undefined) return false;
+  return a.seat === b.seat && a.confirmationCode === b.confirmationCode && a.price?.amount === b.price?.amount && a.price?.currency === b.price?.currency;
 }
 
 function mergeFlight(group: FlightGroup, mapped: Mapped) {
   const row = mapped.row;
-  if (!row || !group.item.private.some((known) => sameRow(known, row))) {
+  if (!row || !group.item.private.some((known) => samePassengerRow(known, row))) {
     group.count += 1;
     if (group.count === 2) group.item.private = group.item.private.map((known) => ({ ...known, travelerId: null }));
     if (row) group.item.private.push({ ...row, travelerId: null });
