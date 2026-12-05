@@ -46,7 +46,7 @@ describe("the about page and the landing page render without a session", () => {
 
   it("names every provider that can hold data, with no placeholder left in", () => {
     const html = about(false);
-    for (const name of ["Vercel", "Neon", "Google", "Apple", "Resend"]) expect(html).toContain(name);
+    for (const name of ["Vercel", "Our database host", "Google", "Apple", "Resend"]) expect(html).toContain(name);
     expect(html).not.toMatch(/\[[^\]]*\]/);
     expect(html).not.toContain("OpenStreetMap");
   });
@@ -88,6 +88,17 @@ describe("claims the page makes that code can prove", () => {
 
   it("a confirmation code is shown to the people on that booking, as SECURITY.md says", () => {
     expect(about(false)).toContain("a confirmation code is shown only to the people on that booking.");
+  });
+
+  it("names no database provider while the app connects with the generic Postgres driver, which can reach any host", () => {
+    expect(Object.keys(manifest.dependencies)).toContain("pg");
+    for (const html of [landing(), about(false)]) expect(html).not.toMatch(/\bNeon\b/);
+  });
+
+  it("says deleted data can stay in the database provider's restore history, with no number of days", () => {
+    const html = about(false);
+    expect(html).toContain("Deleted data can stay in our database provider&#x27;s restore history for a limited time before it is gone for good.");
+    expect(html).not.toMatch(/restore history[^.]*\d/);
   });
 
   it("Seecha runs no AI: no model SDK is a dependency", () => {

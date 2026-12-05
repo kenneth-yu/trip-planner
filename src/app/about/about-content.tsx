@@ -47,7 +47,7 @@ export const PRIVACY_PROMISES: PrivacyPromise[] = [
   },
   {
     lead: "Leave any time.",
-    rest: "Download everything you can see as a file, or delete your account and your trips. Deletion removes the data; it is not hidden. A trip you own that has other people on it has to be deleted first.",
+    rest: "Download everything you can see as a file, or delete your account and your trips. Deletion removes the data; it is not hidden. Deleted data can stay in our database provider's restore history for a limited time before it is gone for good. A trip you own that has other people on it has to be deleted first.",
   },
 ];
 
@@ -59,7 +59,7 @@ export interface Handler {
 export function dataHandlers(env: { ADDRESS_LOOKUP?: string }): Handler[] {
   const handlers: Handler[] = [
     { name: "Vercel", job: "hosts the app." },
-    { name: "Neon", job: "stores your data in its Postgres database, encrypted where marked above." },
+    { name: "Our database host", job: "stores your data in its Postgres database, encrypted where marked above." },
     { name: "Google", job: "is involved only if you sign in with Google, connect your calendar or import from it." },
     { name: "Apple", job: "is involved only if you sign in with Apple." },
     { name: "Resend", job: "is used only to send sign in links." },
