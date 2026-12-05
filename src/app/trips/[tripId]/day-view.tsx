@@ -153,15 +153,18 @@ function Entry({ entry, view, colors, smart }: { entry: DayEntry; view: TripView
   const city = isStay ? entry.place : null;
   const title = entry.kind === "event" ? entry.title : entry.text;
   const place = entry.place;
+  const stayWords = entry.kind === "check_in" || entry.kind === "check_out" ? { lead: entry.lead, note: entry.note } : { lead: null, note: null };
+  const lead = stayWords.lead;
   return (
     <li className={styles.entry}>
       <Row className={isStay ? `${styles.row} ${styles.stay} ${(city && colors.get(city)) || ""}` : styles.row} href={href} linked={linked}>
           <span className={styles.time}>
-            {entry.time}
-            {entry.home && <span className={styles.home}>{entry.home}</span>}
+            {lead ?? entry.time}
+            {lead === null && entry.home && <span className={styles.home}>{entry.home}</span>}
           </span>
           <span>
             {title}
+            {stayWords.note && <span className={styles.sub}>{stayWords.note}</span>}
             {entry.kind !== "check_out" && <AddedMarker itemId={entry.itemId} />}
             {entry.kind !== "check_out" && <SharedCue item={item} />}
             {place && entry.kind === "event" && <span className={styles.sub}>{place}</span>}
@@ -235,6 +238,7 @@ export function DayView({ view, days, todayKey, only, anchors = true, smart, ide
             <TravelLines entries={day.entries} />
           </summary>
           {anchors && day.keys.slice(1).map((k) => <span key={k} id={`day-${k}`} />)}
+          {day.summary && <p className={styles.change}>{day.summary}</p>}
           {day.isFree ? (
             <p className={styles.free}>{day.keys.length > 1 ? "Free days" : "Free day"}</p>
           ) : (
