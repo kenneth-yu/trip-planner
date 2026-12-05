@@ -125,6 +125,8 @@ test("on the Ideas tab Add to a day is visible, offers the city's days and Other
   const trip = await ownTripIn2029(kenny);
   await addIdea(kenny, trip, "Victoria Peak at night", "Hong Kong");
   await kenny.getByRole("button", { name: "Add an idea" }).click();
+  await expect(kenny.getByRole("combobox", { name: "Where" })).toHaveValue("Hong Kong");
+  await kenny.getByRole("combobox", { name: "Where" }).fill("Anywhere");
   await kenny.getByLabel("What").fill("Try the local beer");
   await kenny.getByRole("button", { name: "Add idea" }).click();
   await kenny.getByRole("button", { name: "Add to a day for Try the local beer" }).click();

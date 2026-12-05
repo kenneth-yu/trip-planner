@@ -9,6 +9,7 @@ import { formatDayHeader, formatShortDate, toLocal } from "@/domain/time/format"
 import * as t from "@/server/db/schema";
 import { listIdeas } from "@/server/services/idea-service";
 import { listTripMembers } from "@/server/services/member-service";
+import { ideaPlaceOptions } from "@/server/services/place-options";
 import { loadTripPage } from "@/server/web";
 import { ideaGroupAnchor } from "./anchor";
 import { dayChoicesFor } from "./day-choices";
@@ -71,7 +72,7 @@ export default async function IdeasPage({ params, searchParams }: PageProps<"/tr
       <ShownAt />
       <div className={pageStyles.narrow}>
         <h2 className={pageStyles.sectionTitle}>Ideas</h2>
-        <IdeasBoard tripId={tripId} groups={groups} done={done} canEdit={view.permissions.canEdit} people={people} startAdding={add === "1"} />
+        <IdeasBoard tripId={tripId} groups={groups} done={done} canEdit={view.permissions.canEdit} people={people} places={view.permissions.canEdit ? ideaPlaceOptions(view, days) : []} startAdding={add === "1"} />
       </div>
     </>
   );
