@@ -45,6 +45,19 @@ async function setCheckOut(page: Page, time: string): Promise<void> {
 test("Got it hides the Dec 15 Store your bags? tip for Kenny only, Undo and Show again bring it back, and a new check-out time brings it back too", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", day15);
   const jacob = await pageSignedInAs("jacob", day15);
+  await kenny.goto(`/trips/${DECEMBER_TRIP}/items/${RESOL_UENO_LAST}/edit`);
+  const before = await kenny.locator("[name=checkOutTime]").inputValue();
+  try {
+    await setCheckOut(kenny, "17:00");
+    await kenny.goto(day15);
+    await bagsTipFlow(kenny, jacob);
+  } finally {
+    await setCheckOut(kenny, before);
+  }
+});
+
+async function bagsTipFlow(kenny: Page, jacob: Page): Promise<void> {
+  await jacob.reload();
   await expect(bagsTip(kenny)).toBeVisible();
 
   const gotIt = bagsTip(kenny).getByRole("button", { name: /^Got it: \d+ hours between check-out and leaving/ });
@@ -82,16 +95,10 @@ test("Got it hides the Dec 15 Store your bags? tip for Kenny only, Undo and Show
 
   await bagsTip(kenny).getByRole("button", { name: /^Got it:/ }).click();
   await expect(hidden).toBeVisible();
-  await kenny.goto(`/trips/${DECEMBER_TRIP}/items/${RESOL_UENO_LAST}/edit`);
-  const before = await kenny.locator("[name=checkOutTime]").inputValue();
-  try {
-    await setCheckOut(kenny, "10:00");
-    await kenny.goto(day15);
-    await expect(bagsTip(kenny)).toBeVisible();
-  } finally {
-    await setCheckOut(kenny, before);
-  }
-});
+  await setCheckOut(kenny, "17:30");
+  await kenny.goto(day15);
+  await expect(bagsTip(kenny)).toBeVisible();
+}
 
 test("a Where you'll sleep hint and warning dismiss the same way, and leave after 10 seconds", async ({ pageSignedInAs, browser }) => {
   const name = "Hong Kong, dismissed";

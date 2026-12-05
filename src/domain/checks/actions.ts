@@ -62,7 +62,7 @@ export function addHref(tripId: string, params: Record<string, string | undefine
   return `/trips/${tripId}/add?${query(params)}`;
 }
 
-export type EditFocus = "start" | "date" | "place";
+export type EditFocus = "start" | "end" | "date" | "place";
 
 export function editHref(tripId: string, itemId: string, focus: EditFocus): string {
   return `/trips/${tripId}/items/${itemId}/edit?focus=${focus}`;
@@ -176,6 +176,35 @@ export function wrongTimeActions(canEdit: boolean, itemId: string, fix: { label:
     fixes: fix ? [{ kind: "apply", label: fix.label, done: fix.done, op: { type: "retime", itemId, start: fix.start, end: fix.end } }] : [],
     dismissLabel: CHECK_DISMISS.wrong_time.label,
   });
+}
+
+export interface NoBaseFixTarget {
+  before: VisibleItem;
+  after: VisibleItem;
+  city: string | null;
+  day: string;
+  from: string;
+  to: string;
+}
+
+export function noBaseActions(canEdit: boolean, tripId: string, gap: NoBaseFixTarget): CheckActions {
+  const { before, after } = gap;
+  const out = before.type === "stay" ? before : null;
+  const into = after.type === "stay" ? after : null;
+  const real: CheckFix[] = [
+    ...(out?.endIsEstimated ? [{ kind: "link" as const, label: "Set the real check-out time", href: editHref(tripId, out.id, "end") }] : []),
+    ...(into?.startIsEstimated ? [{ kind: "link" as const, label: "Set the real check-in time", href: editHref(tripId, into.id, "start") }] : []),
+  ];
+  const ask: CheckFix[] = [
+    ...(out ? [{ kind: "link" as const, label: "Ask for a late check-out", href: editHref(tripId, out.id, "end") }] : []),
+    ...(into ? [{ kind: "link" as const, label: "Ask for an early check-in", href: editHref(tripId, into.id, "start") }] : []),
+  ];
+  const city = gap.city ?? undefined;
+  const add: CheckFix[] = [
+    { kind: "link", label: "Add a day room or lounge", href: addHref(tripId, { type: "stay", city, checkIn: gap.day, checkOut: gap.day, start: gap.from, end: gap.to }) },
+    { kind: "link", label: "Add a plan", href: addHref(tripId, { type: "plan", city, date: gap.day, start: gap.from }) },
+  ];
+  return editOnly(canEdit, { fixes: [...real, ...ask, ...add].slice(0, MAX_FIXES), dismissLabel: CHECK_DISMISS.no_base_gap.label });
 }
 
 export function riskyConnectionActions(canEdit: boolean, tripId: string, itemId: string): CheckActions {

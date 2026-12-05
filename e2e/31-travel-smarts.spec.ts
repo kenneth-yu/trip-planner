@@ -68,15 +68,41 @@ test("a short connection reads under the second flight with Why?", async ({ page
   await expectNoSeriousViolations(kenny);
 });
 
+const RESOL_UENO_FIRST = "00000000-0000-4000-8400-000000000002";
+
+async function setCheckIn(page: Page, time: string): Promise<void> {
+  await page.goto(`/trips/${DECEMBER_TRIP}/items/${RESOL_UENO_FIRST}/edit`);
+  await page.locator("[name=checkInTime]").fill(time);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
+}
+
+test("from 3 hours the wait before check-in is a check, not a tip", async ({ pageSignedInAs }) => {
+  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-02`);
+  await expect(visible(kenny, /5:25am/)).toBeVisible();
+  await expect(kenny.getByText(/before check-in\. Store your bags\?/)).toHaveCount(0);
+  await kenny.goto(`/trips/${DECEMBER_TRIP}/deadlines`);
+  await expect(kenny.locator("li[id^=check-]").filter({ hasText: /^8 hours with no room on Wed Dec 2/ })).toBeVisible();
+});
+
 test("tips show under flights and check ins, and Hide tips like this hides that kind with a message", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-05`);
   await expect(visible(kenny, "Be at the airport by 5:50am.")).toBeVisible();
+  try {
+    await setCheckIn(kenny, "09:30");
+    await bagTipFlow(kenny);
+  } finally {
+    await setCheckIn(kenny, "15:00");
+  }
+});
+
+async function bagTipFlow(kenny: Page): Promise<void> {
   await kenny.goto(`/trips/${DECEMBER_TRIP}?day=2026-12-02`);
-  const tip = "About 8 hours before check-in. Store your bags?";
+  const tip = "About 2 hours before check-in. Store your bags?";
   await expect(visible(kenny, tip)).toBeVisible();
   const callout = kenny.getByRole("note", { name: "Tip" }).filter({ hasText: tip }).filter({ visible: true }).first();
   await expect(callout).toBeVisible();
-  await expect(callout.locator("strong")).toHaveText("About 8 hours before check-in.");
+  await expect(callout.locator("strong")).toHaveText("About 2 hours before check-in.");
   await expect(callout.locator("svg[aria-hidden=true]")).toBeVisible();
   await expectNoSeriousViolations(kenny);
   await kenny.getByRole("button", { name: `Why? ${tip}` }).filter({ visible: true }).first().click();
@@ -91,7 +117,7 @@ test("tips show under flights and check ins, and Hide tips like this hides that 
   await kenny.locator("#travel-smarts").getByLabel("Storing bags around check-in and check-out").check();
   await kenny.locator("#travel-smarts").getByRole("button", { name: "Save" }).click();
   await expect(kenny.locator("#travel-smarts").getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-});
+}
 
 test("a view link visitor sees no tips and no travel smart buttons", async ({ page, signIn, browser }) => {
   await signIn("kenny");

@@ -12,6 +12,7 @@ import {
   busyOverlapActions,
   cityChangeActions,
   lateArrivalActions,
+  noBaseActions,
   outsidePlacesActions,
   overlapActions,
   riskyConnectionActions,
@@ -27,6 +28,7 @@ import {
 } from "./actions";
 import type { Zone } from "../types";
 import { wholeTripView, type PersonalTripView } from "../people/personal";
+import { isNoBaseCheck, noBaseLocal, noBaseSentence, noBaseWindows } from "./no-base";
 
 export const CHECK_KINDS = [
   "overlapping_stays",
@@ -43,6 +45,7 @@ export const CHECK_KINDS = [
   "unsure_place",
   "wrong_time",
   "risky_connection",
+  "no_base_gap",
 ] as const;
 
 export type CheckKind = (typeof CHECK_KINDS)[number];
@@ -256,6 +259,18 @@ export function nowhereToSleep(view: PersonalTripView): Finding[] {
     }));
 }
 
+export function noBaseGap(view: PersonalTripView): Finding[] {
+  return noBaseWindows(view)
+    .filter(isNoBaseCheck)
+    .map((w) => ({
+      key: findingKey("no_base_gap", [w.before, w.after]),
+      kind: "no_base_gap" as const,
+      sentence: noBaseSentence(w),
+      itemIds: [w.before.id, w.after.id],
+      actions: noBaseActions(view.permissions.canEdit, view.trip.id, { before: w.before, after: w.after, city: w.city, ...noBaseLocal(w) }),
+    }));
+}
+
 export function airportSwitch(view: TripView): Finding[] {
   const flights = of(view, "flight");
   const out: Finding[] = [];
@@ -411,6 +426,7 @@ export const CHECKS: ((view: PersonalTripView) => Finding[])[] = [
   stayAfterLeaving,
   overlappingStays,
   nowhereToSleep,
+  noBaseGap,
   airportSwitch,
   cityChangeNoTransport,
   lateArrival,
@@ -429,6 +445,7 @@ const PRIORITY: CheckKind[] = [
   "overlapping_stays",
   "city_change_no_transport",
   "nowhere_to_sleep",
+  "no_base_gap",
   "late_arrival",
   "risky_connection",
   "wrong_time",

@@ -28,6 +28,7 @@ export const CHECK_DISMISS: Record<CheckKind, Dismiss> = {
   unsure_place: trip("That's right"),
   wrong_time: trip("That's right"),
   risky_connection: trip("I'll make it"),
+  no_base_gap: trip("I have a plan for it"),
 };
 
 export const TIP_DISMISS: Record<TipKind, Dismiss> = {

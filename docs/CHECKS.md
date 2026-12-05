@@ -25,6 +25,16 @@ A night where the traveler is on the ground with no stay covering it.
 "Nowhere booked for the night of Dec 8 in Shenzhen."
 It asks only about nights you are on the trip: from your first tagged flight's landing to your last tagged flight's departure (WP-68). Someone who lands mid-trip gets no gaps before they land. While others have tagged flights, a traveler with no flights gets none. "Sleeping in" and "You need a place to stay" follow the same nights and use your stays only; nights outside your range show the group's stay plainly.
 
+**Hours with no place to be** (`no_base_gap`, WP-59)
+A stretch during the trip, on the ground, when the traveler is not travelling and has no stay to be at. Bases are stays from check-in to check-out. Travel is a flight, train or other transfer plus the time to reach it (the stay's time to the airport, then 3 hours before an international flight, 2 before a domestic one, 1 before a transfer) and to get away from it (90 minutes after an international landing, 45 after a domestic one, 1 hour after a transfer). A window is from the end of one base or trip to the start of the next.
+"8 hours with no room on Wed Dec 2: land at 5:25am, check-in from 3:00pm." With an estimated check-in or check-out: "Probably 8 hours with no room on Tue Dec 15: check-out at 11:00am, leave for the airport around 7:55pm."
+* Thresholds, in `src/domain/checks/no-base.ts` and nowhere else: `NO_BASE_CHECK_HOURS = 3` (a check in Worth a look, counted), `NO_BASE_TIP_HOURS = 2` (the bag storage tip, not counted, wording unchanged, only for its two shapes: landing before check-in, check-out before a flight). Under 2 hours, nothing. A window of 3 hours or more is the check's alone: the tip never repeats it, and stays quiet when a plan fills the window or the check is dismissed.
+* It catches every shape with one rule: check-out then a late departure, a landing then a later check-in, a hotel switch in the same city, a train day with nothing booked at either end, a long layover outside the airport.
+* Overnight windows (crossing local midnight, or including 11:30pm, the hour "Nowhere booked" looks at) belong to "Night with nowhere to sleep", not here. A window between stays in two different cities with nothing booked between them belongs to "City change with no transport".
+* No check when plans the traveler is on, and the person can see, fill at least 80 percent of the window. A stay inside the window (a day room) is a base, so it splits the window.
+* Per traveler: each traveler's own items plus the group's, inside their time on the trip (first tagged landing to last tagged departure). A stay only Jacob is on makes no window for Kenny. A window two travelers share is listed once. Hidden items are not in the projected view, so a hidden plan never clears a viewer's check and is never named, and a hidden stay never shapes a window.
+* Its key holds the two items the window sits between, so changing either asks again.
+
 **Different airport for the next flight**
 A flight lands at one airport and the next departure in the same city leaves from another.
 "You land at Haneda on Dec 2 but fly out of Narita on Dec 5."
@@ -83,6 +93,7 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 | Unsure place | | Fix the place (place focused) | | That's right |
 | Wrong time | | Change to 6:30pm (one tap, as before) | | That's right |
 | Risky connection | | Change the plan (start time focused) | | I'll make it |
+| No place to be | | Set the real check-out (or check-in) time, first and only when estimated; Ask for a late check-out (check-out time focused) or Ask for an early check-in (check-in time focused) | Add a day room or lounge (Add, stay, city, the day and the window's times filled); Add a plan (Add, plan, city, day, start filled). At most four, in that order | I have a plan for it |
 
 * B in "Delete {B}" is the stay with fewer details (booked, codes, deadlines, notes, a place, late arrival or airport time), then the later created. A stay that is booked is never offered when the other is not. Titles in labels are cut at 32 characters.
 * Two kinds of fix. A one tap fix (`apply`) changes data through a server action and only when it has Undo: the delete goes through the normal delete path (activity `deleted`), and the line then says "Deleted {B}." with Undo, which uses the normal undo. "End it on {Dec 13}" goes through the normal update path (activity `updated`) and says "{Stay} now ends Dec 13." with Undo. Every one tap fix and its Undo revalidate the whole trip page, so Sleeping in, the grid and the other lines update at once. The wrong time fix keeps its own flow ("Time changed."). A link fix opens Add or Edit with fields filled and `focus=` naming the field to focus; nothing changes until the person saves.
