@@ -147,6 +147,54 @@ describe("a flight with parts missing", () => {
   });
 });
 
+describe("an SMS-style flight with a 24-hour time after the date", () => {
+  const sms = "CX 524 HKG-NRT 13 Dec 09:10";
+  const departs = fromLocal("2026-12-13T09:10", "Asia/Hong_Kong");
+
+  it("reads the time as the departure, local to the departure airport", () => {
+    const flight = only(extractFromText(textEmail(sms), ctx));
+    expect(flight.flight).toEqual({ flightNumber: "CX524", fromAirport: "HKG", toAirport: "NRT", airline: "Cathay Pacific" });
+    expect(flight.start).toEqual(departs);
+    expect(flight.start.at).toBe("2026-12-13T01:10:00.000Z");
+    expect(flight.startIsEstimated).toBe(false);
+  });
+
+  it("leaves the landing for the person to fill in", () => {
+    const flight = only(extractFromText(textEmail(sms), ctx));
+    expect(flight.endIsEstimated).toBe(true);
+    expect(flight.end).toEqual({ at: departs.at, zone: "Asia/Tokyo" });
+    expect(flight.problems).toEqual(["What time does this flight land?"]);
+  });
+
+  it("reads the time inside the trip's span without a sending date", () => {
+    const span = { start: "2026-12-01", end: "2026-12-15" };
+    expect(only(extractFromTextWithin(textEmail(`${sms}, ref PLACEHOLDER2`, null), ctx, span)).start).toEqual(departs);
+  });
+
+  it.each(["CX 524 HKG-NRT 13 Dec 2026 09:10", "CX 524 HKG-NRT Dec 13 09:10", "CX 524 HKG-NRT Dec 13, 2026 09:10", "CX 524 HKG-NRT 13 Dec 9:10"])("reads %s", (text) => {
+    expect(only(extractFromText(textEmail(text), ctx)).start).toEqual(departs);
+  });
+
+  it.each(["CX 524 HKG-NRT 13 Dec 25:10", "CX 524 HKG-NRT 13 Dec 09:75"])("does not read %s as a time", (text) => {
+    const flight = only(extractFromText(textEmail(text), ctx));
+    expect(flight.start).toEqual(fromLocal("2026-12-13T00:00", "Asia/Hong_Kong"));
+    expect(flight.startIsEstimated).toBe(true);
+    expect(flight.problems).toContain("What time does this flight leave?");
+  });
+
+  it("with no time keeps the date only", () => {
+    const flight = only(extractFromText(textEmail("CX 524 HKG-NRT 13 Dec"), ctx));
+    expect(flight.start).toEqual(fromLocal("2026-12-13T00:00", "Asia/Hong_Kong"));
+    expect(flight).toMatchObject({ startIsEstimated: true, endIsEstimated: true });
+    expect(flight.problems).toEqual(["What time does this flight leave?", "What time does this flight land?"]);
+  });
+
+  it("does not read a 24-hour time after a boarding date", () => {
+    const flight = only(extractFromText(textEmail("CX 524 HKG-NRT 13 Dec 2026. Boarding 13 Dec 08:30"), ctx));
+    expect(flight.startIsEstimated).toBe(true);
+  });
+});
+
 describe("flight numbers", () => {
   it("makes one proposal per distinct flight number", () => {
     const text = "Flight NH159 JFK to HND departs 12:55am Dec 1, 2026.\n\nFlight CX509 NRT to HKG departs 8:50am Dec 5, 2026.\n\nFlight CX509 again on Dec 5, 2026 lands 1:25pm.";

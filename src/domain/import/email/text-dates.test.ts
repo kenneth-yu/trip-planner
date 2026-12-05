@@ -1,11 +1,27 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FUZZ_SEED, fuzzParams } from "../fuzz-config";
-import { findDates, firstOnOrAfter, insideSpan, isoOf, receivedDay, yearlessDates } from "./text-dates";
+import { clockAfterDate, findDates, firstOnOrAfter, insideSpan, isoOf, receivedDay, yearlessDates } from "./text-dates";
 
 const never = () => null;
 const isoDay = fc.date({ min: new Date("2000-01-01T00:00:00Z"), max: new Date("2060-01-01T00:00:00Z"), noInvalidDate: true }).map((d) => d.toISOString().slice(0, 10));
 const monthDay = fc.record({ month: fc.integer({ min: 1, max: 12 }), day: fc.integer({ min: 1, max: 31 }) });
+
+describe("clockAfterDate", () => {
+  const clock = (text: string) => clockAfterDate(text, findDates(text, never)[0]);
+
+  it("reads a 24-hour time written right after the date", () => {
+    expect(["13 Dec 09:10", "13 Dec 2026 09:10", "Dec 13 09:10", "Dec 13, 2026 09:10", "13 Dec 9:10", "13 Dec 00:00", "13 Dec 23:59"].map(clock)).toEqual(["09:10", "09:10", "09:10", "09:10", "09:10", "00:00", "23:59"]);
+  });
+
+  it("is not a time when the hour or minute is out of range, or when there is none", () => {
+    expect(["13 Dec 25:10", "13 Dec 09:75", "13 Dec 24:00", "13 Dec", "13 Dec 0910", "13 Dec 09:10:30", "13 Dec, gate 09:10"].map(clock)).toEqual([null, null, null, null, null, null, null]);
+  });
+
+  it("leaves a time with am or pm to the 12-hour reader", () => {
+    expect(["13 Dec 9:10am", "13 Dec 9:10 PM", "13 Dec 9:10 a.m."].map(clock)).toEqual([null, null, null]);
+  });
+});
 
 describe("findDates", () => {
   it("reads dates written with a year", () => {

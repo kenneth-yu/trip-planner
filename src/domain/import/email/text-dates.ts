@@ -91,6 +91,17 @@ export function findDates(text: string, yearless: YearlessDates): DateMention[] 
   return found;
 }
 
+const CLOCK_AFTER_DATE = /^,?\s+(\d{1,2}):(\d{2})(?![\d:])(?!\s*[ap]\.?m\b)/i;
+
+export function clockAfterDate(text: string, mention: DateMention): string | null {
+  const m = CLOCK_AFTER_DATE.exec(text.slice(mention.index + mention.length));
+  if (!m) return null;
+  const hour = Number(m[1]);
+  const minute = Number(m[2]);
+  if (hour > 23 || minute > 59) return null;
+  return `${String(hour).padStart(2, "0")}:${m[2]}`;
+}
+
 export function receivedDay(receivedAt: string | null): string | null {
   if (receivedAt === null) return null;
   const ms = Date.parse(receivedAt);
