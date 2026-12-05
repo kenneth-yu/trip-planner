@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { clockText } from "@/domain/time/clock";
 import styles from "./connection.module.css";
+import { clearSessionKeys, reloadForAccountChange } from "./session-keys";
 
 export const NAVIGATION_FAILED = "navigation-failed";
 export const PROBE_PATH = "/offline";
@@ -90,7 +91,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     window.addEventListener("offline", lost, { signal });
     window.addEventListener("online", () => setAttempt(-1), { signal });
     navigator.serviceWorker?.addEventListener("message", onMessage, { signal });
-    accountChannel()?.addEventListener("message", () => location.reload(), { signal });
+    accountChannel()?.addEventListener("message", () => reloadForAccountChange(clearSessionKeys, () => location.reload()), { signal });
     return () => listening.abort();
   }, [lost]);
 
