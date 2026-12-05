@@ -23,6 +23,8 @@ test("ideas are captured, recalled on the city's days, scheduled, finished and d
   await expect(kenny.getByRole("heading", { name: /^Shenzhen, Dec 6 to 10$/ })).toBeVisible();
 
   await kenny.getByRole("button", { name: "Add an idea" }).click();
+  await expect(kenny.getByRole("combobox", { name: "Where" })).toHaveValue("Shenzhen");
+  await kenny.getByRole("combobox", { name: "Where" }).fill("Anywhere");
   await kenny.getByLabel("What").fill("Try the local beer");
   await kenny.getByRole("button", { name: "Add idea" }).click();
   await expect(kenny.getByRole("heading", { name: "Anywhere" })).toBeVisible();
@@ -140,3 +142,94 @@ test("the other member never sees an only me idea", async ({ pageSignedInAs }) =
   await expect(jacob.getByText("Buy gold")).toHaveCount(0);
   await expect(jacob.getByText("Massage")).toHaveCount(0);
 });
+
+const PICKER_RUNS = [
+  { width: 320, scheme: "light" },
+  { width: 320, scheme: "dark" },
+  { width: 390, scheme: "light" },
+  { width: 390, scheme: "dark" },
+  { width: 1280, scheme: "light" },
+] as const;
+
+for (const { width, scheme } of PICKER_RUNS) {
+  test(`the Where picker at ${width} wide in ${scheme}: keyboard pick, remembered city, typed place, own place on edit, axe clean`, async ({ pageSignedInAs }) => {
+    const tag = `${width}${scheme}`;
+    const kenny = await pageSignedInAs("kenny", IDEAS);
+    await kenny.setViewportSize({ width, height: 900 });
+    await kenny.emulateMedia({ colorScheme: scheme });
+    await kenny.goto(IDEAS);
+    const where = kenny.getByRole("combobox", { name: "Where" });
+    const addIdea = async (title: string) => {
+      await kenny.getByLabel("What").fill(title);
+      await kenny.getByRole("button", { name: "Add idea" }).click();
+      await expect(kenny.getByRole("status").filter({ hasText: /^Added to ideas/ })).toBeVisible();
+    };
+
+    await kenny.getByRole("button", { name: "Add an idea" }).click();
+    await expect(where).toHaveValue("Anywhere");
+    expect(await seriousViolations(kenny)).toEqual([]);
+    await where.click();
+    const places = kenny.getByRole("listbox", { name: "Places" });
+    await expect(places).toBeVisible();
+    await expect(where).toHaveAttribute("aria-expanded", "true");
+    const options = places.getByRole("option");
+    await expect(options.first()).toHaveText("Anywhere");
+    await expect(options.first()).toHaveAttribute("aria-selected", "true");
+    for (const option of await options.all()) expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect(await seriousViolations(kenny)).toEqual([]);
+    expect(await kenny.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await where.press("Control+a");
+    await kenny.keyboard.type("hon");
+    await expect(options).toHaveText(["Hong Kong", "Use “hon”"]);
+    await expect(kenny.getByRole("status").filter({ hasText: "2 places" })).toBeAttached();
+    await kenny.keyboard.press("Enter");
+    await expect(where).toHaveValue("Hong Kong");
+    await expect(places).toBeHidden();
+    await addIdea(`Dim sum ${tag}`);
+    await expect(kenny.getByRole("heading", { name: /^Hong Kong/ })).toBeVisible();
+
+    await kenny.getByRole("button", { name: "Add an idea" }).click();
+    await expect(where).toHaveValue("Hong Kong");
+    await where.click();
+    await expect(places.getByRole("option", { name: "Hong Kong" })).toHaveAttribute("aria-selected", "true");
+    await kenny.keyboard.press("Escape");
+    await expect(where).toHaveValue("Hong Kong");
+
+    await where.press("Control+a");
+    await kenny.keyboard.type(`Yum Cha ${tag}`);
+    await expect(options).toHaveText([`Use “Yum Cha ${tag}”`]);
+    expect(await seriousViolations(kenny)).toEqual([]);
+    await kenny.keyboard.press("Enter");
+    await expect(where).toHaveValue(`Yum Cha ${tag}`);
+    await addIdea(`Lunch ${tag}`);
+
+    await kenny.getByRole("button", { name: "Add an idea" }).click();
+    await expect(where).toHaveValue("Hong Kong");
+    const stored = await kenny.evaluate(() => JSON.stringify({ ...window.sessionStorage }));
+    expect(stored).not.toMatch(/Hong|Yum Cha/i);
+    expect(kenny.url()).not.toMatch(/Hong|Yum/i);
+
+    await where.press("Control+a");
+    await kenny.keyboard.type("any");
+    await kenny.keyboard.press("Enter");
+    await expect(where).toHaveValue("Anywhere");
+    await addIdea(`Beer ${tag}`);
+
+    await kenny.getByRole("button", { name: `More for Beer ${tag}` }).click();
+    await kenny.getByRole("button", { name: "Edit" }).click();
+    await expect(kenny.getByRole("combobox", { name: "Where" }).last()).toHaveValue("Anywhere");
+    await kenny.getByRole("button", { name: `More for Beer ${tag}` }).click();
+
+    await kenny.getByRole("button", { name: `More for Lunch ${tag}` }).click();
+    await kenny.getByRole("button", { name: "Edit" }).click();
+    await expect(kenny.getByRole("combobox", { name: "Where" }).last()).toHaveValue(`Yum Cha ${tag}`);
+    await kenny.getByRole("button", { name: `More for Lunch ${tag}` }).click();
+
+    for (const title of [`Dim sum ${tag}`, `Lunch ${tag}`, `Beer ${tag}`]) {
+      await kenny.getByRole("button", { name: `More for ${title}` }).click();
+      await kenny.getByRole("button", { name: "Delete" }).click();
+      await expect(kenny.getByRole("status").filter({ hasText: `Deleted ${title}.` })).toBeVisible();
+    }
+  });
+}
