@@ -60,6 +60,11 @@ export function TripList({ listing, signOut }: { listing: TripListing; signOut: 
           Your account
         </Link>
       </p>
+      <p className={styles.section}>
+        <Link href="/about" className={accountStyles.link}>
+          About Seecha
+        </Link>
+      </p>
       <SignOutForm signOut={signOut}>
         <button type="submit" className={accountStyles.signOut}>
           Sign out

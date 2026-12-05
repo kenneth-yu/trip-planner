@@ -50,9 +50,9 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe("Chinese in the app", () => {
-  it("appears only as 時差 in the sign in screen's footer line, never in the name, wordmark or anywhere else", () => {
+  it("appears only as 時差 in the name line of the about page and the landing page and in the sign in screen's footer line, never in the name, wordmark or anywhere else", () => {
     const src = path.join(import.meta.dirname, "..");
     const found = sourceFiles(src).flatMap((file) => (readFileSync(file, "utf8").match(/\p{Script=Han}+/gu) ?? []).map((text) => `${path.relative(src, file)}: ${text}`));
-    expect(found).toEqual(["app/sign-in/sign-in-screen.tsx: 時差"]);
+    expect(found.sort()).toEqual(["app/about/about-content.tsx: 時差", "app/sign-in/sign-in-screen.tsx: 時差"]);
   });
 });

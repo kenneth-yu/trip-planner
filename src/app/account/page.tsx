@@ -38,6 +38,11 @@ export default async function AccountPage() {
           <p className={pageStyles.muted}>The file has your confirmation codes in it. Keep it somewhere private.</p>
           <ExportButton />
         </section>
+        <p>
+          <Link href="/about" className={styles.link}>
+            About Seecha and what it keeps
+          </Link>
+        </p>
         <DeleteAccountSection blocking={blocking} hasSharedSpecificItems={shared} />
       </main>
     </>
