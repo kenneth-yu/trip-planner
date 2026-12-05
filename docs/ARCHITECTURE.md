@@ -174,6 +174,8 @@ Every state chart is generated from the transition tables in `src/domain/state/*
 | `session` | Specification, checked | `adapter.ts` `lookupSession` derives the state from the stored row; `session-machine.test.ts` walks the machine against real rows |
 | `invite` | Specification | Invites are not built yet (WP-09) |
 | `view-link` | Specification | The view link is not built yet (WP-16) |
+| `gmail-sync` | Enforced | `gmail-sync-service.ts` and `pauseGmailSync`: the connection's `state` (ok or reconnect) and its trip rows give Off, On and Paused; connect, a refused refresh and disconnect go through `transition` |
+| `gmail-sync-event` | Enforced | `reconcile` in `gmail-sync.ts` takes each event's next state from `transition`, and `persist` writes it with a conditional update on the version and state it read, so a concurrent check loses with `SyncRaced` instead of writing twice. Inbox decisions on a Gmail entry move it with `settle` |
 
 - Inbox entry: the second of two concurrent decisions finds nothing to claim and fails. "Add all without conflicts" applies Add only to entries with no match, no differences and no problems.
 - Item visibility: the chart is the creator's setting, `visibility` (everyone, only me, specific people) plus `showAsBusy`. A hidden item is a Busy block for people who cannot see it when `showAsBusy` is on, and absent for them when it is off. Only the creator can change it, and that includes the owner, who cannot see or edit an item someone else hid from them.
@@ -228,6 +230,28 @@ sequenceDiagram
 ```
 
 The scope `calendar.app.created` lets the app manage only calendars it created. It cannot read or change anything else in the person's Google Calendar.
+
+### Keeping a trip in sync with Gmail bookings (WP-51)
+
+```mermaid
+sequenceDiagram
+  actor Kenny
+  participant App
+  participant Google as Google OAuth
+  participant GCal as Google Calendar API
+  Kenny->>App: Keep in sync with Gmail
+  App->>Google: authorize (calendar.readonly, offline, no identity scopes, signed state, mode sync)
+  Google-->>App: code
+  App->>Google: exchange code (refresh token; access token dropped)
+  App->>App: seal refresh token, store, turn on for this trip
+  Kenny->>App: open the trip (or Check now, or the daily cron)
+  App->>GCal: events.list primary, fromGmail, trip dates +-2 days, fields mask
+  GCal-->>App: bookings (id, status, updated, summary, times, place)
+  App->>App: reconcile by HMAC of id and updated time
+  App->>App: new, changed and cancelled bookings to the review inbox
+```
+
+The Gmail read uses a separate grant from the mirror (`calendar.readonly`), asked for only when a person turns sync on. The sync on open runs after the response (`after()` in `syncGmailAfterOpen`) and is throttled to once in 15 minutes per person and trip by a conditional update on `last_checked_at`, so two tabs never read twice. The daily cron (`/api/cron/daily`, `vercel.json`) reads every on pair, oldest full read first, within 200 pairs and 50 seconds.
 
 ## Screens and layout
 
@@ -320,6 +344,11 @@ erDiagram
   users ||--o| google_connections : has
   trips ||--o{ calendar_mirrors : "one per member"
   calendar_mirrors ||--o{ mirror_events : "event map"
+  users ||--o| gmail_sync_connections : "sealed read only token"
+  trips ||--o{ gmail_sync_trips : "per person with sync on"
+  gmail_sync_trips ||--o{ gmail_sync_events : "event key and version"
+  gmail_sync_events }o--o| imported_items : "entry it made"
+  gmail_sync_events }o--o| items : "item it became"
 ```
 
 ## Decisions
@@ -331,6 +360,8 @@ erDiagram
 | Assistant auth is a secret link (token in the URL), also accepted as a Bearer header | Claude and ChatGPT custom connectors accept a URL with no auth or with OAuth; a secret URL works in both today. Tokens are hashed, scoped to a trip, read or propose, and revocable | Add OAuth 2.1 to the MCP endpoint so connectors can sign in without a secret link |
 | Google mirror is one way, app to Google, one calendar per member | One source of truth. Per member, because visibility differs per member | Two way sync is not planned: edits belong in the app |
 | Mirror scope `calendar.app.created` | Least privilege: no access to the person's other calendars | n/a |
+| Gmail sync reads `events.list` with `eventTypes=fromGmail` and `updatedMin`, never a sync token, under its own `calendar.readonly` grant without identity scopes (WP-51) | Google does not allow a sync token with `eventTypes`; the window is small (one trip plus 2 days), so a full read once a day plus `updatedMin` reads on open are cheap. Keeping no Google email or account id is least data | Google lets `syncToken` work with `eventTypes`, or the app gets Gmail API access (it should not) |
+| A cancelled Gmail booking that was added is a remove entry in the inbox, never a silent delete (WP-51) | "Imports never overwrite silently": Delete (with Undo) or Keep is the person's choice; the entry is made only for an item everyone can see, so the inbox count leaks nothing | n/a |
 | Mirrored events have no reminders and do not include codes or seats by default | v1 has no notifications; a Google calendar can be shared beyond the app's permissions | Per member setting `includeSensitive` exists and is off |
 | Places resolve offline first (airports, city-timezones, countries-and-timezones), then optionally by address lookup (OpenStreetMap, cached, `ADDRESS_LOOKUP=openstreetmap`); unclear results are saved as flags on the item and shown as checks | Times must be right without asking for offsets; when unsure, say so rather than guess | Off by default because it sends booking addresses to OpenStreetMap |
 | PGlite for dev and tests, Postgres in production | Same SQL and migrations; nobody installs a database to run tests. Each test process migrates one in-memory database, snapshots it, and every test database starts from that snapshot, so tests do not each rerun every migration. Vitest runs one worker per two logical cores: every worker starts its own WebAssembly Postgres, and with one per logical core those starts competed until first tests timed out | Never for prod: PGlite is single process |

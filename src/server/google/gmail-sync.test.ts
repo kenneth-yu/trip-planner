@@ -5,11 +5,13 @@ import * as schema from "../db/schema";
 import { TRIP_ID, TRAVELERS, USERS } from "@/fixtures/december-trip";
 import { kenny, testContext } from "../testing";
 import { present } from "@/testing/present";
+import { tick } from "@/testing/clock";
 import { EventLimitExceeded, FakeGmailBookings, GMAIL_EVENT_TYPE, GMAIL_FIELDS, GoogleApiError, GoogleAuthorizationError, gmailBookingOf, googleCalendarReader, type GmailBooking } from "./calendar-api";
 import { gmailEventKey, gmailWindow, syncGmailTrip } from "./gmail-sync";
 import { MAX_EVENTS } from "./import";
 import { connectGmailSync, syncOnOpen } from "../services/gmail-sync-service";
-import { approveEntry, countWaiting, discardEntry, listInbox } from "../services/inbox-service";
+import { approveAllClean, approveEntry, countWaiting, deleteCancelledItem, discardEntry, keepEntry, listInbox, NeedsDecision } from "../services/inbox-service";
+import { undoActivity } from "../services/activity-service";
 import { getTripView } from "../services/trip-service";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
 
@@ -75,7 +77,8 @@ describe("what is asked of Google", () => {
     const reader = googleCalendarReader(async () => "access", fetchImpl);
     await reader.listGmailBookings({ timeMin: "2026-11-29T00:00:00.000Z", timeMax: "2026-12-18T00:00:00.000Z" }, MAX_EVENTS);
     await reader.listGmailBookings({ timeMin: "2026-11-29T00:00:00.000Z", timeMax: "2026-12-18T00:00:00.000Z", updatedMin: "2026-12-01T00:00:00.000Z" }, MAX_EVENTS);
-    const [full, recent] = urls.map(present);
+    const full = present(urls[0]);
+    const recent = present(urls[1]);
     expect(full.pathname).toBe("/calendar/v3/calendars/primary/events");
     expect(Object.fromEntries(full.searchParams)).toEqual({
       eventTypes: "fromGmail",
@@ -229,6 +232,42 @@ describe("what happens to each event", () => {
     expect(present(entry).clean).toBe(false);
     expect(present(entry).proposed.private).toEqual([]);
     expect(await countWaiting(ctx, TRIP_ID, kenny)).toBe(1);
+    await expect(approveEntry(ctx, TRIP_ID, present(entry).id, kenny)).rejects.toBeInstanceOf(NeedsDecision);
+    expect((await approveAllClean(ctx, TRIP_ID, kenny)).added).toBe(0);
+    expect((await getTripView(ctx, TRIP_ID, kenny)).items.some((i) => i.id === saved.itemId)).toBe(true);
+  });
+
+  async function cancelledEntry() {
+    const made = await world();
+    made.gmail.bookings = [booking("dinner", "2026-11-20T00:00:00Z", DINNER)];
+    await made.sync();
+    const saved = await approveEntry(made.ctx, TRIP_ID, present((await made.inbox())[0]).id, kenny);
+    made.gmail.bookings = [booking("dinner", "2026-11-21T00:00:00Z", null, "cancelled")];
+    await made.sync();
+    return { ...made, itemId: saved.itemId, entryId: present((await made.inbox())[0]).id };
+  }
+
+  it("Delete on a cancelled entry deletes the item with an undo, clears the entry, and the booking stays cancelled", async () => {
+    const { ctx, sync, inbox, itemId, entryId } = await cancelledEntry();
+    tick();
+    const done = await deleteCancelledItem(ctx, TRIP_ID, entryId, kenny);
+    expect(done.kind).toBe("deleted");
+    expect((await getTripView(ctx, TRIP_ID, kenny)).items.some((i) => i.id === itemId)).toBe(false);
+    expect(await inbox()).toEqual([]);
+    if (done.kind !== "deleted") throw new Error("expected a delete");
+    await undoActivity(ctx, TRIP_ID, kenny, done.activityId);
+    expect((await getTripView(ctx, TRIP_ID, kenny)).items.some((i) => i.id === itemId)).toBe(true);
+    expect(await sync()).toEqual({ kind: "checked", newBookings: 0, changes: 0 });
+    expect(await inbox()).toEqual([]);
+  });
+
+  it("Keep on a cancelled entry leaves the item and the entry never comes back", async () => {
+    const { ctx, sync, inbox, itemId, entryId } = await cancelledEntry();
+    await keepEntry(ctx, TRIP_ID, entryId, kenny);
+    expect((await getTripView(ctx, TRIP_ID, kenny)).items.some((i) => i.id === itemId)).toBe(true);
+    expect(await inbox()).toEqual([]);
+    expect(await sync()).toEqual({ kind: "checked", newBookings: 0, changes: 0 });
+    expect(await countWaiting(ctx, TRIP_ID, kenny)).toBe(0);
   });
 
   it("an event that is not fromGmail is never read", async () => {
@@ -310,7 +349,7 @@ describe("what is kept", () => {
     await approveEntry(ctx, TRIP_ID, present((await inbox()).find((e) => e.match === null)).id, kenny);
     gmail.bookings = [booking("google-event-id-123", "2026-11-21T00:00:00Z", null, "cancelled")];
     await sync();
-    const tables = Object.values(schema).filter((v): v is PgTable => v instanceof PgTable);
+    const tables = Object.values(schema).flatMap((v) => (v instanceof PgTable ? [v] : []));
     for (const table of tables) {
       const rows = await db.select().from(table);
       const text = JSON.stringify(rows);

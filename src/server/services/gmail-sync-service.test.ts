@@ -1,0 +1,244 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import * as t from "../db/schema";
+import { TRIP_ID, USERS } from "@/fixtures/december-trip";
+import { jacob, kenny, testContext } from "../testing";
+import { present } from "@/testing/present";
+import { decryptSecret } from "../auth/tokens";
+import { FakeGmailBookings, GMAIL_EVENT_TYPE } from "../google/calendar-api";
+import { syncGmailTrip } from "../google/gmail-sync";
+import { AccessDenied } from "@/domain/visibility/project";
+import type { Requester } from "@/domain/types";
+import { checkGmailNow, connectGmailSync, disconnectGmailSync, gmailSyncPausedOn, gmailSyncStatus, runDailyGmailSync, stopGmailSync, turnOnGmailSync } from "./gmail-sync-service";
+import { changeRole, removeMember } from "./sharing-service";
+import { deleteAccount, deleteTrip } from "./deletion-service";
+import { createTrip, quickAddItem } from "./trip-service";
+import { listInbox } from "./inbox-service";
+
+beforeAll(() => {
+  process.env.SESSION_SECRET = "test-secret-test-secret-test-secret-0123";
+  process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
+});
+
+const lwin: Requester = { kind: "member", userId: USERS.lwin.id, homeZone: USERS.lwin.homeZone };
+const TOKEN = "refresh-token-PLACEHOLDER";
+
+async function world(revoke: "revoked" | "unreachable" = "revoked") {
+  const gmail = new FakeGmailBookings();
+  const revoked: string[] = [];
+  const made = await testContext({
+    withItems: true,
+    overrides: {
+      gmail: {
+        reader: () => gmail,
+        revoke: async (token) => {
+          revoked.push(token);
+          return revoke;
+        },
+      },
+    },
+  });
+  return { ...made, gmail, revoked };
+}
+
+async function rowsFor(db: Awaited<ReturnType<typeof world>>["db"], userId: string) {
+  return {
+    connections: await db.select().from(t.gmailSyncConnections).where(eq(t.gmailSyncConnections.userId, userId)),
+    trips: await db.select().from(t.gmailSyncTrips).where(eq(t.gmailSyncTrips.userId, userId)),
+    events: await db.select().from(t.gmailSyncEvents).where(eq(t.gmailSyncEvents.userId, userId)),
+  };
+}
+
+const NOTHING = { connections: [], trips: [], events: [] };
+
+const DINNER = {
+  id: "dinner",
+  status: "confirmed" as const,
+  updated: "2026-11-20T00:00:00Z",
+  event: { eventType: GMAIL_EVENT_TYPE, summary: "Reservation at Sushi Placeholder", start: { dateTime: "2026-12-03T19:00:00+09:00", timeZone: "Asia/Tokyo" }, end: { dateTime: "2026-12-03T21:00:00+09:00", timeZone: "Asia/Tokyo" }, location: "Tokyo", description: "" },
+};
+
+describe("who can turn it on", () => {
+  it("lets an editor connect and turns sync on for that trip", async () => {
+    const { ctx } = await world();
+    await connectGmailSync(ctx, TRIP_ID, jacob, TOKEN);
+    expect(await gmailSyncStatus(ctx, TRIP_ID, jacob)).toMatchObject({ connection: "On", on: true, lastCheckedAt: null, hasDates: true });
+  });
+
+  it("refuses a viewer and a stranger, and stores nothing", async () => {
+    const { ctx, db } = await world();
+    await changeRole(ctx, TRIP_ID, kenny, USERS.jacob.id, "viewer");
+    await expect(connectGmailSync(ctx, TRIP_ID, jacob, TOKEN)).rejects.toThrow(AccessDenied);
+    await expect(connectGmailSync(ctx, TRIP_ID, lwin, TOKEN)).rejects.toThrow(AccessDenied);
+    await expect(turnOnGmailSync(ctx, TRIP_ID, jacob)).rejects.toThrow(AccessDenied);
+    await expect(checkGmailNow(ctx, TRIP_ID, lwin)).rejects.toThrow(AccessDenied);
+    await expect(gmailSyncStatus(ctx, TRIP_ID, lwin)).rejects.toThrow(AccessDenied);
+    expect(await rowsFor(db, USERS.jacob.id)).toEqual(NOTHING);
+    expect(await rowsFor(db, USERS.lwin.id)).toEqual(NOTHING);
+  });
+
+  it("stores the refresh token sealed, never readable as plain text, and no email", async () => {
+    const { ctx, db } = await world();
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    const [row] = await db.select().from(t.gmailSyncConnections);
+    expect(present(row).refreshTokenEnc).not.toContain("PLACEHOLDER");
+    expect(decryptSecret(present(row).refreshTokenEnc)).toBe(TOKEN);
+    expect(JSON.stringify(row)).not.toContain("@");
+  });
+
+  it("turns on a second trip with one tap and no Google screen while the connection is good", async () => {
+    const { ctx } = await world();
+    expect(await turnOnGmailSync(ctx, TRIP_ID, kenny)).toBe("needs_google");
+    const second = await createTrip(ctx, { id: USERS.kenny.id, name: USERS.kenny.name }, "Lisbon");
+    await connectGmailSync(ctx, second, kenny, TOKEN);
+    expect(await turnOnGmailSync(ctx, TRIP_ID, kenny)).toBe("on");
+    expect((await gmailSyncStatus(ctx, TRIP_ID, kenny)).on).toBe(true);
+  });
+
+  it("asks for Google again once the connection is paused", async () => {
+    const { ctx, gmail } = await world();
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    const { GoogleAuthorizationError } = await import("../google/calendar-api");
+    gmail.failNext = new GoogleAuthorizationError(401, "Google Calendar GET failed: 401");
+    expect(await checkGmailNow(ctx, TRIP_ID, kenny)).toEqual({ kind: "paused" });
+    expect(await gmailSyncPausedOn(ctx, TRIP_ID, USERS.kenny.id)).toBe(true);
+    expect(await gmailSyncPausedOn(ctx, TRIP_ID, USERS.jacob.id)).toBe(false);
+    await stopGmailSync(ctx, TRIP_ID, kenny);
+    expect(await turnOnGmailSync(ctx, TRIP_ID, kenny)).toBe("needs_google");
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    expect(await gmailSyncStatus(ctx, TRIP_ID, kenny)).toMatchObject({ connection: "On", pausedAt: null, on: true });
+  });
+
+  it("says no dates for a trip with nothing on it", async () => {
+    const { ctx } = await world();
+    const empty = await createTrip(ctx, { id: USERS.kenny.id, name: USERS.kenny.name }, "Somewhere");
+    await connectGmailSync(ctx, empty, kenny, TOKEN);
+    expect((await gmailSyncStatus(ctx, empty, kenny)).hasDates).toBe(false);
+    await quickAddItem(ctx, empty, kenny, { type: "plan", title: "Lunch", city: "Tokyo", startLocal: "2026-12-03T12:00", endLocal: "2026-12-03T13:00" });
+    expect((await gmailSyncStatus(ctx, empty, kenny)).hasDates).toBe(true);
+  });
+});
+
+describe("stopping and disconnecting", () => {
+  it("stopping one trip deletes its rows and keeps the connection", async () => {
+    const { ctx, db, gmail } = await world();
+    gmail.bookings = [DINNER];
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    await checkGmailNow(ctx, TRIP_ID, kenny);
+    await stopGmailSync(ctx, TRIP_ID, kenny);
+    const rows = await rowsFor(db, USERS.kenny.id);
+    expect(rows.connections).toHaveLength(1);
+    expect(rows.trips).toEqual([]);
+    expect(rows.events).toEqual([]);
+  });
+
+  it("disconnecting revokes the token at Google and deletes every row, but leaves waiting entries for the person to decide", async () => {
+    const { ctx, db, gmail, revoked } = await world();
+    gmail.bookings = [DINNER];
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    await checkGmailNow(ctx, TRIP_ID, kenny);
+    expect(await disconnectGmailSync(ctx, kenny)).toBe("revoked");
+    expect(revoked).toEqual([TOKEN]);
+    expect(await rowsFor(db, USERS.kenny.id)).toEqual(NOTHING);
+    expect(await listInbox(ctx, TRIP_ID, kenny)).toHaveLength(1);
+  });
+
+  it("deletes every row even when Google cannot confirm the revoke", async () => {
+    const { ctx, db } = await world("unreachable");
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    expect(await disconnectGmailSync(ctx, kenny)).toBe("unreachable");
+    expect(await rowsFor(db, USERS.kenny.id)).toEqual(NOTHING);
+  });
+
+  it("a role change to viewer deletes that trip's rows for the person", async () => {
+    const { ctx, db, gmail } = await world();
+    gmail.bookings = [DINNER];
+    await connectGmailSync(ctx, TRIP_ID, jacob, TOKEN);
+    await checkGmailNow(ctx, TRIP_ID, jacob);
+    expect((await rowsFor(db, USERS.jacob.id)).events).toHaveLength(1);
+    await changeRole(ctx, TRIP_ID, kenny, USERS.jacob.id, "viewer");
+    const rows = await rowsFor(db, USERS.jacob.id);
+    expect(rows.trips).toEqual([]);
+    expect(rows.events).toEqual([]);
+  });
+
+  it("removing the person from the trip deletes that trip's rows", async () => {
+    const { ctx, db } = await world();
+    await connectGmailSync(ctx, TRIP_ID, jacob, TOKEN);
+    await removeMember(ctx, TRIP_ID, kenny, USERS.jacob.id);
+    expect((await rowsFor(db, USERS.jacob.id)).trips).toEqual([]);
+  });
+
+  it("a sync for someone who became a viewer reads nothing and deletes their rows", async () => {
+    const { ctx, db, gmail } = await world();
+    await connectGmailSync(ctx, TRIP_ID, jacob, TOKEN);
+    await db.update(t.memberships).set({ role: "viewer" }).where(eq(t.memberships.userId, USERS.jacob.id));
+    expect(await syncGmailTrip(ctx, TRIP_ID, USERS.jacob.id, { since: null })).toEqual({ kind: "off" });
+    expect(gmail.requests).toEqual([]);
+    expect((await rowsFor(db, USERS.jacob.id)).trips).toEqual([]);
+  });
+});
+
+describe("deletion", () => {
+  it("deleting the trip leaves no sync row for it", async () => {
+    const { ctx, db, gmail } = await world();
+    gmail.bookings = [DINNER];
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    await checkGmailNow(ctx, TRIP_ID, kenny);
+    await deleteTrip(ctx, TRIP_ID, kenny);
+    const rows = await rowsFor(db, USERS.kenny.id);
+    expect(rows.trips).toEqual([]);
+    expect(rows.events).toEqual([]);
+  });
+
+  it("deleting the account revokes first, then leaves no row for the person", async () => {
+    const { ctx, db, gmail, revoked } = await world();
+    gmail.bookings = [DINNER];
+    await connectGmailSync(ctx, TRIP_ID, jacob, TOKEN);
+    await checkGmailNow(ctx, TRIP_ID, jacob);
+    expect(await deleteAccount(ctx, USERS.jacob.id, { removeHiddenItemsInSharedTrips: true })).toEqual({ blockedBy: [] });
+    expect(revoked).toEqual([TOKEN]);
+    expect(await rowsFor(db, USERS.jacob.id)).toEqual(NOTHING);
+  });
+});
+
+describe("the daily run", () => {
+  async function many(n: number) {
+    const made = await world();
+    await connectGmailSync(made.ctx, TRIP_ID, kenny, TOKEN);
+    for (let i = 1; i < n; i++) {
+      const trip = await createTrip(made.ctx, { id: USERS.kenny.id, name: USERS.kenny.name }, `Trip ${i}`);
+      await quickAddItem(made.ctx, trip, kenny, { type: "plan", title: "Lunch", city: "Tokyo", startLocal: "2026-12-03T12:00", endLocal: "2026-12-03T13:00" });
+      await turnOnGmailSync(made.ctx, trip, kenny);
+    }
+    return made;
+  }
+
+  it("syncs at most the batch size, oldest check first", async () => {
+    const { ctx, gmail, db } = await many(3);
+    const result = await runDailyGmailSync(ctx, () => 0, { maxPairs: 2, budgetMs: 50_000 });
+    expect(result).toMatchObject({ pairs: 2, checked: 2, stoppedEarly: false });
+    expect(gmail.requests).toHaveLength(2);
+    const unchecked = (await db.select().from(t.gmailSyncTrips)).filter((r) => r.lastFullAt === null);
+    expect(unchecked).toHaveLength(1);
+    await runDailyGmailSync(ctx, () => 0, { maxPairs: 1, budgetMs: 50_000 });
+    expect((await db.select().from(t.gmailSyncTrips)).filter((r) => r.lastFullAt === null)).toEqual([]);
+  });
+
+  it("stops when the time budget is spent", async () => {
+    const { ctx, gmail } = await many(3);
+    let spent = 0;
+    const result = await runDailyGmailSync(ctx, () => (spent += 30_000) - 30_000, { maxPairs: 200, budgetMs: 50_000 });
+    expect(result).toMatchObject({ pairs: 2, stoppedEarly: true });
+    expect(gmail.requests).toHaveLength(2);
+  });
+
+  it("skips a paused person and a trip whose window has ended", async () => {
+    const later = new Date("2027-02-01T00:00:00Z");
+    const gmail = new FakeGmailBookings();
+    const { ctx } = await testContext({ withItems: true, overrides: { now: () => later, gmail: { reader: () => gmail, revoke: async () => "revoked" } } });
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    expect(await runDailyGmailSync(ctx, () => 0)).toMatchObject({ pairs: 1, checked: 0, skipped: 1 });
+    expect(gmail.requests).toEqual([]);
+  });
+});
