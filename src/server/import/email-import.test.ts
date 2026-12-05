@@ -10,7 +10,7 @@ import { openJson } from "../crypto/sealed";
 import { importPayloadSchema } from "../crypto/schemas";
 import { RATE_RULES } from "../security/rate-limit";
 import { jacob, kenny, testContext } from "../testing";
-import { listInbox } from "../services/inbox-service";
+import { approveEntry, discardEntry, listInbox } from "../services/inbox-service";
 import { NotFound } from "../services/trip-service";
 import { EmlError } from "./eml";
 import { EmailImportUnavailable, emailImportAvailable, importEmailFile, importEmailText, looksLikeCalendar, looksLikeRawEmail, NoBookingsFound, TooManyEmailImports } from "./email-import";
@@ -174,6 +174,24 @@ describe("pasting a booking email", () => {
     }
     expect(JSON.stringify([batches, activity])).not.toMatch(/PLACEHOLDER|lounge|example\.test|CX509|NH159/);
     expect(batches.map((b) => b.label)).toEqual(["Booking email", "Booking email"]);
+  });
+
+  it("keeps the extracted booking and its code only while the entry waits: approving or discarding settles it like any import", async () => {
+    const { ctx, db } = await testContext({ withItems: false });
+    await importEmailText(ctx, TRIP_ID, kenny, CX509);
+    await importEmailFile(ctx, TRIP_ID, kenny, chosen(NH159_EML), anyDates);
+    const [first, second] = await listInbox(ctx, TRIP_ID, kenny);
+    const pending = await db.query.importedItems.findMany();
+    expect(pending.map((row) => JSON.stringify(openJson(present(row.sealed), importPayloadSchema, "import", row.id))).join()).toMatch(/PLACEHOLDER_C|PLACEHOLDER_A/);
+    await approveEntry(ctx, TRIP_ID, present(first).id, kenny);
+    await discardEntry(ctx, TRIP_ID, present(second).id, kenny);
+    for (const row of await db.query.importedItems.findMany()) {
+      const payload = openJson(present(row.sealed), importPayloadSchema, "import", row.id);
+      expect(payload.raw).toEqual([]);
+      expect(payload.unparsed).toEqual([]);
+      expect(payload.proposed.private).toEqual([]);
+      expect(JSON.stringify(payload)).not.toMatch(/PLACEHOLDER/);
+    }
   });
 
   it("reads a pasted raw message through its headers, so its Date sets the year of a date written without one", async () => {

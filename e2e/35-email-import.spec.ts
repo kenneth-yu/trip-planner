@@ -73,6 +73,33 @@ test("Bring in bookings has one filled button on a phone, paste first, and is ax
   expect(await kenny.title()).not.toContain("Import bookings");
 });
 
+for (const width of [320, 390, 1280]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`Bring in bookings at ${width} px in ${colorScheme} is axe clean with the dates open and a problem showing, and its controls are 44 px`, async ({ browser }) => {
+      const context = await browser.newContext({ colorScheme, viewport: { width, height: 844 } });
+      try {
+        const page = await context.newPage();
+        await page.goto(`/api/dev/sign-in?as=kenny&next=${encodeURIComponent(`${IMPORT}?problem=no_bookings`)}`);
+        await expect(page.getByRole("heading", { name: "Bring in bookings" })).toBeVisible();
+        await page.getByText("Only these dates").click();
+        await expect(page.getByLabel("From")).toBeVisible();
+        expect(await seriousViolations(page)).toEqual([]);
+        const small = await page.locator("main button, main summary, main input, main textarea").evaluateAll((els) =>
+          els
+            .map((el) => ({ name: el.getAttribute("name") ?? el.textContent ?? el.tagName, rect: el.getBoundingClientRect() }))
+            .filter(({ rect }) => rect.width > 0 && (rect.height < 43.5 || rect.width < 43.5))
+            .map(({ name, rect }) => `${name} ${Math.round(rect.width)}x${Math.round(rect.height)}`),
+        );
+        expect(small).toEqual([]);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
 test("pasting the CX509 email lands one entry in the inbox, matched to the CX509 on the trip, with nothing from the email in the address", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", IMPORT);
   await kenny.getByLabel("Paste a booking email or message").fill(CX509_EMAIL);
