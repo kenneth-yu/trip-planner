@@ -16,6 +16,8 @@ import { assertCanEditItem, assertCanEditTrip, codeAccessOf, canSeeItem, importe
 import { isClean, planCalendarImport, planProposals, type InboxEntryDraft } from "@/domain/import/pipeline";
 import { applyDifference, completeness, mergeRecords, sharedDifferences, type Choices, type Mergeable } from "@/domain/import/matching";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
+import { planEmailImport } from "@/domain/import/email/plan";
+import type { EmailInput } from "@/domain/import/email/types";
 import type { Difference, ImportSource, ProposedItem } from "@/domain/import/proposal";
 import type { Finding } from "@/domain/checks/checks";
 import { recordsDisagreeActions } from "@/domain/checks/actions";
@@ -89,6 +91,23 @@ export async function importCalendarEvents(
     homeZone: requester.homeZone,
     geocode: places.geocode,
   });
+  return insertBatch(ctx, tripId, requester, opts, drafts);
+}
+
+export async function importEmail(ctx: ServiceContext, tripId: string, requester: Requester, input: EmailInput, opts: BatchInput): Promise<{ batchId: string | null; count: number }> {
+  const agg = await requireAggregate(ctx.db, tripId);
+  assertCanEditTrip(agg, requester);
+  const view = projectTrip(agg, requester);
+  const me = agg.travelers.find((x) => requester.kind === "member" && x.userId === requester.userId);
+  const places = await placeContextFor(ctx, view.items, requester.homeZone, []);
+  const drafts = planEmailImport(input, view.items, {
+    calendarTravelers: {},
+    defaultTravelerIds: me ? [me.id] : agg.travelers.map((x) => x.id),
+    groupTravelerIds: agg.travelers.map((x) => x.id),
+    homeZone: requester.homeZone,
+    geocode: places.geocode,
+  });
+  if (drafts.length === 0) return { batchId: null, count: 0 };
   return insertBatch(ctx, tripId, requester, opts, drafts);
 }
 

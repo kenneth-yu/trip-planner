@@ -134,9 +134,10 @@ describe("resetting the limits for a test run", () => {
 });
 
 describe("the import rules", () => {
-  it("allow 30 Google import requests and 10 calendar link fetches in a 15 minute window", () => {
+  it("allow 30 Google import requests, 10 calendar link fetches and 20 booking email imports in a 15 minute window", () => {
     expect(RATE_RULES.googleImport).toEqual({ id: "googleImport", limit: 30, windowMs: 15 * 60_000 });
     expect(RATE_RULES.icsUrl).toEqual({ id: "icsUrl", limit: 10, windowMs: 15 * 60_000 });
+    expect(RATE_RULES.emailImport).toEqual({ id: "emailImport", limit: 20, windowMs: 15 * 60_000 });
   });
 });
 
