@@ -38,10 +38,13 @@ export type DeadlineRead = { status: "none" } | { status: "unreadable" } | { sta
 
 type ClockRead = { status: "unreadable" } | { status: "read"; clock: string | null };
 
+const AM_PM_CLOCK_TEXT = /\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|\b(?:noon|midnight)\b/i;
+
 function readTime(clause: string, date: DateMention): ClockRead {
   const amPm = readClock(clause);
   const twentyFour = clockAfterDate(clause, date) ?? clockBeforeDate(clause, date);
-  if (countClockShapes(clause) !== (twentyFour === null ? 0 : 1)) return { status: "unreadable" };
+  const unreadClocks = amPm === null ? clause : clause.replace(AM_PM_CLOCK_TEXT, " ");
+  if (countClockShapes(unreadClocks) !== (twentyFour === null ? 0 : 1)) return { status: "unreadable" };
   if (amPm !== null && twentyFour !== null && amPm !== twentyFour) return { status: "unreadable" };
   return { status: "read", clock: twentyFour ?? amPm };
 }

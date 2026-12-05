@@ -95,7 +95,7 @@ const NOT_AM_PM_OR_DURATION = "(?!\\s*[ap]\\.?m\\b)(?!\\s*(?:h|hrs?|hours?|m|min
 const CLOCK_24 = `(\\d{1,2}):(\\d{2})(?![\\d:])${NOT_AM_PM_OR_DURATION}`;
 const CLOCK_AFTER_DATE = new RegExp(`^,?\\s+${CLOCK_24}`, "i");
 const CLOCK_BEFORE_DATE = new RegExp(`(?<![\\d:])${CLOCK_24},?\\s+$`, "i");
-const CLOCK_SHAPE = new RegExp(`\\d:\\d{2}(?::\\d+)*${NOT_AM_PM_OR_DURATION}`, "gi");
+const CLOCK_SHAPE = /\d+:\d+/g;
 
 function clock24(m: RegExpExecArray | null): string | null {
   if (!m) return null;

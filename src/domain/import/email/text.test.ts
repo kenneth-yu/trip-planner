@@ -512,9 +512,10 @@ describe("a deadline with a 24-hour time next to an SMS-style flight", () => {
     expect(result.unparsed).toEqual([line]);
   });
 
-  it("does not read a duration as the deadline's time", () => {
-    const flight = only(extractFromText(textEmail(`${sms}\nFree cancellation until 10 Dec 2:45 hrs`), ctx));
-    expect(flight.deadlines.map((d) => d.at)).toEqual([fromLocal("2026-12-10T00:00", "Asia/Hong_Kong")]);
+  it.each(["Free cancellation until 10 Dec 2:45 hrs", "Free cancellation until 10 Dec 18:00 hrs", "Free cancellation until 10 Dec 18:00h", "Free cancellation until 10 Dec 6:00 p.m."])("gives no deadline and lists the sentence when a time is not read as the deadline's: %s", (line) => {
+    const result = extractFromText(textEmail(`${sms}\n${line}`), ctx);
+    expect(only(result).deadlines).toEqual([]);
+    expect(result.unparsed).toEqual([line]);
   });
 });
 

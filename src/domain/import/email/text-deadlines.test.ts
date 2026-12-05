@@ -46,10 +46,15 @@ describe("a deadline whose 24-hour time cannot be read with confidence", () => {
   });
 });
 
-describe("a deadline with a duration after the date", () => {
-  it.each(["10 Dec 2:45 hrs", "10 Dec 2:45h", "10 Dec 0:45 mins", "10 Dec 2:45 hours"])("reads %s as the date alone", (when) => {
-    expect(at(`Free cancellation until ${when}`)).toBe("2026-12-10T00:00");
-    expect(at(`Non refundable after ${when}`)).toBe("2026-12-11T00:00");
+describe("a deadline with a time it does not read as the deadline's time", () => {
+  const patterns = ["Free cancellation until", "Non refundable after", "Cancel or change by", "Partial refund if cancelled before"];
+
+  it.each(["10 Dec 2:45 hrs", "10 Dec 2:45h", "10 Dec 0:45 mins", "10 Dec 2:45 hours"])("is unreadable with a duration, never the date alone: %s", (when) => {
+    expect(patterns.map((p) => read(`${p} ${when}`))).toEqual(patterns.map(() => ({ status: "unreadable" })));
+  });
+
+  it.each(["10 Dec 18:00 hrs", "10 Dec 18:00h", "10 Dec 18:00 h", "18:00 hrs 10 Dec", "10 Dec 6:00 p.m.", "10 Dec 13:00pm", "10 Dec 6:00pm or 7:00pm"])("is unreadable, never a midnight or end-of-day deadline: %s", (when) => {
+    expect(patterns.map((p) => read(`${p} ${when}`))).toEqual(patterns.map(() => ({ status: "unreadable" })));
   });
 });
 
