@@ -18,11 +18,21 @@ describe("writes to the device", () => {
     return found.length ? [`${path.relative(src, file)}: ${[...new Set(found)].join(", ")}`] : [];
   });
 
-  it("only the add form's remembered type uses web storage, and docs/SECURITY.md documents its key", () => {
-    expect(uses).toEqual(["app/ui/item-form/item-form.tsx: sessionStorage"]);
-    const form = readFileSync(path.join(src, "app/ui/item-form/item-form.tsx"), "utf8");
-    const key = /LAST_TYPE_KEY = "([^"]+)"/.exec(form)?.[1];
-    expect(key).toBe("trip-planner:last-add-type");
-    expect(readFileSync(path.join(src, "..", "docs", "SECURITY.md"), "utf8")).toContain(`\`${key}\``);
+  it("only the add forms' last choices and sign out's clearing use web storage, and docs/SECURITY.md documents every key", () => {
+    expect(uses).toEqual([
+      "app/trips/[tripId]/ideas/where-memory.ts: sessionStorage",
+      "app/ui/connection/session-keys.ts: sessionStorage",
+      "app/ui/item-form/item-form.tsx: sessionStorage",
+    ]);
+    const read = (file: string) => readFileSync(path.join(src, file), "utf8");
+    const prefix = /SESSION_KEY_PREFIX = "([^"]+)"/.exec(read("app/ui/connection/session-keys.ts"))?.[1];
+    expect(prefix).toBe("trip-planner:");
+    expect(read("app/ui/connection/session-keys.ts")).toMatch(/startsWith\(SESSION_KEY_PREFIX\)/);
+    const typeKey = /LAST_TYPE_KEY = "([^"]+)"/.exec(read("app/ui/item-form/item-form.tsx"))?.[1];
+    expect(typeKey).toBe("trip-planner:last-add-type");
+    const whereKey = /return `\$\{SESSION_KEY_PREFIX\}([^`$]+)\$\{tripId\}`/.exec(read("app/trips/[tripId]/ideas/where-memory.ts"))?.[1];
+    expect(whereKey).toBe("last-idea-where:");
+    const security = readFileSync(path.join(src, "..", "docs", "SECURITY.md"), "utf8");
+    for (const key of [typeKey, `${prefix}${whereKey}{tripId}`]) expect(security, key).toContain(`\`${key}\``);
   });
 });
