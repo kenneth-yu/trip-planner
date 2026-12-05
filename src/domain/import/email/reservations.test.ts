@@ -8,15 +8,22 @@ import twoPassengers from "./fixtures/jsonld-two-passengers.html?raw";
 import graphStayAndEvent from "./fixtures/jsonld-graph-stay-and-event.html?raw";
 import confirmedAndCancelled from "./fixtures/jsonld-confirmed-and-cancelled.html?raw";
 import oneBadBlock from "./fixtures/jsonld-one-bad-block.html?raw";
+import flightCx509 from "./fixtures/jsonld-flight-cx509.txt?raw";
+import stayRepeated from "./fixtures/jsonld-stay-repeated.html?raw";
+import flightRepeated from "./fixtures/jsonld-flight-repeated.html?raw";
+import statusObject from "./fixtures/jsonld-status-object.html?raw";
 import { parseReservations } from "./reservations";
 import type { EmailInput } from "./types";
 
 const ctx: MapContext = { travelerIds: [TRAVELERS.kenny], homeZone: "America/New_York" };
 const twoTravelers: MapContext = { travelerIds: [TRAVELERS.kenny, TRAVELERS.jacob], homeZone: "America/New_York" };
 
-const TOO_MUCH = "This email has more booking data than we read at once. Add the rest by hand.";
-const BAD_JSON = "Part of the booking data in this email could not be read.";
-const BAD_BOOKING = "A booking in this email could not be read. Add it by hand.";
+const TOO_MUCH = "This email has more bookings than we read at once. Add the rest by hand.";
+const BAD_JSON = "Some booking details in this email couldn't be read.";
+const BAD_BOOKING = "One booking in this email couldn't be read. Add it by hand.";
+const NOT_CONFIRMED = "The email says this booking isn't confirmed yet.";
+const ENDS_BEFORE = "This ends before it starts. Check both times.";
+const NO_NAME = "What's it called? The email didn't say.";
 
 function email(html: string): EmailInput {
   return { html, text: null, receivedAt: "2026-11-02T14:00:00.000Z" };
@@ -178,7 +185,7 @@ describe("parseReservations: flights", () => {
 
   it("flags an arrival before the departure", () => {
     const p = present(parseReservations(email(page(flight({}, { arrivalTime: "2026-11-30T05:25:00+09:00" }))), ctx).proposals[0]);
-    expect(p.problems).toContain("This ends before it starts. Check both times.");
+    expect(p.problems).toContain(ENDS_BEFORE);
   });
 
   it("drops a price that does not parse and a code that is too long", () => {
@@ -190,7 +197,7 @@ describe("parseReservations: flights", () => {
     for (const status of ["http://schema.org/ReservationPending", "https://schema.org/ReservationHold", "ReservationHold"]) {
       const p = present(parseReservations(email(page(flight({ reservationStatus: status }))), ctx).proposals[0]);
       expect(p.status).toBe("needs_review");
-      expect(p.problems).toEqual(["This booking is not confirmed yet."]);
+      expect(p.problems).toEqual([NOT_CONFIRMED]);
     }
   });
 
@@ -270,7 +277,8 @@ describe("parseReservations: stays", () => {
     const node = { ...base, reservationFor: { ...base.reservationFor, name: undefined } };
     const p = present(parseReservations(email(page(node)), ctx).proposals[0]);
     expect(p.title).toBe("Stay");
-    expect(p.problems).toEqual(["What is this stay called?"]);
+    expect(p.stay?.propertyName).toBe("Stay");
+    expect(p.problems).toEqual([NO_NAME]);
   });
 
   it("reports a stay with no dates as unread", () => {
@@ -319,6 +327,14 @@ describe("parseReservations: events", () => {
     expect(p.problems).toEqual(["What time is this?"]);
   });
 
+  it("titles an event with no name Plan and asks what it is called", () => {
+    const node = { "@type": "EventReservation", reservationFor: { startDate: "2026-12-03T19:00:00", location: "Placeholder Hall, Hong Kong" } };
+    const p = present(parseReservations(email(page(node)), ctx).proposals[0]);
+    expect(p.title).toBe("Plan");
+    expect(p.status).toBe("needs_review");
+    expect(p.problems).toEqual([NO_NAME]);
+  });
+
   it("reads an event with a place given as plain text", () => {
     const node = { "@type": "EventReservation", reservationFor: { name: "Show", startDate: "2026-12-03T19:00:00", endDate: "2026-12-03T21:00:00", location: "Placeholder Hall, Hong Kong" } };
     const p = present(parseReservations(email(page(node)), ctx).proposals[0]);
@@ -350,6 +366,33 @@ describe("parseReservations: cancellations", () => {
   it("counts a cancelled booking even when its details are unreadable, for every kind", () => {
     const result = parseReservations(email(page({ "@type": "FlightReservation", reservationStatus: "ReservationCancelled" }, { "@type": "LodgingReservation", reservationStatus: "ReservationCancelled" }, { "@type": "EventReservation", reservationStatus: "ReservationCancelled" })), ctx);
     expect(result).toEqual({ proposals: [], unparsed: [], cancelled: 3 });
+  });
+
+  it("reads a cancelled status given as an object", () => {
+    expect(parseReservations(email(statusObject), ctx)).toEqual({ proposals: [], unparsed: [], cancelled: 1 });
+    for (const reservationStatus of [{ "@id": "http://schema.org/ReservationCancelled" }, { "@type": "ReservationCancelled" }, { name: "schema:ReservationCancelled" }, [{ url: "https://schema.org/ReservationCancelled" }]]) {
+      expect(parseReservations(email(page(flight({ reservationStatus }))), ctx)).toEqual({ proposals: [], unparsed: [], cancelled: 1 });
+    }
+    const pending = present(parseReservations(email(page(flight({ reservationStatus: { "@id": "http://schema.org/ReservationPending" } }))), ctx).proposals[0]);
+    expect(pending.problems).toEqual([NOT_CONFIRMED]);
+    expect(present(parseReservations(email(page(flight({ reservationStatus: { "@id": "http://example.test/Unknown" } }))), ctx).proposals[0]).status).toBe("confirmed");
+  });
+
+  it("counts every cancellation past the cap without using it up", () => {
+    const cancelledFlights = Array.from({ length: 70 }, (_, i) => flight({ reservationNumber: `PLACEHOLDER_C${i}`, reservationStatus: "http://schema.org/ReservationCancelled" }, { flightNumber: String(100 + i) }));
+    const confirmed = Array.from({ length: 10 }, (_, i) => flight({}, { flightNumber: String(500 + i) }));
+    const result = parseReservations(email(page(cancelledFlights, confirmed)), ctx);
+    expect(result.proposals).toHaveLength(10);
+    expect(result.cancelled).toBe(70);
+    expect(result.unparsed).toEqual([]);
+  });
+
+  it("counts cancellations between the confirmed ones and still caps the rest at 50", () => {
+    const mixed = Array.from({ length: 120 }, (_, i) => (i % 2 === 0 ? flight({ reservationNumber: `PLACEHOLDER_C${i}`, reservationStatus: "ReservationCancelled" }, { flightNumber: String(100 + i) }) : flight({}, { flightNumber: String(100 + i) })));
+    const result = parseReservations(email(page(mixed)), ctx);
+    expect(result.proposals).toHaveLength(50);
+    expect(result.cancelled).toBe(60);
+    expect(result.unparsed).toEqual([TOO_MUCH]);
   });
 
   it("keeps a passenger's proposal when only the other passenger's reservation is cancelled", () => {
@@ -391,6 +434,54 @@ describe("parseReservations: forms of JSON LD", () => {
   it("reads every script block, ignoring other scripts and other types of ld+json", () => {
     const html = `<script type="text/javascript">var x = 1;</script>${page(flight())}<script data-type="application/ld+json">${JSON.stringify(lodging())}</script><script type=application/ld+json>${JSON.stringify(lodging())}</script>`;
     expect(parseReservations(email(html), ctx).proposals.map((p) => p.type)).toEqual(["flight", "stay"]);
+  });
+
+  it("reads the text when the html part is empty or only whitespace", () => {
+    for (const html of ["", "  ", "\n\t "]) {
+      const result = parseReservations({ html, text: flightCx509, receivedAt: null }, ctx);
+      expect(result.unparsed).toEqual([]);
+      expect(result.proposals).toHaveLength(1);
+      const p = present(result.proposals[0]);
+      expect(p).toMatchObject({ type: "flight", title: "CX509", status: "confirmed", flight: { flightNumber: "CX509", fromAirport: "NRT", toAirport: "HKG" } });
+      expect(p.start).toEqual(fromLocal("2026-12-05T08:50", "Asia/Tokyo"));
+      expect(p.end).toEqual(fromLocal("2026-12-05T13:25", "Asia/Hong_Kong"));
+    }
+  });
+
+  it("still prefers html with content over the text", () => {
+    expect(parseReservations({ html: page(lodging()), text: flightCx509, receivedAt: null }, ctx).proposals.map((p) => p.type)).toEqual(["stay"]);
+  });
+
+  it("reads a reservation repeated in two blocks once", () => {
+    const result = parseReservations(email(stayRepeated), ctx);
+    expect(result.unparsed).toEqual([]);
+    expect(result.proposals).toHaveLength(1);
+    expect(present(result.proposals[0]).private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_H" }]);
+  });
+
+  it("reads a flight repeated in two blocks as one flight with one private row", () => {
+    const result = parseReservations(email(flightRepeated), ctx);
+    expect(result.proposals).toHaveLength(1);
+    expect(present(result.proposals[0]).private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "30K" }]);
+  });
+
+  it("adds no second identical private row when the same flight differs only in fields it does not read", () => {
+    const result = parseReservations(email(page(flight({ url: "https://example.test/a" }), flight({ url: "https://example.test/b" }))), ctx);
+    expect(result.proposals).toHaveLength(1);
+    expect(present(result.proposals[0]).private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A" }]);
+    const pending = present(parseReservations(email(page(flight(), flight({ reservationStatus: "ReservationPending" }))), ctx).proposals[0]);
+    expect(pending.private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A" }]);
+    expect(pending.problems).toEqual([NOT_CONFIRMED]);
+  });
+
+  it("counts a cancellation repeated in two blocks once", () => {
+    const cancelled = flight({ reservationStatus: "ReservationCancelled" });
+    expect(parseReservations(email(page(cancelled, cancelled)), ctx)).toEqual({ proposals: [], unparsed: [], cancelled: 1 });
+  });
+
+  it("keeps two different reservations that share a deep prefix", () => {
+    const deep = (leaf: string) => lodging({ reservationFor: { ...lodging().reservationFor, a: { b: { c: { d: { e: { f: leaf } } } } } } });
+    expect(parseReservations(email(page(deep("x"), deep("y"))), ctx).proposals).toHaveLength(2);
   });
 
   it("reads a pasted source from the text when there is no html", () => {
@@ -438,11 +529,39 @@ describe("parseReservations: bad and oversized data", () => {
     expect(result.proposals).toHaveLength(1);
   });
 
+  it("counts the block limit in UTF-8 bytes", () => {
+    const wide = JSON.stringify({ "@type": "FlightReservation", reservationNumber: "PLACEHOLDER_WIDE", padding: "\u3042".repeat(200 * 1024) });
+    const result = parseReservations(email(page(wide, flight())), ctx);
+    expect(result.unparsed).toEqual([TOO_MUCH]);
+    expect(result.proposals).toHaveLength(1);
+    expect(JSON.stringify(result)).not.toContain("PLACEHOLDER_WIDE");
+    const ascii = JSON.stringify({ ...flight(), padding: "x".repeat(200 * 1024) });
+    const read = parseReservations(email(page(ascii)), ctx);
+    expect(read.unparsed).toEqual([]);
+    expect(read.proposals).toHaveLength(1);
+  });
+
   it("reads at most 50 reservations from the blocks it reads", () => {
     const many = Array.from({ length: 60 }, (_, i) => flight({}, { flightNumber: String(100 + i) }));
     const result = parseReservations(email(page(many)), ctx);
     expect(result.proposals).toHaveLength(50);
     expect(result.unparsed).toEqual([TOO_MUCH]);
+  });
+
+  it("counts cancellations only as far as the walker's node limit, across every block", () => {
+    const block = Array.from({ length: 2100 }, (_, i) => ({ "@type": "FlightReservation", reservationStatus: "ReservationCancelled", n: i }));
+    const result = parseReservations(email(page(...Array.from({ length: 20 }, () => block))), ctx);
+    expect(result).toEqual({ proposals: [], unparsed: [], cancelled: 1999 });
+    const distinct = Array.from({ length: 20 }, (_, b) => block.slice(0, 1999).map((node) => ({ ...node, b })));
+    expect(parseReservations(email(page(...distinct)), ctx)).toEqual({ proposals: [], unparsed: [], cancelled: 20 * 1999 });
+  });
+
+  it("does not hang on deeply nested reservations repeated in many blocks", () => {
+    const deep = `${"[".repeat(10_000)}"PLACEHOLDER_DEEP"${"]".repeat(10_000)}`;
+    const node = `{"@type":"EventReservation","reservationFor":{"name":"Show","startDate":"2026-12-03T19:00:00","location":"Hong Kong","extra":${deep}}}`;
+    const result = parseReservations(email(page(...Array.from({ length: 20 }, () => node))), ctx);
+    expect(result.proposals).toHaveLength(20);
+    expect(JSON.stringify(result)).not.toContain("PLACEHOLDER_DEEP");
   });
 
   it("does not hang on many unclosed script tags", () => {

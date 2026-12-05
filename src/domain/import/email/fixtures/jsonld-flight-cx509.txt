@@ -1,0 +1,25 @@
+Subject: Your booking is confirmed
+From: Example Air <bookings@example.test>
+
+<html>
+<body>
+<p>Flight CX509 from NRT to HKG on Sat Dec 5, 2026.</p>
+<script type="application/ld+json">
+{
+  "@context": "http://schema.org",
+  "@type": "FlightReservation",
+  "reservationNumber": "PLACEHOLDER_C",
+  "reservationStatus": "http://schema.org/ReservationConfirmed",
+  "reservationFor": {
+    "@type": "Flight",
+    "flightNumber": "509",
+    "airline": { "@type": "Airline", "iataCode": "CX" },
+    "departureAirport": { "@type": "Airport", "iataCode": "NRT" },
+    "departureTime": "2026-12-05T08:50:00+09:00",
+    "arrivalAirport": { "@type": "Airport", "iataCode": "HKG" },
+    "arrivalTime": "2026-12-05T13:25:00+08:00"
+  }
+}
+</script>
+</body>
+</html>
