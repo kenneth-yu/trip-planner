@@ -1,13 +1,20 @@
 import { DateTime, Info } from "./luxon";
 import type { Zone, ZonedTime } from "../types";
 import { clockText } from "./clock";
+import { memo } from "./memo";
 
 export function toLocal(t: ZonedTime): DateTime {
   return DateTime.fromISO(t.at, { zone: "utc" }).setZone(t.zone);
 }
 
+const msOfIso = memo(
+  5000,
+  (at: string) => at,
+  (at: string) => DateTime.fromISO(at, { zone: "utc" }).toMillis(),
+);
+
 export function instantMs(t: ZonedTime | string): number {
-  return DateTime.fromISO(typeof t === "string" ? t : t.at, { zone: "utc" }).toMillis();
+  return msOfIso(typeof t === "string" ? t : t.at);
 }
 
 export function fromLocal(local: string, zone: Zone): ZonedTime {
@@ -57,9 +64,11 @@ export function formatTimeUntil(fromMs: number, toMs: number): string {
   return days === 1 ? "in 1 day" : `in ${days} days`;
 }
 
-export function localDateKey(t: ZonedTime): string {
-  return toLocal(t).toISODate();
-}
+export const localDateKey = memo(
+  5000,
+  (t: ZonedTime) => `${t.zone} ${t.at}`,
+  (t: ZonedTime) => toLocal(t).toISODate(),
+);
 
 export function offsetAt(zone: Zone, atIso: string): number {
   return DateTime.fromISO(atIso, { zone: "utc" }).setZone(zone).offset;

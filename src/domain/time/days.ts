@@ -3,6 +3,7 @@ import type { BusyBlock, TripView, VisibleItem } from "../visibility/project";
 import type { Zone } from "../types";
 import { buildFlightCard, flightCities, flightLabel, type FlightCard } from "./flight-card";
 import { formatClock, formatDayHeader, homeReference, instantMs, localDateKey, toLocal } from "./format";
+import { memo } from "./memo";
 import { resolvePlace } from "./resolve-place";
 import { leadMs, minutesMs } from "../timeline/travel-times";
 
@@ -12,13 +13,20 @@ export interface Whereabouts {
   zone: Zone;
 }
 
+const cityIn = memo(
+  1000,
+  (text: string) => text,
+  (text: string): string | null => {
+    const r = resolvePlace({ address: text });
+    return r.status === "unknown" ? null : r.city;
+  },
+);
+
 export function itemCity(item: VisibleItem): string | null {
   if (item.type === "flight") return flightCities(item).to;
   if (item.location?.city) return item.location.city;
   const text = [item.location?.address, item.location?.name].filter(Boolean).join(", ");
-  if (!text) return null;
-  const r = resolvePlace({ address: text });
-  return r.status === "unknown" ? null : r.city;
+  return text ? cityIn(text) : null;
 }
 
 export function cityAfter(item: VisibleItem): string | null {

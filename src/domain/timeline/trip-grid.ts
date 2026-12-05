@@ -112,7 +112,8 @@ function nightKeys(stay: VisibleItem): string[] {
 }
 
 function sleepSpans(stays: VisibleItem[], keys: string[], cities: string[]): SleepSpan[] {
-  const byNight = keys.map((key) => stays.find((s) => itemCity(s) && nightKeys(s).includes(key)) ?? null);
+  const nightsOf = stays.map((s) => (itemCity(s) ? new Set(nightKeys(s)) : new Set<string>()));
+  const byNight = keys.map((key) => stays.find((_, i) => nightsOf[i].has(key)) ?? null);
   const runs: Omit<SleepSpan, "start" | "end" | "dates" | "checkOut" | "label">[] = [];
   byNight.forEach((stay, i) => {
     if (!stay) return;
@@ -151,11 +152,6 @@ export function missingTransfers(items: VisibleItem[]): { dayKey: string; from: 
   return out;
 }
 
-function clockChange(item: VisibleItem): string | null {
-  const parts = clockParts(item);
-  return parts ? `clocks ${parts.short}` : null;
-}
-
 function clockParts(item: VisibleItem): { short: string; words: string } | null {
   const minutes = offsetAt(item.end.zone, item.end.at) - offsetAt(item.start.zone, item.start.at);
   if (minutes === 0) return null;
@@ -170,12 +166,12 @@ function travelOn(key: string, items: VisibleItem[], gaps: { dayKey: string; to:
     if (i.type === "flight") {
       const to = flightCities(i).to ?? i.flight?.toAirport ?? "";
       const number = i.flight?.flightNumber || "Flight";
-      const clock = clockParts(i);
       if (localDateKey(i.start) === key) {
         out.push({ key: `dep:${i.id}`, itemId: i.id, kind: "departs", title: `${number} to ${to}`, time: `leaves ${formatClock(toLocal(i.start))}`, headline: `${number} departs ${formatClock(toLocal(i.start))}`, clocks: null, clockWords: null, draft: !i.booked });
       }
       if (localDateKey(i.end) === key) {
-        const clocks = clockChange(i);
+        const clock = clockParts(i);
+        const clocks = clock ? `clocks ${clock.short}` : null;
         out.push({ key: `arr:${i.id}`, itemId: i.id, kind: "lands", title: `Land in ${to}`, time: [formatClock(toLocal(i.end)), clocks].filter(Boolean).join(", "), headline: `${number} lands ${formatClock(toLocal(i.end))}`, clocks: clock?.short ?? null, clockWords: clock?.words ?? null, draft: !i.booked });
       }
     }

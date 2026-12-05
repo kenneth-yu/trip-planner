@@ -1,0 +1,1330 @@
+{
+ "plan": {
+  "stretches": [],
+  "planeNights": [
+   {
+    "night": "2027-03-07",
+    "reason": "date_line",
+    "flightId": "00000000-0000-4000-8600-000000003001",
+    "lands": {
+     "at": "2027-03-08T07:55:00.000Z",
+     "zone": "Asia/Tokyo"
+    },
+    "landsIsEstimated": false,
+    "landsCity": "Tokyo",
+    "line": "Sun Mar 7: on the plane. No bed needed.",
+    "explanation": "You are on the plane overnight and land Mon Mar 8, 4:55pm Tokyo time (2:55am New York)."
+   }
+  ],
+  "entries": [
+   {
+    "kind": "plane",
+    "night": "2027-03-07",
+    "reason": "date_line",
+    "flightId": "00000000-0000-4000-8600-000000003001",
+    "lands": {
+     "at": "2027-03-08T07:55:00.000Z",
+     "zone": "Asia/Tokyo"
+    },
+    "landsIsEstimated": false,
+    "landsCity": "Tokyo",
+    "line": "Sun Mar 7: on the plane. No bed needed.",
+    "explanation": "You are on the plane overnight and land Mon Mar 8, 4:55pm Tokyo time (2:55am New York)."
+   }
+  ],
+  "summary": null
+ },
+ "grid": {
+  "days": [
+   {
+    "key": "2027-03-07",
+    "weekday": "Sun",
+    "day": "7",
+    "month": "Mar",
+    "place": "New York to Tokyo",
+    "today": false
+   },
+   {
+    "key": "2027-03-08",
+    "weekday": "Mon",
+    "day": "8",
+    "month": null,
+    "place": "Tokyo",
+    "today": false
+   },
+   {
+    "key": "2027-03-09",
+    "weekday": "Tue",
+    "day": "9",
+    "month": null,
+    "place": "Tokyo",
+    "today": false
+   },
+   {
+    "key": "2027-03-10",
+    "weekday": "Wed",
+    "day": "10",
+    "month": null,
+    "place": "Tokyo",
+    "today": false
+   },
+   {
+    "key": "2027-03-11",
+    "weekday": "Thu",
+    "day": "11",
+    "month": null,
+    "place": "Kyoto",
+    "today": false
+   },
+   {
+    "key": "2027-03-12",
+    "weekday": "Fri",
+    "day": "12",
+    "month": null,
+    "place": "Kyoto",
+    "today": false
+   },
+   {
+    "key": "2027-03-13",
+    "weekday": "Sat",
+    "day": "13",
+    "month": null,
+    "place": "Kyoto",
+    "today": false
+   },
+   {
+    "key": "2027-03-14",
+    "weekday": "Sun",
+    "day": "14",
+    "month": null,
+    "place": "Tokyo to New York",
+    "today": false
+   }
+  ],
+  "sleep": [
+   {
+    "key": "sleep:2027-03-08",
+    "from": 1,
+    "to": 4,
+    "city": "Tokyo",
+    "cityIndex": 0,
+    "nights": 3,
+    "stays": [
+     "Hotel Gracery Shinjuku"
+    ],
+    "draft": false,
+    "start": 3,
+    "end": 9,
+    "dates": "Mon Mar 8 to Thu Mar 11",
+    "checkOut": "Thu Mar 11",
+    "label": "Tokyo, Mon Mar 8 to Thu Mar 11, 3 nights, Hotel Gracery Shinjuku"
+   },
+   {
+    "key": "sleep:2027-03-11",
+    "from": 4,
+    "to": 7,
+    "city": "Kyoto",
+    "cityIndex": 1,
+    "nights": 3,
+    "stays": [
+     "Ace Hotel Kyoto"
+    ],
+    "draft": false,
+    "start": 9,
+    "end": 15,
+    "dates": "Thu Mar 11 to Sun Mar 14",
+    "checkOut": "Sun Mar 14",
+    "label": "Kyoto, Thu Mar 11 to Sun Mar 14, 3 nights, Ace Hotel Kyoto"
+   }
+  ],
+  "travel": [
+   [
+    {
+     "key": "dep:00000000-0000-4000-8600-000000003001",
+     "itemId": "00000000-0000-4000-8600-000000003001",
+     "kind": "departs",
+     "title": "JL5 to Tokyo",
+     "time": "leaves 1:25pm",
+     "headline": "JL5 departs 1:25pm",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false
+    }
+   ],
+   [
+    {
+     "key": "arr:00000000-0000-4000-8600-000000003001",
+     "itemId": "00000000-0000-4000-8600-000000003001",
+     "kind": "lands",
+     "title": "Land in Tokyo",
+     "time": "4:55pm, clocks +14h",
+     "headline": "JL5 lands 4:55pm",
+     "clocks": "+14h",
+     "clockWords": "forward 14 hours",
+     "draft": false
+    }
+   ],
+   [],
+   [],
+   [
+    {
+     "key": "tr:00000000-0000-4000-8600-000000003021",
+     "itemId": "00000000-0000-4000-8600-000000003021",
+     "kind": "transfer",
+     "title": "Nozomi 17 to Kyoto",
+     "time": "9:00am",
+     "headline": "Nozomi 17 to Kyoto 9:00am",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false
+    }
+   ],
+   [],
+   [],
+   [
+    {
+     "key": "tr:00000000-0000-4000-8600-000000003037",
+     "itemId": "00000000-0000-4000-8600-000000003037",
+     "kind": "transfer",
+     "title": "Nozomi 208 to Tokyo",
+     "time": "5:50am",
+     "headline": "Nozomi 208 to Tokyo 5:50am",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false
+    },
+    {
+     "key": "dep:00000000-0000-4000-8600-000000003038",
+     "itemId": "00000000-0000-4000-8600-000000003038",
+     "kind": "departs",
+     "title": "JL6 to New York",
+     "time": "leaves 11:10am",
+     "headline": "JL6 departs 11:10am",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false
+    },
+    {
+     "key": "arr:00000000-0000-4000-8600-000000003038",
+     "itemId": "00000000-0000-4000-8600-000000003038",
+     "kind": "lands",
+     "title": "Land in New York",
+     "time": "10:55am, clocks −13h",
+     "headline": "JL6 lands 10:55am",
+     "clocks": "−13h",
+     "clockWords": "back 13 hours",
+     "draft": false
+    }
+   ]
+  ],
+  "plans": [
+   [],
+   [
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003003",
+     "itemId": "00000000-0000-4000-8600-000000003003",
+     "title": "Ichiran Shinjuku",
+     "time": "7:30pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003004",
+     "itemId": "00000000-0000-4000-8600-000000003004",
+     "title": "Omoide Yokocho",
+     "time": "9:00pm",
+     "draft": false
+    }
+   ],
+   [
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003005",
+     "itemId": "00000000-0000-4000-8600-000000003005",
+     "title": "Breakfast at Bills Omotesando",
+     "time": "8:00am",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003006",
+     "itemId": "00000000-0000-4000-8600-000000003006",
+     "title": "Meiji Jingu",
+     "time": "9:30am",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003007",
+     "itemId": "00000000-0000-4000-8600-000000003007",
+     "title": "teamLab Planets",
+     "time": "11:00am",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003008",
+     "itemId": "00000000-0000-4000-8600-000000003008",
+     "title": "Lunch at Toyosu Market",
+     "time": "1:15pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003009",
+     "itemId": "00000000-0000-4000-8600-000000003009",
+     "title": "Ghibli Museum",
+     "time": "3:00pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003010",
+     "itemId": "00000000-0000-4000-8600-000000003010",
+     "title": "Akihabara arcades",
+     "time": "3:00pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003011",
+     "itemId": "00000000-0000-4000-8600-000000003011",
+     "title": "Shibuya Sky at sunset",
+     "time": "5:45pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003012",
+     "itemId": "00000000-0000-4000-8600-000000003012",
+     "title": "Dinner at Gonpachi",
+     "time": "7:30pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003013",
+     "itemId": "00000000-0000-4000-8600-000000003013",
+     "title": "Golden Gai",
+     "time": "10:00pm",
+     "draft": false
+    }
+   ],
+   [
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003014",
+     "itemId": "00000000-0000-4000-8600-000000003014",
+     "title": "Tsukiji outer market",
+     "time": "7:30am",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003015",
+     "itemId": "00000000-0000-4000-8600-000000003015",
+     "title": "Senso-ji",
+     "time": "9:45am",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003016",
+     "itemId": "00000000-0000-4000-8600-000000003016",
+     "title": "Sumida river cruise",
+     "time": "11:15am",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003017",
+     "itemId": "00000000-0000-4000-8600-000000003017",
+     "title": "Tonkatsu at Maisen",
+     "time": "12:30pm",
+     "draft": false
+    },
+    {
+     "key": "busy-2027-03-10T05:00:00.000Z-2027-03-10T06:30:00.000Z",
+     "itemId": null,
+     "title": "Busy",
+     "time": "2:00pm"
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003019",
+     "itemId": "00000000-0000-4000-8600-000000003019",
+     "title": "Mori Art Museum",
+     "time": "4:00pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003020",
+     "itemId": "00000000-0000-4000-8600-000000003020",
+     "title": "Sushi Saito",
+     "time": "7:00pm",
+     "draft": false
+    }
+   ],
+   [
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003023",
+     "itemId": "00000000-0000-4000-8600-000000003023",
+     "title": "Nishiki Market lunch",
+     "time": "noon",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003024",
+     "itemId": "00000000-0000-4000-8600-000000003024",
+     "title": "Kiyomizu-dera",
+     "time": "2:00pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003025",
+     "itemId": "00000000-0000-4000-8600-000000003025",
+     "title": "Tea ceremony at Camellia",
+     "time": "4:00pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003026",
+     "itemId": "00000000-0000-4000-8600-000000003026",
+     "title": "Kaiseki at Gion Karyo",
+     "time": "7:00pm",
+     "draft": false
+    }
+   ],
+   [
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003027",
+     "itemId": "00000000-0000-4000-8600-000000003027",
+     "title": "Fushimi Inari at dawn",
+     "time": "6:30am",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003028",
+     "itemId": "00000000-0000-4000-8600-000000003028",
+     "title": "Arashiyama bamboo grove",
+     "time": "10:00am",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003029",
+     "itemId": "00000000-0000-4000-8600-000000003029",
+     "title": "Tenryu-ji",
+     "time": "11:15am",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003030",
+     "itemId": "00000000-0000-4000-8600-000000003030",
+     "title": "Yudofu lunch",
+     "time": "12:30pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003031",
+     "itemId": "00000000-0000-4000-8600-000000003031",
+     "title": "Kinkaku-ji",
+     "time": "3:00pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003032",
+     "itemId": "00000000-0000-4000-8600-000000003032",
+     "title": "Pontocho dinner",
+     "time": "7:00pm",
+     "draft": false
+    }
+   ],
+   [
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003033",
+     "itemId": "00000000-0000-4000-8600-000000003033",
+     "title": "Day trip to Nara",
+     "time": "9:00am",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003034",
+     "itemId": "00000000-0000-4000-8600-000000003034",
+     "title": "Philosopher's Path",
+     "time": "4:00pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8600-000000003035",
+     "itemId": "00000000-0000-4000-8600-000000003035",
+     "title": "Farewell dinner",
+     "time": "7:30pm",
+     "draft": false
+    }
+   ],
+   []
+  ],
+  "unsure": [
+   {
+    "key": "unsure:00000000-0000-4000-8600-000000003036",
+    "itemId": "00000000-0000-4000-8600-000000003036",
+    "from": 5,
+    "to": 7,
+    "title": "Stay at Booking.com reservation 4471"
+   }
+  ],
+  "nights": [
+   "plane",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "cities": [
+   "Tokyo",
+   "Kyoto"
+  ],
+  "route": [
+   "New York",
+   "Tokyo",
+   "Kyoto",
+   "Tokyo",
+   "New York"
+  ]
+ },
+ "strip": [
+  {
+   "key": "2027-03-07",
+   "weekday": "Sun",
+   "day": "7",
+   "month": "Mar",
+   "cityIndex": null,
+   "city": null,
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-03-08",
+   "weekday": "Mon",
+   "day": "8",
+   "month": null,
+   "cityIndex": 0,
+   "city": "Tokyo",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-03-09",
+   "weekday": "Tue",
+   "day": "9",
+   "month": null,
+   "cityIndex": 0,
+   "city": "Tokyo",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-03-10",
+   "weekday": "Wed",
+   "day": "10",
+   "month": null,
+   "cityIndex": 0,
+   "city": "Tokyo",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-03-11",
+   "weekday": "Thu",
+   "day": "11",
+   "month": null,
+   "cityIndex": 1,
+   "city": "Kyoto",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-03-12",
+   "weekday": "Fri",
+   "day": "12",
+   "month": null,
+   "cityIndex": 1,
+   "city": "Kyoto",
+   "busy": true,
+   "needsAttention": true,
+   "today": false
+  },
+  {
+   "key": "2027-03-13",
+   "weekday": "Sat",
+   "day": "13",
+   "month": null,
+   "cityIndex": 1,
+   "city": "Kyoto",
+   "busy": true,
+   "needsAttention": true,
+   "today": false
+  },
+  {
+   "key": "2027-03-14",
+   "weekday": "Sun",
+   "day": "14",
+   "month": null,
+   "cityIndex": null,
+   "city": null,
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  }
+ ],
+ "overview": {
+  "rows": [
+   {
+    "key": "2027-03-07",
+    "date": "Sun Mar 7",
+    "today": false,
+    "night": "plane",
+    "city": null,
+    "cityIndex": null,
+    "morningCityIndex": null,
+    "bar": [
+     null,
+     null
+    ],
+    "sleeping": null,
+    "line": {
+     "kind": "travel",
+     "text": "JL5 departs 1:25pm",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Sun Mar 7, night on the plane, JL5 departs 1:25pm"
+   },
+   {
+    "key": "2027-03-08",
+    "date": "Mon Mar 8",
+    "today": false,
+    "night": "city",
+    "city": "Tokyo",
+    "cityIndex": 0,
+    "morningCityIndex": null,
+    "bar": [
+     null,
+     {
+      "cityIndex": 0,
+      "first": true,
+      "last": false
+     }
+    ],
+    "sleeping": "Tokyo until Thu Mar 11",
+    "line": {
+     "kind": "travel",
+     "text": "JL5 lands 4:55pm",
+     "clocks": "+14h"
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Mon Mar 8, sleeping in Tokyo until Thu Mar 11, JL5 lands 4:55pm, clocks forward 14 hours"
+   },
+   {
+    "key": "2027-03-09",
+    "date": "Tue Mar 9",
+    "today": false,
+    "night": "city",
+    "city": "Tokyo",
+    "cityIndex": 0,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "cityIndex": 0,
+      "first": false,
+      "last": false
+     },
+     {
+      "cityIndex": 0,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Tokyo until Thu Mar 11",
+    "line": {
+     "kind": "plans",
+     "text": "9 plans",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Tue Mar 9, sleeping in Tokyo until Thu Mar 11, 9 plans"
+   },
+   {
+    "key": "2027-03-10",
+    "date": "Wed Mar 10",
+    "today": false,
+    "night": "city",
+    "city": "Tokyo",
+    "cityIndex": 0,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "cityIndex": 0,
+      "first": false,
+      "last": false
+     },
+     {
+      "cityIndex": 0,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Tokyo until Thu Mar 11",
+    "line": {
+     "kind": "plans",
+     "text": "7 plans",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Wed Mar 10, sleeping in Tokyo until Thu Mar 11, 7 plans"
+   },
+   {
+    "key": "2027-03-11",
+    "date": "Thu Mar 11",
+    "today": false,
+    "night": "city",
+    "city": "Kyoto",
+    "cityIndex": 1,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "cityIndex": 0,
+      "first": false,
+      "last": true
+     },
+     {
+      "cityIndex": 1,
+      "first": true,
+      "last": false
+     }
+    ],
+    "sleeping": "Kyoto until Sun Mar 14",
+    "line": {
+     "kind": "transfer",
+     "text": "Nozomi 17 to Kyoto 9:00am",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Thu Mar 11, sleeping in Kyoto until Sun Mar 14, Nozomi 17 to Kyoto 9:00am"
+   },
+   {
+    "key": "2027-03-12",
+    "date": "Fri Mar 12",
+    "today": false,
+    "night": "city",
+    "city": "Kyoto",
+    "cityIndex": 1,
+    "morningCityIndex": 1,
+    "bar": [
+     {
+      "cityIndex": 1,
+      "first": false,
+      "last": false
+     },
+     {
+      "cityIndex": 1,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Kyoto until Sun Mar 14",
+    "line": {
+     "kind": "plans",
+     "text": "6 plans",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Fri Mar 12, sleeping in Kyoto until Sun Mar 14, 6 plans"
+   },
+   {
+    "key": "2027-03-13",
+    "date": "Sat Mar 13",
+    "today": false,
+    "night": "city",
+    "city": "Kyoto",
+    "cityIndex": 1,
+    "morningCityIndex": 1,
+    "bar": [
+     {
+      "cityIndex": 1,
+      "first": false,
+      "last": false
+     },
+     {
+      "cityIndex": 1,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Kyoto until Sun Mar 14",
+    "line": {
+     "kind": "plans",
+     "text": "3 plans",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Sat Mar 13, sleeping in Kyoto until Sun Mar 14, 3 plans"
+   },
+   {
+    "key": "2027-03-14",
+    "date": "Sun Mar 14",
+    "today": false,
+    "night": "none",
+    "city": null,
+    "cityIndex": null,
+    "morningCityIndex": 1,
+    "bar": [
+     {
+      "cityIndex": 1,
+      "first": false,
+      "last": true
+     },
+     null
+    ],
+    "sleeping": null,
+    "line": {
+     "kind": "travel",
+     "text": "JL6 lands 10:55am",
+     "clocks": "−13h"
+    },
+    "more": 1,
+    "checkAnchor": null,
+    "label": "Sun Mar 14, JL6 lands 10:55am, clocks back 13 hours, and 1 more"
+   }
+  ],
+  "phase": "before",
+  "start": 0,
+  "visible": 7
+ },
+ "days": [
+  {
+   "key": "2027-03-07",
+   "header": "Sun Mar 7",
+   "place": "New York to Tokyo",
+   "entries": [
+    {
+     "kind": "flight",
+     "at": "2027-03-07T18:25:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003001",
+     "card": {
+      "header": "JL5 Japan Airlines",
+      "label": "JL5 to Tokyo",
+      "dayKey": "2027-03-07",
+      "depart": {
+       "time": "1:25pm",
+       "city": "New York",
+       "airport": "JFK",
+       "place": "New York, JFK"
+      },
+      "duration": "13h 30m",
+      "arrive": {
+       "time": "4:55pm",
+       "city": "Tokyo",
+       "airport": "Haneda",
+       "place": "Tokyo, Haneda",
+       "tag": "Mon",
+       "home": "2:55am NY"
+      },
+      "clockSentence": "Lands the next day. Clocks go forward 14 hours."
+     }
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-03-08",
+   "header": "Mon Mar 8",
+   "place": "Tokyo",
+   "entries": [
+    {
+     "kind": "arrival",
+     "at": "2027-03-08T07:55:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003001",
+     "time": "4:55pm",
+     "text": "Landed from New York",
+     "label": "JL5 to Tokyo"
+    },
+    {
+     "kind": "check_in",
+     "at": "2027-03-08T06:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003002",
+     "time": "3:00pm",
+     "text": "Check in: Hotel Gracery Shinjuku",
+     "place": "Tokyo",
+     "home": "1:00am NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-08T10:30:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003003",
+     "time": "7:30pm",
+     "title": "Ichiran Shinjuku",
+     "place": "Tokyo",
+     "home": "5:30am NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-08T12:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003004",
+     "time": "9:00pm",
+     "title": "Omoide Yokocho",
+     "place": "Tokyo",
+     "home": "7:00am NY",
+     "itemType": "plan"
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-03-09",
+   "header": "Tue Mar 9",
+   "place": "Tokyo",
+   "entries": [
+    {
+     "kind": "event",
+     "at": "2027-03-08T23:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003005",
+     "time": "8:00am",
+     "title": "Breakfast at Bills Omotesando",
+     "place": "Tokyo",
+     "home": "6:00pm Mon NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-09T00:30:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003006",
+     "time": "9:30am",
+     "title": "Meiji Jingu",
+     "place": "Tokyo",
+     "home": "7:30pm Mon NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-09T02:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003007",
+     "time": "11:00am",
+     "title": "teamLab Planets",
+     "place": "Tokyo",
+     "home": "9:00pm Mon NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-09T04:15:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003008",
+     "time": "1:15pm",
+     "title": "Lunch at Toyosu Market",
+     "place": "Tokyo",
+     "home": "11:15pm Mon NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-09T06:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003009",
+     "time": "3:00pm",
+     "title": "Ghibli Museum",
+     "place": "Tokyo",
+     "home": "1:00am NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-09T06:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003010",
+     "time": "3:00pm",
+     "title": "Akihabara arcades",
+     "place": "Tokyo",
+     "home": "1:00am NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-09T08:45:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003011",
+     "time": "5:45pm",
+     "title": "Shibuya Sky at sunset",
+     "place": "Tokyo",
+     "home": "3:45am NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-09T10:30:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003012",
+     "time": "7:30pm",
+     "title": "Dinner at Gonpachi",
+     "place": "Tokyo",
+     "home": "5:30am NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-09T13:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003013",
+     "time": "10:00pm",
+     "title": "Golden Gai",
+     "place": "Tokyo",
+     "home": "8:00am NY",
+     "itemType": "plan"
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-03-10",
+   "header": "Wed Mar 10",
+   "place": "Tokyo",
+   "entries": [
+    {
+     "kind": "event",
+     "at": "2027-03-09T22:30:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003014",
+     "time": "7:30am",
+     "title": "Tsukiji outer market",
+     "place": "Tokyo",
+     "home": "5:30pm Tue NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-10T00:45:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003015",
+     "time": "9:45am",
+     "title": "Senso-ji",
+     "place": "Tokyo",
+     "home": "7:45pm Tue NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-10T02:15:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003016",
+     "time": "11:15am",
+     "title": "Sumida river cruise",
+     "place": "Tokyo",
+     "home": "9:15pm Tue NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-10T03:30:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003017",
+     "time": "12:30pm",
+     "title": "Tonkatsu at Maisen",
+     "place": "Tokyo",
+     "home": "10:30pm Tue NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "busy",
+     "at": "2027-03-10T05:00:00.000Z",
+     "key": "busy-2027-03-10T05:00:00.000Z-2027-03-10T06:30:00.000Z",
+     "time": "2:00pm"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-10T07:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003019",
+     "time": "4:00pm",
+     "title": "Mori Art Museum",
+     "place": "Tokyo",
+     "home": "2:00am NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-10T10:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003020",
+     "time": "7:00pm",
+     "title": "Sushi Saito",
+     "place": "Tokyo",
+     "home": "5:00am NY",
+     "itemType": "plan"
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-03-11",
+   "header": "Thu Mar 11",
+   "place": "Kyoto",
+   "entries": [
+    {
+     "kind": "check_out",
+     "at": "2027-03-11T02:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003002",
+     "time": "11:00am",
+     "text": "Check out of Hotel Gracery Shinjuku before you leave",
+     "place": "Tokyo",
+     "home": "9:00pm Wed NY",
+     "lead": "",
+     "note": "Check-out is by 11:00am"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-11T00:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003021",
+     "time": "9:00am",
+     "title": "Nozomi 17 to Kyoto",
+     "place": "Kyoto",
+     "home": "7:00pm Wed NY",
+     "itemType": "transfer"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-11T03:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003023",
+     "time": "noon",
+     "title": "Nishiki Market lunch",
+     "place": "Kyoto",
+     "home": "10:00pm Wed NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-11T05:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003024",
+     "time": "2:00pm",
+     "title": "Kiyomizu-dera",
+     "place": "Kyoto",
+     "home": "midnight NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "check_in",
+     "at": "2027-03-11T06:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003022",
+     "time": "3:00pm",
+     "text": "Check in at Ace Hotel Kyoto",
+     "place": "Kyoto",
+     "home": "1:00am NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-11T07:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003025",
+     "time": "4:00pm",
+     "title": "Tea ceremony at Camellia",
+     "place": "Kyoto",
+     "home": "2:00am NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-11T10:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003026",
+     "time": "7:00pm",
+     "title": "Kaiseki at Gion Karyo",
+     "place": "Kyoto",
+     "home": "5:00am NY",
+     "itemType": "plan"
+    }
+   ],
+   "summary": "Check out of Hotel Gracery Shinjuku, Nozomi 17 to Kyoto, check in at Ace Hotel Kyoto.",
+   "isFree": false
+  },
+  {
+   "key": "2027-03-12",
+   "header": "Fri Mar 12",
+   "place": "Kyoto",
+   "entries": [
+    {
+     "kind": "event",
+     "at": "2027-03-11T21:30:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003027",
+     "time": "6:30am",
+     "title": "Fushimi Inari at dawn",
+     "place": "Kyoto",
+     "home": "4:30pm Thu NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-12T01:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003028",
+     "time": "10:00am",
+     "title": "Arashiyama bamboo grove",
+     "place": "Kyoto",
+     "home": "8:00pm Thu NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-12T02:15:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003029",
+     "time": "11:15am",
+     "title": "Tenryu-ji",
+     "place": "Kyoto",
+     "home": "9:15pm Thu NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-12T03:30:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003030",
+     "time": "12:30pm",
+     "title": "Yudofu lunch",
+     "place": "Kyoto",
+     "home": "10:30pm Thu NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-12T06:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003031",
+     "time": "3:00pm",
+     "title": "Kinkaku-ji",
+     "place": "Kyoto",
+     "home": "1:00am NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "check_in",
+     "at": "2027-03-12T06:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003036",
+     "time": "3:00pm",
+     "text": "Check in from 3:00pm: Stay at Booking.com reservation 4471",
+     "place": "Kyoto",
+     "home": "1:00am NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-12T10:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003032",
+     "time": "7:00pm",
+     "title": "Pontocho dinner",
+     "place": "Kyoto",
+     "home": "5:00am NY",
+     "itemType": "plan"
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-03-13",
+   "header": "Sat Mar 13",
+   "place": "Kyoto",
+   "entries": [
+    {
+     "kind": "event",
+     "at": "2027-03-13T00:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003033",
+     "time": "9:00am",
+     "title": "Day trip to Nara",
+     "place": "Nara",
+     "home": "7:00pm Fri NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-13T07:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003034",
+     "time": "4:00pm",
+     "title": "Philosopher's Path",
+     "place": "Kyoto",
+     "home": "2:00am NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-13T10:30:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003035",
+     "time": "7:30pm",
+     "title": "Farewell dinner",
+     "place": "Kyoto",
+     "home": "5:30am NY",
+     "itemType": "plan"
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-03-14",
+   "header": "Sun Mar 14",
+   "place": "Tokyo to New York",
+   "entries": [
+    {
+     "kind": "check_out",
+     "at": "2027-03-14T02:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003022",
+     "time": "11:00am",
+     "text": "Check out of Ace Hotel Kyoto before you leave",
+     "place": "Kyoto",
+     "home": "9:00pm Sat NY",
+     "lead": "",
+     "note": "Check-out is by 11:00am"
+    },
+    {
+     "kind": "check_out",
+     "at": "2027-03-14T02:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003036",
+     "time": "11:00am",
+     "text": "Check out of Stay at Booking.com reservation 4471 before you leave",
+     "place": "Kyoto",
+     "home": "9:00pm Sat NY",
+     "lead": "",
+     "note": "Check-out is usually by 11:00am"
+    },
+    {
+     "kind": "event",
+     "at": "2027-03-13T20:50:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003037",
+     "time": "5:50am",
+     "title": "Nozomi 208 to Tokyo",
+     "place": "Tokyo",
+     "home": "3:50pm Sat NY",
+     "itemType": "transfer"
+    },
+    {
+     "kind": "flight",
+     "at": "2027-03-14T02:10:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000003038",
+     "card": {
+      "header": "JL6 Japan Airlines",
+      "label": "JL6 to New York",
+      "dayKey": "2027-03-14",
+      "depart": {
+       "time": "11:10am",
+       "city": "Tokyo",
+       "airport": "Haneda",
+       "place": "Tokyo, Haneda"
+      },
+      "duration": "12h 45m",
+      "arrive": {
+       "time": "10:55am",
+       "city": "New York",
+       "airport": "JFK",
+       "place": "New York, JFK",
+       "tag": "Same day",
+       "home": null
+      },
+      "clockSentence": "Clocks go back 13 hours."
+     }
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  }
+ ]
+}
