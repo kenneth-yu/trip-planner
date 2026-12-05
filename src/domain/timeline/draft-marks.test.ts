@@ -1,3 +1,4 @@
+import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { describe, expect, it } from "vitest";
 import { buildFixtureTrip, FIXTURE_TODAY, USERS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
@@ -37,7 +38,7 @@ describe("the flight card for a draft", () => {
 
 describe("drafts on the grid and in Up next", () => {
   const plan = viewWith((i) => ({ ...i, booked: false }), (i) => i.type === "plan" && i.status === "confirmed");
-  const grid = present(buildTripGrid(plan.view, now));
+  const grid = present(buildTripGrid(plan.view, now, sleepPlan(plan.view)));
 
   it("marks a draft plan bubble, and only that one", () => {
     const entries = grid.plans.flat().filter((p) => p.itemId !== null);
@@ -46,14 +47,14 @@ describe("drafts on the grid and in Up next", () => {
 
   it("marks a draft flight's departure and landing", () => {
     const flight = viewWith((i) => ({ ...i, booked: false }), (i) => i.type === "flight");
-    const travel = present(buildTripGrid(flight.view, now)).travel.flat().filter((t) => t.itemId === flight.id);
+    const travel = present(buildTripGrid(flight.view, now, sleepPlan(flight.view))).travel.flat().filter((t) => t.itemId === flight.id);
     expect(travel.length).toBeGreaterThan(0);
     expect(travel.every((t) => t.draft)).toBe(true);
   });
 
   it("marks a draft stay's sleeping block only when every stay in it is a draft", () => {
     const stay = viewWith((i) => ({ ...i, booked: false }), (i) => i.type === "stay" && i.status === "confirmed");
-    const spans = present(buildTripGrid(stay.view, now)).sleep;
+    const spans = present(buildTripGrid(stay.view, now, sleepPlan(stay.view))).sleep;
     expect(spans.some((s) => s.draft)).toBe(true);
     expect(spans.some((s) => !s.draft)).toBe(true);
   });
@@ -63,7 +64,7 @@ describe("drafts on the grid and in Up next", () => {
       (i) => ({ ...i, booked: false, title: "JFK to HKG", flight: i.flight && { ...i.flight, flightNumber: "", airline: undefined } }),
       (i) => i.type === "flight",
     );
-    const travel = present(buildTripGrid(numberless.view, now)).travel.flat().filter((t) => t.itemId === numberless.id && t.kind === "departs");
+    const travel = present(buildTripGrid(numberless.view, now, sleepPlan(numberless.view))).travel.flat().filter((t) => t.itemId === numberless.id && t.kind === "departs");
     expect(travel.map((t) => t.title)).toEqual([expect.stringMatching(/^Flight to \w/)]);
     for (const t of travel) expect(t.title).not.toContain("JFK to HKG");
     const next = upNext(numberless.view, 0, 20).filter((e) => e.itemId === numberless.id);

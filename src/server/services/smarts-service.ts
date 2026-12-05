@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto";
-import { z } from "zod";
 import type { ServiceContext } from "./context";
 import { CheckAnchor, CheckGone, findAnchored, loadChecks } from "./check-service";
+import { flagAnchor, hiddenFlags } from "./flag-store";
 import { loadTipPreferences, markTipsIntroSeen } from "./preference-service";
 import { changeItem, NotFound, removeItem, updateItem, type ItemPatch } from "./trip-service";
 import { smartTips, type SmartTip } from "@/domain/smarts/tips";
@@ -17,20 +16,26 @@ export interface TipsForPage {
   showIntro: boolean;
 }
 
-export const TipAnchor = z.string().regex(/^[0-9a-f]{16}$/);
+export interface PersonTips {
+  tips: ShownTip[];
+  introSeen: boolean;
+}
 
-export function tipAnchor(tripId: string, key: string): string {
-  return createHash("sha256").update(`tip|${tripId}|${key}`).digest("hex").slice(0, 16);
+export async function tipsForPerson(ctx: ServiceContext, view: TripView, requester: Requester): Promise<PersonTips> {
+  if (requester.kind !== "member" || !view.permissions.canEdit) return { tips: [], introSeen: true };
+  const prefs = await loadTipPreferences(ctx, requester.userId);
+  if (!prefs.tipsOn) return { tips: [], introSeen: true };
+  const tips = smartTips(view)
+    .filter((tip) => !prefs.kindsOff.includes(tip.kind))
+    .map((tip) => ({ ...tip, anchor: flagAnchor(view.trip.id, tip.key) }));
+  return { tips, introSeen: prefs.introSeen };
 }
 
 export async function loadTipsForPage(ctx: ServiceContext, view: TripView, requester: Requester): Promise<TipsForPage> {
-  if (requester.kind !== "member" || !view.permissions.canEdit) return { tips: [], showIntro: false };
-  const prefs = await loadTipPreferences(ctx, requester.userId);
-  if (!prefs.tipsOn) return { tips: [], showIntro: false };
-  const tips = smartTips(view)
-    .filter((tip) => !prefs.kindsOff.includes(tip.kind))
-    .map((tip) => ({ ...tip, anchor: tipAnchor(view.trip.id, tip.key) }));
-  return { tips, showIntro: tips.length > 0 && !prefs.introSeen };
+  const all = await tipsForPerson(ctx, view, requester);
+  const hidden = await hiddenFlags(ctx, view.trip.id, requester);
+  const tips = all.tips.filter((tip) => !hidden.has(tip.anchor));
+  return { tips, showIntro: tips.length > 0 && !all.introSeen };
 }
 
 export async function acknowledgeTipsIntro(ctx: ServiceContext, requester: Requester): Promise<void> {

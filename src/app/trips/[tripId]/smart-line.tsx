@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import styles from "./smart-line.module.css";
 import { TipIcon } from "./tip-icon";
+import { useFlag, type Flag } from "./flag-dismiss";
 import type { TipKind } from "@/domain/smarts/kinds";
 
 export type SmartLineKind = "check" | "tip";
@@ -15,6 +16,7 @@ export interface SmartLineProps {
   also?: string[];
   children?: ReactNode;
   defaultOpen?: boolean;
+  flag?: Flag;
 }
 
 export function splitLead(line: string): { lead: string; rest: string } {
@@ -23,9 +25,10 @@ export function splitLead(line: string): { lead: string; rest: string } {
   return { lead: line.slice(0, at + 1), rest: line.slice(at + 1) };
 }
 
-export function SmartLine({ kind, tipKind, line, why, also = [], children, defaultOpen = false }: SmartLineProps) {
+export function SmartLine({ kind, tipKind, line, why, also = [], children, defaultOpen = false, flag }: SmartLineProps) {
   const [open, setOpen] = useState(defaultOpen);
   const panel = useId();
+  const dismiss = useFlag(flag, line);
   const isTip = kind === "tip";
   const { lead, rest } = isTip ? splitLead(line) : { lead: "", rest: line };
   const body = (
@@ -38,6 +41,7 @@ export function SmartLine({ kind, tipKind, line, why, also = [], children, defau
         <button type="button" className={`quiet ${styles.why}`} aria-expanded={open} aria-controls={panel} aria-label={`Why? ${line}`} onClick={() => setOpen((was) => !was)}>
           Why?
         </button>
+        {dismiss.gotIt}
       </p>
       <div id={panel} hidden={!open} className={styles.panel}>
         {why.split("\n").map((paragraph) => (
@@ -52,6 +56,7 @@ export function SmartLine({ kind, tipKind, line, why, also = [], children, defau
       </div>
     </>
   );
+  if (dismiss.hidden) return dismiss.instead;
   if (!isTip) {
     return (
       <div className={`${styles.smart} ${styles.check}`} data-kind={kind}>

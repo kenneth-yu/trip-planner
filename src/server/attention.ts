@@ -6,6 +6,7 @@ import type { ListedDeadline } from "@/domain/deadlines/deadlines";
 import { byImportance } from "@/domain/checks/checks";
 import { itemCity } from "@/domain/time/days";
 import { instantMs } from "@/domain/time/format";
+import { isBeforeTrip, tripStart } from "@/domain/time/trip-start";
 import type { TravelEntry, TripGrid } from "@/domain/timeline/trip-grid";
 import type { TripView, VisibleItem } from "@/domain/visibility/project";
 import { itemPerspective } from "@/domain/people/personal";
@@ -29,13 +30,12 @@ export interface Attention {
 export async function loadAttention(ctx: ServiceContext, view: TripView, requester: Requester, about?: VisibleItem): Promise<Attention> {
   const inbox = view.permissions.canEdit ? await listInbox(ctx, view.trip.id, requester) : [];
   const pendingFrom = [...new Set(inbox.map((e) => e.label).filter(Boolean))];
-  const firstStart = view.items.map((i) => i.start.at).sort()[0];
-  const beforeTrip = !firstStart || ctx.now().toISOString() < firstStart;
+  const firstStart = tripStart(view);
   const base = {
     canEdit: view.permissions.canEdit,
     pending: inbox.length,
     pendingFrom,
-    beforeTrip,
+    beforeTrip: isBeforeTrip(view, ctx.now()),
     tripStartMs: firstStart ? instantMs(firstStart) : null,
   };
   if (!view.permissions.canSeeDeadlines) return { ...base, deadlines: [], findings: [], dismissed: [], everyFinding: [] };

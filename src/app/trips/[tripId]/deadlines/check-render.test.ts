@@ -3,14 +3,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Attention } from "@/server/attention";
 import { AttentionPage } from "./attention-page";
-import { startOf } from "./check-controls";
+import { startOf } from "../start-of";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 vi.mock("./actions", () => ({
   dismissCheckAction: vi.fn(),
   restoreCheckAction: vi.fn(),
 }));
-vi.mock("../smart-actions", () => ({ applyFixAction: vi.fn(), undoFixAction: vi.fn(), hideTipKindAction: vi.fn() }));
+vi.mock("../smart-actions", () => ({ applyFixAction: vi.fn(), undoFixAction: vi.fn(), hideTipKindAction: vi.fn(), flagAction: vi.fn() }));
 
 const SENTENCE = "Two stays overlap Dec 10 to 13: Airbnb 528 Nathan Road and 'Stay at Total (USD) $1,183.22'.";
 const TRIP = "00000000-0000-4000-8300-000000000001";
@@ -44,7 +44,7 @@ function data(canEdit: boolean): Attention {
   };
 }
 
-const html = (canEdit: boolean) => renderToStaticMarkup(createElement(AttentionPage, { data: data(canEdit), tripId: TRIP }));
+const html = (canEdit: boolean) => renderToStaticMarkup(createElement(AttentionPage, { data: data(canEdit), tripId: TRIP, flags: [] }));
 
 describe("check controls as rendered", () => {
   it("editors get the question, each fix and the worded dismiss, and Show again on each dismissed one", () => {
@@ -64,7 +64,8 @@ describe("check controls as rendered", () => {
     expect(out).not.toContain("Show again");
     expect(out).not.toContain("Undo");
     expect(out).toContain("Two stays overlap Dec 10 to 13");
-    expect(out).toContain("Marked as fine (1)");
+    expect(out).toContain("Hidden (1)");
+    expect(out).toContain("Hidden for everyone on this trip.");
     expect(out).toContain("Kenneth, Nov 27");
   });
 
@@ -83,6 +84,21 @@ describe("check controls as rendered", () => {
   it("a dismisser who has left shows the date with Marked", () => {
     const d = data(true);
     d.dismissed = [{ ...d.dismissed[0], by: null }];
-    expect(renderToStaticMarkup(createElement(AttentionPage, { data: d, tripId: TRIP }))).toContain("Marked Nov 27");
+    expect(renderToStaticMarkup(createElement(AttentionPage, { data: d, tripId: TRIP, flags: [] }))).toContain("Marked Nov 27");
+  });
+
+  it("folds the person's own hidden tips and warnings into the same Hidden group, each with Show again, even for a viewer", () => {
+    const flags = [{ anchor: "00112233aabbccdd", line: "About 3 hours between check-out and leaving. Store your bags?", hidden: "Hidden for you." }];
+    const out = renderToStaticMarkup(createElement(AttentionPage, { data: data(false), tripId: TRIP, flags }));
+    expect(out).toContain("Hidden (2)");
+    expect(out).toContain("Store your bags?");
+    expect(out).toContain("Hidden for you.");
+    expect(out.match(/Show again/g)).toHaveLength(1);
+  });
+
+  it("draws no Hidden group when nothing is hidden", () => {
+    const d = data(true);
+    d.dismissed = [];
+    expect(renderToStaticMarkup(createElement(AttentionPage, { data: d, tripId: TRIP, flags: [] }))).not.toContain("Hidden (");
   });
 });
