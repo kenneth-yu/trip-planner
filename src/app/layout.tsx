@@ -6,7 +6,7 @@ import { RegisterServiceWorker } from "./offline/register-service-worker";
 import { ConnectionProvider } from "./ui/connection/connection";
 import { APP_NAME } from "@/domain/site";
 
-const sans = IBM_Plex_Sans({ variable: "--font-sans", subsets: ["latin"], weight: ["400", "700"] });
+const sans = IBM_Plex_Sans({ variable: "--font-sans", subsets: ["latin"], weight: ["400", "600", "700"] });
 
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },

@@ -6,6 +6,7 @@ import { SignInScreen } from "./sign-in/sign-in-screen";
 import type { Role } from "@/domain/types";
 import { TripList } from "./sign-in/trip-list";
 import { NotOnYourAccount } from "./not-on-your-account/not-on-your-account";
+import { Lockup } from "./ui/brand/brand";
 
 vi.mock("./sign-in/actions", () => ({ continueWithProvider: vi.fn(), sendEmailLink: vi.fn() }));
 
@@ -14,7 +15,7 @@ const entry = (name: string, role: Role) => ({ id: "t1", name, role, phase: "upc
 const google = { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" };
 
 function render(env: Record<string, string>, params: { next?: string; error?: string } = {}) {
-  return renderToStaticMarkup(createElement(SignInScreen, signInModel(env, params)));
+  return renderToStaticMarkup(createElement(SignInScreen, { ...signInModel(env, params), lockup: createElement(Lockup, { size: "large" }) }));
 }
 
 describe("sign in screen", () => {
@@ -64,11 +65,11 @@ describe("sign in screen", () => {
     expect(html).toContain("Email</label>");
   });
 
-  it("uses the exact copy: the Seecha wordmark as text, title Sign in, no tagline, no logo, no extras", () => {
+  it("uses the exact copy: the lockup with the word seecha as live text, title Sign in, no tagline, no extras", () => {
     const html = render({ NODE_ENV: "production", ...google });
-    expect(html).toMatch(/<p class="[^"]*">Seecha<\/p><h1/);
+    expect(html).toMatch(/<p class="[^"]*"><picture[^>]*>.*?<\/picture><span class="[^"]*">seecha<\/span><\/p><h1/);
     expect(html).toContain(">Sign in</h1>");
-    expect(html).not.toContain("<img");
+    expect(html.match(/<img/g)).toHaveLength(1);
     expect(html).not.toContain("<svg");
     expect(html).not.toMatch(/remember me|password|terms|privacy|welcome/i);
     expect(html).not.toContain("Sign in to join this trip. New here? Signing in creates your account.");
@@ -131,6 +132,14 @@ describe("home page content for a signed in person", () => {
     expect(html).toContain("No trips yet");
     expect(html).toContain('href="/trips/new"');
     expect(html).toContain(">New trip<");
+  });
+
+  it("puts the small lockup above Your trips and above No trips yet", () => {
+    const listed = renderToStaticMarkup(createElement(TripList, { listing: { trips: [entry("Japan and Hong Kong", "owner")], past: [] }, signOut }));
+    const empty = renderToStaticMarkup(createElement(TripList, { listing: { trips: [], past: [] }, signOut }));
+    expect(listed.indexOf('width="32"')).toBeGreaterThan(-1);
+    expect(listed.indexOf(">seecha</span>")).toBeLessThan(listed.indexOf(">Your trips</h1>"));
+    expect(empty.indexOf(">seecha</span>")).toBeLessThan(empty.indexOf(">No trips yet</h1>"));
   });
 
   it("lists trips and always ends with a Sign out button", () => {
