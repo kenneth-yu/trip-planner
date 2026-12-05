@@ -6,6 +6,8 @@ import type { CalendarEvent } from "@/domain/import/calendar-event";
 import type { Requester } from "@/domain/types";
 import { entriesOfValues } from "@/domain/import/item-form";
 import * as t from "@/server/db/schema";
+import { importPayloadSchema } from "@/server/crypto/schemas";
+import { openJson } from "@/server/crypto/sealed";
 import { jacob, kenny, testContext } from "@/server/testing";
 import type { ServiceContext } from "@/server/services/context";
 import { approveEntry, importCalendarEvents, listInbox, type InboxEntry } from "@/server/services/inbox-service";
@@ -142,10 +144,9 @@ describe("a changed booking", () => {
 });
 
 describe("edit first", () => {
-  it("adds from the edited form, with the type changed, through the activity log, and leaves the raw record sealed", async () => {
+  it("adds from the edited form, with the type changed, through the activity log, and keeps the import record sealed, without its raw text", async () => {
     const { ctx, db, entry } = await worldWith(HEAD_SPA);
     const travelers = (await getTripView(ctx, TRIP_ID, kenny)).travelers;
-    const [sealedBefore] = await db.select({ sealed: t.importedItems.sealed }).from(t.importedItems).where(eq(t.importedItems.id, entry.id));
     const entries = editFormFor(entry, travelers, { type: "transfer", from: "Shenzhen", to: "Hong Kong", mode: "train", date: "2026-12-06", departs: "10:00", arrives: "11:30" });
     const result = await decideEntry(form(entry.id, "addEdited", entries));
     expect(result.kind).toBe("done");
@@ -156,7 +157,10 @@ describe("edit first", () => {
     expect(log.map((a) => [a.action, a.via])).toEqual([["created", expect.stringMatching(/^import:/)]]);
     const [row] = await db.select().from(t.importedItems).where(eq(t.importedItems.id, entry.id));
     expect(row.state).toBe("approved");
-    expect(row.sealed).toEqual(sealedBefore.sealed);
+    const settled = openJson(present(row.sealed), importPayloadSchema, "import", entry.id);
+    expect(settled.raw).toEqual([]);
+    expect(settled.proposed.title).toBe(entry.proposed.title);
+    expect(JSON.stringify(settled)).not.toContain("Shenzhen");
     expect(JSON.stringify(row)).not.toContain("Belle Cheveu");
   });
 

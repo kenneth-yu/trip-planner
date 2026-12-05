@@ -38,6 +38,9 @@ const DECEMBER = DEMO_TRIPS[0].id;
 
 export const PAGES: PageUnderTest[] = [
   { label: "sign in", path: "/sign-in", route: "/sign-in", signedIn: false },
+  { label: "landing", path: "/", route: "/", signedIn: false },
+  { label: "about", path: "/about", route: "/about", signedIn: false },
+  { label: "about signed in", path: "/about", route: "/about", signedIn: true },
   { label: "trip list", path: "/", route: "/", signedIn: true },
   { label: "new trip", path: "/trips/new", route: "/trips/new", signedIn: true },
   { label: "trip not on your account", path: "/not-on-your-account", route: "/not-on-your-account", signedIn: true },

@@ -1,5 +1,15 @@
+.aboutLink {
+  margin: 32px 0 0;
+}
+
+.aboutLink a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .meaning {
-  margin: 48px 0 0;
+  margin: 8px 0 0;
   color: var(--muted);
   font-size: var(--size-small);
 }
