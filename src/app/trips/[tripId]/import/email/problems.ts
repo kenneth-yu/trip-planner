@@ -9,7 +9,7 @@ export type EmailProblemCode = z.infer<typeof EmailProblemCode>;
 
 const TEXT: Record<EmailProblemCode, string> = {
   no_input: "Paste a booking, or choose a file.",
-  too_big: "That is over 2 MB. Paste only the booking, or choose a smaller file or a shorter calendar.",
+  too_big: "That is over 2\u00a0MB. Paste only the booking, or choose a smaller file or a shorter calendar.",
   unreadable: "That could not be read as an email. Paste the booking text instead.",
   no_bookings: "We found no bookings to add in that.",
   too_many: "Too many imports in a row. Wait a few minutes.",

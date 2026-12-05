@@ -81,6 +81,7 @@ for (const width of [320, 390, 1280]) {
         const page = await context.newPage();
         await page.goto(`/api/dev/sign-in?as=kenny&next=${encodeURIComponent(`${IMPORT}?problem=no_bookings`)}`);
         await expect(page.getByRole("heading", { name: "Bring in bookings" })).toBeVisible();
+        expect(await page.locator("summary", { hasText: "Only these dates" }).evaluate((el) => getComputedStyle(el).display)).toBe("list-item");
         await page.getByText("Only these dates").click();
         await expect(page.getByLabel("From")).toBeVisible();
         expect(await seriousViolations(page)).toEqual([]);

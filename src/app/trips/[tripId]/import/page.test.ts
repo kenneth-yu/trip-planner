@@ -76,6 +76,7 @@ describe("the import page", () => {
     expect(html).toMatch(/<textarea[^>]*name="text"/);
     expect(html).toContain("Have a screenshot? Copy its text with Live Text (iPhone) or Lens (Android), then paste it here.");
     expect(html).toContain("We read the booking details and keep nothing else.");
+    expect(html).toContain("up to 2\u00a0MB.");
     const source = readFileSync(path.join(import.meta.dirname, "import-form.tsx"), "utf8");
     expect(source).not.toContain("clipboard");
   });
@@ -103,7 +104,7 @@ describe("the import page", () => {
   it("asks for the dates once, closed under Only these dates, prefilled around the trip", async () => {
     const html = await page();
     expect(html.match(/name="from"/g)).toHaveLength(1);
-    expect(html).toMatch(/<details[^>]*><summary>Only these dates<\/summary>/);
+    expect(html).toMatch(/<details[^>]*><summary class="[^"]*summaryRow[^"]*">Only these dates<\/summary>/);
     expect(html).not.toMatch(/<details[^>]*open/);
     expect(html).toContain('name="from" value="2026-11-30"');
     expect(html).toContain("Calendar events outside these dates are left out. Emails keep their own dates.");

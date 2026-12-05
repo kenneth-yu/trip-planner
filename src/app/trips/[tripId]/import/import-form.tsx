@@ -81,7 +81,7 @@ export function FileForm({ fileAction, linkAction, defaults }: { fileAction: str
         <label htmlFor={`${id}-file`}>Or choose a file (.eml or .ics)</label>
         <input id={`${id}-file`} type="file" name="file" accept=".eml,.ics,message/rfc822,text/calendar" aria-describedby={`${id}-file-hint`} />
         <p id={`${id}-file-hint`} className={pageStyles.muted}>
-          A saved email or a calendar export, up to 2 MB.
+          {"A saved email or a calendar export, up to 2\u00a0MB."}
         </p>
       </div>
       <p className={styles.action}>
@@ -118,7 +118,7 @@ export function FileForm({ fileAction, linkAction, defaults }: { fileAction: str
         </>
       )}
       <details className={styles.dates}>
-        <summary>Only these dates</summary>
+        <summary className={pageStyles.summaryRow}>Only these dates</summary>
         <div className={styles.datesBody}>
           <div className={styles.field}>
             <label htmlFor={`${id}-from`}>From</label>
