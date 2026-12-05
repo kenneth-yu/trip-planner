@@ -23,7 +23,7 @@ vi.mock("@/server/web", () => ({
   loadTripPage: async () => {
     if (!world.holder.ctx) throw new Error("no test context");
     const view = await getTripView(world.holder.ctx, TRIP_ID, kenny);
-    return { ctx: world.holder.ctx, user: { id: USERS.kenny.id }, view: { ...view, items: world.holder.items ? view.items : [], permissions: { ...view.permissions, canEdit: world.holder.canEdit } } };
+    return { ctx: world.holder.ctx, user: { id: USERS.kenny.id }, requester: kenny, view: { ...view, items: world.holder.items ? view.items : [], permissions: { ...view.permissions, canEdit: world.holder.canEdit } } };
   },
 }));
 vi.mock("@/server/google/import-guard", async (importOriginal) => ({
@@ -61,12 +61,13 @@ describe("the import page", () => {
     expect(html).toContain("Pick calendars and dates. Read only.");
   });
 
-  it("has one filled button, Find bookings, and quiet buttons for a file and a link", async () => {
+  it("has one filled button for the paste, Find bookings, quiet buttons for a file and a link, and the Gmail section's own filled button", async () => {
     const buttons = [...(await page()).matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map((m) => ({ quiet: /class="quiet"/.test(m[1]), text: m[2] }));
     expect(buttons).toEqual([
       { quiet: false, text: "Find bookings" },
       { quiet: true, text: "Import file" },
       { quiet: true, text: "Import link" },
+      { quiet: false, text: "Keep in sync with Gmail" },
     ]);
   });
 

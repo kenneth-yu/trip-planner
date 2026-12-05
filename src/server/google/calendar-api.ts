@@ -66,6 +66,29 @@ export interface GoogleCalendarReader {
   listEvents(calendarId: string, range: EventRange, limit?: number): Promise<CalendarEvent[]>;
 }
 
+export interface GmailRange extends EventRange {
+  updatedMin?: string;
+}
+
+export interface GmailBooking {
+  id: string;
+  status: "confirmed" | "tentative" | "cancelled";
+  updated: string;
+  event: CalendarEvent | null;
+}
+
+export interface GmailBookingReader {
+  listGmailBookings(range: GmailRange, limit: number): Promise<GmailBooking[]>;
+}
+
+export interface GmailGoogle {
+  reader(refreshToken: string): GmailBookingReader;
+  revoke(refreshToken: string): Promise<"revoked" | "unreachable">;
+}
+
+export const GMAIL_EVENT_TYPE = "fromGmail";
+export const GMAIL_FIELDS = "items(id,status,updated,summary,description,location,start,end,eventType),nextPageToken";
+
 export class GoogleApiError extends Error {
   constructor(
     readonly status: number,
@@ -171,7 +194,35 @@ function zonedBy(time: z.infer<typeof EventTime>, calendarZone: string | undefin
   return time.dateTime && !time.timeZone && calendarZone ? { ...time, timeZone: calendarZone } : time;
 }
 
-export function googleCalendarReader(getAccessToken: () => Promise<string>, fetchImpl: typeof fetch = fetch): GoogleCalendarReader {
+const GmailResource = z.object({
+  id: z.string().min(1).max(1024),
+  status: z.enum(["confirmed", "tentative", "cancelled"]),
+  updated: z.string().min(1).max(40),
+  summary: capped(SUMMARY_MAX),
+  description: capped(DESCRIPTION_MAX),
+  location: capped(LOCATION_MAX),
+  eventType: z.string().max(40).optional(),
+  start: EventTime.optional(),
+  end: EventTime.optional(),
+});
+const GmailPage = z.object({ nextPageToken: z.string().optional(), items: z.array(z.unknown()).default([]) });
+
+export function gmailBookingOf(raw: unknown): GmailBooking | null {
+  const parsed = GmailResource.safeParse(raw);
+  if (!parsed.success) return null;
+  const e = parsed.data;
+  if (e.eventType !== undefined && e.eventType !== GMAIL_EVENT_TYPE) return null;
+  const event = e.status !== "cancelled" && e.start && e.end ? { summary: e.summary, description: e.description, location: e.location, eventType: GMAIL_EVENT_TYPE, start: e.start, end: e.end } : null;
+  return { id: e.id, status: e.status, updated: e.updated, event };
+}
+
+export function gmailParams(range: GmailRange): URLSearchParams {
+  const params = new URLSearchParams({ eventTypes: GMAIL_EVENT_TYPE, singleEvents: "true", showDeleted: "true", maxResults: "250", timeMin: range.timeMin, timeMax: range.timeMax, fields: GMAIL_FIELDS });
+  if (range.updatedMin) params.set("updatedMin", range.updatedMin);
+  return params;
+}
+
+export function googleCalendarReader(getAccessToken: () => Promise<string>, fetchImpl: typeof fetch = fetch): GoogleCalendarReader & GmailBookingReader {
   async function get(path: string, params: URLSearchParams): Promise<unknown> {
     const authorization = `Bearer ${await getAccessToken()}`;
     let res: Response;
@@ -218,7 +269,48 @@ export function googleCalendarReader(getAccessToken: () => Promise<string>, fetc
       }
       throw new GoogleApiError(502, "Google Calendar events did not end");
     },
+    listGmailBookings: async (range, limit) => {
+      const bookings: GmailBooking[] = [];
+      let pageToken: string | undefined;
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const params = gmailParams(range);
+        if (pageToken) params.set("pageToken", pageToken);
+        const parsed = GmailPage.parse(await get("/calendars/primary/events", params));
+        for (const raw of parsed.items) {
+          const booking = gmailBookingOf(raw);
+          if (!booking) continue;
+          bookings.push(booking);
+          if (bookings.length > limit) throw new EventLimitExceeded(limit);
+        }
+        pageToken = parsed.nextPageToken;
+        if (!pageToken) return bookings;
+      }
+      throw new GoogleApiError(502, "Google Calendar events did not end");
+    },
   };
+}
+
+const edgeOf = (time: { dateTime?: string; date?: string }) => Date.parse(time.dateTime ?? `${time.date}T00:00:00Z`);
+
+export class FakeGmailBookings implements GmailBookingReader {
+  bookings: GmailBooking[] = [];
+  requests: GmailRange[] = [];
+  failNext: Error | null = null;
+
+  async listGmailBookings(range: GmailRange, limit: number): Promise<GmailBooking[]> {
+    this.requests.push({ ...range });
+    if (this.failNext) {
+      const e = this.failNext;
+      this.failNext = null;
+      throw e;
+    }
+    const from = Date.parse(range.timeMin);
+    const to = Date.parse(range.timeMax);
+    const since = range.updatedMin ? Date.parse(range.updatedMin) : Number.NEGATIVE_INFINITY;
+    const found = this.bookings.filter((b) => Date.parse(b.updated) >= since && (b.event === null || (edgeOf(b.event.end) > from && edgeOf(b.event.start) < to)));
+    if (found.length > limit) throw new EventLimitExceeded(limit);
+    return structuredClone(found);
+  }
 }
 
 export class FakeGoogleCalendar implements GoogleCalendarApi, GoogleCalendarReader {

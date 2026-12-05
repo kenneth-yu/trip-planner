@@ -41,12 +41,12 @@ export function openState(value: string | null, userId: string, nowMs = Date.now
   return state.userId === userId && state.exp > nowMs ? state : null;
 }
 
-export function authorizationUrl(cfg: GoogleOAuthConfig, scope: string, state: string, loginHint?: string, options: { offline?: boolean; challenge?: string } = {}): string {
+export function authorizationUrl(cfg: GoogleOAuthConfig, scope: string, state: string, loginHint?: string, options: { offline?: boolean; challenge?: string; identity?: boolean } = {}): string {
   const params = new URLSearchParams({
     client_id: cfg.clientId,
     redirect_uri: cfg.redirectUri,
     response_type: "code",
-    scope: `openid email ${scope}`,
+    scope: options.identity === false ? scope : `openid email ${scope}`,
     access_type: options.offline === false ? "online" : "offline",
     prompt: "consent",
     include_granted_scopes: "false",
@@ -86,6 +86,23 @@ export async function exchangeCode(cfg: GoogleOAuthConfig, code: string, fetchIm
   if (!tokens.refresh_token) throw new Error("Google did not return a refresh token. Remove the app's access at myaccount.google.com/permissions and connect again.");
   const email = tokens.id_token ? IdTokenClaims.parse(JSON.parse(Buffer.from(tokens.id_token.split(".")[1], "base64url").toString("utf8"))).email : undefined;
   return { refreshToken: tokens.refresh_token, scope: tokens.scope, email };
+}
+
+const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
+const REVOKE_TIMEOUT_MS = 10_000;
+
+export type Revoked = "revoked" | "unreachable";
+
+export async function revokeToken(token: string, fetchImpl: typeof fetch = fetch): Promise<Revoked> {
+  let res: Response;
+  try {
+    res = await fetchImpl(REVOKE_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token }), signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS) });
+  } catch (e) {
+    if (e instanceof Error) return "unreachable";
+    throw e;
+  }
+  if (res.ok) return "revoked";
+  return res.status === 400 && (await res.text()).includes("invalid_token") ? "revoked" : "unreachable";
 }
 
 export function accessTokenSource(cfg: GoogleOAuthConfig, refreshToken: string, fetchImpl: typeof fetch = fetch, now = () => Date.now()) {

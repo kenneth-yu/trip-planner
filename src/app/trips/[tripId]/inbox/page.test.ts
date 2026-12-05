@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TRIP_ID } from "@/fixtures/december-trip";
+import { TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { kenny, testContext } from "@/server/testing";
 import { getTripView } from "@/server/services/trip-service";
 import type { ServiceContext } from "@/server/services/context";
@@ -16,7 +16,7 @@ vi.mock("@/server/web", () => ({
   loadTripPage: async () => {
     if (!world.holder.ctx) throw new Error("no test context");
     const view = await getTripView(world.holder.ctx, TRIP_ID, kenny);
-    return { ctx: world.holder.ctx, requester: kenny, view: { ...view, permissions: { ...view.permissions, canEdit: world.holder.canEdit } } };
+    return { ctx: world.holder.ctx, user: { id: USERS.kenny.id }, requester: kenny, view: { ...view, permissions: { ...view.permissions, canEdit: world.holder.canEdit } } };
   },
 }));
 

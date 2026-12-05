@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import * as t from "../db/schema";
 import type { ServiceContext } from "./context";
+import { deleteUserGmailRows, revokeGmailSync } from "./gmail-sync-service";
 import { dropOwnCodes } from "./leaving-codes";
 import { syncTripMirrors, teardownMirror } from "./mirror-service";
 import { NotFound, requireAggregate } from "./trip-service";
@@ -9,6 +10,8 @@ import { AccessDenied, permissionsFor } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
 
 export const TRIP_DATA_TABLES: readonly (PgTable & { tripId: AnyPgColumn })[] = [
+  t.gmailSyncEvents,
+  t.gmailSyncTrips,
   t.calendarMirrors,
   t.calendarFeeds,
   t.ideas,
@@ -143,6 +146,7 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
   for (const trip of owned) await teardownTripMirrors(ctx, trip.id);
   const mirrors = await ctx.db.select({ tripId: t.calendarMirrors.tripId }).from(t.calendarMirrors).where(eq(t.calendarMirrors.userId, userId));
   for (const mirror of mirrors) await teardownMirror(ctx, mirror.tripId, userId);
+  if ((await revokeGmailSync(ctx, userId)) === "unreachable") console.error("Gmail sync access was not confirmed revoked during an account deletion");
 
   const settled = new Set<string>();
   const outcome = await ctx.db.transaction(async (tx): Promise<AccountDeletion> => {
@@ -181,6 +185,7 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
     await tx.delete(t.attentionSeen).where(eq(t.attentionSeen.userId, userId));
     await tx.delete(t.memberships).where(eq(t.memberships.userId, userId));
     await tx.delete(t.googleConnections).where(eq(t.googleConnections.userId, userId));
+    await deleteUserGmailRows(tx, userId);
     await tx.delete(t.authSessions).where(eq(t.authSessions.userId, userId));
     await tx.delete(t.authAccounts).where(eq(t.authAccounts.userId, userId));
     await tx.delete(t.assistantTokens).where(eq(t.assistantTokens.userId, userId));

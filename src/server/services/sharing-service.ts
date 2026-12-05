@@ -5,6 +5,7 @@ import { generateToken, hashToken } from "../auth/tokens";
 import type { DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
 import { dropOwnCodes } from "./leaving-codes";
+import { deleteTripSync } from "../google/gmail-sync";
 import { listTripMembers } from "./member-service";
 import { NotFound, requireAggregate } from "./trip-service";
 import { InputProblem } from "@/domain/import/quick-add";
@@ -222,10 +223,13 @@ export async function changeRole(ctx: ServiceContext, tripId: string, requester:
   const target = agg.memberships.find((m) => m.userId === userId);
   if (!target) throw new NotFound();
   if (target.role === "owner") throw new AccessDenied("The owner's role cannot be changed.");
-  await ctx.db
-    .update(t.memberships)
-    .set({ role: parsed.data })
-    .where(and(eq(t.memberships.tripId, tripId), eq(t.memberships.userId, userId)));
+  await ctx.db.transaction(async (tx) => {
+    await tx
+      .update(t.memberships)
+      .set({ role: parsed.data })
+      .where(and(eq(t.memberships.tripId, tripId), eq(t.memberships.userId, userId)));
+    if (parsed.data === "viewer") await deleteTripSync(tx, tripId, userId);
+  });
   await ctx.onTripChanged(tripId);
 }
 
@@ -266,6 +270,7 @@ export async function removeMember(ctx: ServiceContext, tripId: string, requeste
     const tripItems = tx.select({ id: t.items.id }).from(t.items).where(eq(t.items.tripId, tripId));
     await tx.update(t.itemPrivate).set({ addedBy: agg.trip.ownerId }).where(and(eq(t.itemPrivate.addedBy, userId), inArray(t.itemPrivate.itemId, tripItems)));
     await tx.delete(t.attentionSeen).where(and(eq(t.attentionSeen.tripId, tripId), eq(t.attentionSeen.userId, userId)));
+    await deleteTripSync(tx, tripId, userId);
     await tx.delete(t.memberships).where(and(eq(t.memberships.tripId, tripId), eq(t.memberships.userId, userId)));
     return hiddenIds.length;
   });

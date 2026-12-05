@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 import * as t from "../db/schema";
-import { saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
+import { deleteItem, lockItemRow, saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
 import { placeContextFor } from "./place-service";
 import { NotFound, proposalToItem, requireAggregate, withTravelers } from "./trip-service";
@@ -137,6 +137,7 @@ export interface InboxEntry {
   namesRemovedTraveler: boolean;
   kept: KeptCodes;
   createdAt: string;
+  intent: "add" | "remove";
 }
 
 export async function countWaiting(ctx: ServiceContext, tripId: string, requester: Requester): Promise<number> {
@@ -193,11 +194,12 @@ export async function listInbox(ctx: ServiceContext, tripId: string, requester: 
       unparsed: opened.unparsed,
       kept: keptCodesIn(sealed.proposed.private, hidden, codeAccessOf(agg)),
       createdAt: e.createdAt.toISOString(),
+      intent: e.intent,
     };
     const namesRemovedTraveler =
       sealed.proposed.travelerIds.some((id) => !travelerIds.has(id)) || sealed.proposed.private.some((p) => p.travelerId !== null && !travelerIds.has(p.travelerId));
-    const repeat = visibleMatch?.strength === "strong" && matchDifferences.length === 0 && !e.differences.length && addsNothingNew(visibleMatch.item, sealed.proposed);
-    return { ...entry, repeat, namesRemovedTraveler, clean: (isClean(entry) || repeat) && !namesRemovedTraveler };
+    const repeat = e.intent === "add" && visibleMatch?.strength === "strong" && matchDifferences.length === 0 && !e.differences.length && addsNothingNew(visibleMatch.item, sealed.proposed);
+    return { ...entry, repeat, namesRemovedTraveler, clean: e.intent === "add" && (isClean(entry) || repeat) && !namesRemovedTraveler };
   });
 }
 
@@ -215,6 +217,7 @@ async function loadEntry(db: DbOrTx, tripId: string, entryId: string, event: Inb
   if (!found) throw new EntryGone();
   const { row, importerId } = found;
   transition(inboxEntry, STATE_OF_STORED[row.state], event);
+  if (row.intent === "remove" && event !== "discard") throw new NeedsDecision(CANCELLED_CHOICE);
   const proposed = openImport(row).proposed;
   return { ...row, importerId, proposed: { ...proposed, private: proposed.private.map((p) => ({ ...p, addedBy: p.addedBy ?? importerId })) } };
 }
@@ -550,4 +553,149 @@ export async function pendingCount(ctx: ServiceContext, tripIds: string[]) {
   if (!tripIds.length) return 0;
   const rows = await ctx.db.select({ id: t.importedItems.id }).from(t.importedItems).where(and(inArray(t.importedItems.tripId, tripIds), eq(t.importedItems.state, "pending")));
   return rows.length;
+}
+
+export const CANCELLED_CHOICE = "Gmail says this booking was cancelled. Delete it or keep it.";
+export const GMAIL_BATCH_LABEL = "Gmail bookings";
+
+export interface GmailPlan {
+  add: { key: string; event: CalendarEvent; matchTo: string | null; replaces: string | null }[];
+  remove: string[];
+  cancel: { key: string; itemId: string }[];
+}
+
+export type GmailWritten =
+  | { key: string; kind: "entry"; importedItemId: string; itemId: string | null; matched: boolean }
+  | { key: string; kind: "already"; itemId: string }
+  | { key: string; kind: "unchanged" }
+  | { key: string; kind: "unreadable" }
+  | { key: string; kind: "cancelEntry"; importedItemId: string; itemId: string }
+  | { key: string; kind: "cancelQuiet"; itemId: string | null };
+
+type GmailDraft = { key: string; draft: InboxEntryDraft; intent: "add" | "remove"; id: string };
+
+function cancelledProposal(item: Item): ProposedItem {
+  return {
+    type: item.type,
+    title: item.title,
+    start: item.start,
+    end: item.end,
+    startIsEstimated: item.startIsEstimated,
+    endIsEstimated: item.endIsEstimated,
+    location: null,
+    flight: item.flight,
+    stay: item.stay,
+    transfer: item.transfer,
+    travelerIds: item.travelerIds,
+    private: [],
+    deadlines: [],
+    notes: "",
+    status: "confirmed",
+    problems: [],
+  };
+}
+
+export async function importGmailBookings(
+  ctx: ServiceContext,
+  tripId: string,
+  requester: Requester,
+  plan: GmailPlan,
+  record: (tx: DbOrTx, written: GmailWritten[]) => Promise<void>,
+): Promise<GmailWritten[]> {
+  if (requester.kind !== "member") throw new NotFound();
+  const agg = await requireAggregate(ctx.db, tripId);
+  assertCanEditTrip(agg, requester);
+  const view = projectTrip(agg, requester);
+  const me = agg.travelers.find((x) => x.userId === requester.userId);
+  const everyone = agg.travelers.map((x) => x.id);
+  const places = await placeContextFor(ctx, view.items, requester.homeZone, plan.add.map((a) => ({ address: a.event.location || undefined })));
+  const written: GmailWritten[] = [];
+  const drafts: GmailDraft[] = [];
+  const visible = (id: string | null) => (id ? agg.items.find((i) => i.id === id && canSeeItem(i, requester)) : undefined);
+  const replaced: string[] = [];
+  for (const { key, event, matchTo, replaces } of plan.add) {
+    let draft: InboxEntryDraft | undefined;
+    try {
+      [draft] = planCalendarImport([event], view.items, { calendarTravelers: {}, defaultTravelerIds: me ? [me.id] : everyone, groupTravelerIds: everyone, homeZone: requester.homeZone, geocode: places.geocode });
+    } catch (e) {
+      if (!(e instanceof InputProblem)) throw e;
+    }
+    if (!draft) {
+      written.push({ key, kind: "unreadable" });
+      continue;
+    }
+    const forced = visible(matchTo);
+    const target = forced ?? (draft.match?.strength === "strong" && !draft.differences.length ? visible(draft.match.itemId) : undefined);
+    const same = target !== undefined && sharedDifferences(target, draft.proposed).length === 0 && addsNothingNew(target, draft.proposed);
+    if (forced && same) {
+      written.push({ key, kind: "unchanged" });
+      continue;
+    }
+    if (replaces) replaced.push(replaces);
+    if (!forced && target && same) {
+      written.push({ key, kind: "already", itemId: target.id });
+      continue;
+    }
+    const entry = forced ? { ...draft, match: { itemId: forced.id, strength: "strong" as const, differences: sharedDifferences(forced, draft.proposed) } } : draft;
+    const id = ctx.newId();
+    drafts.push({ key, draft: entry, intent: "add", id });
+    written.push({ key, kind: "entry", importedItemId: id, itemId: forced?.id ?? null, matched: entry.match !== null });
+  }
+  for (const { key, itemId } of plan.cancel) {
+    const item = visible(itemId);
+    if (!item || item.visibility !== "everyone") {
+      written.push({ key, kind: "cancelQuiet", itemId: item?.id ?? null });
+      continue;
+    }
+    const id = ctx.newId();
+    drafts.push({ key, intent: "remove", id, draft: { proposed: cancelledProposal(item), raw: [], match: { itemId: item.id, strength: "strong", differences: [] }, differences: [], unparsed: [] } });
+    written.push({ key, kind: "cancelEntry", importedItemId: id, itemId: item.id });
+  }
+  await ctx.db.transaction(async (tx) => {
+    const removed = [...plan.remove, ...replaced];
+    if (removed.length) await tx.delete(t.importedItems).where(and(eq(t.importedItems.tripId, tripId), inArray(t.importedItems.id, removed), eq(t.importedItems.state, "pending")));
+    if (drafts.length) {
+      const batchId = ctx.newId();
+      await tx.insert(t.importBatches).values({ id: batchId, tripId, userId: requester.userId, source: "gmail", label: GMAIL_BATCH_LABEL });
+      await tx.insert(t.importedItems).values(
+        drafts.map(({ draft: d, intent, id }) => ({
+          id,
+          batchId,
+          tripId,
+          intent,
+          sealed: sealJson({ raw: d.raw, proposed: d.proposed, unparsed: d.unparsed }, "import", id),
+          matchItemId: d.match?.itemId ?? null,
+          matchStrength: d.match?.strength ?? null,
+          differences: d.differences,
+          matchDifferences: d.match?.differences ?? [],
+        })),
+      );
+      await insertActivity(tx, { tripId, actorId: requester.userId, action: "imported", after: { batchId, count: drafts.length, source: "gmail" } });
+    }
+    await record(tx, written);
+  });
+  return written;
+}
+
+export type CancelledDecision = { kind: "deleted"; title: string; activityId: string } | { kind: "gone"; title: string };
+
+export async function deleteCancelledItem(ctx: ServiceContext, tripId: string, entryId: string, requester: Requester): Promise<CancelledDecision> {
+  if (requester.kind !== "member") throw new NotFound();
+  const decided = await ctx.db.transaction(async (tx): Promise<CancelledDecision> => {
+    const agg = await requireAggregate(tx, tripId);
+    assertCanEditTrip(agg, requester);
+    const row = await loadEntry(tx, tripId, entryId, "discard");
+    if (row.intent !== "remove") throw new NeedsDecision("This entry adds a booking. Add it or discard it.");
+    const target = row.matchItemId ? agg.items.find((i) => i.id === row.matchItemId && canSeeItem(i, requester)) : undefined;
+    await claimEntry(tx, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
+    if (!target) return { kind: "gone", title: row.proposed.title };
+    await lockItemRow(tx, tripId, target.id);
+    assertCanEditItem(agg, requester, target);
+    await deleteItem(tx, tripId, target.id);
+    await touchTrip(tx, tripId);
+    const activityId = await insertActivity(tx, { tripId, actorId: requester.userId, action: "deleted", itemId: target.id, before: target });
+    return { kind: "deleted", title: target.title, activityId };
+  });
+  if (decided.kind === "deleted") await ctx.onTripChanged(tripId);
+  return decided;
 }

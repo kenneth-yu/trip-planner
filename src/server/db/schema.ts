@@ -168,7 +168,7 @@ export const importBatches = pgTable("import_batches", {
   id: uuid("id").primaryKey().defaultRandom(),
   tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
   userId: uuid("user_id").notNull().references(() => users.id),
-  source: text("source", { enum: ["google_calendar", "ics", "email", "manual", "assistant"] }).notNull(),
+  source: text("source", { enum: ["google_calendar", "ics", "email", "manual", "assistant", "gmail"] }).notNull(),
   label: text("label").notNull().default(""),
   createdAt: created(),
 });
@@ -187,6 +187,7 @@ export const importedItems = pgTable(
     differences: jsonb("differences").$type<Difference[]>().notNull().default([]),
     matchDifferences: jsonb("match_differences").$type<Difference[]>().notNull().default([]),
     state: text("state", { enum: ["pending", "approved", "merged", "discarded"] }).notNull().default("pending"),
+    intent: text("intent", { enum: ["add", "remove"] }).notNull().default("add"),
     resultItemId: uuid("result_item_id"),
     decidedBy: uuid("decided_by").references(() => users.id),
     decidedAt: ts("decided_at"),
@@ -253,6 +254,40 @@ export const googleConnections = pgTable("google_connections", {
   googleEmail: text("google_email"),
   createdAt: created(),
 });
+
+export const gmailSyncConnections = pgTable("gmail_sync_connections", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  refreshTokenEnc: text("refresh_token_enc").notNull(),
+  state: text("state", { enum: ["ok", "reconnect"] }).notNull().default("ok"),
+  pausedAt: ts("paused_at"),
+  createdAt: created(),
+});
+
+export const gmailSyncTrips = pgTable(
+  "gmail_sync_trips",
+  {
+    tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    lastCheckedAt: ts("last_checked_at"),
+    lastFullAt: ts("last_full_at"),
+    createdAt: created(),
+  },
+  (t) => [primaryKey({ columns: [t.tripId, t.userId] }), index("gmail_sync_trips_user_idx").on(t.userId)],
+);
+
+export const gmailSyncEvents = pgTable(
+  "gmail_sync_events",
+  {
+    tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    eventKey: text("event_key").notNull(),
+    version: text("version").notNull(),
+    importedItemId: uuid("imported_item_id").references(() => importedItems.id, { onDelete: "set null" }),
+    itemId: uuid("item_id").references(() => items.id, { onDelete: "set null" }),
+    state: text("state", { enum: ["waiting", "added", "already", "discarded", "cancelled"] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tripId, t.userId, t.eventKey] }), index("gmail_sync_events_user_idx").on(t.userId)],
+);
 
 export const calendarMirrors = pgTable(
   "calendar_mirrors",

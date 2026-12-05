@@ -4,7 +4,7 @@ import Link from "@/app/ui/link";
 import { countWaiting } from "@/server/services/inbox-service";
 import { loadAttentionCounts } from "@/server/services/attention-service";
 import styles from "../../ui/page.module.css";
-import { loadTripPage } from "@/server/web";
+import { loadTripPage, syncGmailAfterOpen } from "@/server/web";
 import { buildTripGrid, spanText, tripSpan } from "@/domain/timeline/trip-grid";
 import { TripNav } from "./nav";
 import { JoinedNotice } from "@/app/invite/joined-notice";
@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: Pick<LayoutProps<"/trips/[tri
 export default async function TripLayout({ children, params }: LayoutProps<"/trips/[tripId]">) {
   const { tripId } = await params;
   const { view, ctx, user, requester } = await loadTripPage(tripId);
+  syncGmailAfterOpen(ctx, tripId, requester, view.permissions.canEdit);
   const inboxCount = view.permissions.canEdit ? await countWaiting(ctx, tripId, requester) : 0;
   const counts = await loadAttentionCounts(ctx, view, requester);
   const nowMs = ctx.now().getTime();

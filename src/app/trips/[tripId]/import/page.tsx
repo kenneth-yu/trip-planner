@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import styles from "../../../ui/page.module.css";
 import importStyles from "./import.module.css";
 import { appUrl } from "@/server/app-context";
-import { importOAuthConfig, importPagePath } from "@/server/google/import-guard";
+import { IMPORT_CONNECT_PATH, importOAuthConfig, importPagePath } from "@/server/google/import-guard";
 import { loadTripPage } from "@/server/web";
 import { urlImportAvailable } from "@/server/import/ics-import";
 import { emailImportAvailable } from "@/server/import/email-import";
@@ -14,10 +14,22 @@ import { FileForm, PasteForm, ProblemAlert } from "./import-form";
 import { problemFromQuery, problemText } from "./ics/problems";
 import { emailProblemFromQuery, emailProblemText } from "./email/problems";
 import { ShownAt } from "@/app/ui/connection/shown-at";
+import { gmailSyncStatus, type GmailSyncStatus } from "@/server/services/gmail-sync-service";
+import { GmailSection, type GmailView } from "./gmail/gmail-section";
+import { connectProblemText, onText, pausedText } from "./gmail/messages";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
+function gmailViewOf(status: GmailSyncStatus, zone: string, now: Date): GmailView {
+  if (!status.hasDates) return { kind: "no_dates", on: status.on };
+  if (status.on && status.connection === "Paused") return { kind: "paused", text: pausedText(status.pausedAt?.toISOString() ?? null, zone) };
+  if (status.on && status.connection === "On") return { kind: "on", text: onText(status.lastCheckedAt?.toISOString() ?? null, zone, now.toISOString()) };
+  return { kind: "off" };
+}
+
 function alertFor(query: Record<string, string | undefined>, tripId: string) {
+  const gmail = connectProblemText(query.gmail);
+  if (gmail) return <ProblemAlert text={gmail} />;
   const email = emailProblemFromQuery(query);
   if (email === "no_bookings") return <ProblemAlert text={emailProblemText(email)} link={{ href: `/trips/${tripId}/add`, text: "Add it by hand" }} />;
   if (email) return <ProblemAlert text={emailProblemText(email)} />;
@@ -28,7 +40,7 @@ function alertFor(query: Record<string, string | undefined>, tripId: string) {
 export default async function ImportPage({ params, searchParams }: PageProps<"/trips/[tripId]/import">) {
   const { tripId } = await params;
   const query = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
-  const { view } = await loadTripPage(tripId);
+  const { ctx, requester, view } = await loadTripPage(tripId);
   if (!view.permissions.canEdit) notFound();
   const defaults = defaultRange(
     view.items.map((i) => toLocal(i.start).toISODate()),
@@ -37,6 +49,7 @@ export default async function ImportPage({ params, searchParams }: PageProps<"/t
   const emailAction = `/trips/${tripId}/import/email`;
   const icsAction = `/trips/${tripId}/import/ics`;
   const googleLink = importOAuthConfig(appUrl()) ? importPagePath(tripId) : null;
+  const gmail = googleLink ? gmailViewOf(await gmailSyncStatus(ctx, tripId, requester), requester.homeZone, ctx.now()) : null;
   return (
     <>
       <ShownAt />
@@ -52,6 +65,7 @@ export default async function ImportPage({ params, searchParams }: PageProps<"/t
         <section className={styles.section}>
           <FileForm fileAction={emailAction} linkAction={urlImportAvailable() ? icsAction : null} defaults={defaults} />
         </section>
+        {gmail && <GmailSection tripId={tripId} view={gmail} connectHref={`${IMPORT_CONNECT_PATH}?trip=${tripId}&mode=sync`} />}
         {googleLink && (
           <section className={styles.section}>
             <p>
