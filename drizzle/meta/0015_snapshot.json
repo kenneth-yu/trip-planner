@@ -1,5 +1,5 @@
 {
-  "id": "1e5bb6be-c7a0-469f-b6e7-52a379ac8175",
+  "id": "7621059f-eb66-4ce3-89a3-29ea0acf78d4",
   "prevId": "7dbbd063-da80-43bb-bc0c-f57c69e1ebf3",
   "version": "7",
   "dialect": "postgresql",
@@ -915,6 +915,80 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.flag_dismissals": {
+      "name": "flag_dismissals",
+      "schema": "",
+      "columns": {
+        "trip_id": {
+          "name": "trip_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "flag_anchor": {
+          "name": "flag_anchor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "flag_dismissals_trip_id_trips_id_fk": {
+          "name": "flag_dismissals_trip_id_trips_id_fk",
+          "tableFrom": "flag_dismissals",
+          "tableTo": "trips",
+          "columnsFrom": [
+            "trip_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "flag_dismissals_user_id_users_id_fk": {
+          "name": "flag_dismissals_user_id_users_id_fk",
+          "tableFrom": "flag_dismissals",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "flag_dismissals_trip_id_user_id_flag_anchor_pk": {
+          "name": "flag_dismissals_trip_id_user_id_flag_anchor_pk",
+          "columns": [
+            "trip_id",
+            "user_id",
+            "flag_anchor"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.geocode_cache": {
       "name": "geocode_cache",
       "schema": "",
@@ -942,293 +1016,6 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.gmail_sync_connections": {
-      "name": "gmail_sync_connections",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "refresh_token_enc": {
-          "name": "refresh_token_enc",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ok'"
-        },
-        "paused_at": {
-          "name": "paused_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "gmail_sync_connections_user_id_users_id_fk": {
-          "name": "gmail_sync_connections_user_id_users_id_fk",
-          "tableFrom": "gmail_sync_connections",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.gmail_sync_events": {
-      "name": "gmail_sync_events",
-      "schema": "",
-      "columns": {
-        "trip_id": {
-          "name": "trip_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_key": {
-          "name": "event_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "imported_item_id": {
-          "name": "imported_item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "gmail_sync_events_user_idx": {
-          "name": "gmail_sync_events_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "gmail_sync_events_trip_id_trips_id_fk": {
-          "name": "gmail_sync_events_trip_id_trips_id_fk",
-          "tableFrom": "gmail_sync_events",
-          "tableTo": "trips",
-          "columnsFrom": [
-            "trip_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "gmail_sync_events_user_id_users_id_fk": {
-          "name": "gmail_sync_events_user_id_users_id_fk",
-          "tableFrom": "gmail_sync_events",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "gmail_sync_events_imported_item_id_imported_items_id_fk": {
-          "name": "gmail_sync_events_imported_item_id_imported_items_id_fk",
-          "tableFrom": "gmail_sync_events",
-          "tableTo": "imported_items",
-          "columnsFrom": [
-            "imported_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "gmail_sync_events_item_id_items_id_fk": {
-          "name": "gmail_sync_events_item_id_items_id_fk",
-          "tableFrom": "gmail_sync_events",
-          "tableTo": "items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "gmail_sync_events_trip_id_user_id_event_key_pk": {
-          "name": "gmail_sync_events_trip_id_user_id_event_key_pk",
-          "columns": [
-            "trip_id",
-            "user_id",
-            "event_key"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.gmail_sync_trips": {
-      "name": "gmail_sync_trips",
-      "schema": "",
-      "columns": {
-        "trip_id": {
-          "name": "trip_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_checked_at": {
-          "name": "last_checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_full_at": {
-          "name": "last_full_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "gmail_sync_trips_user_idx": {
-          "name": "gmail_sync_trips_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "gmail_sync_trips_trip_id_trips_id_fk": {
-          "name": "gmail_sync_trips_trip_id_trips_id_fk",
-          "tableFrom": "gmail_sync_trips",
-          "tableTo": "trips",
-          "columnsFrom": [
-            "trip_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "gmail_sync_trips_user_id_users_id_fk": {
-          "name": "gmail_sync_trips_user_id_users_id_fk",
-          "tableFrom": "gmail_sync_trips",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "gmail_sync_trips_trip_id_user_id_pk": {
-          "name": "gmail_sync_trips_trip_id_user_id_pk",
-          "columns": [
-            "trip_id",
-            "user_id"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -1628,13 +1415,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'pending'"
-        },
-        "intent": {
-          "name": "intent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'add'"
         },
         "result_item_id": {
           "name": "result_item_id",

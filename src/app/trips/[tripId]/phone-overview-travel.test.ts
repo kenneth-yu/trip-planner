@@ -1,3 +1,4 @@
+import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -12,7 +13,7 @@ vi.mock("@/app/ui/link", () => ({
 }));
 
 const view = projectTrip(buildFixtureTrip(), { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" });
-const grid = present(buildTripGrid(view, new Date(FIXTURE_TODAY).getTime()));
+const grid = present(buildTripGrid(view, new Date(FIXTURE_TODAY).getTime(), sleepPlan(view)));
 
 function rowHtml(key: string): string {
   const overview = { ...phoneOverview(grid, [], "2026-11-26"), start: 0, visible: 15 };

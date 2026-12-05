@@ -126,7 +126,7 @@ Each component lists what it shows and why.
 * Why: people need to know what happens and how long they have.
 
 ### Tip callout
-* A travel tip is a boxed note on `--caution-soft` with a 3px `--caution` bar, a small `--caution` icon (suitcase, clock, moon or lightbulb) and the first sentence in bold. Role note, named Tip. "Why?" and "Hide tips like this" sit inside it.
+* A travel tip is a boxed note on `--caution-soft` with a 3px `--caution` bar, a small `--caution` icon (suitcase, clock, moon or lightbulb) and the first sentence in bold. Role note, named Tip. "Why?" and "Got it" sit on the line, "Hide tips like this" inside it.
 * Why: a tip like "Store your bags?" must stop the eye without looking like a problem.
 
 ### Check line

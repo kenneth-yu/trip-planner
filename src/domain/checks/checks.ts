@@ -28,21 +28,24 @@ import {
 import type { Zone } from "../types";
 import { wholeTripView, type PersonalTripView } from "../people/personal";
 
-export type CheckKind =
-  | "overlapping_stays"
-  | "likely_duplicate_stay"
-  | "stay_after_leaving"
-  | "nowhere_to_sleep"
-  | "airport_switch"
-  | "city_change_no_transport"
-  | "records_disagree"
-  | "late_arrival"
-  | "plan_outside_places"
-  | "tight_connection"
-  | "busy_overlap"
-  | "unsure_place"
-  | "wrong_time"
-  | "risky_connection";
+export const CHECK_KINDS = [
+  "overlapping_stays",
+  "likely_duplicate_stay",
+  "stay_after_leaving",
+  "nowhere_to_sleep",
+  "airport_switch",
+  "city_change_no_transport",
+  "records_disagree",
+  "late_arrival",
+  "plan_outside_places",
+  "tight_connection",
+  "busy_overlap",
+  "unsure_place",
+  "wrong_time",
+  "risky_connection",
+] as const;
+
+export type CheckKind = (typeof CHECK_KINDS)[number];
 
 export interface Finding {
   key: string;
@@ -65,7 +68,7 @@ export function findingKey(kind: CheckKind, items: Pick<VisibleItem, "id" | "upd
 }
 
 const byStart = (a: VisibleItem, b: VisibleItem) => instantMs(a.start) - instantMs(b.start);
-const of = (view: TripView, type: VisibleItem["type"]) => view.items.filter((i) => i.type === type).sort(byStart);
+const of = (view: Pick<TripView, "items">, type: VisibleItem["type"]) => view.items.filter((i) => i.type === type).sort(byStart);
 const label = stayLabel;
 const shareTraveler = (a: VisibleItem, b: VisibleItem) =>
   !a.travelerIds.length || !b.travelerIds.length || a.travelerIds.some((t) => b.travelerIds.includes(t));
@@ -234,15 +237,18 @@ function joinable(view: PersonalTripView, n: NightStatus): { stay: VisibleItem; 
   return stay ? { stay, travelerId } : undefined;
 }
 
+export function nowhereKey(view: Pick<TripView, "items">, night: string): string {
+  return findingKey("nowhere_to_sleep", of(view, "stay"), night);
+}
+
 export function nowhereToSleep(view: PersonalTripView): Finding[] {
   const flights = of(view, "flight");
   if (!flights.length) return [];
-  const stays = of(view, "stay");
   const landing = localDateKey(flights[0].end);
   return nightStatuses(view)
     .filter((n) => n.state === "open" && n.night >= landing)
     .map((n) => ({
-      key: findingKey("nowhere_to_sleep", stays, n.night),
+      key: nowhereKey(view, n.night),
       kind: "nowhere_to_sleep" as const,
       sentence: `Nowhere booked for the night of ${formatShortDate(DateTime.fromISO(n.night))}${n.city ? ` in ${n.city}` : ""}.`,
       itemIds: [],

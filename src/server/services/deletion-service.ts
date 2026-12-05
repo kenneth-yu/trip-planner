@@ -20,6 +20,7 @@ export const TRIP_DATA_TABLES: readonly (PgTable & { tripId: AnyPgColumn })[] = 
   t.activity,
   t.checkDismissals,
   t.attentionSeen,
+  t.flagDismissals,
   t.assistantTokens,
   t.invites,
   t.shareLinks,
@@ -183,6 +184,7 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
     await tx.delete(t.invites).where(eq(t.invites.createdBy, userId));
 
     await tx.delete(t.attentionSeen).where(eq(t.attentionSeen.userId, userId));
+    await tx.delete(t.flagDismissals).where(eq(t.flagDismissals.userId, userId));
     await tx.delete(t.memberships).where(eq(t.memberships.userId, userId));
     await tx.delete(t.googleConnections).where(eq(t.googleConnections.userId, userId));
     await deleteUserGmailRows(tx, userId);

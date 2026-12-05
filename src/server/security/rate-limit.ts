@@ -5,7 +5,7 @@ import { appSecret } from "../auth/tokens";
 import type { DbOrTx } from "../repo/trip-repo";
 
 export interface RateRule {
-  name: "signIn" | "inviteAccept" | "inviteLookup" | "viewLink" | "feed" | "assistant" | "quickAdd" | "placeHint" | "travelerAdd" | "inviteCreate" | "viewLinkChange" | "dataExport" | "assistantLink" | "ideaChange" | "googleImport" | "icsUrl" | "emailImport" | "gmailSync" | "gmailSyncStop";
+  name: "signIn" | "inviteAccept" | "inviteLookup" | "viewLink" | "feed" | "assistant" | "quickAdd" | "placeHint" | "travelerAdd" | "inviteCreate" | "viewLinkChange" | "dataExport" | "assistantLink" | "ideaChange" | "googleImport" | "icsUrl" | "emailImport" | "flagChange" | "gmailSync" | "gmailSyncStop";
   limit: number;
   windowMs: number;
 }
@@ -31,6 +31,7 @@ export const RATE_RULES: Record<RateRule["name"], RateRule> = {
   googleImport: { name: "googleImport", limit: 30, windowMs: 15 * MINUTE },
   icsUrl: { name: "icsUrl", limit: 10, windowMs: 15 * MINUTE },
   emailImport: { name: "emailImport", limit: 20, windowMs: 15 * MINUTE },
+  flagChange: { name: "flagChange", limit: 60, windowMs: MINUTE },
   gmailSync: { name: "gmailSync", limit: 10, windowMs: 15 * MINUTE },
   gmailSyncStop: { name: "gmailSyncStop", limit: 30, windowMs: 15 * MINUTE },
 };
