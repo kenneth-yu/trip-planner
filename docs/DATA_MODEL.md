@@ -118,6 +118,10 @@ Suggested shape: `ItemPrivate { itemId, travelerId (nullable), addedBy (nullable
 * `tripId`, `userId`, `seenKey` (a deadline id or a check anchor, nothing else), `seenAt`. Primary key is all three of the first.
 * One row per person per thing they have seen on the Deadlines page. It drives the "new to you" count on the nav and holds no title or text. It is per person, deleted with the trip, with the member when they are removed, and with the account.
 
+## FlagDismissal (WP-60)
+* `tripId`, `userId`, `flagAnchor` (16 hex of SHA-256 of the trip id and the tip's or sleep warning's key, nothing else), `dismissedAt`. Primary key is the first three.
+* One row per person per tip or sleep warning they tapped "Got it" on. It hides that flag for them only; the key holds the items' versions, so a changed time brings the flag back under a new anchor. Deleted with the trip, with the member when they are removed, and with the account.
+
 ## Activity
 * `id`, `tripId`, `actorId`, `at`
 * `action` (`created`, `updated`, `deleted`, `imported`, `merged`, `invited`, `role_changed`, ...)

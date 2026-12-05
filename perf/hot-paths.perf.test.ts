@@ -5,6 +5,7 @@ import { buildDemoTrip, PACKED_TRIP } from "@/fixtures/demo-trips";
 import { runChecks } from "@/domain/checks/checks";
 import { planCalendarImport } from "@/domain/import/pipeline";
 import { buildTripGrid } from "@/domain/timeline/trip-grid";
+import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { buildDays } from "@/domain/time/days";
 import { projectTrip } from "@/domain/visibility/project";
 import type { Requester, TripAggregate } from "@/domain/types";
@@ -36,7 +37,7 @@ describe.each(trips)("hot paths on the $label trip", ({ label, agg }) => {
   };
 
   run("projectTrip", () => projectTrip(agg, owner));
-  run("buildTripGrid", () => buildTripGrid(view, NOW));
+  run("buildTripGrid", () => buildTripGrid(view, NOW, sleepPlan(view)));
   run("buildDays", () => buildDays(view));
   run("runChecks", () => runChecks(view));
   run("planCalendarImport", () =>

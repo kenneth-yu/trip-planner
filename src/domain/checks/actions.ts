@@ -1,6 +1,7 @@
 import type { VisibleItem } from "../visibility/project";
 import type { ZonedTime } from "../types";
 import { completeness } from "../import/matching";
+import { CHECK_DISMISS } from "../attention/dismiss";
 
 export type CheckOp =
   | { type: "delete"; itemId: string }
@@ -95,7 +96,7 @@ export function overlapActions(canEdit: boolean, a: VisibleItem, b: VisibleItem)
       done: `Deleted ${stayLabel(stay)}.`,
       op: { type: "delete" as const, itemId: stay.id },
     })),
-    dismissLabel: "Both are right",
+    dismissLabel: CHECK_DISMISS.overlapping_stays.label,
   });
 }
 
@@ -110,14 +111,14 @@ export function sameBookingKeep(a: VisibleItem, b: VisibleItem): { keep: Visible
 export function sameBookingActions(canEdit: boolean, keep: VisibleItem, drop: VisibleItem): CheckActions {
   return editOnly(canEdit, {
     fixes: [{ kind: "apply", label: `Keep ${shortTitle(stayLabel(keep))}`, done: `Deleted ${stayLabel(drop)}.`, op: { type: "delete", itemId: drop.id } }],
-    dismissLabel: "They're different",
+    dismissLabel: CHECK_DISMISS.likely_duplicate_stay.label,
   });
 }
 
 export function stayAfterLeavingActions(canEdit: boolean, stay: VisibleItem, day: string, end: ZonedTime | null): CheckActions {
   return editOnly(canEdit, {
     fixes: end ? [{ kind: "apply", label: `End it on ${day}`, done: `${stayLabel(stay)} now ends ${day}.`, op: { type: "checkOut", itemId: stay.id, end } }] : [],
-    dismissLabel: "That's right",
+    dismissLabel: CHECK_DISMISS.stay_after_leaving.label,
   });
 }
 
@@ -128,7 +129,7 @@ export function sleepActions(canEdit: boolean, tripId: string, city: string | nu
     : [];
   return editOnly(canEdit, {
     fixes: [...joining, add],
-    dismissLabel: "I have somewhere",
+    dismissLabel: CHECK_DISMISS.nowhere_to_sleep.label,
   });
 }
 
@@ -138,45 +139,45 @@ export function cityChangeActions(canEdit: boolean, tripId: string, from: string
       { kind: "link", label: "Add a train or bus", href: addHref(tripId, { type: "transfer", from, to, date }) },
       { kind: "link", label: "Add a flight", href: addHref(tripId, { type: "flight", from, to, date }) },
     ],
-    dismissLabel: "Already sorted",
+    dismissLabel: CHECK_DISMISS.city_change_no_transport.label,
   });
 }
 
 export function airportSwitchActions(canEdit: boolean, tripId: string, from: string, to: string, date: string): CheckActions {
-  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Add a transfer", href: addHref(tripId, { type: "transfer", from, to, date }) }], dismissLabel: "That's planned" });
+  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Add a transfer", href: addHref(tripId, { type: "transfer", from, to, date }) }], dismissLabel: CHECK_DISMISS.airport_switch.label });
 }
 
 export function lateArrivalActions(canEdit: boolean, tripId: string, stay: VisibleItem): CheckActions {
-  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Edit check-in", href: editHref(tripId, stay.id, "start") }], dismissLabel: "I told them" });
+  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Edit check-in", href: editHref(tripId, stay.id, "start") }], dismissLabel: CHECK_DISMISS.late_arrival.label });
 }
 
 export function outsidePlacesActions(canEdit: boolean, tripId: string, plan: VisibleItem): CheckActions {
-  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Change the date", href: editHref(tripId, plan.id, "date") }], dismissLabel: "That's right" });
+  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Change the date", href: editHref(tripId, plan.id, "date") }], dismissLabel: CHECK_DISMISS.plan_outside_places.label });
 }
 
 export function tightConnectionActions(canEdit: boolean, tripId: string, next: VisibleItem): CheckActions {
-  return editOnly(canEdit, { fixes: [{ kind: "link", label: `Move ${shortTitle(next.title.split(",")[0])} later`, href: editHref(tripId, next.id, "start") }], dismissLabel: "I'll make it" });
+  return editOnly(canEdit, { fixes: [{ kind: "link", label: `Move ${shortTitle(next.title.split(",")[0])} later`, href: editHref(tripId, next.id, "start") }], dismissLabel: CHECK_DISMISS.tight_connection.label });
 }
 
 export function busyOverlapActions(canEdit: boolean, tripId: string, clash: VisibleItem): CheckActions {
-  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Change the time", href: editHref(tripId, clash.id, "start") }], dismissLabel: "Both are right" });
+  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Change the time", href: editHref(tripId, clash.id, "start") }], dismissLabel: CHECK_DISMISS.busy_overlap.label });
 }
 
 export function unsurePlaceActions(canEdit: boolean, tripId: string, item: VisibleItem): CheckActions {
-  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Fix the place", href: editHref(tripId, item.id, "place") }], dismissLabel: "That's right" });
+  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Fix the place", href: editHref(tripId, item.id, "place") }], dismissLabel: CHECK_DISMISS.unsure_place.label });
 }
 
 export function recordsDisagreeActions(tripId: string, entryId: string): CheckActions {
-  return { fixes: [{ kind: "link", label: "Pick the right one", href: inboxHref(tripId, entryId) }], dismissLabel: null };
+  return { fixes: [{ kind: "link", label: "Pick the right one", href: inboxHref(tripId, entryId) }], dismissLabel: CHECK_DISMISS.records_disagree.label };
 }
 
 export function wrongTimeActions(canEdit: boolean, itemId: string, fix: { label: string; done: string; start: ZonedTime; end: ZonedTime } | undefined): CheckActions {
   return editOnly(canEdit, {
     fixes: fix ? [{ kind: "apply", label: fix.label, done: fix.done, op: { type: "retime", itemId, start: fix.start, end: fix.end } }] : [],
-    dismissLabel: "That's right",
+    dismissLabel: CHECK_DISMISS.wrong_time.label,
   });
 }
 
 export function riskyConnectionActions(canEdit: boolean, tripId: string, itemId: string): CheckActions {
-  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Change the plan", href: editHref(tripId, itemId, "start") }], dismissLabel: "I'll make it" });
+  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Change the plan", href: editHref(tripId, itemId, "start") }], dismissLabel: CHECK_DISMISS.risky_connection.label });
 }

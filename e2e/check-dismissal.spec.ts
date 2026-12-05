@@ -91,7 +91,7 @@ test("Both are right hides a check for the whole trip, can be undone, and is lis
 
     await kenny.goto(deadlines);
     await expect(kenny.getByText(sentence, { exact: true }).filter({ visible: true })).toHaveCount(0);
-    const folded = kenny.getByText(/^Marked as fine \(\d+\)$/);
+    const folded = kenny.getByText(/^Hidden \(\d+\)$/);
     await expect(folded).toBeVisible();
     await folded.click();
     await expect(kenny.getByText(/^You, [A-Z][a-z]{2} \d{1,2}$/).first()).toBeVisible();
@@ -100,7 +100,7 @@ test("Both are right hides a check for the whole trip, can be undone, and is lis
     await jacob.goto(deadlines);
     await expect(deadlinesCountSettled(jacob)).toBeVisible();
     await expect(jacob.getByText(sentence, { exact: true }).filter({ visible: true })).toHaveCount(0);
-    await jacob.getByText(/^Marked as fine \(\d+\)$/).click();
+    await jacob.getByText(/^Hidden \(\d+\)$/).click();
     await expect(jacob.getByText(/^Kenneth, [A-Z][a-z]{2} \d{1,2}$/).first()).toBeVisible();
     const ours = jacob.getByRole("listitem").filter({ has: jacob.getByText(sentence, { exact: true }) });
     await ours.getByRole("button", { name: "Show again" }).click();
@@ -136,5 +136,5 @@ test("an empty trip has no Worth a look and no folded list", async ({ pageSigned
   const kenny = await pageSignedInAs("kenny", `/trips/${LISBON_TRIP}/deadlines`);
   await expect(kenny.getByRole("heading", { name: "Deadlines and checks" })).toBeVisible();
   await expect(kenny.getByRole("heading", { name: "Worth a look" })).toHaveCount(0);
-  await expect(kenny.getByText(/^Marked as fine/)).toHaveCount(0);
+  await expect(kenny.getByText(/^Hidden \(/)).toHaveCount(0);
 });

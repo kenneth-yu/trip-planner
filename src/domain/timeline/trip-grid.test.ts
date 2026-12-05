@@ -1,3 +1,4 @@
+import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { describe, expect, it } from "vitest";
 import { buildFixtureTrip, FIXTURE_TODAY, TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
@@ -12,7 +13,7 @@ const NY = "America/New_York";
 const now = new Date(FIXTURE_TODAY).getTime();
 const kenny = { kind: "member" as const, userId: USERS.kenny.id, homeZone: NY };
 const view = projectTrip(buildFixtureTrip(), kenny);
-const grid = present(buildTripGrid(view, now));
+const grid = present(buildTripGrid(view, now, sleepPlan(view)));
 const col = (key: string) => grid.days.findIndex((d) => d.key === key);
 
 describe("trip grid on the fixture trip", () => {
@@ -128,28 +129,28 @@ describe("trip grid on the fixture trip", () => {
       ...base, id: "item-secret", title: "Ring shopping", createdBy: USERS.jacob.id, visibility: "only_me", showAsBusy: true,
       start: fromLocal("2026-12-11T15:00", "Asia/Hong_Kong"), end: fromLocal("2026-12-11T16:00", "Asia/Hong_Kong"),
     });
-    const g = present(buildTripGrid(projectTrip(agg, kenny), now));
+    const g = present(buildTripGrid(projectTrip(agg, kenny), now, sleepPlan(projectTrip(agg, kenny))));
     expect(g.plans[g.days.findIndex((d) => d.key === "2026-12-11")].map((p) => p.title)).toEqual(["Busy"]);
     expect(JSON.stringify(g)).not.toContain("Ring");
   });
 
   it("marks today during the trip only", () => {
     expect(grid.days.some((d) => d.today)).toBe(false);
-    const during = present(buildTripGrid(view, DateTime.fromISO("2026-12-07T12:00", { zone: "Asia/Shanghai" }).toMillis()));
+    const during = present(buildTripGrid(view, DateTime.fromISO("2026-12-07T12:00", { zone: "Asia/Shanghai" }).toMillis(), sleepPlan(view)));
     expect(during.days.filter((d) => d.today).map((d) => d.day)).toEqual(["7"]);
   });
 
   it("gives a viewer the same grid of what they may see", () => {
     const agg = buildFixtureTrip();
     agg.memberships.push({ tripId: TRIP_ID, userId: "user-mom", role: "viewer" });
-    expect(present(buildTripGrid(projectTrip(agg, { kind: "member", userId: "user-mom", homeZone: NY }), now)).route).toEqual(grid.route);
+    expect(present(buildTripGrid(projectTrip(agg, { kind: "member", userId: "user-mom", homeZone: NY }), now, sleepPlan(projectTrip(agg, { kind: "member", userId: "user-mom", homeZone: NY })))).route).toEqual(grid.route);
   });
 
   it("opens on the day you asked for, else today, else the first day", () => {
     expect(pickDay(grid.days, "2026-12-05")).toBe("2026-12-05");
     expect(pickDay(grid.days, "2027-01-01")).toBe("2026-12-01");
     expect(pickDay(grid.days, null)).toBe("2026-12-01");
-    const during = present(buildTripGrid(view, DateTime.fromISO("2026-12-07T12:00", { zone: "Asia/Shanghai" }).toMillis()));
+    const during = present(buildTripGrid(view, DateTime.fromISO("2026-12-07T12:00", { zone: "Asia/Shanghai" }).toMillis(), sleepPlan(view)));
     expect(pickDay(during.days, null)).toBe("2026-12-07");
     expect(pickDay([], null)).toBeNull();
   });
@@ -308,7 +309,7 @@ describe("the phone overview", () => {
 
   it("folds earlier days during the trip and marks today", () => {
     const at = DateTime.fromISO("2026-12-04T12:00", { zone: "Asia/Tokyo" }).toMillis();
-    const g = present(buildTripGrid(view, at));
+    const g = present(buildTripGrid(view, at, sleepPlan(view)));
     const during = phoneOverview(g, [], "2026-12-04");
     expect(during).toMatchObject({ phase: "during", start: 3, visible: 7 });
     expect(during.rows[3].today).toBe(true);
@@ -349,7 +350,7 @@ describe("the phone overview", () => {
       ...base, id: "item-secret-2", title: "Surprise dinner", createdBy: USERS.jacob.id, visibility: "only_me", showAsBusy: false,
       start: fromLocal("2026-12-12T19:00", "Asia/Hong_Kong"), end: fromLocal("2026-12-12T21:00", "Asia/Hong_Kong"),
     });
-    const g = present(buildTripGrid(projectTrip(agg, kenny), now));
+    const g = present(buildTripGrid(projectTrip(agg, kenny), now, sleepPlan(projectTrip(agg, kenny))));
     const o = phoneOverview(g, [], todayKey);
     const text = JSON.stringify(o);
     expect(text).not.toContain("Ring");
@@ -372,7 +373,7 @@ describe("Sleeping in, with a Gmail stay in place of the Airbnb (the owner's sha
     const { proposed } = mapCalendarEvent(event, { travelerIds: airbnb.travelerIds, homeZone: NY });
     const stay: Item = { ...airbnb, title: proposed.title, start: proposed.start, end: proposed.end, startIsEstimated: true, endIsEstimated: true, location: proposed.location, stay: proposed.stay, status: "confirmed" };
     agg.items = agg.items.filter((i) => !i.title.startsWith("Stay at Total")).map((i) => (i.id === airbnb.id ? stay : i));
-    const built = present(buildTripGrid(projectTrip(agg, kenny), now));
+    const built = present(buildTripGrid(projectTrip(agg, kenny), now, sleepPlan(projectTrip(agg, kenny))));
     return built.sleep.filter((s) => Number(built.days[s.from].day) >= 10).map((s) => [s.city, built.days[s.from].day, s.nights]);
   };
 

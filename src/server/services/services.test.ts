@@ -11,6 +11,9 @@ import * as t from "../db/schema";
 import { jacob, kenny, testContext } from "../testing";
 import { getTripView, NotFound, quickAddItem, removeItem, updateItem } from "./trip-service";
 import { approveAllClean, approveEntry, disagreementFindings, discardEntry, countWaiting, importCalendarEvents, listInbox, mergeEntry, NeedsDecision } from "./inbox-service";
+import { dismissCheck, loadChecks, restoreCheck } from "./check-service";
+import { personalOf } from "../personal";
+import type { Requester } from "@/domain/types";
 
 const calendars = {
   "kenny primary": [TRAVELERS.kenny],
@@ -260,6 +263,25 @@ describe("checks with the inbox", () => {
     const view = await getTripView(ctx, TRIP_ID, kenny);
     const sentences = runChecks(view, { extra: await disagreementFindings(ctx, TRIP_ID, kenny) }).map((f) => f.sentence);
     expect(sentences).toContain("Two records for CX509 disagree on departure: 8:50am and 9:00am.");
+  });
+
+  it("Decide later hides a records disagree check for the trip while the entry still waits, and Show again brings it back (WP-60)", async () => {
+    const { ctx } = await testContext();
+    await importCalendarEvents(ctx, TRIP_ID, kenny, [events[4]], { source: "google_calendar", label: "Gmail", travelerIds: [TRAVELERS.kenny] });
+    const checksOf = async (who: Requester) => loadChecks(ctx, personalOf(await getTripView(ctx, TRIP_ID, who)).mine, who);
+    const disagree = present((await checksOf(kenny)).open.find((f) => f.kind === "records_disagree"));
+    expect(disagree.actions.dismissLabel).toBe("Decide later");
+
+    await dismissCheck(ctx, TRIP_ID, kenny, disagree.anchor);
+    const after = await checksOf(kenny);
+    expect(after.open.map((f) => f.anchor)).not.toContain(disagree.anchor);
+    expect(after.dismissed).toEqual([expect.objectContaining({ anchor: disagree.anchor, sentence: disagree.sentence, by: "You", mine: true })]);
+    expect(await listInbox(ctx, TRIP_ID, kenny)).toHaveLength(1);
+
+    await restoreCheck(ctx, TRIP_ID, kenny, disagree.anchor);
+    const back = await checksOf(kenny);
+    expect(back.open.map((f) => f.anchor)).toContain(disagree.anchor);
+    expect(back.dismissed).toEqual([]);
   });
 });
 

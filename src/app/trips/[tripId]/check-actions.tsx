@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import styles from "./check-actions.module.css";
 import { applyFixAction, undoFixAction } from "./smart-actions";
 import { dismissCheckAction, restoreCheckAction } from "./deadlines/actions";
-import { startOf } from "./deadlines/check-controls";
+import { startOf } from "./start-of";
 import type { ClientActions } from "@/domain/checks/actions";
 import { NOT_SAVED, useSend } from "@/app/ui/connection/save";
 

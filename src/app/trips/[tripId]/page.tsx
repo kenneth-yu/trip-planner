@@ -13,7 +13,8 @@ import { DAY_PANEL_ID } from "./day-panel";
 import { UpNext } from "./up-next";
 import { PhoneOverviewList } from "./phone-overview";
 import { WhereSleep } from "./where-sleep";
-import { sleepPlan } from "@/domain/timeline/sleep-plan";
+import { loadSleepPlan } from "@/server/services/flag-service";
+import { flagAnchor } from "@/server/services/flag-store";
 import { arrangeRows, checkSources, tipSources } from "@/domain/smarts/rows";
 import { acknowledgeTipsIntro, loadTipsForPage } from "@/server/services/smarts-service";
 import { listIdeas } from "@/server/services/idea-service";
@@ -41,7 +42,8 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const shownTips = await loadTipsForPage(ctx, mine, requester);
   if (shownTips.showIntro && requester.kind === "member") await acknowledgeTipsIntro(ctx, requester);
   const smart = { rows: arrangeRows([...checkSources(attention.findings), ...tipSources(shownTips.tips)]), showIntro: shownTips.showIntro };
-  const plan = sleepPlan(mine, attention.beforeTrip ? {} : { from: todayKey });
+  const plan = await loadSleepPlan(ctx, view, requester);
+  const anchorOf = (key: string) => flagAnchor(tripId, key);
   const days = buildDays(shown, { others: { lines, staying: stayingRow(personal) } });
   const fullGrid = buildTripGrid(shown, nowMs, plan, lines, days.map((d) => d.key));
   const ideas = (await listIdeas(ctx, tripId, requester)).filter((idea) => idea.state === "open");
@@ -73,7 +75,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         <div className={hasAttention ? styles.columns : undefined}>
         {hasAttention && (
           <aside>
-            <WhereSleep plan={plan} tripId={tripId} canEdit={canEdit} folded={false} />
+            <WhereSleep plan={plan} tripId={tripId} canEdit={canEdit} folded={false} anchorOf={anchorOf} />
             <AttentionPanel data={attention} tripId={tripId} checks={panelChecks} ideasOpen={ideas.length} />
           </aside>
         )}
@@ -88,7 +90,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         </div>
       </div>
       <div className={styles.phoneOnly}>
-        <WhereSleep plan={plan} tripId={tripId} canEdit={canEdit} folded />
+        <WhereSleep plan={plan} tripId={tripId} canEdit={canEdit} folded anchorOf={anchorOf} />
         <UpNext entries={upNext(shown, nowMs)} attention={attention} checks={alertChecks} tripId={tripId} />
         {overview && <PhoneOverviewList overview={overview} selectedKey={everyDay ? null : selected} />}
         {grid && <DayStrip days={dayStrip(grid)} selectedKey={everyDay ? null : selected} />}
