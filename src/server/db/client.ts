@@ -5,9 +5,12 @@ import * as schema from "./schema";
 import { sealLegacyRows } from "../crypto/backfill";
 import { assertDataKey } from "../crypto/sealed";
 import { serverEnv } from "../env";
+import { keepQueryValuesOutOfErrors } from "./query-errors";
 
 export type Schema = typeof schema;
 export type Db = PgDatabase<PgQueryResultHKT, Schema>;
+
+keepQueryValuesOutOfErrors();
 
 const MIGRATIONS = path.join(process.cwd(), "drizzle");
 const POOL_SIZE = 3;

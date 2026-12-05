@@ -46,6 +46,9 @@
     "/": {
       "budgetGzipBytes": 151000
     },
+    "/about": {
+      "budgetGzipBytes": 149000
+    },
     "/_global-error": {
       "budgetGzipBytes": 146000
     },
