@@ -103,8 +103,8 @@ export default defineConfig([
     rules: { "logs/no-data": "error" },
   },
   {
-    files: ["scripts/*.ts"],
-    ignores: ["scripts/*.test.ts", "scripts/seed.ts", "scripts/statecharts.ts", "scripts/bundle-budget.ts"],
+    files: ["scripts/**/*.{ts,mts,mjs,js}"],
+    ignores: ["scripts/**/*.test.*", "scripts/seed.ts", "scripts/statecharts.ts", "scripts/bundle-budget.ts", "scripts/machines.ts"],
     plugins: { logs: logsPlugin },
     rules: {
       "logs/no-data": [

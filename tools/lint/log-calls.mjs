@@ -13,6 +13,9 @@ const ALLOWED =
 const GLOBAL_OBJECTS = new Set(["globalThis", "window", "self", "global"]);
 const STREAMS = new Set(["stdout", "stderr"]);
 const SPY = new Set(["vi", "jest"]);
+const CONSOLE_MODULES = new Set(["console", "node:console"]);
+const PROCESS_MODULES = new Set(["process", "node:process"]);
+const PROCESS_LOGGERS = new Set(["stdout", "stderr", "emitWarning"]);
 
 function isGlobalName(node, name) {
   if (node.type === "Identifier") return node.name === name;
@@ -37,10 +40,14 @@ function isStreamWrite(callee) {
   );
 }
 
+function isWarning(callee) {
+  return callee.property.name === "emitWarning" && isGlobalName(callee.object, "process");
+}
+
 function isLogCall(node, streams) {
   const callee = node.callee;
   if (callee.type !== "MemberExpression" || callee.computed || callee.property.type !== "Identifier") return false;
-  if (streams && isStreamWrite(callee)) return true;
+  if (streams && (isStreamWrite(callee) || isWarning(callee))) return true;
   const name = loggerName(callee.object);
   if (name === "console") return true;
   return name !== undefined && LOGGER_OBJECT.test(name) && LOGGER_METHOD.has(callee.property.name);
@@ -70,14 +77,15 @@ function isDirectStreamUse(node) {
   const member = node.parent;
   if (member.type !== "MemberExpression" || member.object !== node) return false;
   if (member.computed) return false;
-  if (member.property.type !== "Identifier" || !STREAMS.has(member.property.name)) return true;
+  if (member.property.type !== "Identifier" || !PROCESS_LOGGERS.has(member.property.name)) return true;
+  if (member.property.name === "emitWarning") return isCalleeOf(member);
   const write = member.parent;
   return isNonComputedMember(write, member) && write.property.name === "write" && isCalleeOf(write);
 }
 
 function isStreamSafeDeclaration(declarator) {
   if (declarator.id.type !== "ObjectPattern") return false;
-  return declarator.id.properties.every((p) => p.type === "Property" && !p.computed && p.key.type === "Identifier" && !STREAMS.has(p.key.name));
+  return declarator.id.properties.every((p) => p.type === "Property" && !p.computed && p.key.type === "Identifier" && !PROCESS_LOGGERS.has(p.key.name));
 }
 
 function isDirectProcessUse(node) {
@@ -100,7 +108,7 @@ const logCalls = {
       wholeError:
         "Do not log a caught error whole: Next prints its message, cause and query values. Log the error name and an id, never its message, for example e instanceof Error ? e.name : \"unknown\". See docs/SECURITY.md, rule 4.",
       indirect:
-        'Call the logger directly, as console.error("fixed text", { tripId }) (or process.stderr.write("fixed text") where stream writes are checked). Passing it as a value, aliasing or destructuring it, computed access, .call, .apply, .bind or Reflect.apply hide the call from this check, so its arguments could carry an error or typed text. See docs/SECURITY.md, rule 4.',
+        'Call the logger directly, as console.error("fixed text", { tripId }) (or process.stderr.write("fixed text") where stream writes are checked). Importing console (or process, where streams are checked), passing it as a value, aliasing or destructuring it (also from globalThis), computed access, .call, .apply, .bind or Reflect.apply hide the call from this check, so its arguments could carry an error or typed text. Harmless reads such as process.stdout.isTTY or typeof console are reported too: restructure the code rather than work around the rule. See docs/SECURITY.md, rule 4.',
       data: `A log call carries only ${ALLOWED}. This value could be stored or typed text: log an id or a count instead, or write the words out as fixed text. See docs/SECURITY.md, rule 4.`,
     },
     schema: [
@@ -212,31 +220,58 @@ const logCalls = {
       return uses;
     }
 
-    function usesOf(scope, name) {
-      const uses = globalUses(scope, name);
+    function usesOf(scope, watched) {
+      const uses = new Map(watched.map((name) => [name, globalUses(scope, name)]));
+      const indirect = (node) => context.report({ node, messageId: "indirect" });
       for (const globalObject of GLOBAL_OBJECTS) {
         for (const identifier of globalUses(scope, globalObject)) {
-          const member = identifier.parent;
-          if (member.type !== "MemberExpression" || member.object !== identifier) continue;
-          if (!member.computed && member.property.type === "Identifier" && member.property.name === name) uses.push(member);
-          else if (member.computed && member.property.type === "Literal" && member.property.value === name) context.report({ node: member, messageId: "indirect" });
+          const parent = identifier.parent;
+          if (parent.type === "MemberExpression" && parent.object === identifier) {
+            const key = parent.property;
+            if (!parent.computed) {
+              if (key.type === "Identifier" && uses.has(key.name)) uses.get(key.name).push(parent);
+            } else if (key.type !== "Literal" || typeof key.value !== "string" || uses.has(key.value)) indirect(parent);
+          } else if (parent.type === "VariableDeclarator" && parent.init === identifier) {
+            const pattern = parent.id;
+            if (pattern.type !== "ObjectPattern" || pattern.properties.some((p) => p.type !== "Property" || p.computed || (p.key.type === "Identifier" && uses.has(p.key.name)))) indirect(identifier);
+          } else if (parent.type === "AssignmentExpression" && parent.right === identifier) indirect(identifier);
         }
       }
       return uses;
     }
 
+    function isWatchedModule(source) {
+      return typeof source === "string" && (CONSOLE_MODULES.has(source) || (streams && PROCESS_MODULES.has(source)));
+    }
+
+    function checkProcessImport(node) {
+      if (!streams || !PROCESS_MODULES.has(node.source.value)) return false;
+      return node.specifiers.some((s) => s.type !== "ImportSpecifier" || s.imported.type !== "Identifier" || PROCESS_LOGGERS.has(s.imported.name));
+    }
+
     return {
       CallExpression(node) {
+        const callee = node.callee;
+        if (callee.type === "Identifier" && callee.name === "require" && node.arguments[0]?.type === "Literal" && isWatchedModule(node.arguments[0].value)) {
+          context.report({ node, messageId: "indirect" });
+          return;
+        }
         if (!isLogCall(node, streams)) return;
         for (const argument of node.arguments) check(argument);
       },
+      ImportDeclaration(node) {
+        if (CONSOLE_MODULES.has(node.source.value) || checkProcessImport(node)) context.report({ node, messageId: "indirect" });
+      },
+      ImportExpression(node) {
+        if (node.source.type !== "Literal" || isWatchedModule(node.source.value)) context.report({ node, messageId: "indirect" });
+      },
       "Program:exit"(program) {
         const globalScope = context.sourceCode.scopeManager.globalScope ?? context.sourceCode.getScope(program);
-        for (const use of usesOf(globalScope, "console")) {
+        const uses = usesOf(globalScope, streams ? ["console", "process"] : ["console"]);
+        for (const use of uses.get("console") ?? []) {
           if (!isDirectConsoleCall(use) && !isSpiedOn(use)) context.report({ node: use, messageId: "indirect" });
         }
-        if (!streams) return;
-        for (const use of usesOf(globalScope, "process")) {
+        for (const use of uses.get("process") ?? []) {
           if (!isDirectProcessUse(use)) context.report({ node: use, messageId: "indirect" });
         }
       },

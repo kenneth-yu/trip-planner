@@ -1,11 +1,38 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ESLint, RuleTester } from "eslint";
 import tsParser from "@typescript-eslint/parser";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { present } from "@/testing/present";
 import plugin from "../../tools/lint/log-calls.mjs";
+
+const SCRIPT_FILE = /\.(ts|mts|mjs|js)$/;
+const DEPLOY_ROOTS = ["vercel-build", "db:migrate"];
+
+function deployScripts(npmScripts: Record<string, string>, roots: string[]): { files: string[]; unclassified: string[] } {
+  const seen = new Set<string>();
+  const files = new Set<string>();
+  const unclassified: string[] = [];
+  const visit = (name: string) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const command = npmScripts[name];
+    if (command === undefined) {
+      unclassified.push(`npm run ${name}`);
+      return;
+    }
+    for (const hook of [`pre${name}`, `post${name}`]) if (hook in npmScripts) visit(hook);
+    for (const segment of command.split(/&&|\|\||;/).map((part) => part.trim()).filter((part) => part !== "")) {
+      const npmRun = /^npm run ([\w:-]+)$/.exec(segment)?.[1];
+      const script = /^(?:tsx|node)(?: --[\w=.-]+)* scripts\/([\w./-]+)$/.exec(segment)?.[1];
+      if (npmRun !== undefined) visit(npmRun);
+      else if (script !== undefined && SCRIPT_FILE.test(script) && !script.split("/").includes("..")) files.add(script);
+      else if (segment !== "next build") unclassified.push(segment);
+    }
+  };
+  roots.forEach(visit);
+  return { files: [...files].sort(), unclassified };
+}
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -35,6 +62,8 @@ tester.run("logs/no-data", plugin.rules["no-data"], {
     `vi.spyOn(console, "error").mockImplementation(() => undefined);`,
     `function f(console: { error(x: string): void }) { return console; }`,
     `const url = process.env.DATABASE_URL; process.stderr.write(table);`,
+    `const { fetch } = globalThis; globalThis["fetch"]; globalThis.queueMicrotask(run);`,
+    `import { readFileSync } from "node:fs"; const mod = await import("./local");`,
   ],
   invalid: [
     { code: inCatch("console.error(e.message);"), errors: [{ messageId: "errorText" }] },
@@ -79,6 +108,18 @@ tester.run("logs/no-data", plugin.rules["no-data"], {
     { code: `Reflect.apply(console.error, console, [email]);`, errors: [{ messageId: "indirect" }, { messageId: "indirect" }] },
     { code: `globalThis["console"].error(email);`, errors: [{ messageId: "indirect" }] },
     { code: `const c = globalThis.console; c.error(email);`, errors: [{ messageId: "indirect" }] },
+    { code: `import { error } from "node:console"; error(email);`, errors: [{ messageId: "indirect" }] },
+    { code: `import c from "node:console"; c.error(email);`, errors: [{ messageId: "indirect" }] },
+    { code: `import * as c from "console"; c.error(email);`, errors: [{ messageId: "indirect" }] },
+    { code: `const c = require("node:console"); c.error(email);`, errors: [{ messageId: "indirect" }] },
+    { code: `const c = await import("console"); c.error(email);`, errors: [{ messageId: "indirect" }] },
+    { code: `const c = await import(name); c.error(email);`, errors: [{ messageId: "indirect" }] },
+    { code: `const { console: c } = globalThis; c.error(email);`, errors: [{ messageId: "indirect" }] },
+    { code: `const { ...g } = globalThis; g.console.error(email);`, errors: [{ messageId: "indirect" }, { messageId: "data" }] },
+    { code: `const g = globalThis; g.console.error(email);`, errors: [{ messageId: "indirect" }, { messageId: "data" }] },
+    { code: "globalThis[`console`].error(email);", errors: [{ messageId: "indirect" }] },
+    { code: `globalThis[key].error(email);`, errors: [{ messageId: "indirect" }] },
+    { code: `if (typeof console !== "undefined") console.error("fixed");`, errors: [{ messageId: "indirect" }] },
   ],
 });
 
@@ -92,6 +133,8 @@ tester.run("logs/no-data with stream writes and a vetted formatter", plugin.rule
     script('try { run(); } catch (e) { process.stderr.write(failureMessage("Migration", e)); }'),
     script("const { env } = process; const url = process.env.DATABASE_URL; process.exit(1);"),
     script('vi.spyOn(process, "exit");'),
+    script('process.emitWarning("Fixed warning.");'),
+    script('import { argv, env } from "node:process"; const url = env.DATABASE_URL;'),
   ],
   invalid: [
     { ...script("process.stdout.write(`Stripped: ${settled}`);"), errors: [{ messageId: "data" }] },
@@ -110,6 +153,15 @@ tester.run("logs/no-data with stream writes and a vetted formatter", plugin.rule
     { ...script("const { write } = process.stdout; write(url);"), errors: [{ messageId: "indirect" }] },
     { ...script("[url].forEach(process.stderr.write);"), errors: [{ messageId: "indirect" }] },
     { ...script("globalThis.process.stderr.write(url);"), errors: [{ messageId: "data" }] },
+    { ...script("process.emitWarning(email);"), errors: [{ messageId: "data" }] },
+    { ...script("try { run(); } catch (e) { process.emitWarning(e); }"), errors: [{ messageId: "wholeError" }] },
+    { ...script("const warn = process.emitWarning; warn(email);"), errors: [{ messageId: "indirect" }] },
+    { ...script("const { emitWarning } = process; emitWarning(email);"), errors: [{ messageId: "indirect" }] },
+    { ...script('import { stderr } from "node:process"; stderr.write(url);'), errors: [{ messageId: "indirect" }] },
+    { ...script('import proc from "process"; proc.stderr.write(url);'), errors: [{ messageId: "indirect" }] },
+    { ...script("const { process: p } = globalThis; p.stderr.write(url);"), errors: [{ messageId: "indirect" }] },
+    { ...script('globalThis["process"].stderr.write(url);'), errors: [{ messageId: "indirect" }] },
+    { ...script("if (process.stdout.isTTY) process.stdout.write(\"fixed\");"), errors: [{ messageId: "indirect" }] },
     {
       code: 'import { failureMessage } from "./elsewhere";\ntry { run(); } catch (e) { process.stderr.write(failureMessage("Migration", e)); }',
       options: scriptOptions,
@@ -137,7 +189,7 @@ describe("the log rule is on for the app", () => {
     expect(result.messages.filter((m) => m.ruleId === "logs/no-data").map((m) => m.messageId)).toEqual(["wholeError"]);
   });
 
-  const leak = 'try {\n  run();\n} catch (e) {\n  process.stderr.write(`Failed: ${e}`);\n}\nexport {};\ndeclare function run(): void;\n';
+  const leak = 'try {\n  globalThis.run();\n} catch (e) {\n  process.stderr.write(`Failed: ${e}`);\n}\nexport {};\n';
 
   async function leakReports(file: string): Promise<string[]> {
     const [result] = await eslint.lintText(leak, { filePath: path.join(root, file), warnIgnored: false });
@@ -154,32 +206,70 @@ describe("the log rule is on for the app", () => {
     "seed.ts": "loads demo data only: it refuses production and any remote database but the preview one, and prints demo fixture names",
     "statecharts.ts": "dev and CI tool: prints the first line of docs/STATECHARTS.md that differs",
     "bundle-budget.ts": "dev and CI tool: prints route bundle sizes against the perf budgets",
+    "machines.ts": "helper of the dev tool statecharts.ts: loads the state machine modules by file URL, which the rule reports as a dynamic import it cannot see; it logs nothing",
   };
 
-  it("lints every script in scripts/ except the reasoned exclusions", async () => {
-    const scripts = readdirSync(scriptsDir).filter((f) => f.endsWith(".ts") && !f.includes(".test.")).sort();
+  function scriptFiles(dir: string): string[] {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) return scriptFiles(full);
+      return SCRIPT_FILE.test(e.name) && !e.name.includes(".test.") ? [path.relative(scriptsDir, full).split(path.sep).join("/")] : [];
+    });
+  }
+
+  it("lints every script in scripts/ and its subfolders, .ts or .mjs, except the reasoned exclusions", async () => {
     const unchecked: string[] = [];
-    for (const file of scripts) if ((await leakReports(`scripts/${file}`)).length === 0) unchecked.push(file);
+    for (const file of scriptFiles(scriptsDir).sort()) if ((await leakReports(`scripts/${file}`)).length === 0) unchecked.push(file);
     expect(unchecked).toEqual(Object.keys(EXCLUDED).sort());
   });
 
-  it("lints every script a production deploy runs", async () => {
+  it.each(["ops/backfill.ts", "ops/deep/fix.mts", "tool.mjs", "tool.js"])("would lint a new script at scripts/%s", async (file) => {
+    expect(await leakReports(`scripts/${file}`)).toEqual(["wholeError"]);
+  });
+
+  it("lints every script a production deploy runs, through npm run chains and pre and post hooks, and knows every command", async () => {
     const npmScripts = z.object({ scripts: z.record(z.string(), z.string()) }).parse(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"))).scripts;
-    const seen = new Set<string>();
-    const files = new Set<string>();
-    const visit = (name: string) => {
-      if (seen.has(name)) return;
-      seen.add(name);
-      const command = present(npmScripts[name]);
-      for (const m of command.matchAll(/npm run ([\w:-]+)/g)) visit(present(m[1]));
-      for (const m of command.matchAll(/scripts\/([\w-]+\.ts)/g)) files.add(present(m[1]));
-    };
-    visit("vercel-build");
-    visit("db:migrate");
-    expect([...files]).toContain("migrate.ts");
+    const { files, unclassified } = deployScripts(npmScripts, DEPLOY_ROOTS);
+    expect(unclassified).toEqual([]);
+    expect(files).toContain("migrate.ts");
     for (const file of files) {
       expect(Object.keys(EXCLUDED), file).not.toContain(file);
+      expect(existsSync(path.join(scriptsDir, file)), file).toBe(true);
       expect(await leakReports(`scripts/${file}`), file).toEqual(["wholeError"]);
     }
+  });
+});
+
+describe("the deploy script walker", () => {
+  it("follows npm run chains into subfolders and .mjs scripts", () => {
+    const walked = deployScripts(
+      { "vercel-build": "npm run db:migrate && tsx scripts/ops/backfill.ts && node scripts/new-thing.mjs && next build", "db:migrate": "tsx scripts/migrate.ts" },
+      DEPLOY_ROOTS,
+    );
+    expect(walked).toEqual({ files: ["migrate.ts", "new-thing.mjs", "ops/backfill.ts"], unclassified: [] });
+  });
+
+  it("follows pre and post hooks of every script it visits", () => {
+    const walked = deployScripts(
+      {
+        "vercel-build": "npm run db:migrate && next build",
+        "prevercel-build": "tsx scripts/check.ts",
+        "db:migrate": "tsx scripts/migrate.ts",
+        "predb:migrate": "tsx scripts/seed.ts",
+        "postdb:migrate": "npm run warm",
+        warm: "tsx --env-file=.env scripts/warm.ts",
+      },
+      DEPLOY_ROOTS,
+    );
+    expect(walked).toEqual({ files: ["check.ts", "migrate.ts", "seed.ts", "warm.ts"], unclassified: [] });
+  });
+
+  it("reports every command it cannot classify, so a new kind of deploy step fails until it is", () => {
+    const walked = deployScripts(
+      { "vercel-build": "npm run db:migrate; bash scripts/x.sh || curl -s https://example.test && tsx scripts/../x.ts && next build --debug", "db:migrate": "npm run gone" },
+      DEPLOY_ROOTS,
+    );
+    expect(walked.files).toEqual([]);
+    expect(walked.unclassified).toEqual(["npm run gone", "bash scripts/x.sh", "curl -s https://example.test", "tsx scripts/../x.ts", "next build --debug"]);
   });
 });
