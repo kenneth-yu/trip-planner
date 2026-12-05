@@ -45,7 +45,7 @@ export default async function AddPage({ params, searchParams }: PageProps<"/trip
           <Link href={`/trips/${tripId}/ideas?add=1`}>Not sure when yet? Save it as an idea</Link>
         </p>
         <p className={styles.muted}>
-          <Link href={`/trips/${tripId}/import`}>Bring in bookings from a calendar</Link>
+          <Link href={`/trips/${tripId}/import`}>Paste or import a booking</Link>
         </p>
       </div>
     </>

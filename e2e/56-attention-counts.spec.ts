@@ -123,9 +123,9 @@ test("with an Inbox entry waiting and Deadlines at 9+ (in bold on Deadlines, wit
     await expect(pill).toHaveText("9+");
 
     await jacob.goto(`${trip}/import`);
-    const file = jacob.getByRole("form", { name: "Calendar file import" });
-    await file.getByLabel("Calendar file").setInputFiles({ name: "hk.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
-    await file.getByRole("button", { name: "Import" }).click();
+    const file = jacob.getByRole("form", { name: "File or link import" });
+    await file.getByLabel("Or choose a file (.eml or .ics)").setInputFiles({ name: "hk.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
+    await file.getByRole("button", { name: "Import file" }).click();
     await expect(jacob).toHaveURL(new RegExp(`${trip}/inbox`));
 
     await jacob.goto(trip);

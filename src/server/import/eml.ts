@@ -22,9 +22,14 @@ export class EmlError extends Error {
 
 export async function readEml(bytes: Uint8Array): Promise<EmailInput> {
   if (bytes.byteLength > MAX_EMAIL_BYTES) throw new EmlError("too_large");
+  const email = await parsed(bytes);
+  if (email.attachments.some((a) => a.rfc822DepthExceeded === true)) throw new EmlError("unreadable");
+  return { html: email.html ?? null, text: email.text ?? null, receivedAt: receivedAt(email.date) };
+}
+
+async function parsed(bytes: Uint8Array) {
   try {
-    const email = await PostalMime.parse(bytes, LIMITS);
-    return { html: email.html ?? null, text: email.text ?? null, receivedAt: receivedAt(email.date) };
+    return await PostalMime.parse(bytes, LIMITS);
   } catch {
     throw new EmlError("unreadable");
   }
