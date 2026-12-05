@@ -31,7 +31,7 @@ export const PRIVACY_PROMISES: PrivacyPromise[] = [
   },
   {
     lead: "Seecha runs no AI.",
-    rest: "Bookings are read with fixed patterns, and anything unclear comes back to you to fill in. An AI assistant reads your trip only if you connect one, from Connect.",
+    rest: "Bookings are read with fixed patterns, and anything unclear comes back to you to fill in. An AI assistant reads a trip only when someone on it connects one from Connect, and it sees only what that person can see.",
   },
   {
     lead: "Codes stay private.",

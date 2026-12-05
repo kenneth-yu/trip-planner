@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, ne, or } from "drizzle-orm";
 import type { Db } from "../db/client";
 import * as t from "../db/schema";
 import { importPayloadSchema } from "./schemas";
@@ -48,20 +48,51 @@ export async function sealLegacyRows(db: Db): Promise<BackfillCounts> {
   return { itemPrivate, activity, imported };
 }
 
-export async function settleDecidedImports(db: Db): Promise<number> {
-  return db.transaction(async (tx) => {
-    const rows = await tx
+export interface SettleCounts {
+  settled: number;
+  skipped: number;
+}
+
+export const SETTLE_BATCH = 200;
+
+function settledVersion(sealed: string, entryId: string): string | null {
+  const payload = openJson(sealed, importPayloadSchema, "import", entryId);
+  const next = importPayloadSchema.parse(JSON.parse(JSON.stringify(settledImport(payload))));
+  return JSON.stringify(next) === JSON.stringify(payload) ? null : sealJson(next, "import", entryId);
+}
+
+export async function settleDecidedImports(db: Db, batchSize = SETTLE_BATCH): Promise<SettleCounts> {
+  const counts: SettleCounts = { settled: 0, skipped: 0 };
+  let after: string | null = null;
+  for (;;) {
+    const decided = and(ne(t.importedItems.state, "pending"), isNotNull(t.importedItems.sealed));
+    const rows: { id: string; sealed: string | null }[] = await db
       .select({ id: t.importedItems.id, sealed: t.importedItems.sealed })
       .from(t.importedItems)
-      .where(and(ne(t.importedItems.state, "pending"), isNotNull(t.importedItems.sealed)));
-    let settled = 0;
-    for (const row of rows) {
-      const payload = openJson(row.sealed ?? "", importPayloadSchema, "import", row.id);
-      const next = importPayloadSchema.parse(JSON.parse(JSON.stringify(settledImport(payload))));
-      if (JSON.stringify(next) === JSON.stringify(payload)) continue;
-      await tx.update(t.importedItems).set({ sealed: sealJson(next, "import", row.id) }).where(eq(t.importedItems.id, row.id));
-      settled++;
-    }
-    return settled;
-  });
+      .where(after === null ? decided : and(decided, gt(t.importedItems.id, after)))
+      .orderBy(asc(t.importedItems.id))
+      .limit(batchSize);
+    if (rows.length === 0) return counts;
+    await db.transaction(async (tx) => {
+      for (const row of rows) {
+        const entryId = row.id;
+        let next: string | null;
+        try {
+          next = settledVersion(row.sealed ?? "", entryId);
+        } catch {
+          counts.skipped++;
+          console.error(`Skipped inbox entry ${entryId}: its stored record did not open`);
+          continue;
+        }
+        if (next === null) continue;
+        await tx
+          .update(t.importedItems)
+          .set({ sealed: next })
+          .where(and(eq(t.importedItems.id, entryId), eq(t.importedItems.sealed, row.sealed ?? "")));
+        counts.settled++;
+      }
+    });
+    if (rows.length < batchSize) return counts;
+    after = rows[rows.length - 1]?.id ?? null;
+  }
 }

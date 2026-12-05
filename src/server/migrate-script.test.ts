@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -29,6 +30,15 @@ describe("scripts/migrate.ts", { timeout: 60000 }, () => {
     expect(result.status).toBe(1);
     expect(result.output).toContain("Migration failed");
     expectNoLeak(result.output);
+  });
+});
+
+describe("the deploy step strips decided inbox entries", () => {
+  it("scripts/migrate.ts, which vercel-build runs, strips them after migrating, and opening the database does not", () => {
+    const script = readFileSync(path.join(process.cwd(), "scripts", "migrate.ts"), "utf8");
+    expect(script.indexOf("await settleDecidedImports(db)")).toBeGreaterThan(script.indexOf("await migrate(db,"));
+    expect(JSON.parse(readFileSync(path.join(process.cwd(), "package.json"), "utf8")).scripts["vercel-build"]).toMatch(/^npm run db:migrate && /);
+    expect(readFileSync(path.join(process.cwd(), "src", "server", "db", "client.ts"), "utf8")).not.toContain("settleDecidedImports");
   });
 });
 

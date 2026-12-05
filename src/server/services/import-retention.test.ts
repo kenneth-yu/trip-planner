@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { eq, ne } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
 import { present } from "@/testing/present";
 import { frozenNow } from "@/testing/clock";
 import { fixture, TRIP_ID } from "@/fixtures/december-trip";
@@ -76,38 +76,66 @@ describe("an inbox entry keeps what it read only while it waits", () => {
   });
 });
 
-describe("entries decided before deciding stripped the payload", () => {
-  it("are stripped at open, waiting entries are untouched, and a second pass changes nothing", async () => {
+describe("the deploy step strips entries decided before deciding stripped the payload", () => {
+  async function decidedBeforeThisChange(count: number) {
     const env = await testContext({ withItems: false });
-    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [event, { ...fixture.calendarEvents[2], description: DESCRIPTION }], { source: "google_calendar", label: "k" });
-    const [old, waiting] = (await listInbox(env.ctx, TRIP_ID, kenny)).map((e) => present(e));
-    const [oldId, waitingId] = [present(old).id, present(waiting).id];
-    await env.db.update(t.importedItems).set({ state: "approved", decidedAt: frozenNow() }).where(eq(t.importedItems.id, oldId));
-    expect(JSON.stringify(await storedPayload(env, oldId))).toContain("SETTLE99");
+    const events = [0, 2, 3, 4].slice(0, count + 1).map((i) => ({ ...present(fixture.calendarEvents[i]), description: DESCRIPTION, location: "1 Retention Road, Tokyo" }));
+    await importCalendarEvents(env.ctx, TRIP_ID, kenny, events, { source: "google_calendar", label: "k" });
+    const entries = (await listInbox(env.ctx, TRIP_ID, kenny)).map((e) => present(e));
+    const waiting = present(entries[count]);
+    const old = entries.slice(0, count);
+    for (const entry of old) await env.db.update(t.importedItems).set({ state: "approved", decidedAt: frozenNow() }).where(eq(t.importedItems.id, entry.id));
     const sealedOf = async (id: string) => present((await env.db.select().from(t.importedItems).where(eq(t.importedItems.id, id)))[0]).sealed;
-    const waitingBefore = await sealedOf(waitingId);
+    return { env, old, waiting, sealedOf };
+  }
 
-    expect(await settleDecidedImports(env.db)).toBe(1);
+  it("strips every old decided entry, in batches, leaves waiting entries byte for byte, and a second pass writes nothing", async () => {
+    const { env, old, waiting, sealedOf } = await decidedBeforeThisChange(3);
+    for (const entry of old) expect(JSON.stringify(await storedPayload(env, entry.id))).toContain("SETTLE99");
+    const waitingBefore = await sealedOf(waiting.id);
 
-    const payload = await storedPayload(env, oldId);
-    expect(payload.raw).toEqual([]);
-    expect(payload.unparsed).toEqual([]);
-    expect(payload.proposed.private).toEqual([]);
-    expect(payload.proposed.notes).toBe("");
-    expect(payload.proposed.location).toBeNull();
-    expect(payload.proposed.title).toBe(present(old).proposed.title);
-    expect(JSON.stringify(payload)).not.toContain("SETTLE99");
-    expect(await sealedOf(waitingId)).toBe(waitingBefore);
-    expect((await storedPayload(env, waitingId)).unparsed).toEqual([UNREADABLE]);
+    expect(await settleDecidedImports(env.db, 2)).toEqual({ settled: 3, skipped: 0 });
 
-    const settledOnce = await sealedOf(oldId);
-    expect(await settleDecidedImports(env.db)).toBe(0);
-    expect(await sealedOf(oldId)).toBe(settledOnce);
+    for (const entry of old) {
+      const payload = await storedPayload(env, entry.id);
+      expect(payload.raw).toEqual([]);
+      expect(payload.unparsed).toEqual([]);
+      expect(payload.proposed.private).toEqual([]);
+      expect(payload.proposed.notes).toBe("");
+      expect(payload.proposed.location).toBeNull();
+      expect(payload.proposed.title).toBe(entry.proposed.title);
+    }
+    const decidedRows = JSON.stringify(await env.db.select().from(t.importedItems).where(ne(t.importedItems.id, waiting.id)));
+    expect(decidedRows).not.toContain("SETTLE99");
+    expect(decidedRows).not.toContain("Retention Road");
+    expect(await sealedOf(waiting.id)).toBe(waitingBefore);
+    expect((await storedPayload(env, waiting.id)).unparsed).toEqual([UNREADABLE]);
+
+    const settledOnce = await Promise.all(old.map((e) => sealedOf(e.id)));
+    expect(await settleDecidedImports(env.db, 2)).toEqual({ settled: 0, skipped: 0 });
+    expect(await Promise.all(old.map((e) => sealedOf(e.id)))).toEqual(settledOnce);
   });
 
   it("leaves an entry decided through the inbox as it is", async () => {
     const { env, entry } = await importedEntry();
     await discardEntry(env.ctx, TRIP_ID, entry.id, kenny);
-    expect(await settleDecidedImports(env.db)).toBe(0);
+    expect(await settleDecidedImports(env.db)).toEqual({ settled: 0, skipped: 0 });
+  });
+
+  it("skips a row that will not open, logs only its id, and still strips the rest", async () => {
+    const { env, old, sealedOf } = await decidedBeforeThisChange(3);
+    const [bad, ...good] = old;
+    const broken = "k1.not-a-real-envelope.SETTLE99.Retention-Road";
+    await env.db.update(t.importedItems).set({ sealed: broken }).where(eq(t.importedItems.id, present(bad).id));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect(await settleDecidedImports(env.db, 1)).toEqual({ settled: 2, skipped: 1 });
+      const lines = logged.mock.calls.map((c) => c.map(String).join(" "));
+      expect(lines).toEqual([`Skipped inbox entry ${present(bad).id}: its stored record did not open`]);
+    } finally {
+      logged.mockRestore();
+    }
+    expect(await sealedOf(present(bad).id)).toBe(broken);
+    for (const entry of good) expect(JSON.stringify(await storedPayload(env, entry.id))).not.toContain("SETTLE99");
   });
 });

@@ -2,12 +2,15 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "./schema";
-import { sealLegacyRows, settleDecidedImports } from "../crypto/backfill";
+import { sealLegacyRows } from "../crypto/backfill";
 import { assertDataKey } from "../crypto/sealed";
 import { serverEnv } from "../env";
+import { keepQueryValuesOutOfErrors } from "./query-errors";
 
 export type Schema = typeof schema;
 export type Db = PgDatabase<PgQueryResultHKT, Schema>;
+
+keepQueryValuesOutOfErrors();
 
 const MIGRATIONS = path.join(process.cwd(), "drizzle");
 const POOL_SIZE = 3;
@@ -75,8 +78,6 @@ async function openDb(): Promise<Db> {
     : await createPgliteDb(process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite"));
   const sealed = await sealLegacyRows(db);
   if (sealed.itemPrivate + sealed.activity + sealed.imported > 0) console.error("sealed legacy rows", sealed);
-  const settled = await settleDecidedImports(db);
-  if (settled > 0) console.error("settled decided inbox entries", { settled });
   return db;
 }
 

@@ -77,11 +77,11 @@ describe("the about page and the landing page render without a session", () => {
 describe("claims the page makes that code can prove", () => {
   const manifest = z.object({ dependencies: z.record(z.string(), z.string()) }).parse(JSON.parse(readFileSync(`${import.meta.dirname}/../../../package.json`, "utf8")));
 
-  it("while the app has AI assistant links, both pages say an assistant reads a trip only if you connect one", () => {
+  it("while the app has AI assistant links, both pages say an assistant reads a trip only when someone on it connects one, and sees only what they can see", () => {
     const assistants = existsSync(`${import.meta.dirname}/../../server/mcp`);
     for (const html of [landing(), about(false), about(true)]) {
       expect(html).toContain("<strong>Seecha runs no AI.</strong>");
-      expect(!assistants || html.includes("An AI assistant reads your trip only if you connect one, from Connect."), "src/server/mcp exists, so the page must say assistants read a trip only when connected").toBe(true);
+      expect(!assistants || html.includes("An AI assistant reads a trip only when someone on it connects one from Connect, and it sees only what that person can see."), "src/server/mcp exists and any member can connect an assistant, so the page must say so").toBe(true);
       expect(html).not.toContain("No AI reads your trip");
     }
   });
