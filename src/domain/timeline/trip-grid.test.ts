@@ -6,7 +6,7 @@ import { DateTime } from "../time/luxon";
 import { fromLocal, localDateKey } from "../time/format";
 import { mapCalendarEvent, type CalendarEvent } from "../import/calendar-event";
 import type { Item } from "../types";
-import { buildTripGrid, dayStrip, drawnOnOverview, firstClause, phoneChecks, phoneOverview, pickDay, spanText, tripSpan, upNext } from "./trip-grid";
+import { buildTripGrid, dayStrip, drawnOnOverview, firstClause, halfDays, phoneChecks, phoneOverview, pickDay, spanText, tripSpan, upNext } from "./trip-grid";
 
 const NY = "America/New_York";
 const now = new Date(FIXTURE_TODAY).getTime();
@@ -36,6 +36,58 @@ describe("trip grid on the fixture trip", () => {
       ["Hong Kong", "10", 3, 1],
       ["Tokyo", "13", 2, 0],
     ]);
+  });
+
+  describe("stays run check-in to check-out by half days (WP-58)", () => {
+    const mid = (key: string) => 2 * col(key) + 1;
+    const span = (city: string, from: string) => present(grid.sleep.find((s) => s.city === city && grid.days[s.from].key === from));
+
+    it("a 3 night stay starts at the middle of its check-in day and ends at the middle of its check-out day", () => {
+      const airbnb = span("Hong Kong", "2026-12-10");
+      expect([airbnb.start, airbnb.end]).toEqual([mid("2026-12-10"), mid("2026-12-13")]);
+      expect(airbnb.dates).toBe("Thu Dec 10 to Sun Dec 13");
+      expect(airbnb.label).toBe("Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Airbnb, 528 Nathan Road");
+    });
+
+    it("a 1 night stay covers half of each of its two days", () => {
+      const stanford = span("Hong Kong", "2026-12-05");
+      expect([stanford.start, stanford.end]).toEqual([mid("2026-12-05"), mid("2026-12-06")]);
+      expect(stanford.label).toBe("Hong Kong, Sat Dec 5 to Sun Dec 6, 1 night, Stanford Hotel");
+    });
+
+    it("a stay ending on the trip's last day still draws its morning half", () => {
+      const tokyo = span("Tokyo", "2026-12-13");
+      expect(grid.days.at(-1)?.key).toBe("2026-12-15");
+      expect([tokyo.start, tokyo.end]).toEqual([mid("2026-12-13"), mid("2026-12-15")]);
+      expect(tokyo.end).toBeLessThan(2 * grid.days.length);
+    });
+
+    it("stays on the first or last day keep their half, and never run past the grid", () => {
+      expect(halfDays(0, 2, 15)).toEqual({ start: 1, end: 5 });
+      expect(halfDays(12, 14, 15)).toEqual({ start: 25, end: 29 });
+      expect(halfDays(13, 15, 15)).toEqual({ start: 27, end: 30 });
+    });
+
+    it("two stays hand off at the middle of the change day: the old one has the morning, the new one the afternoon", () => {
+      expect([span("Hong Kong", "2026-12-10").end, span("Tokyo", "2026-12-13").start]).toEqual([mid("2026-12-13"), mid("2026-12-13")]);
+      expect([span("Tokyo", "2026-12-02").end, span("Hong Kong", "2026-12-05").start]).toEqual([mid("2026-12-05"), mid("2026-12-05")]);
+    });
+
+    it("the phone overview splits the change day's bar: Hong Kong in the morning, Tokyo in the evening", () => {
+      const overview = phoneOverview(grid, [], "2026-11-26");
+      const row = (key: string) => present(overview.rows.find((r) => r.key === key));
+      expect([row("2026-12-13").morningCityIndex, row("2026-12-13").cityIndex]).toEqual([1, 0]);
+      expect([row("2026-12-02").morningCityIndex, row("2026-12-02").cityIndex]).toEqual([null, 0]);
+      expect([row("2026-12-15").morningCityIndex, row("2026-12-15").night]).toEqual([0, "none"]);
+      expect(row("2026-12-10").sleeping).toBe("Hong Kong until Sun Dec 13");
+      expect(row("2026-12-10").label).toMatch(/^Thu Dec 10, sleeping in Hong Kong until Sun Dec 13, /);
+      expect(row("2026-12-13").bar).toEqual([
+        { cityIndex: 1, first: false, last: true },
+        { cityIndex: 0, first: true, last: false },
+      ]);
+      expect(row("2026-12-15").bar).toEqual([{ cityIndex: 0, first: false, last: true }, null]);
+      expect(row("2026-12-01").bar).toEqual([null, null]);
+    });
   });
 
   it("lists travel on the day it happens, with local times", () => {
@@ -238,7 +290,7 @@ describe("the phone overview", () => {
   it("puts the flight and its clock change on the travel days", () => {
     expect(row("2026-12-01").line).toEqual({ kind: "travel", text: "NH159 departs 12:55am", clocks: null });
     expect(row("2026-12-02").line).toEqual({ kind: "travel", text: "NH159 lands 5:25am", clocks: "+14h" });
-    expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo, NH159 lands 5:25am, clocks forward 14 hours");
+    expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH159 lands 5:25am, clocks forward 14 hours");
   });
 
   it("shows a flight that leaves and lands on one day once, with its clocks, and counts nothing else", () => {
