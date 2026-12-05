@@ -500,7 +500,7 @@ export function phoneOverview(grid: TripGrid, checks: PhoneCheck[], todayKey: st
     const first = candidates[0];
     const line: OverviewLine = first ? first.line : { kind: grid.plans[i].length ? "plans" : "free", text: plansText(grid.plans[i].length), clocks: null };
     const date = DateTime.fromISO(d.key).toFormat("ccc LLL d", { locale: "en-US" });
-    const sleeping = night === "city" && span ? `sleeping in ${span.city}` : night === "plane" ? "night on the plane" : night === "unbooked" ? "nowhere booked to sleep" : null;
+    const sleeping = night === "city" && span ? `sleeping in ${span.city} until ${span.checkOut}` : night === "plane" ? "night on the plane" : night === "unbooked" ? "nowhere booked to sleep" : null;
     const spoken = [first ? first.line.text : line.text, first?.words ? `clocks ${first.words}` : null].filter(Boolean).join(", ");
     return {
       key: d.key,

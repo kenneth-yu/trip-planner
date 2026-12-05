@@ -77,16 +77,15 @@ test.describe("WP-58: a change day reads check out, travel, check in", () => {
       const halves = (key: string) =>
         overview.locator(`a[href="?day=${key}"] > span[aria-hidden="true"] > span`).evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
       const transparent = "rgba(0, 0, 0, 0)";
-      const [hkMorning, hkEvening] = await halves("2026-12-12");
+      const [, hkEvening] = await halves("2026-12-12");
       const [morning, evening] = await halves(CHANGE_DAY);
       const [tkMorning] = await halves("2026-12-14");
-      expect(hkMorning).toBe(hkEvening);
+      const [lastMorning] = await halves("2026-12-15");
+      expect([morning, evening]).not.toContain(transparent);
       expect(morning).toBe(hkEvening);
       expect(evening).toBe(tkMorning);
       expect(morning).not.toBe(evening);
-      const [lastMorning, lastEvening] = await halves("2026-12-15");
-      expect(lastMorning).toBe(tkMorning);
-      expect(lastEvening).toBe(transparent);
+      expect(lastMorning).toBe(evening);
       await expect(overview.getByText("Hong Kong until Sun Dec 13", { exact: true })).toBeVisible();
       await readsInTravelOrder(page);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

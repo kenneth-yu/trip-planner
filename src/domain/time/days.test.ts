@@ -99,8 +99,18 @@ describe("change days read in travel order (WP-58)", () => {
     expect(dec13.place).toBe("Hong Kong to Tokyo");
   });
 
-  it("says when check-in opens if you arrive before it", () => {
-    expect(lines(day("2026-12-05"))).toContain("3:00pm | Check in at Stanford Hotel, from 3:00pm");
+  it("keeps the check-in time in the time column, once, when you arrive before it opens", () => {
+    expect(lines(day("2026-12-05"))).toContain("3:00pm | Check in at Stanford Hotel");
+  });
+
+  it("Dec 15: an 11:00am check-out before a 10:55pm flight keeps its time and its place, with or without a time to the airport", () => {
+    const asOnMain = ["11:00am | Check out by 11:00am: Hotel Resol Ueno", expect.stringMatching(/^flight NH ?160/)];
+    expect(lines(day("2026-12-15"))).toEqual(asOnMain);
+    const trip = withStay(TOKYO_AGAIN, { stay: { propertyName: "Hotel Resol Ueno", kind: "hotel", timeToAirportMinutes: 60 } });
+    const dec15 = present(buildDays(projectTrip(trip, { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" })).find((d) => d.key === "2026-12-15"));
+    expect(lines(dec15)).toEqual(asOnMain);
+    expect(JSON.stringify(dec15.entries)).not.toContain("6:55pm");
+    expect(dec15.summary).toBeNull();
   });
 
   it("uses the leave-for-the-airport time when the stay knows how far the airport is", () => {

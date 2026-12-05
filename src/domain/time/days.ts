@@ -162,19 +162,27 @@ function departurePhrase(departure: VisibleItem): string {
   return `fly ${departure.flight?.flightNumber || "a flight"}${to ? ` to ${to}` : ""}`;
 }
 
+function airportMinutes(stay: VisibleItem): number | null {
+  const minutes = stay.stay?.timeToAirportMinutes;
+  return typeof minutes === "number" && minutes > 0 ? minutes : null;
+}
+
+function leaveMs(stay: VisibleItem, departure: VisibleItem): number {
+  if (departure.type !== "flight") return instantMs(departure.start);
+  return instantMs(departure.start) - leadMs(departure) - minutesMs(airportMinutes(stay) ?? 0);
+}
+
 function checkOutWords(stay: VisibleItem, departure: VisibleItem): { text: string; note: string } {
   const note = `Check-out is ${stay.endIsEstimated ? "usually " : ""}by ${formatClock(toLocal(stay.end))}`;
-  const minutes = stay.stay?.timeToAirportMinutes;
-  if (departure.type === "flight" && typeof minutes === "number" && minutes > 0) {
-    const leave = DateTime.fromMillis(instantMs(departure.start) - leadMs(departure) - minutesMs(minutes), { zone: departure.start.zone });
+  if (departure.type === "flight" && airportMinutes(stay) !== null) {
+    const leave = DateTime.fromMillis(leaveMs(stay, departure), { zone: departure.start.zone });
     return { text: `Check out of ${stay.title} before you leave, around ${formatClock(leave)}`, note };
   }
   return { text: `Check out of ${stay.title} before you leave${departure.type === "flight" ? " for the airport" : ""}`, note };
 }
 
 function checkInWords(stay: VisibleItem, arrival: VisibleItem): { text: string; lead: string | null } {
-  if (instantMs(arrival.end) >= instantMs(stay.start)) return { text: `Check in at ${stay.title}`, lead: "after" };
-  return { text: `Check in at ${stay.title}, from ${formatClock(toLocal(stay.start))}`, lead: null };
+  return { text: `Check in at ${stay.title}`, lead: instantMs(arrival.end) >= instantMs(stay.start) ? "after" : null };
 }
 
 const isEntryOf = (itemId: string, kinds: DayEntry["kind"][]) => (e: DayEntry) => "itemId" in e && e.itemId === itemId && kinds.includes(e.kind);
@@ -194,7 +202,7 @@ export function inTravelOrder(key: string, entries: DayEntry[], items: VisibleIt
   const departures = items.filter((i) => isMove(i) && localDateKey(i.start) === key).sort((a, b) => instantMs(a.start) - instantMs(b.start));
   const leaving = stays.flatMap((stay) => {
     const departure = localDateKey(stay.end) === key ? departures.find((d) => sameCity(cityBefore(d), itemCity(stay))) : undefined;
-    return departure ? [{ stay, departure }] : [];
+    return departure && instantMs(stay.end) >= leaveMs(stay, departure) ? [{ stay, departure }] : [];
   });
   if (!leaving.length) return { entries, summary: null };
   const arrivals = items.filter((i) => isMove(i) && localDateKey(i.end) === key).sort((a, b) => instantMs(b.end) - instantMs(a.end));

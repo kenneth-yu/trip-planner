@@ -69,8 +69,8 @@ describe("trip grid on the fixture trip", () => {
     });
 
     it("two stays hand off at the middle of the change day: the old one has the morning, the new one the afternoon", () => {
-      expect(span("Hong Kong", "2026-12-10").end).toBe(span("Tokyo", "2026-12-13").start);
-      expect(span("Tokyo", "2026-12-02").end).toBe(span("Hong Kong", "2026-12-05").start);
+      expect([span("Hong Kong", "2026-12-10").end, span("Tokyo", "2026-12-13").start]).toEqual([mid("2026-12-13"), mid("2026-12-13")]);
+      expect([span("Tokyo", "2026-12-02").end, span("Hong Kong", "2026-12-05").start]).toEqual([mid("2026-12-05"), mid("2026-12-05")]);
     });
 
     it("the phone overview splits the change day's bar: Hong Kong in the morning, Tokyo in the evening", () => {
@@ -80,6 +80,7 @@ describe("trip grid on the fixture trip", () => {
       expect([row("2026-12-02").morningCityIndex, row("2026-12-02").cityIndex]).toEqual([null, 0]);
       expect([row("2026-12-15").morningCityIndex, row("2026-12-15").night]).toEqual([0, "none"]);
       expect(row("2026-12-10").sleeping).toBe("Hong Kong until Sun Dec 13");
+      expect(row("2026-12-10").label).toMatch(/^Thu Dec 10, sleeping in Hong Kong until Sun Dec 13, /);
       expect(row("2026-12-13").bar).toEqual([
         { cityIndex: 1, first: false, last: true },
         { cityIndex: 0, first: true, last: false },
@@ -289,7 +290,7 @@ describe("the phone overview", () => {
   it("puts the flight and its clock change on the travel days", () => {
     expect(row("2026-12-01").line).toEqual({ kind: "travel", text: "NH159 departs 12:55am", clocks: null });
     expect(row("2026-12-02").line).toEqual({ kind: "travel", text: "NH159 lands 5:25am", clocks: "+14h" });
-    expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo, NH159 lands 5:25am, clocks forward 14 hours");
+    expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH159 lands 5:25am, clocks forward 14 hours");
   });
 
   it("shows a flight that leaves and lands on one day once, with its clocks, and counts nothing else", () => {
