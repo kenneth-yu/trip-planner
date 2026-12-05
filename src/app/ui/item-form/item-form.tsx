@@ -76,13 +76,13 @@ function liveFrom(initial: ItemFormValues | undefined, entries: FormState["value
     Object.assign(live, initial.fields);
     for (const s of initial.seats) live[`seat:${s.traveler}`] = s.seat;
   }
-  for (const [k, v] of entries) if (k !== "person") live[k] = v;
-  return live;
+  return answeredInto(live, entries);
 }
 
 export function answeredInto(live: Record<string, string>, values: FormState["values"]): Record<string, string> {
-  const submitted = values.find(([k]) => k === "type")?.[1];
-  return isItemType(submitted) ? { ...live, type: submitted } : live;
+  const next = { ...live };
+  for (const [k, v] of values) if (k !== "person") next[k] = v;
+  return next;
 }
 
 export function rememberedInto(live: Record<string, string>, remembered: ItemType | null): Record<string, string> {

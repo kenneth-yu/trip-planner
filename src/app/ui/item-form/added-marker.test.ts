@@ -1,58 +1,72 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-import { AddedMarker, revealRow, type Marker } from "./added-marker";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AddedMarker } from "./added-marker";
 
-const search = vi.hoisted(() => ({ added: "item-1" }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams({ added: search.added }) }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams({ added: "item-1" }) }));
 
-function fakeMarker(visible = true) {
-  const row = { scrollIntoView: vi.fn() };
-  const marker: Marker = { scrollIntoView: vi.fn(), closest: (selector) => (selector === "li" ? row : null), getClientRects: () => ({ length: visible ? 1 : 0 }) };
-  return { marker, row };
+const motion = { reduced: false };
+
+beforeEach(() => {
+  motion.reduced = false;
+  vi.stubGlobal("requestAnimationFrame", (run: () => void) => {
+    run();
+    return 0;
+  });
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" && motion.reduced }));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function fakeMarker(displayed = true) {
+  const scrollIntoView = vi.fn();
+  return { marker: { offsetParent: displayed ? {} : null, scrollIntoView }, scrollIntoView };
+}
+
+function attach(itemId: string, marker: unknown): void {
+  const element = AddedMarker({ itemId });
+  expect(element).not.toBeNull();
+  element?.props.ref(marker);
 }
 
 describe("added marker", () => {
-  it("shows Added only on the row the added param names", () => {
+  it("shows Added only on the row the added param names, and has nothing to scroll otherwise", () => {
     expect(renderToStaticMarkup(createElement(AddedMarker, { itemId: "item-1" }))).toContain(">Added</span>");
     expect(renderToStaticMarkup(createElement(AddedMarker, { itemId: "item-2" }))).toBe("");
+    expect(AddedMarker({ itemId: "item-2" })).toBeNull();
   });
 
-  it("scrolls its row into the middle of the screen once, smoothly", () => {
-    const { marker, row } = fakeMarker();
-    const revealed = new Set<string>();
-    revealRow(marker, "item-1", false, revealed);
-    revealRow(marker, "item-1", false, revealed);
-    expect(row.scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(row.scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "smooth" });
+  it("scrolls into the middle of the screen once, smoothly, and never again on this page", () => {
+    const first = fakeMarker();
+    attach("item-1", first.marker);
+    attach("item-1", first.marker);
+    expect(first.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(first.scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "smooth" });
+    const back = fakeMarker();
+    attach("item-1", back.marker);
+    expect(back.scrollIntoView).not.toHaveBeenCalled();
   });
 
-  it("jumps without animation under reduced motion", () => {
-    const { marker, row } = fakeMarker();
-    revealRow(marker, "item-1", true, new Set());
-    expect(row.scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "auto" });
+  it("jumps without animation under reduced motion", async () => {
+    vi.resetModules();
+    const fresh = await import("./added-marker");
+    motion.reduced = true;
+    const { marker, scrollIntoView } = fakeMarker();
+    fresh.AddedMarker({ itemId: "item-1" })?.props.ref(marker);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "auto" });
   });
 
-  it("never scrolls again for an item already revealed on this page, so going back to it keeps where the person was", () => {
-    const revealed = new Set(["item-1"]);
-    const again = fakeMarker();
-    revealRow(again.marker, "item-1", false, revealed);
-    expect(again.row.scrollIntoView).not.toHaveBeenCalled();
-  });
-
-  it("skips a marker that is not on screen and lets the shown one scroll", () => {
+  it("skips a marker that is not displayed, and one being detached, and lets the displayed one scroll", async () => {
+    vi.resetModules();
+    const fresh = await import("./added-marker");
     const hidden = fakeMarker(false);
-    const revealed = new Set<string>();
-    revealRow(hidden.marker, "item-1", false, revealed);
-    expect(hidden.row.scrollIntoView).not.toHaveBeenCalled();
+    fresh.AddedMarker({ itemId: "item-1" })?.props.ref(hidden.marker);
+    fresh.AddedMarker({ itemId: "item-1" })?.props.ref(null);
+    expect(hidden.scrollIntoView).not.toHaveBeenCalled();
     const shown = fakeMarker();
-    revealRow(shown.marker, "item-1", false, revealed);
-    expect(shown.row.scrollIntoView).toHaveBeenCalledTimes(1);
-  });
-
-  it("scrolls the marker itself when it is not inside a list row", () => {
-    const marker: Marker = { scrollIntoView: vi.fn(), closest: () => null, getClientRects: () => ({ length: 1 }) };
-    revealRow(marker, "item-1", false, new Set());
-    expect(marker.scrollIntoView).toHaveBeenCalledTimes(1);
+    fresh.AddedMarker({ itemId: "item-1" })?.props.ref(shown.marker);
+    expect(shown.scrollIntoView).toHaveBeenCalledTimes(1);
   });
 });

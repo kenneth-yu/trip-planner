@@ -16,11 +16,14 @@ const answer = vi.hoisted((): { state: FormState | null } => ({ state: null }));
 
 vi.mock("@/app/ui/connection/save", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/app/ui/connection/save")>();
+  const { useState } = await import("react");
   return {
     ...actual,
     useSaveAction: (...args: Parameters<typeof actual.useSaveAction<FormState>>) => {
       const real = actual.useSaveAction<FormState>(...args);
-      return answer.state ? [answer.state, real[1], false, null] : real;
+      const [state, setState] = useState(real[0]);
+      if (answer.state && state !== answer.state) setState(answer.state);
+      return [state, real[1], false, null];
     },
   };
 });
@@ -187,7 +190,7 @@ describe("who's on this", () => {
   });
 });
 
-describe("add form after an error", () => {
+describe("add form after an error, rendered first with nothing submitted and then again with the error answer", () => {
   function addForm(): string {
     return renderToStaticMarkup(
       createElement(ItemForm, {
