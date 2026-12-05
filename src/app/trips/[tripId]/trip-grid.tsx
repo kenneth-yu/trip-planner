@@ -1,11 +1,13 @@
 import styles from "./trip-grid.module.css";
-import type { TripGrid } from "@/domain/timeline/trip-grid";
+import { halfDays, type HalfDays, type TripGrid } from "@/domain/timeline/trip-grid";
 
 const CITY = [styles.city1, styles.city2, styles.city3, styles.city4, styles.city5];
 const PER_CELL = 3;
 
 export function TripGridView({ grid, dayHref, selectedKey, checkHref }: { grid: TripGrid; dayHref: (dayKey: string) => string; selectedKey: string | null; checkHref: (key: string) => string | null }) {
-  const col = (i: number) => i + 2;
+  const col = (i: number) => `${2 * i + 2} / span 2`;
+  const days = (from: number, to: number) => `${2 * from + 2} / ${2 * to + 2}`;
+  const halves = (h: HalfDays) => `${h.start + 2} / ${h.end + 2}`;
   const hasUnsure = grid.unsure.length > 0;
   const hasTravel = grid.travel.some((cell) => cell.length > 0);
   const hasPlans = grid.plans.some((cell) => cell.length > 0);
@@ -17,7 +19,7 @@ export function TripGridView({ grid, dayHref, selectedKey, checkHref }: { grid: 
       <div
         className={styles.grid}
         style={{
-          gridTemplateColumns: `6.5rem repeat(${grid.days.length}, minmax(7.25rem, 12rem))`,
+          gridTemplateColumns: `6.5rem repeat(${grid.days.length * 2}, minmax(3.625rem, 6rem))`,
           gridTemplateRows: `repeat(${order.length + 1}, auto)`,
           minWidth: `calc(6.5rem + ${grid.days.length} * 7.25rem)`,
         }}
@@ -41,9 +43,10 @@ export function TripGridView({ grid, dayHref, selectedKey, checkHref }: { grid: 
 
         <span className={`${styles.rowLabel} ${styles.bandSleep}`} style={{ gridRow: rows.sleep }}>Sleeping in</span>
         {grid.sleep.map((s) => (
-          <div key={s.key} className={styles.sleep} style={{ gridColumn: `${col(s.from)} / ${col(s.to)}`, gridRow: rows.sleep }}>
-            <a className={`${styles.block} ${CITY[s.cityIndex % CITY.length]} ${s.draft ? styles.draft : ""}`} href={dayHref(grid.days[s.from].key)} title={s.draft ? `${s.stays.join(", ")}. Not booked yet` : s.stays.join(", ")}>
+          <div key={s.key} className={styles.sleep} style={{ gridColumn: halves(s), gridRow: rows.sleep }}>
+            <a className={`${styles.block} ${CITY[s.cityIndex % CITY.length]} ${s.draft ? styles.draft : ""}`} href={dayHref(grid.days[s.from].key)} title={s.draft ? `${s.label}. Not booked yet` : s.label}>
               <b>{s.city}</b>
+              <span className={styles.srOnly}>{`, ${s.dates}, `}</span>
               <span>
                 {s.nights} night{s.nights === 1 ? "" : "s"}, {s.stays.join(" and ")}
               </span>
@@ -53,7 +56,7 @@ export function TripGridView({ grid, dayHref, selectedKey, checkHref }: { grid: 
 
         {grid.nights.map((mark, i) =>
           mark === null ? null : (
-            <div key={`night-${grid.days[i].key}`} className={styles.sleep} style={{ gridColumn: col(i), gridRow: rows.sleep }}>
+            <div key={`night-${grid.days[i].key}`} className={styles.sleep} style={{ gridColumn: halves(halfDays(i, i + 1, grid.days.length)), gridRow: rows.sleep }}>
               <a className={mark === "bed" ? styles.needBed : styles.onPlane} href={dayHref(grid.days[i].key)}>
                 {mark === "bed" ? "Need a bed" : "On the plane"}
               </a>
@@ -98,7 +101,7 @@ export function TripGridView({ grid, dayHref, selectedKey, checkHref }: { grid: 
 
         {hasUnsure && <span className={`${styles.rowLabel} ${styles.bandUnsure}`} style={{ gridRow: rows.unsure }}>Not sure yet</span>}
         {grid.unsure.map((u) => (
-          <div key={u.key} className={styles.unsure} style={{ gridColumn: `${col(u.from)} / ${col(u.to)}`, gridRow: rows.unsure }}>
+          <div key={u.key} className={styles.unsure} style={{ gridColumn: days(u.from, u.to), gridRow: rows.unsure }}>
             <a className={styles.unsureBlock} href={checkHref(u.key) ?? dayHref(grid.days[u.from].key)}>
               Is this a second booking? {u.title}
             </a>
