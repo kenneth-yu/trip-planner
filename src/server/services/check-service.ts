@@ -11,7 +11,7 @@ import { formatShortDate, toLocal } from "@/domain/time/format";
 import { allFindings, type Finding } from "@/domain/checks/checks";
 import { AccessDenied, assertCanEditTrip, projectTrip, type TripView } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
-import { perspectives } from "@/domain/people/personal";
+import { perspectives, type PersonalTripView } from "@/domain/people/personal";
 
 export const CheckAnchor = z.string().regex(/^[0-9a-f]{16}$/);
 
@@ -53,11 +53,13 @@ async function dismissedKeys(db: DbOrTx, tripId: string): Promise<Set<string>> {
   return new Set(rows.map((r) => r.key));
 }
 
-async function findingsFor(ctx: ServiceContext, view: TripView, requester: Requester, dismissed: Set<string>): Promise<OpenCheck[]> {
+export const dismissedCheckKeys = cache((ctx: ServiceContext, tripId: string) => dismissedKeys(ctx.db, tripId));
+
+async function findingsFor(ctx: ServiceContext, view: PersonalTripView, requester: Requester, dismissed: Set<string>): Promise<OpenCheck[]> {
   return withAnchors(view.trip.id, allFindings(view, { dismissedKeys: dismissed, extra: await disagreementFindings(ctx, view.trip.id, requester) }));
 }
 
-async function readChecks(ctx: ServiceContext, view: TripView, requester: Requester): Promise<CheckState> {
+async function readChecks(ctx: ServiceContext, view: PersonalTripView, requester: Requester): Promise<CheckState> {
   const rows = await ctx.db
     .select({ key: t.checkDismissals.checkKey, by: t.checkDismissals.dismissedBy, at: t.checkDismissals.dismissedAt })
     .from(t.checkDismissals)
@@ -93,16 +95,21 @@ async function readChecks(ctx: ServiceContext, view: TripView, requester: Reques
 
 export const loadChecks = cache(readChecks);
 
-export async function openFromAnyView(ctx: ServiceContext, view: TripView, requester: Requester): Promise<OpenCheck[]> {
-  const states = await Promise.all(perspectives(view).map((v) => loadChecks(ctx, v, requester)));
-  return states.flatMap((s) => s.open);
+export type AnchorFinder = (view: PersonalTripView) => OpenCheck[] | Promise<OpenCheck[]>;
+
+export async function findAnchored(view: TripView, anchor: string, find: AnchorFinder): Promise<OpenCheck | undefined> {
+  for (const perspective of perspectives(view)) {
+    const hit = (await find(perspective)).find((f) => f.anchor === anchor);
+    if (hit) return hit;
+  }
+  return undefined;
 }
 
-function findingsAcross(view: TripView, dismissed: Set<string>, extra: Finding[]): Finding[] {
-  return perspectives(view).flatMap((v) => allFindings(v, { dismissedKeys: dismissed, extra }));
+function anchoredFindings(tripId: string, dismissed: Set<string>, extra: Finding[]): AnchorFinder {
+  return (view) => withAnchors(tripId, allFindings(view, { dismissedKeys: dismissed, extra }));
 }
 
-export async function visibleFindings(ctx: ServiceContext, view: TripView, requester: Requester): Promise<Finding[]> {
+export async function visibleFindings(ctx: ServiceContext, view: PersonalTripView, requester: Requester): Promise<Finding[]> {
   return (await loadChecks(ctx, view, requester)).open;
 }
 
@@ -114,7 +121,7 @@ export async function dismissCheck(ctx: ServiceContext, tripId: string, requeste
     assertCanEditTrip(agg, requester);
     const parsed = CheckAnchor.safeParse(anchor);
     const dismissed = await dismissedKeys(tx, tripId);
-    const target = parsed.success ? withAnchors(tripId, findingsAcross(projectTrip(agg, requester), dismissed, extra)).find((f) => f.anchor === parsed.data) : undefined;
+    const target = parsed.success ? await findAnchored(projectTrip(agg, requester), parsed.data, anchoredFindings(tripId, dismissed, extra)) : undefined;
     if (!target) throw new CheckGone();
     await tx
       .insert(t.checkDismissals)
@@ -128,8 +135,8 @@ export async function restoreCheck(ctx: ServiceContext, tripId: string, requeste
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
   if (!parsed.success) throw new CheckGone();
-  const candidates = withAnchors(tripId, findingsAcross(projectTrip(agg, requester), await dismissedKeys(ctx.db, tripId), await disagreementFindings(ctx, tripId, requester)));
-  const target = candidates.find((c) => c.anchor === parsed.data);
+  const finder = anchoredFindings(tripId, await dismissedKeys(ctx.db, tripId), await disagreementFindings(ctx, tripId, requester));
+  const target = await findAnchored(projectTrip(agg, requester), parsed.data, finder);
   if (!target) throw new CheckGone();
   await ctx.db.delete(t.checkDismissals).where(and(eq(t.checkDismissals.tripId, tripId), eq(t.checkDismissals.checkKey, target.key)));
 }

@@ -1,3 +1,4 @@
+import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { describe, expect, it } from "vitest";
 import { present } from "@/testing/present";
 import { projectTrip } from "@/domain/visibility/project";
@@ -16,14 +17,14 @@ describe("empty trip", () => {
   it("has nothing to draw", () => {
     const view = viewOf(EMPTY_TRIP);
     expect(view.items).toEqual([]);
-    expect(buildTripGrid(view, now)).toBeNull();
+    expect(buildTripGrid(view, now, sleepPlan(view))).toBeNull();
     expect(buildDays(view)).toEqual([]);
   });
 });
 
 describe("sparse trip", () => {
   const view = viewOf(SPARSE_TRIP);
-  const grid = present(buildTripGrid(view, now));
+  const grid = present(buildTripGrid(view, now, sleepPlan(view)));
 
   it("is a weekend with one stay and two flights", () => {
     expect(grid.days.map((d) => `${d.weekday} ${d.day}`)).toEqual(["Fri 16", "Sat 17", "Sun 18"]);
@@ -38,7 +39,7 @@ describe("sparse trip", () => {
 
 describe("packed trip", () => {
   const view = viewOf(PACKED_TRIP);
-  const grid = present(buildTripGrid(view, now));
+  const grid = present(buildTripGrid(view, now, sleepPlan(view)));
   const perDay = grid.plans.map((p) => p.length);
 
   it("has many events a day", () => {

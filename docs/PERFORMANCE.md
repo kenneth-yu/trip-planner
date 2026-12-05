@@ -80,7 +80,7 @@ Measured on Dec 4 with Node 22 on main at 324a8fa plus the next/link fix below (
 | /_not-found | 136,055 B | 146,000 B |
 | /not-on-your-account | 139,357 B | 149,000 B |
 | /sign-in | 137,901 B | 148,000 B |
-| /trips/[tripId] | 148,672 B | 151,000 B |
+| /trips/[tripId] | 148,672 B | 151,100 B |
 | /trips/[tripId]/add | 168,365 B | 178,000 B |
 | /trips/[tripId]/activity | 141,357 B | 155,000 B |
 | /trips/[tripId]/connect | 142,737 B | 151,000 B |
@@ -118,6 +118,18 @@ WP-55 (#138) put `/trips/[tripId]` at 151,981 B, 981 B over its 151,000 B budget
 WP-62 puts `/trips/[tripId]` at 150,913 B, 87 B under its 151,000 B budget: about 1,980 B over main's projected 148,930 B. Most of it is in every route: the connection provider and its line in the root layout (about 1,050 B), the not saved wrapper that every form uses (about 1,050 B), and the `Link` wrapper that reports a pending navigation (about 250 B). `/trips/[tripId]/deadlines` is 145,624 B and `/trips/[tripId]/inbox` 147,015 B. There is no headroom left on the trip page: the next change that adds client code to it has to remove some first, or re-measure and argue for a raise here.
 
 The round 1 fixes (the cross-tab account message, one refresh on reconnect, the exact network error messages) added about 230 B to the trip page. To stay inside the budget without raising it, the `Added` marker and the flash status line moved their three rules from `item-form.module.css` to a small `marks.module.css`: the trip page's client code imported the whole item form class map for those two classes. The trip page now measures 150,907 B, 93 B under its budget; deadlines 145,805 B, inbox 147,196 B.
+
+### Trip page +100 B for the Added row scroll (WP-74, Dec 5)
+
+WP-74 (#159) scrolls the "Added" row into view after an add. On a phone the day panel starts far down the trip page, and audit finding 6 measured the Added row 1,165 px below the top of the screen, so the person could not see what they had just added. Main measured 150,972 B against the 151,000 B budget, 28 B of headroom. With the scroll, the trip page measures 151,026 B (`npx next build`, then `npm run perf:bundle`).
+
+The scroll was trimmed before asking for more. It is a ref callback on the marker rather than `useRef` and `useEffect`, so the marker's module no longer imports React. It scrolls the marker itself rather than looking up its row, and it exports nothing extra. The leanest scroll measured, with no wait for the next frame and no reduced motion check, is +42 B (151,014 B), still over. The shipped version is +54 B because both of those are required: Next scrolls the page segment into view in the same commit, so the marker waits a frame to scroll after it, and reduced motion gets an instant jump. Sharing one scroll helper with `phone-overview` cost +74 B, more than the duplicate it removed, because gzip already shares the repeated text inside the chunk.
+
+The trip page budget goes from 151,000 B to 151,100 B, and no other route changes. That leaves 74 B of headroom. The next change that adds client code to the trip page has to remove some first, or re-measure and argue for a raise here.
+
+### Got it on every tip and sleep warning, inside the budget (WP-60, Dec 5)
+
+WP-60 adds "Got it" with "Hidden. Undo" to every travel tip and Where you'll sleep line. As first built, the trip page measured 151,580 B, 480 B over. Two removals paid for it without touching the budget. `startOf` (the first eight words used in button names) moved out of the Deadlines page's `check-controls.tsx` into its own `start-of.ts`: the trip page imported that client module for this one function and so shipped the Deadlines page's Show again component (-366 B). And Hide tips like this now goes through the same server action as Got it (`flagAction`), so the trip page carries one server action reference instead of two and the tip buttons lost their own result handling (-131 B). The trip page measures 151,080 B (`npx next build`, then `npm run perf:bundle`), 20 B under its 151,100 B budget; Deadlines measures 146,048 B. No number in `perf/budgets.json` changed. After review, "I have somewhere" reaching the sleep panel was done on the server only (`loadSleepPlan`), and the 320 px button wrap is CSS; with main merged the trip page measures 151,079 B and Deadlines 146,048 B.
 
 ## Lighthouse
 

@@ -1,6 +1,6 @@
 # Checks and deadlines
 
-Checks are simple rules that run whenever the trip changes. Each finding is one plain sentence saying what is wrong and what to do. Each is phrased as the question it raises and answers it with one fast fix and one dismiss worded as the true answer (see "Fixes and dismissals" below, never a generic "This is fine"). A dismissed check stays hidden until the items involved change. Dismissals belong to the trip, not a person. Every key holds the version of each item involved, so editing one of them brings the check back. "Night with nowhere to sleep" involves every stay on the trip, so changing or removing any stay brings its nights back. "Records that disagree" has no item in its key: it stays hidden until the entry is decided in the review inbox, which removes the finding.
+Checks are simple rules that run whenever the trip changes. Each finding is one plain sentence saying what is wrong and what to do. Each is phrased as the question it raises and answers it with one fast fix and one dismiss worded as the true answer (see "Fixes and dismissals" below, never a generic "This is fine"). Every flag the app shows can be dismissed (WP-60, "Dismissing tips and sleep warnings" below). A dismissed check stays hidden until the items involved change. Dismissals belong to the trip, not a person. Every key holds the version of each item involved, so editing one of them brings the check back. "Night with nowhere to sleep" involves every stay on the trip, so changing or removing any stay brings its nights back. "Records that disagree" has no item in its key: it stays hidden until the entry is decided in the review inbox, which removes the finding.
 
 Checks run per viewer, using only the items that viewer can see (see `SHARING.md` for hidden items and busy blocks). Viewers only see checks if they can see deadlines.
 
@@ -75,7 +75,7 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 | Nowhere to sleep | | I'm staying here: {stay}, one tap (adds you to a stay you can see but are not on that covers the night there), with Undo (WP-68) | Add a stay (Add, stay, city, check in and out filled) | I have somewhere |
 | City change, no transport | How are you getting to {to}? | Add a train or bus (transfer, from, to, date) | Add a flight | Already sorted |
 | Different airport | | Add a transfer (airport to airport, date of the next flight) | | That's planned |
-| Records that disagree | | Pick the right one (the inbox entry) | | none, it clears when decided |
+| Records that disagree | | Pick the right one (the inbox entry) | | Decide later (hidden until the entry is decided, which clears it) |
 | Late arrival | | Edit check-in (check in time focused) | | I told them |
 | Plan outside places | | Change the date (date focused) | | That's right |
 | Tight connection | | Move {plan} later (start time focused) | | I'll make it |
@@ -89,7 +89,22 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 * The server re-derives the finding by its anchor, checks the person can edit and that the fix still exists on a finding that is showing now. If anything changed since (an item edited or deleted, the check dismissed), nothing is done and the line says "That changed since. Nothing was done."
 * Only items the person can see are ever named or deleted. A hidden item is never in a label or link, and "I'm staying here" never offers a stay hidden from you.
 * "I'm staying here: {stay}" goes through the normal update path (activity `updated`), adds only your own traveler, and says "You're staying at {stay} now." with Undo. A stay that then lists every traveler is stored as the group's.
+* "I'm staying here" is offered only in your own view, never on another traveler's nights or item page, and the join is read inside the item lock (WP-72).
 * The same component (`check-actions.tsx`) is used by the trip page panel, the Deadlines page and the lines under rows.
+
+## Dismissing tips and sleep warnings (WP-60)
+
+* Travel tips (leave by, bag storage, sleep on the plane) and the Where you'll sleep warnings and hints (arriving overnight or early, leaving before the front desk opens, a long wait after check-out, a night on the plane, landing the same day or the day before) are advice to one person, so "Got it" hides them **for that person only**. It is an outlined 44 px button on the line, next to "Why?". Viewers can dismiss their own sleep warnings; tips only ever reach editors.
+* Tapping it shows "Hidden. Undo" in place for 10 seconds (focus moves to Undo), then the line is gone and the page refreshes, so the next hint takes its place and "and N more" counts again.
+* A dismissal is stored against the flag's key. A tip's key holds the flight and stay ids with their `updatedAt` (`tipKey`); a sleep warning's key is its kind, the flight's id and `updatedAt`, and the nights it is about (`sleepWarningKey`). Change a time and the advice can come back; nothing else brings it back.
+* "I have somewhere" on a Nowhere booked night is the trip's answer for that night: the Where you'll sleep plan treats a night whose `nowhere_to_sleep` check is dismissed as covered (`sleepPlan`'s `settled`, fed by `loadSleepPlan`). The night leaves "You need a place to stay", its stretch, Night by night, the grid's bed mark (the view link's grid too, keyed on the visitor's own view so a stay hidden from them changes nothing) and the phone overview's "Nowhere booked"; with every night dismissed the panel goes. `buildTripGrid` takes the plan as a required argument, so no caller can build one without the dismissed nights. Show again brings the night back. The key holds every stay's id and `updatedAt`, so adding or changing a stay asks again.
+* `src/domain/attention/dismiss.ts` holds every check, tip and sleep warning kind with its dismiss words and the line the Hidden group shows. A test walks every kind and fails, saying what to add, when one has none, so a new kind cannot ship without a dismiss.
+
+## Hidden on the Deadlines page (WP-60)
+
+* At the bottom of the Deadlines page, a folded "Hidden (3)" group lists the dismissed checks the person can see ("Hidden for everyone on this trip." with who and when) and their own dismissed tips and sleep warnings ("Hidden for you."), each with "Show again" (checks: editors only). It is the only place they appear.
+* Both lists are computed from the person's own projected view, so a flag about an item hidden from them never appears in the list or its count. Someone else's dismissed tips never appear.
+* A viewer who may not see deadlines still sees their own hidden sleep warnings there.
 
 ## Deadlines view
 

@@ -1,3 +1,4 @@
+import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { describe, expect, it } from "vitest";
 import { buildFixtureTrip, FIXTURE_TODAY, TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
@@ -6,13 +7,13 @@ import { DateTime } from "../time/luxon";
 import { fromLocal, localDateKey } from "../time/format";
 import { mapCalendarEvent, type CalendarEvent } from "../import/calendar-event";
 import type { Item } from "../types";
-import { buildTripGrid, dayStrip, drawnOnOverview, firstClause, phoneChecks, phoneOverview, pickDay, spanText, tripSpan, upNext } from "./trip-grid";
+import { buildTripGrid, dayStrip, drawnOnOverview, firstClause, halfDays, phoneChecks, phoneOverview, pickDay, spanText, tripSpan, upNext } from "./trip-grid";
 
 const NY = "America/New_York";
 const now = new Date(FIXTURE_TODAY).getTime();
 const kenny = { kind: "member" as const, userId: USERS.kenny.id, homeZone: NY };
 const view = projectTrip(buildFixtureTrip(), kenny);
-const grid = present(buildTripGrid(view, now));
+const grid = present(buildTripGrid(view, now, sleepPlan(view)));
 const col = (key: string) => grid.days.findIndex((d) => d.key === key);
 
 describe("trip grid on the fixture trip", () => {
@@ -36,6 +37,58 @@ describe("trip grid on the fixture trip", () => {
       ["Hong Kong", "10", 3, 1],
       ["Tokyo", "13", 2, 0],
     ]);
+  });
+
+  describe("stays run check-in to check-out by half days (WP-58)", () => {
+    const mid = (key: string) => 2 * col(key) + 1;
+    const span = (city: string, from: string) => present(grid.sleep.find((s) => s.city === city && grid.days[s.from].key === from));
+
+    it("a 3 night stay starts at the middle of its check-in day and ends at the middle of its check-out day", () => {
+      const airbnb = span("Hong Kong", "2026-12-10");
+      expect([airbnb.start, airbnb.end]).toEqual([mid("2026-12-10"), mid("2026-12-13")]);
+      expect(airbnb.dates).toBe("Thu Dec 10 to Sun Dec 13");
+      expect(airbnb.label).toBe("Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Airbnb, 528 Nathan Road");
+    });
+
+    it("a 1 night stay covers half of each of its two days", () => {
+      const stanford = span("Hong Kong", "2026-12-05");
+      expect([stanford.start, stanford.end]).toEqual([mid("2026-12-05"), mid("2026-12-06")]);
+      expect(stanford.label).toBe("Hong Kong, Sat Dec 5 to Sun Dec 6, 1 night, Stanford Hotel");
+    });
+
+    it("a stay ending on the trip's last day still draws its morning half", () => {
+      const tokyo = span("Tokyo", "2026-12-13");
+      expect(grid.days.at(-1)?.key).toBe("2026-12-15");
+      expect([tokyo.start, tokyo.end]).toEqual([mid("2026-12-13"), mid("2026-12-15")]);
+      expect(tokyo.end).toBeLessThan(2 * grid.days.length);
+    });
+
+    it("stays on the first or last day keep their half, and never run past the grid", () => {
+      expect(halfDays(0, 2, 15)).toEqual({ start: 1, end: 5 });
+      expect(halfDays(12, 14, 15)).toEqual({ start: 25, end: 29 });
+      expect(halfDays(13, 15, 15)).toEqual({ start: 27, end: 30 });
+    });
+
+    it("two stays hand off at the middle of the change day: the old one has the morning, the new one the afternoon", () => {
+      expect([span("Hong Kong", "2026-12-10").end, span("Tokyo", "2026-12-13").start]).toEqual([mid("2026-12-13"), mid("2026-12-13")]);
+      expect([span("Tokyo", "2026-12-02").end, span("Hong Kong", "2026-12-05").start]).toEqual([mid("2026-12-05"), mid("2026-12-05")]);
+    });
+
+    it("the phone overview splits the change day's bar: Hong Kong in the morning, Tokyo in the evening", () => {
+      const overview = phoneOverview(grid, [], "2026-11-26");
+      const row = (key: string) => present(overview.rows.find((r) => r.key === key));
+      expect([row("2026-12-13").morningCityIndex, row("2026-12-13").cityIndex]).toEqual([1, 0]);
+      expect([row("2026-12-02").morningCityIndex, row("2026-12-02").cityIndex]).toEqual([null, 0]);
+      expect([row("2026-12-15").morningCityIndex, row("2026-12-15").night]).toEqual([0, "none"]);
+      expect(row("2026-12-10").sleeping).toBe("Hong Kong until Sun Dec 13");
+      expect(row("2026-12-10").label).toMatch(/^Thu Dec 10, sleeping in Hong Kong until Sun Dec 13, /);
+      expect(row("2026-12-13").bar).toEqual([
+        { cityIndex: 1, first: false, last: true },
+        { cityIndex: 0, first: true, last: false },
+      ]);
+      expect(row("2026-12-15").bar).toEqual([{ cityIndex: 0, first: false, last: true }, null]);
+      expect(row("2026-12-01").bar).toEqual([null, null]);
+    });
   });
 
   it("lists travel on the day it happens, with local times", () => {
@@ -76,28 +129,28 @@ describe("trip grid on the fixture trip", () => {
       ...base, id: "item-secret", title: "Ring shopping", createdBy: USERS.jacob.id, visibility: "only_me", showAsBusy: true,
       start: fromLocal("2026-12-11T15:00", "Asia/Hong_Kong"), end: fromLocal("2026-12-11T16:00", "Asia/Hong_Kong"),
     });
-    const g = present(buildTripGrid(projectTrip(agg, kenny), now));
+    const g = present(buildTripGrid(projectTrip(agg, kenny), now, sleepPlan(projectTrip(agg, kenny))));
     expect(g.plans[g.days.findIndex((d) => d.key === "2026-12-11")].map((p) => p.title)).toEqual(["Busy"]);
     expect(JSON.stringify(g)).not.toContain("Ring");
   });
 
   it("marks today during the trip only", () => {
     expect(grid.days.some((d) => d.today)).toBe(false);
-    const during = present(buildTripGrid(view, DateTime.fromISO("2026-12-07T12:00", { zone: "Asia/Shanghai" }).toMillis()));
+    const during = present(buildTripGrid(view, DateTime.fromISO("2026-12-07T12:00", { zone: "Asia/Shanghai" }).toMillis(), sleepPlan(view)));
     expect(during.days.filter((d) => d.today).map((d) => d.day)).toEqual(["7"]);
   });
 
   it("gives a viewer the same grid of what they may see", () => {
     const agg = buildFixtureTrip();
     agg.memberships.push({ tripId: TRIP_ID, userId: "user-mom", role: "viewer" });
-    expect(present(buildTripGrid(projectTrip(agg, { kind: "member", userId: "user-mom", homeZone: NY }), now)).route).toEqual(grid.route);
+    expect(present(buildTripGrid(projectTrip(agg, { kind: "member", userId: "user-mom", homeZone: NY }), now, sleepPlan(projectTrip(agg, { kind: "member", userId: "user-mom", homeZone: NY })))).route).toEqual(grid.route);
   });
 
   it("opens on the day you asked for, else today, else the first day", () => {
     expect(pickDay(grid.days, "2026-12-05")).toBe("2026-12-05");
     expect(pickDay(grid.days, "2027-01-01")).toBe("2026-12-01");
     expect(pickDay(grid.days, null)).toBe("2026-12-01");
-    const during = present(buildTripGrid(view, DateTime.fromISO("2026-12-07T12:00", { zone: "Asia/Shanghai" }).toMillis()));
+    const during = present(buildTripGrid(view, DateTime.fromISO("2026-12-07T12:00", { zone: "Asia/Shanghai" }).toMillis(), sleepPlan(view)));
     expect(pickDay(during.days, null)).toBe("2026-12-07");
     expect(pickDay([], null)).toBeNull();
   });
@@ -238,7 +291,7 @@ describe("the phone overview", () => {
   it("puts the flight and its clock change on the travel days", () => {
     expect(row("2026-12-01").line).toEqual({ kind: "travel", text: "NH159 departs 12:55am", clocks: null });
     expect(row("2026-12-02").line).toEqual({ kind: "travel", text: "NH159 lands 5:25am", clocks: "+14h" });
-    expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo, NH159 lands 5:25am, clocks forward 14 hours");
+    expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH159 lands 5:25am, clocks forward 14 hours");
   });
 
   it("shows a flight that leaves and lands on one day once, with its clocks, and counts nothing else", () => {
@@ -256,7 +309,7 @@ describe("the phone overview", () => {
 
   it("folds earlier days during the trip and marks today", () => {
     const at = DateTime.fromISO("2026-12-04T12:00", { zone: "Asia/Tokyo" }).toMillis();
-    const g = present(buildTripGrid(view, at));
+    const g = present(buildTripGrid(view, at, sleepPlan(view)));
     const during = phoneOverview(g, [], "2026-12-04");
     expect(during).toMatchObject({ phase: "during", start: 3, visible: 7 });
     expect(during.rows[3].today).toBe(true);
@@ -297,7 +350,7 @@ describe("the phone overview", () => {
       ...base, id: "item-secret-2", title: "Surprise dinner", createdBy: USERS.jacob.id, visibility: "only_me", showAsBusy: false,
       start: fromLocal("2026-12-12T19:00", "Asia/Hong_Kong"), end: fromLocal("2026-12-12T21:00", "Asia/Hong_Kong"),
     });
-    const g = present(buildTripGrid(projectTrip(agg, kenny), now));
+    const g = present(buildTripGrid(projectTrip(agg, kenny), now, sleepPlan(projectTrip(agg, kenny))));
     const o = phoneOverview(g, [], todayKey);
     const text = JSON.stringify(o);
     expect(text).not.toContain("Ring");
@@ -320,7 +373,7 @@ describe("Sleeping in, with a Gmail stay in place of the Airbnb (the owner's sha
     const { proposed } = mapCalendarEvent(event, { travelerIds: airbnb.travelerIds, homeZone: NY });
     const stay: Item = { ...airbnb, title: proposed.title, start: proposed.start, end: proposed.end, startIsEstimated: true, endIsEstimated: true, location: proposed.location, stay: proposed.stay, status: "confirmed" };
     agg.items = agg.items.filter((i) => !i.title.startsWith("Stay at Total")).map((i) => (i.id === airbnb.id ? stay : i));
-    const built = present(buildTripGrid(projectTrip(agg, kenny), now));
+    const built = present(buildTripGrid(projectTrip(agg, kenny), now, sleepPlan(projectTrip(agg, kenny))));
     return built.sleep.filter((s) => Number(built.days[s.from].day) >= 10).map((s) => [s.city, built.days[s.from].day, s.nights]);
   };
 

@@ -5,7 +5,7 @@ import { countWaiting } from "@/server/services/inbox-service";
 import { loadAttentionCounts } from "@/server/services/attention-service";
 import styles from "../../ui/page.module.css";
 import { loadTripPage } from "@/server/web";
-import { buildTripGrid, spanText, tripSpan } from "@/domain/timeline/trip-grid";
+import { routeOf, spanText, tripSpan } from "@/domain/timeline/trip-grid";
 import { TripNav } from "./nav";
 import { JoinedNotice } from "@/app/invite/joined-notice";
 import { BackMark } from "@/app/ui/brand/brand";
@@ -27,7 +27,7 @@ export default async function TripLayout({ children, params }: LayoutProps<"/tri
   const counts = await loadAttentionCounts(ctx, view, requester);
   const nowMs = ctx.now().getTime();
   const span = tripSpan(view, nowMs);
-  const route = buildTripGrid(view, nowMs)?.route ?? [];
+  const route = routeOf(view);
   const others = view.travelers.filter((t) => t.name !== user.name).map((t) => t.name.split(" ")[0]);
   return (
     <main className={styles.trip}>

@@ -16,7 +16,7 @@ describe("manifest", () => {
   const icons = m.icons ?? [];
 
   it("identifies the app as Seecha and installs it standalone", () => {
-    expect(m).toMatchObject({ id: "/", scope: "/", start_url: "/", display: "standalone", name: "Seecha", short_name: "Seecha" });
+    expect(m).toMatchObject({ id: "/", scope: "/", start_url: "/sign-in", display: "standalone", name: "Seecha", short_name: "Seecha" });
     expect(m.short_name?.length).toBeLessThanOrEqual(12);
   });
 

@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { Pool } from "pg";
@@ -25,6 +26,21 @@ describe.skipIf(!url)("drizzle migrate on an empty postgres database", () => {
         expect(tables.rows).toHaveLength(3);
       } finally {
         await pool.end();
+      }
+    });
+  });
+
+  it("scripts/migrate.ts migrates, then runs the decided-entry pass, and a second run is a no-op", { timeout: 120000 }, async () => {
+    if (!url) throw new Error("TEST_DATABASE_URL is not set");
+    await withEmptyDatabase(url, async (databaseUrl) => {
+      const tsx = path.join(process.cwd(), "node_modules", ".bin", "tsx");
+      const env = { ...process.env, DATABASE_URL: databaseUrl, DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") };
+      for (let run = 0; run < 2; run += 1) {
+        const result = spawnSync(tsx, ["scripts/migrate.ts"], { env, encoding: "utf8" });
+        expect(result.stderr).not.toContain("failed");
+        expect(result.status).toBe(0);
+        expect(result.stdout).toContain("Migrations are up to date.");
+        expect(result.stdout).toContain("Decided inbox entries stripped: 0, skipped: 0.");
       }
     });
   });

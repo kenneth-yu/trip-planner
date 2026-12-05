@@ -6,6 +6,7 @@ import { placeContextFor } from "./place-service";
 import { NotFound, proposalToItem, requireAggregate, withTravelers } from "./trip-service";
 import { openJson, SealError, sealJson } from "../crypto/sealed";
 import { importPayloadSchema } from "../crypto/schemas";
+import { settledImport } from "../crypto/settled-import";
 import { insertActivity } from "../repo/activity-repo";
 import { inputToProposal } from "@/domain/import/quick-add";
 import { InputProblem } from "@/domain/import/problem";
@@ -15,6 +16,8 @@ import { assertCanEditItem, assertCanEditTrip, codeAccessOf, canSeeItem, importe
 import { isClean, planCalendarImport, planProposals, type InboxEntryDraft } from "@/domain/import/pipeline";
 import { applyDifference, completeness, mergeRecords, sharedDifferences, type Choices, type Mergeable } from "@/domain/import/matching";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
+import { planEmailImport } from "@/domain/import/email/plan";
+import type { EmailInput } from "@/domain/import/email/types";
 import type { Difference, ImportSource, ProposedItem } from "@/domain/import/proposal";
 import type { Finding } from "@/domain/checks/checks";
 import { recordsDisagreeActions } from "@/domain/checks/actions";
@@ -88,6 +91,23 @@ export async function importCalendarEvents(
     homeZone: requester.homeZone,
     geocode: places.geocode,
   });
+  return insertBatch(ctx, tripId, requester, opts, drafts);
+}
+
+export async function importEmail(ctx: ServiceContext, tripId: string, requester: Requester, input: EmailInput, opts: BatchInput): Promise<{ batchId: string | null; count: number }> {
+  const agg = await requireAggregate(ctx.db, tripId);
+  assertCanEditTrip(agg, requester);
+  const view = projectTrip(agg, requester);
+  const me = agg.travelers.find((x) => requester.kind === "member" && x.userId === requester.userId);
+  const places = await placeContextFor(ctx, view.items, requester.homeZone, []);
+  const drafts = planEmailImport(input, view.items, {
+    calendarTravelers: {},
+    defaultTravelerIds: me ? [me.id] : agg.travelers.map((x) => x.id),
+    groupTravelerIds: agg.travelers.map((x) => x.id),
+    homeZone: requester.homeZone,
+    geocode: places.geocode,
+  });
+  if (drafts.length === 0) return { batchId: null, count: 0 };
   return insertBatch(ctx, tripId, requester, opts, drafts);
 }
 
@@ -199,6 +219,16 @@ async function loadEntry(db: DbOrTx, tripId: string, entryId: string, event: Inb
   return { ...row, importerId, proposed: { ...proposed, private: proposed.private.map((p) => ({ ...p, addedBy: p.addedBy ?? importerId })) } };
 }
 
+async function settleSealed(db: DbOrTx, entryId: string) {
+  const [row] = await db.select().from(t.importedItems).where(eq(t.importedItems.id, entryId));
+  if (!row) throw new EntryGone();
+  const payload = openImport(row);
+  await db
+    .update(t.importedItems)
+    .set({ sealed: sealJson(settledImport(payload), "import", entryId) })
+    .where(eq(t.importedItems.id, entryId));
+}
+
 async function claimEntry(db: DbOrTx, entryId: string, event: InboxEntryEvent, decision: { decidedBy: string; decidedAt: Date; resultItemId?: string }) {
   const next = transition(inboxEntry, "Pending", event);
   const claimed = await db
@@ -206,7 +236,10 @@ async function claimEntry(db: DbOrTx, entryId: string, event: InboxEntryEvent, d
     .set({ ...decision, state: STORED_OF_STATE[next] })
     .where(and(eq(t.importedItems.id, entryId), eq(t.importedItems.state, STORED_OF_STATE.Pending)))
     .returning({ id: t.importedItems.id });
-  if (claimed.length) return;
+  if (claimed.length) {
+    await settleSealed(db, entryId);
+    return;
+  }
   const [current] = await db.select({ state: t.importedItems.state }).from(t.importedItems).where(eq(t.importedItems.id, entryId));
   if (!current) throw new EntryGone();
   throw new InvalidTransition(inboxEntry.name, STATE_OF_STORED[current.state], event);

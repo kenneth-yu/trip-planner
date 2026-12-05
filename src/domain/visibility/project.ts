@@ -36,7 +36,6 @@ export interface TripView {
   homeZone: string;
   viewerUserId: string | null;
   viewerTravelerId: string | null;
-  notYours?: VisibleItem[];
 }
 
 export class AccessDenied extends Error {

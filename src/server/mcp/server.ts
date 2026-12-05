@@ -12,6 +12,7 @@ import { ItemInput, inputToProposal, InputProblem, placeQueries } from "@/domain
 import { placeContextFor } from "../services/place-service";
 import { listDeadlines } from "../services/deadline-service";
 import { AccessDenied, projectTrip } from "@/domain/visibility/project";
+import { wholeTripView } from "@/domain/people/personal";
 import type { ProposedItem } from "@/domain/import/proposal";
 import type { Requester } from "@/domain/types";
 
@@ -80,7 +81,7 @@ export function createMcpServer(ctx: ServiceContext, who: AssistantIdentity): Mc
       guarded(async () => {
         allowedTrip(trip_id);
         const view = await getTripView(ctx, trip_id, requester);
-        const findings = await visibleFindings(ctx, view, requester);
+        const findings = await visibleFindings(ctx, wholeTripView(view), requester);
         const deadlines = await listDeadlines(ctx, view);
         return text(describeTrip(view, deadlines, findings) + describeIdeas(await listIdeas(ctx, trip_id, requester)));
       }),

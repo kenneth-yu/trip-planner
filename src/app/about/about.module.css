@@ -1,0 +1,22 @@
+.section {
+  margin-top: 36px;
+}
+
+.bullets {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tagline {
+  margin: 0 0 20px;
+  color: var(--muted);
+}
+
+.signIn {
+  margin-top: 20px;
+  margin-bottom: 16px;
+  max-width: 20rem;
+}

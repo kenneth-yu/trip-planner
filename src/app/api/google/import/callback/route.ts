@@ -32,7 +32,7 @@ export async function GET(request: Request) {
       if (e instanceof ImportConsentMissing) outcome = { kind: "declined" };
       else if (e instanceof GoogleAuthorizationError) outcome = { kind: "expired" };
       else if (e instanceof Error) {
-        console.error(`Google import sign in failed: ${e.name}: ${e.message}`);
+        console.error(`Google import sign in failed: ${e.name}`);
         outcome = { kind: "failed" };
       } else throw e;
     }

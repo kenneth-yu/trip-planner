@@ -33,6 +33,7 @@ async function populate({ ctx, db }: Env) {
   await db.insert(t.importedItems).values({ batchId: batch.id, tripId: TRIP_ID, decidedBy: USERS.jacob.id });
   await db.insert(t.checkDismissals).values({ tripId: TRIP_ID, checkKey: "overlap:a:b", dismissedBy: USERS.jacob.id });
   await db.insert(t.attentionSeen).values([{ tripId: TRIP_ID, userId: USERS.jacob.id, seenKey: "a".repeat(16) }, { tripId: TRIP_ID, userId: USERS.kenny.id, seenKey: "b".repeat(16) }]);
+  await db.insert(t.flagDismissals).values([{ tripId: TRIP_ID, userId: USERS.jacob.id, flagAnchor: "c".repeat(16) }, { tripId: TRIP_ID, userId: USERS.kenny.id, flagAnchor: "d".repeat(16) }]);
   await db.insert(t.activity).values({ tripId: TRIP_ID, actorId: USERS.jacob.id, action: "updated" });
   await db.insert(t.assistantTokens).values({ userId: USERS.jacob.id, tripId: TRIP_ID, label: "trip", tokenHash: "h1" });
   await db.insert(t.assistantTokens).values({ userId: USERS.jacob.id, label: "all", tokenHash: "h2" });

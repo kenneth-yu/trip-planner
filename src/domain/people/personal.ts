@@ -11,9 +11,19 @@ export interface Presence {
   flights: boolean;
 }
 
+export interface Perspective {
+  travelerIds: readonly string[];
+  own: boolean;
+}
+
+export interface PersonalTripView extends TripView {
+  perspective: Perspective;
+  notYours: VisibleItem[];
+}
+
 export interface Personal {
   travelerId: string | null;
-  mine: TripView;
+  mine: PersonalTripView;
   others: VisibleItem[];
   presence: Map<string, Presence>;
 }
@@ -83,25 +93,39 @@ export function isOn(item: VisibleItem, travelerIds: readonly string[], view: Pi
   return item.travelerIds.some((id) => travelerIds.includes(id)) || forEveryone(item, view, presence);
 }
 
-export function viewFor(view: TripView, travelerIds: readonly string[], presence: Map<string, Presence> = presences(view)): TripView {
+function isOwn(view: TripView, travelerIds: readonly string[]): boolean {
+  return view.viewerTravelerId !== null && travelerIds.length === 1 && travelerIds[0] === view.viewerTravelerId;
+}
+
+export function viewFor(view: TripView, travelerIds: readonly string[], presence: Map<string, Presence> = presences(view)): PersonalTripView {
   const notYours = view.items.filter((i) => !isOn(i, travelerIds, view, presence));
-  return { ...view, items: view.items.filter((i) => isOn(i, travelerIds, view, presence)), notYours };
+  const perspective = { travelerIds: [...travelerIds], own: isOwn(view, travelerIds) };
+  return { ...view, items: view.items.filter((i) => isOn(i, travelerIds, view, presence)), notYours, perspective };
+}
+
+export function wholeTripView(view: TripView): PersonalTripView {
+  return { ...view, notYours: [], perspective: { travelerIds: [], own: false } };
 }
 
 export function personalView(view: TripView): Personal {
   const presence = presences(view);
   const me = view.viewerTravelerId;
-  if (me === null || !view.travelers.some((t) => t.id === me)) return { travelerId: null, mine: view, others: [], presence };
+  if (me === null || !view.travelers.some((t) => t.id === me)) {
+    return { travelerId: null, mine: { ...view, notYours: [], perspective: { travelerIds: [], own: true } }, others: [], presence };
+  }
   const mine = viewFor(view, [me], presence);
-  return { travelerId: me, mine, others: mine.notYours ?? [], presence };
+  return { travelerId: me, mine, others: mine.notYours, presence };
 }
 
-export function perspectives(view: TripView): TripView[] {
-  const presence = presences(view);
-  return [personalView(view).mine, ...view.travelers.map((t) => viewFor(view, [t.id], presence))];
+export function* perspectives(view: TripView): Generator<PersonalTripView, void, undefined> {
+  const personal = personalView(view);
+  yield personal.mine;
+  for (const t of view.travelers) {
+    if (t.id !== personal.travelerId) yield viewFor(view, [t.id], personal.presence);
+  }
 }
 
-export function itemPerspective(view: TripView, item: VisibleItem): TripView {
+export function itemPerspective(view: TripView, item: VisibleItem): PersonalTripView {
   const personal = personalView(view);
   if (personal.travelerId === null || personal.mine.items.some((i) => i.id === item.id)) return personal.mine;
   return viewFor(view, item.travelerIds, personal.presence);

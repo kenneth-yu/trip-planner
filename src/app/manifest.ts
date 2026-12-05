@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
     scope: "/",
-    start_url: "/",
+    start_url: "/sign-in",
     name: APP_NAME,
     short_name: APP_NAME,
     display: "standalone",

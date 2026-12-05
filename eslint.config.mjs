@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import copyPlugin from "./tools/lint/copy.mjs";
+import logsPlugin from "./tools/lint/log-calls.mjs";
 
 const noComments = {
   meta: {
@@ -89,6 +90,34 @@ export default defineConfig([
     files: ["src/app/**/*.{ts,tsx}"],
     ignores: ["src/app/ui/link.tsx"],
     rules: { "no-restricted-imports": ["error", { paths: [{ name: "luxon", message: "Import DateTime from src/domain/time/luxon, which turns on throwOnInvalid." }, icalOnlyInIcs, postalMimeOnlyInEml, nextLinkOnlyInUiLink], patterns: [icalSubpaths] }] },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/tools/**"],
+    plugins: { logs: logsPlugin },
+    rules: { "logs/no-data": ["error", { streams: true }] },
+  },
+  {
+    files: ["src/tools/**/*.{ts,tsx}"],
+    plugins: { logs: logsPlugin },
+    rules: { "logs/no-data": "error" },
+  },
+  {
+    files: ["scripts/**/*.{ts,mts,mjs,js}"],
+    ignores: ["scripts/**/*.test.*", "scripts/seed.ts", "scripts/statecharts.ts", "scripts/bundle-budget.ts", "scripts/machines.ts"],
+    plugins: { logs: logsPlugin },
+    rules: {
+      "logs/no-data": [
+        "error",
+        {
+          streams: true,
+          formatters: [
+            { name: "failureMessage", from: "../src/server/script-failure", formats: 1 },
+            { name: "formatImportSummary", from: "../src/server/import-trip", formats: 0 },
+          ],
+        },
+      ],
+    },
   },
   {
     files: ["src/app/**/*.tsx"],

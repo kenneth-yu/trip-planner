@@ -1,11 +1,31 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FUZZ_SEED, fuzzParams } from "../fuzz-config";
-import { findDates, firstOnOrAfter, insideSpan, isoOf, receivedDay, yearlessDates } from "./text-dates";
+import { clockAfterDate, clockBeforeDate, findDates, firstOnOrAfter, insideSpan, isoOf, receivedDay, yearlessDates } from "./text-dates";
 
 const never = () => null;
 const isoDay = fc.date({ min: new Date("2000-01-01T00:00:00Z"), max: new Date("2060-01-01T00:00:00Z"), noInvalidDate: true }).map((d) => d.toISOString().slice(0, 10));
 const monthDay = fc.record({ month: fc.integer({ min: 1, max: 12 }), day: fc.integer({ min: 1, max: 31 }) });
+
+describe("clockAfterDate", () => {
+  const clock = (text: string) => clockAfterDate(text, findDates(text, never)[0]);
+
+  it("reads a 24-hour time written right after the date", () => {
+    expect(["13 Dec 09:10", "13 Dec 2026 09:10", "Dec 13 09:10", "Dec 13, 2026 09:10", "13 Dec 9:10", "13 Dec 00:00", "13 Dec 23:59", "2026-12-13 09:10"].map(clock)).toEqual(["09:10", "09:10", "09:10", "09:10", "09:10", "00:00", "23:59", "09:10"]);
+  });
+
+  it("is not a time when it is a duration", () => {
+    expect(["13 Dec 2:45 hrs", "13 Dec 2:45h", "13 Dec 2:45 hr", "13 Dec 2:45 hours", "13 Dec 0:45 mins", "13 Dec 0:45m", "13 Dec 0:45 minutes", "13 Dec 2:45 H"].map(clock)).toEqual([null, null, null, null, null, null, null, null]);
+  });
+
+  it("is not a time when the hour or minute is out of range, or when there is none", () => {
+    expect(["13 Dec 25:10", "13 Dec 09:75", "13 Dec 24:00", "13 Dec", "13 Dec 0910", "13 Dec 09:10:30", "13 Dec, gate 09:10"].map(clock)).toEqual([null, null, null, null, null, null, null]);
+  });
+
+  it("leaves a time with am or pm to the 12-hour reader", () => {
+    expect(["13 Dec 9:10am", "13 Dec 9:10 PM", "13 Dec 9:10 a.m."].map(clock)).toEqual([null, null, null]);
+  });
+});
 
 describe("findDates", () => {
   it("reads dates written with a year", () => {
@@ -114,5 +134,17 @@ describe("yearless dates", () => {
       }),
       fuzzParams(),
     );
+  });
+});
+
+describe("clockBeforeDate", () => {
+  const clock = (text: string) => clockBeforeDate(text, findDates(text, never)[0]);
+
+  it("reads a 24-hour time written right before the date", () => {
+    expect(["09:10 13 Dec", "09:10 13 Dec 2026", "09:10, Dec 13", "09:10, Dec 13 2026", "9:10 13 Dec", "00:00 13 Dec", "23:59 13 Dec", "until 09:10 2026-12-13"].map(clock)).toEqual(["09:10", "09:10", "09:10", "09:10", "09:10", "00:00", "23:59", "09:10"]);
+  });
+
+  it("is not a time when it is out of range, a duration, has am or pm, or is not right before the date", () => {
+    expect(["25:10 13 Dec", "09:75 13 Dec", "24:00 13 Dec", "13 Dec", "0910 13 Dec", "08:09:10 13 Dec", "2:45 hrs 13 Dec", "9:10am 13 Dec", "09:10 on 13 Dec"].map(clock)).toEqual([null, null, null, null, null, null, null, null, null]);
   });
 });

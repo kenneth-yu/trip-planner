@@ -27,7 +27,7 @@ export async function calendarLinkAction(_previous: CalendarLinkState, form: For
     if (e instanceof LinkRateLimited) return { url: null, turnedOff: false, error: e.message };
     if (e instanceof FeedLinkExists || e instanceof InvalidTransition) return { url: null, turnedOff: false, error: "That already changed. Reload the page." };
     if (e instanceof Error) {
-      console.error(`Calendar link ${intent} failed: ${e.name}: ${e.message}`);
+      console.error(`Calendar link ${intent === "make" ? "make" : intent === "rotate" ? "rotate" : "off"} failed: ${e.name}`);
       return { url: null, turnedOff: false, error: "That did not work. Try again." };
     }
     throw e;

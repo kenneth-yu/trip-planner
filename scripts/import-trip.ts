@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { getDb } from "../src/server/db/client";
-import { assertImportAllowed, formatImportSummary, ImportRefused, importDecemberTrip } from "../src/server/import-trip";
+import { assertImportAllowed, formatImportSummary, importDecemberTrip } from "../src/server/import-trip";
 import { failureMessage } from "../src/server/script-failure";
 
 const { values } = parseArgs({
@@ -23,7 +23,7 @@ try {
   const summary = await importDecemberTrip(await getDb(), options);
   process.stdout.write(formatImportSummary(summary));
 } catch (e) {
-  process.stderr.write(e instanceof ImportRefused ? `${e.message}\n` : failureMessage("Import", e));
+  process.stderr.write(failureMessage("Import", e));
   exitCode = 1;
 }
 process.exit(exitCode);

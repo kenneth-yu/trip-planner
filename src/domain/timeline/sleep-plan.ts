@@ -14,6 +14,18 @@ const CROSSES_MIDNIGHT_BEFORE_HOUR = 6;
 const EARLY_ARRIVAL_BEFORE_HOUR = 11;
 const VERY_EARLY_LEAVE_BEFORE_HOUR = 5;
 
+export const SLEEP_WARNING_KINDS = ["arrive_overnight", "arrive_early", "leave_very_early", "late_check_out", "on_plane", "lands_same_day", "lands_day_before"] as const;
+
+export type SleepWarningKind = (typeof SLEEP_WARNING_KINDS)[number];
+
+export interface SleepWarning {
+  key: string;
+  kind: SleepWarningKind;
+  text: string;
+}
+
+export type HiddenFlag = (flag: SleepWarning) => boolean;
+
 export interface SleepStretch {
   city: string;
   zone: Zone;
@@ -24,7 +36,7 @@ export interface SleepStretch {
   datesLine: string;
   arrivalLine: string | null;
   departureLine: string | null;
-  warnings: string[];
+  warnings: SleepWarning[];
 }
 
 export interface SkippedNight {
@@ -93,9 +105,12 @@ export interface SleepSummary {
   nightNotes: string[];
 }
 
-export interface NightHint {
-  text: string;
+export interface NightHint extends SleepWarning {
   why: string;
+}
+
+export function sleepWarningKey(kind: SleepWarningKind, leg: Pick<VisibleItem, "id" | "updatedAt">, nights: string[]): string {
+  return ["sleep", kind, `${leg.id}@${leg.updatedAt}`, ...nights].join("|");
 }
 
 const LONG_FLIGHT_MS = 6 * HOUR;
@@ -116,7 +131,7 @@ function bedMs(night: string, zone: Zone): number {
   return DateTime.fromISO(`${night}T${BED_TIME}`, { zone }).toMillis();
 }
 
-function buildStretch(group: NightStatus[], legs: Leg[], homeZone: Zone, statuses: NightStatus[], floor: string): SleepStretch {
+function buildStretch(group: NightStatus[], legs: Leg[], homeZone: Zone, statuses: NightStatus[], floor: string, hidden: HiddenFlag): SleepStretch {
   const city = group[0].city ?? "";
   const zone = group[0].zone;
   const first = group[0].night;
@@ -127,7 +142,11 @@ function buildStretch(group: NightStatus[], legs: Leg[], homeZone: Zone, statuse
   const departure = legs.filter((l) => instantMs(l.start) >= bedMs(last, zone)).sort(byStart)[0];
   const arrivesHere = arrival !== undefined && localDateKey(arrival.end) === first;
 
-  const warnings: string[] = [];
+  const warnings: SleepWarning[] = [];
+  const warn = (kind: SleepWarningKind, leg: Leg, text: string) => {
+    const flag = { key: sleepWarningKey(kind, leg, [first, last]), kind, text };
+    if (!hidden(flag)) warnings.push(flag);
+  };
   let nights = group.map((n) => n.night);
 
   if (arrivesHere && arrival.type === "flight") {
@@ -137,9 +156,9 @@ function buildStretch(group: NightStatus[], legs: Leg[], homeZone: Zone, statuse
     if (readyLocal.hour < CROSSES_MIDNIGHT_BEFORE_HOUR) {
       const before = readyLocal.minus({ days: 1 }).toISODate();
       if (before < first && before > floor && statuses.some((n) => n.night === before && n.state !== "covered")) nights = [before, ...nights];
-      warnings.push(`You get there around ${formatClockExact(readyLocal)} on ${dayLabel(readyDate)}. Book from the night of ${dayLabel(before)}, so the room is yours when you arrive.`);
+      warn("arrive_overnight", arrival, `You get there around ${formatClockExact(readyLocal)} on ${dayLabel(readyDate)}. Book from the night of ${dayLabel(before)}, so the room is yours when you arrive.`);
     } else if (readyLocal.hour < EARLY_ARRIVAL_BEFORE_HOUR && readyDate === first) {
-      warnings.push(`You get there around ${formatClockExact(readyLocal)}, well before the usual ${USUAL_CHECK_IN.label} check-in. Ask for an early check-in, or book the night before so the room is ready.`);
+      warn("arrive_early", arrival, `You get there around ${formatClockExact(readyLocal)}, well before the usual ${USUAL_CHECK_IN.label} check-in. Ask for an early check-in, or book the night before so the room is ready.`);
     }
   }
 
@@ -151,10 +170,10 @@ function buildStretch(group: NightStatus[], legs: Leg[], homeZone: Zone, statuse
     const leaveLocal = DateTime.fromMillis(leave, { zone: departure.start.zone });
     const checkOutAt = DateTime.fromISO(`${checkOut}T${String(USUAL_CHECK_OUT.hour).padStart(2, "0")}:00`, { zone: departure.start.zone }).toMillis();
     if (leaveLocal.hour < VERY_EARLY_LEAVE_BEFORE_HOUR) {
-      warnings.push(`You leave for the airport around ${formatClockExact(leaveLocal)}. Stay near the airport the last night, or check the hotel's front desk hours.`);
-    } else if (leave - checkOutAt >= LONG_GAP_MS) {
+      warn("leave_very_early", departure, `You leave for the airport around ${formatClockExact(leaveLocal)}. Stay near the airport the last night, or check the hotel's front desk hours.`);
+    } else if (leaveLocal.toISODate() === checkOut && leave - checkOutAt >= LONG_GAP_MS) {
       const hours = Math.round((leave - checkOutAt) / HOUR);
-      warnings.push(`Check-out is usually ${USUAL_CHECK_OUT.label} and you leave for the airport around ${formatClockExact(leaveLocal)}. Ask for a late check-out, or plan ${hours} hours with your bags.`);
+      warn("late_check_out", departure, `Check-out is usually ${USUAL_CHECK_OUT.label} and you leave for the airport around ${formatClockExact(leaveLocal)}. Ask for a late check-out, or plan ${hours} hours with your bags.`);
     }
   }
 
@@ -211,6 +230,7 @@ interface FlightNote {
 }
 
 function noteFor(f: VisibleItem, inStretch: Set<string>, homeCities: Set<string>, homeZone: Zone, from: string): FlightNote | null {
+  const hint = (kind: SleepWarningKind, nights: string[], text: string, why: string): FlightNote => ({ hint: { key: sleepWarningKey(kind, f, nights), kind, text, why }, coming: null });
   const departs = localDateKey(f.start);
   const lands = localDateKey(f.end);
   const days = DateTime.fromISO(lands).diff(DateTime.fromISO(departs), "days").days;
@@ -224,63 +244,32 @@ function noteFor(f: VisibleItem, inStretch: Set<string>, homeCities: Set<string>
     if (!lost.length) return null;
     const names = lost.map(dayLabel);
     if (days === 1) {
-      return {
-        hint: {
-          text: `Not ${names[0]}: you're on the plane.`,
-          why: `${leaves} and land in ${to} ${arrives} ${to} time${homeBracket(f.end, homeZone)}. The night of ${names[0]} is spent on the plane.`,
-        },
-        coming: null,
-      };
+      return hint("on_plane", lost, `Not ${names[0]}: you're on the plane.`, `${leaves} and land in ${to} ${arrives} ${to} time${homeBracket(f.end, homeZone)}. The night of ${names[0]} is spent on the plane.`);
     }
     if (!dateLine) {
-      return {
-        hint: {
-          text: `Not ${listOf(names)}: you're on the plane.`,
-          why: `${leaves} and land in ${to} ${arrives} ${to} time${homeBracket(f.end, homeZone)}. ${
-            names.length === 1 ? `The night of ${names[0]} is spent on the plane.` : `The clocks jump ahead, so the nights of ${listOf(names).replace(" or ", " and ")} are spent on the plane.`
-          }`,
-        },
-        coming: null,
-      };
+      const spent = names.length === 1 ? `The night of ${names[0]} is spent on the plane.` : `The clocks jump ahead, so the nights of ${listOf(names).replace(" or ", " and ")} are spent on the plane.`;
+      return hint("on_plane", lost, `Not ${listOf(names)}: you're on the plane.`, `${leaves} and land in ${to} ${arrives} ${to} time${homeBracket(f.end, homeZone)}. ${spent}`);
     }
     const skipped = Array.from({ length: days - 1 }, (_, i) => dayLabel(DateTime.fromISO(departs).plus({ days: i + 1 }).toISODate()));
-    return {
-      hint: {
-        text: `Not ${listOf(names)}: you're on the plane.`,
-        why: `${leaves} and land in ${to} ${arrives} ${to} time. Crossing the date line skips ${listOf(skipped)}, so you spend the nights of ${names.slice(0, -1).join(", ")}${names.length > 1 ? " and " : ""}${names[names.length - 1]} on the plane.`,
-      },
-      coming: null,
-    };
+    return hint("on_plane", lost, `Not ${listOf(names)}: you're on the plane.`, `${leaves} and land in ${to} ${arrives} ${to} time. Crossing the date line skips ${listOf(skipped)}, so you spend the nights of ${names.slice(0, -1).join(", ")}${names.length > 1 ? " and " : ""}${names[names.length - 1]} on the plane.`);
   }
   if (instantMs(f.end) - instantMs(f.start) < LONG_FLIGHT_MS || lands < from) return null;
   const atHome = homeCities.has(to);
   if (days === 0 && atHome) return { hint: null, coming: `Coming home, you land in ${to} on ${arrives}, the same day you leave ${origin}. No night on the plane.` };
   if (days === 0) {
-    return {
-      hint: {
-        text: `Includes ${dayLabel(lands)}: you land the same day you leave.`,
-        why: `${leaves} and land in ${to} ${dayLabel(lands)} at ${clockAt(f.end, f.endIsEstimated)}. ${dateLine ? "You cross the date line" : "The clocks go back"}, so you need a bed in ${to} that night.`,
-      },
-      coming: null,
-    };
+    return hint("lands_same_day", [lands], `Includes ${dayLabel(lands)}: you land the same day you leave.`, `${leaves} and land in ${to} ${dayLabel(lands)} at ${clockAt(f.end, f.endIsEstimated)}. ${dateLine ? "You cross the date line" : "The clocks go back"}, so you need a bed in ${to} that night.`);
   }
   if (atHome) return null;
-  return {
-    hint: {
-      text: `Includes ${dayLabel(lands)}: you land the day before you left.`,
-      why: `${leaves} and land in ${to} ${dayLabel(lands)} at ${clockAt(f.end, f.endIsEstimated)} ${to} time. Crossing the date line puts you a day back, so you need a bed there from the night of ${dayLabel(lands)}.`,
-    },
-    coming: null,
-  };
+  return hint("lands_day_before", [lands], `Includes ${dayLabel(lands)}: you land the day before you left.`, `${leaves} and land in ${to} ${dayLabel(lands)} at ${clockAt(f.end, f.endIsEstimated)} ${to} time. Crossing the date line puts you a day back, so you need a bed there from the night of ${dayLabel(lands)}.`);
 }
 
 const MAX_HINTS = 2;
 
-function nightNotes(flights: VisibleItem[], inStretch: Set<string>, homeZone: Zone, from: string): { hints: NightHint[]; moreHints: number; nightNotes: string[] } {
+function nightNotes(flights: VisibleItem[], inStretch: Set<string>, homeZone: Zone, from: string, hidden: HiddenFlag): { hints: NightHint[]; moreHints: number; nightNotes: string[] } {
   const homeCities = new Set([zonePlace(homeZone), flightCities(flights[0]).from].filter((c): c is string => c !== null));
   const notes = flights.flatMap((f) => {
     const note = noteFor(f, inStretch, homeCities, homeZone, from);
-    return note ? [note] : [];
+    return note && !(note.hint && hidden(note.hint)) ? [note] : [];
   });
   const hints = notes.flatMap((n) => (n.hint ? [n.hint] : []));
   return {
@@ -290,17 +279,31 @@ function nightNotes(flights: VisibleItem[], inStretch: Set<string>, homeZone: Zo
   };
 }
 
-export function sleepPlan(view: Pick<TripView, "items" | "homeZone">, opts: { from?: string } = {}): SleepPlan {
+const NOTHING_HIDDEN: HiddenFlag = () => false;
+
+export type SettledNight = (night: string) => boolean;
+
+const NOTHING_SETTLED: SettledNight = () => false;
+
+export interface SleepPlanOptions {
+  from?: string;
+  hidden?: HiddenFlag;
+  settled?: SettledNight;
+}
+
+export function sleepPlan(view: Pick<TripView, "items" | "homeZone">, opts: SleepPlanOptions = {}): SleepPlan {
+  const hidden = opts.hidden ?? NOTHING_HIDDEN;
+  const settled = opts.settled ?? NOTHING_SETTLED;
   const items = [...view.items].sort(byStart);
   const flights = items.filter((i) => i.type === "flight");
   if (!flights.length) return { stretches: [], planeNights: [], entries: [], summary: null };
   const legs = items.filter((i) => i.type === "flight" || i.type === "transfer");
-  const statuses = nightStatuses(view);
+  const statuses = nightStatuses(view).map((n): NightStatus => (n.state === "open" && settled(n.night) ? { ...n, state: "covered" } : n));
   const landingDate = [localDateKey(flights[0].end), opts.from ?? ""].sort().at(-1) ?? "";
 
   const stretches: SleepStretch[] = [];
   for (const group of groupOpenNights(statuses, landingDate)) {
-    stretches.push(buildStretch(group, legs, view.homeZone, statuses, stretches.at(-1)?.nights.at(-1) ?? ""));
+    stretches.push(buildStretch(group, legs, view.homeZone, statuses, stretches.at(-1)?.nights.at(-1) ?? "", hidden));
   }
   const inStretch = new Set(stretches.flatMap((s) => s.nights));
   const planeNights = planeNightsOf(flights, statuses, inStretch, view.homeZone).filter((p) => p.night >= (opts.from ?? ""));
@@ -324,8 +327,20 @@ export function sleepPlan(view: Pick<TripView, "items" | "homeZone">, opts: { fr
           checkOut: st.checkOut,
           line: `${cities.length > 1 ? `${st.city}: ` : ""}Check in ${dayLabel(st.checkIn)} · Check out ${dayLabel(st.checkOut)}`,
         })),
-        ...nightNotes(flights, inStretch, view.homeZone, opts.from ?? ""),
+        ...nightNotes(flights, inStretch, view.homeZone, opts.from ?? "", hidden),
       }
     : null;
   return { stretches, planeNights, entries, summary };
+}
+
+export function sleepFlags(view: Pick<TripView, "items" | "homeZone">, opts: Omit<SleepPlanOptions, "hidden"> = {}): SleepWarning[] {
+  const flags: SleepWarning[] = [];
+  sleepPlan(view, {
+    ...opts,
+    hidden: (flag) => {
+      flags.push({ key: flag.key, kind: flag.kind, text: flag.text });
+      return false;
+    },
+  });
+  return flags;
 }

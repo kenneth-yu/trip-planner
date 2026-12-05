@@ -8,7 +8,7 @@ import { instantMs, localDateKey } from "../time/format";
 import { DateTime } from "../time/luxon";
 import { projectTrip, type TripView } from "../visibility/project";
 import type { Requester, TripAggregate } from "../types";
-import { sleepPlan, type SleepPlan, type SleepStretch } from "./sleep-plan";
+import { sleepFlags, sleepPlan, SLEEP_WARNING_KINDS, type SleepPlan, type SleepStretch } from "./sleep-plan";
 
 const kenny: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" };
 
@@ -37,7 +37,7 @@ function onlyStretch(plan: SleepPlan): SleepStretch {
 
 function everyText(plan: SleepPlan): string[] {
   return [
-    ...plan.stretches.flatMap((s) => [s.title, s.datesLine, s.arrivalLine ?? "", s.departureLine ?? "", ...s.warnings]),
+    ...plan.stretches.flatMap((s) => [s.title, s.datesLine, s.arrivalLine ?? "", s.departureLine ?? "", ...s.warnings.map((w) => w.text)]),
     ...plan.planeNights.flatMap((p) => [p.line, p.explanation]),
     ...(plan.summary ? [plan.summary.heading, ...plan.summary.stretchLines.map((l) => l.line), ...plan.summary.hints.flatMap((h) => [h.text, h.why]), ...plan.summary.nightNotes] : []),
   ];
@@ -68,6 +68,8 @@ describe("the owner's worked example: Jan 15 to 27, 2027, in Hong Kong", () => {
       stretchLines: [{ city: "Hong Kong", checkIn: "2027-01-16", checkOut: "2027-01-27", line: "Check in Sat Jan 16 · Check out Wed Jan 27" }],
       hints: [
         {
+          key: expect.stringMatching(/^sleep\|on_plane\|/),
+          kind: "on_plane",
           text: "Not Fri Jan 15: you're on the plane.",
           why: "You leave New York Fri Jan 15 at 9:00am and land in Hong Kong Sat Jan 16 at about 2:00pm Hong Kong time (1:00am New York). The night of Fri Jan 15 is spent on the plane.",
         },
@@ -86,7 +88,7 @@ describe("the owner's worked example: Jan 15 to 27, 2027, in Hong Kong", () => {
   });
 
   it("warns only about the long gap before the flight, because ready at 3:30pm is after the 3:00pm check in", () => {
-    expect(block.warnings).toEqual(["Check-out is usually 11:00am and you leave for the airport around 1:00pm. Ask for a late check-out, or plan 2 hours with your bags."]);
+    expect(block.warnings.map((w) => w.text)).toEqual(["Check-out is usually 11:00am and you leave for the airport around 1:00pm. Ask for a late check-out, or plan 2 hours with your bags."]);
   });
 
   it("keeps the skipped night as data: an overnight flight landing about 2:00pm Hong Kong time", () => {
@@ -150,7 +152,7 @@ describe("arrival that crosses midnight", () => {
   const block = onlyStretch(plan);
 
   it("moves the check in to the night before, so the room is ready when you arrive", () => {
-    expect(block.warnings[0]).toBe("You get there around 4:30am on Sun Jan 17. Book from the night of Sat Jan 16, so the room is yours when you arrive.");
+    expect(block.warnings[0].text).toBe("You get there around 4:30am on Sun Jan 17. Book from the night of Sat Jan 16, so the room is yours when you arrive.");
     expect(block.checkIn).toBe("2027-01-16");
     expect(block.nights[0]).toBe("2027-01-16");
     expect(block.nights).toHaveLength(11);
@@ -163,14 +165,14 @@ describe("arrival that crosses midnight", () => {
 
   it("keeps at most two warnings, arrival first", () => {
     expect(block.warnings).toHaveLength(2);
-    expect(block.warnings[1]).toContain("late check-out");
+    expect(block.warnings[1].text).toContain("late check-out");
   });
 });
 
 describe("arriving early in the morning", () => {
   it("suggests an early check in, naming the usual 3:00pm", () => {
     const early = trip([outbound("2027-01-15T09:00", "2027-01-16T07:00"), inbound]);
-    expect(onlyStretch(sleepPlan(viewOf(early))).warnings[0]).toBe(
+    expect(onlyStretch(sleepPlan(viewOf(early))).warnings[0].text).toBe(
       "You get there around 8:30am, well before the usual 3:00pm check-in. Ask for an early check-in, or book the night before so the room is ready.",
     );
   });
@@ -180,7 +182,54 @@ describe("leaving very early", () => {
   it("warns when you leave for the airport before 5:00am", () => {
     const earlyFlight = trip([outbound("2027-01-15T09:00", "2027-01-16T14:00"), flight("HKG", "JFK", "2027-01-27T07:00", "2027-01-27T09:00", "CX846")]);
     const block = onlyStretch(sleepPlan(viewOf(earlyFlight)));
-    expect(block.warnings.at(-1)).toBe("You leave for the airport around 4:00am. Stay near the airport the last night, or check the hotel's front desk hours.");
+    expect(block.warnings.at(-1)?.text).toBe("You leave for the airport around 4:00am. Stay near the airport the last night, or check the hotel's front desk hours.");
+  });
+});
+
+describe("late check-out counts hours on the check-out day only (WP-84)", () => {
+  const stayFrom = (checkInDate: string, checkOutDate: string) => ({ input: { ...hongKongStay.input, checkInDate, checkOutDate } });
+  const lateCheckOuts = (plan: SleepPlan) => plan.stretches.flatMap((s) => s.warnings).filter((w) => w.kind === "late_check_out");
+
+  it("gives no warning when the run ends days before the flight home, where it used to say 146 hours", () => {
+    const plan = sleepPlan(viewOf(trip([outbound("2027-01-15T09:00", "2027-01-16T14:00"), stayFrom("2027-01-21", "2027-01-27"), inbound])));
+    const block = onlyStretch(plan);
+    expect(block.checkOut).toBe("2027-01-21");
+    expect(lateCheckOuts(plan)).toEqual([]);
+  });
+
+  it("still warns about a same-day late flight, counting from 11:00am to the time you leave", () => {
+    const evening = trip([outbound("2027-01-15T09:00", "2027-01-16T14:00"), flight("HKG", "JFK", "2027-01-27T20:00", "2027-01-27T22:30", "CX846")]);
+    expect(lateCheckOuts(sleepPlan(viewOf(evening))).map((w) => w.text)).toEqual([
+      "Check-out is usually 11:00am and you leave for the airport around 5:00pm. Ask for a late check-out, or plan 6 hours with your bags.",
+    ]);
+  });
+
+  it("still warns when you leave exactly two hours after the usual check-out", () => {
+    expect(lateCheckOuts(sleepPlan(viewOf(worked()))).map((w) => w.text)).toEqual([
+      "Check-out is usually 11:00am and you leave for the airport around 1:00pm. Ask for a late check-out, or plan 2 hours with your bags.",
+    ]);
+  });
+
+  it("gives no warning when the flight leaves the day after check-out", () => {
+    const plan = sleepPlan(viewOf(trip([outbound("2027-01-15T09:00", "2027-01-16T14:00"), stayFrom("2027-01-21", "2027-01-22"), flight("HKG", "JFK", "2027-01-22T16:00", "2027-01-22T18:30", "CX846")])));
+    expect(plan.stretches.map((s) => s.checkOut)).toEqual(["2027-01-21"]);
+    expect(lateCheckOuts(plan)).toEqual([]);
+  });
+
+  it("never counts more hours than the check-out day holds, for random flight sequences", () => {
+    const hop = fc.record({ wait: fc.integer({ min: 1, max: 9 }), hour: fc.integer({ min: 0, max: 23 }), stayDays: fc.integer({ min: 0, max: 6 }) });
+    fc.assert(
+      fc.property(hop, ({ wait, hour, stayDays }) => {
+        const home = DateTime.fromISO("2027-01-16T00:00").plus({ days: wait }).set({ hour });
+        const items: DemoTripSpec["items"] = [outbound("2027-01-15T09:00", "2027-01-16T14:00"), flight("HKG", "JFK", home.toFormat("yyyy-MM-dd'T'HH:mm"), home.plus({ hours: 3 }).toFormat("yyyy-MM-dd'T'HH:mm"), "CX846")];
+        if (stayDays > 0 && stayDays < wait) items.push(stayFrom(home.minus({ days: stayDays }).toISODate(), home.toISODate()));
+        for (const w of lateCheckOuts(sleepPlan(viewOf(trip(items))))) {
+          const hours = Number(present(w.text.match(/plan (\d+) hours/))[1]);
+          expect(hours, w.text).toBeLessThanOrEqual(13);
+        }
+      }),
+      { numRuns: 60 },
+    );
   });
 });
 
@@ -206,7 +255,8 @@ describe("two calendar dates that are not a date line", () => {
 describe("crossing the date line, with the spec's own flights", () => {
   it("Los Angeles to Sydney, Fri Jan 15 10:30pm, 15 hours, skips Sat Jan 16", () => {
     const plan = sleepPlan(viewOf(trip([flight("LAX", "SYD", "2027-01-15T22:30", "2027-01-17T08:30"), flight("SYD", "LAX", "2027-01-25T10:00", "2027-01-25T06:00", "QF12")]), true));
-    expect(plan.summary?.hints[0]).toEqual({
+    expect(plan.summary?.hints[0]).toMatchObject({
+      kind: "on_plane",
       text: "Not Fri Jan 15 or Sat Jan 16: you're on the plane.",
       why: "You leave Los Angeles Fri Jan 15 at 10:30pm and land in Sydney Sun Jan 17 at about 8:30am Sydney time. Crossing the date line skips Sat Jan 16, so you spend the nights of Fri Jan 15 and Sat Jan 16 on the plane.",
     });
@@ -215,7 +265,8 @@ describe("crossing the date line, with the spec's own flights", () => {
 
   it("Sydney to Los Angeles, Fri Jan 15 9:00pm, 13h 30m, lands the same day and needs a bed", () => {
     const plan = sleepPlan(viewOf(trip([flight("SYD", "LAX", "2027-01-15T21:00", "2027-01-15T15:30", "QF11"), flight("LAX", "SYD", "2027-01-25T22:00", "2027-01-27T07:00", "QF12")]), true));
-    expect(plan.summary?.hints[0]).toEqual({
+    expect(plan.summary?.hints[0]).toMatchObject({
+      kind: "lands_same_day",
       text: "Includes Fri Jan 15: you land the same day you leave.",
       why: "You leave Sydney Fri Jan 15 at 9:00pm and land in Los Angeles Fri Jan 15 at about 3:30pm. You cross the date line, so you need a bed in Los Angeles that night.",
     });
@@ -223,7 +274,8 @@ describe("crossing the date line, with the spec's own flights", () => {
 
   it("Tokyo to Honolulu, Fri Jan 15 1:00am, lands Thu Jan 14 at 1:00pm", () => {
     const plan = sleepPlan(viewOf(trip([flight("NRT", "HNL", "2027-01-15T01:00", "2027-01-14T13:00", "JL72"), flight("HNL", "NRT", "2027-01-20T12:00", "2027-01-21T16:00", "JL71")]), true));
-    expect(plan.summary?.hints[0]).toEqual({
+    expect(plan.summary?.hints[0]).toMatchObject({
+      kind: "lands_day_before",
       text: "Includes Thu Jan 14: you land the day before you left.",
       why: "You leave Tokyo Fri Jan 15 at 1:00am and land in Honolulu Thu Jan 14 at about 1:00pm Honolulu time. Crossing the date line puts you a day back, so you need a bed there from the night of Thu Jan 14.",
     });
@@ -300,7 +352,7 @@ describe("a stay that covers the arrival night", () => {
     expect(block.nights).toEqual(["2026-03-05"]);
     expect(block.checkIn).toBe("2026-03-05");
     expect(block.arrivalLine).toBeNull();
-    expect(block.warnings.join(" ")).not.toContain("You get there");
+    expect(block.warnings.map((w) => w.text).join(" ")).not.toContain("You get there");
   });
 });
 
@@ -317,6 +369,19 @@ describe("the December fixture, all booked", () => {
     const open = nightStatuses(view).filter((n) => n.state === "open" && n.city !== null && n.night >= landing);
     const plan = sleepPlan(view);
     expect(plan.stretches.flatMap((s) => s.nights).sort()).toEqual(open.map((n) => n.night).sort());
+  });
+
+  it("reads the same for each traveler: no stretch to book, no sleep warning, only the night of Tue Dec 1 on the plane (WP-84)", () => {
+    for (const user of [USERS.kenny, USERS.jacob]) {
+      const view = projectTrip(buildFixtureTrip(), { kind: "member", userId: user.id, homeZone: user.homeZone });
+      const plan = sleepPlan(view);
+      expect(plan.stretches).toEqual([]);
+      expect(plan.summary).toBeNull();
+      expect(plan.planeNights.map((p) => [p.night, p.reason, p.line, p.explanation])).toEqual([
+        ["2026-12-01", "date_line", "Tue Dec 1: on the plane. No bed needed.", "You are on the plane overnight and land Wed Dec 2, 5:25am Tokyo time (3:25pm Tue New York)."],
+      ]);
+      expect(sleepFlags(view)).toEqual([]);
+    }
   });
 });
 
@@ -423,5 +488,57 @@ describe("every night is covered, on the plane, or in exactly one stretch", () =
       { numRuns: 120 },
     );
     expect(checked).toBeGreaterThanOrEqual(120);
+  });
+});
+
+describe("dismissing a sleep warning (WP-60)", () => {
+  const late = viewOf(trip([outbound("2027-01-15T22:00", "2027-01-17T03:00"), inbound]));
+  const plan = sleepPlan(late);
+  const block = onlyStretch(plan);
+
+  it("gives every warning and hint a key made of its kind, the flight with its version and the nights, with no words in it", () => {
+    const flights = late.items.filter((i) => i.type === "flight");
+    expect(block.warnings.map((w) => w.kind)).toEqual(["arrive_overnight", "late_check_out"]);
+    for (const w of [...block.warnings, ...(plan.summary?.hints ?? [])]) {
+      expect(SLEEP_WARNING_KINDS).toContain(w.kind);
+      expect(w.key.startsWith(`sleep|${w.kind}|`)).toBe(true);
+      expect(flights.some((f) => w.key.includes(`${f.id}@${f.updatedAt}`))).toBe(true);
+      expect(w.key).not.toContain(" ");
+    }
+  });
+
+  it("leaves out what the person hid, and nothing else", () => {
+    const hiddenKey = block.warnings[0].key;
+    const hint = plan.summary?.hints[0];
+    const after = sleepPlan(late, { hidden: (f) => f.key === hiddenKey || f.key === hint?.key });
+    expect(onlyStretch(after).warnings.map((w) => w.kind)).toEqual(["late_check_out"]);
+    expect(onlyStretch(after).nights).toEqual(block.nights);
+    expect(after.summary?.hints).toEqual([]);
+    expect(after.summary?.nightNotes.join(" ")).not.toContain(hint?.why ?? "missing");
+    expect(after.summary?.heading).toBe(plan.summary?.heading);
+  });
+
+  it("brings the advice back when the flight changes, because the key holds its version", () => {
+    const changed = { ...late, items: late.items.map((i) => (i.type === "flight" ? { ...i, updatedAt: "2027-01-01T00:00:00.000Z" } : i)) };
+    const before = new Set(sleepFlags(late).map((f) => f.key));
+    const now = sleepFlags(changed);
+    expect(now.length).toBe(before.size);
+    for (const f of now) expect(before.has(f.key)).toBe(false);
+  });
+
+  it("lists every flag the plan could show, past the two hints on screen, so the Hidden group can find each one", () => {
+    const flights = [
+      flight("LAX", "SYD", "2027-01-15T22:00", "2027-01-17T08:30", "QF11"),
+      flight("SYD", "AKL", "2027-01-20T09:00", "2027-01-21T12:00", "NZ100"),
+      flight("AKL", "HNL", "2027-01-23T08:00", "2027-01-22T21:00", "NZ101"),
+    ];
+    const many = viewOf(trip(flights), true);
+    const shown = sleepPlan(many).summary;
+    const listed = sleepFlags(many).filter((f) => ["on_plane", "lands_same_day", "lands_day_before"].includes(f.kind));
+    expect(listed.length).toBe((shown?.hints.length ?? 0) + (shown?.moreHints ?? 0));
+    const first = present(shown?.hints[0]);
+    const next = sleepPlan(many, { hidden: (f) => f.key === first.key }).summary;
+    expect(next?.hints.map((h) => h.key)).not.toContain(first.key);
+    expect(next?.moreHints).toBe((shown?.moreHints ?? 0) - 1);
   });
 });

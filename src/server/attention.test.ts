@@ -1,3 +1,4 @@
+import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { describe, expect, it } from "vitest";
 import { present } from "@/testing/present";
 import { buildFixtureTrip, FIXTURE_TODAY, USERS } from "@/fixtures/december-trip";
@@ -57,7 +58,7 @@ describe("which checks reach the trip page", () => {
 
 describe("checks the grid already draws", () => {
   const s = stateOf(buildFixtureTrip());
-  const grid = present(buildTripGrid(s.view, now));
+  const grid = present(buildTripGrid(s.view, now, sleepPlan(s.view)));
   const links = gridChecks(s.view, grid, s.open, s.open);
 
   it("the missing transfer bubble links to its check, which the panel leaves out", () => {
