@@ -167,7 +167,7 @@ describe("rate limit coverage", () => {
   });
 
   it("still limits the Auth.js sign in, callback and email paths that the nextauth allowlist relies on", () => {
-    for (const p of ["/api/auth/signin/google", "/api/auth/callback/google", "/api/auth/email"]) expect(ruleForRequest("POST", p)?.name, p).toBe("signIn");
+    for (const p of ["/api/auth/signin/google", "/api/auth/callback/google", "/api/auth/email"]) expect(ruleForRequest("POST", p)?.id, p).toBe("signIn");
   });
 
   it("detects an unguarded handler and an unguarded action in source it is given", () => {

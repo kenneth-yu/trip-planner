@@ -14,7 +14,7 @@ async function checkRateLimit(rule: RateRule, request: NextRequest): Promise<Ver
     const ip = clientIp(request.headers, trustProxy(process.env));
     return await consumeRateLimit(await getDb(), rule, ip, new Date());
   } catch {
-    console.error(`rate limit unavailable for rule ${rule.name}`);
+    console.error(`rate limit unavailable for rule ${rule.id}`);
     return "unavailable";
   }
 }
