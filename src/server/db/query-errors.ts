@@ -25,9 +25,18 @@ export class QueryFailed extends Error {
   }
 }
 
-function statementOf(prepared: unknown): Statement | undefined {
+const LEADING_KEYWORD = /^\s*([a-z]+)/i;
+
+function kindOf(queryString: unknown): Statement["type"] | undefined {
+  if (typeof queryString !== "string") return undefined;
+  const kind = statementSchema.shape.type.safeParse(LEADING_KEYWORD.exec(queryString)?.[1]?.toLowerCase());
+  return kind.success ? kind.data : undefined;
+}
+
+function statementOf(prepared: unknown, queryString: unknown): Statement | undefined {
   const parsed = statementSchema.safeParse(Reflect.get(Object(prepared), "queryMetadata"));
-  return parsed.success ? parsed.data : undefined;
+  const type = kindOf(queryString);
+  return parsed.success && type ? { type, tables: parsed.data.tables } : undefined;
 }
 
 function dataFreeCode(error: unknown): string | undefined {
@@ -55,7 +64,7 @@ export function keepQueryValuesOutOfErrors(): void {
     try {
       return await Reflect.apply(original, this, args);
     } catch (e) {
-      throw queryFailed(e, statementOf(this));
+      throw queryFailed(e, statementOf(this, args[0]));
     }
   }
   Reflect.defineProperty(proto, "queryWithCache", { value: queryWithCache, writable: true, configurable: true });

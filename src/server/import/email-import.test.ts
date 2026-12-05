@@ -133,7 +133,7 @@ describe("pasting a booking email", () => {
     expect(await written(db)).toEqual({ batches: [], items: [], activity: [] });
     expect(emailImportAvailable()).toBe(true);
     expect(emailImportAvailable({})).toBe(false);
-    expect(RATE_RULES.emailImport).toEqual({ name: "emailImport", limit: 20, windowMs: 15 * 60_000 });
+    expect(RATE_RULES.emailImport).toEqual({ id: "emailImport", limit: 20, windowMs: 15 * 60_000 });
   });
 
   it("writes no batch for an email with no bookings in it", async () => {

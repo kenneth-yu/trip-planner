@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import * as schema from "../db/schema";
 import { TRIP_ID, TRAVELERS, USERS } from "@/fixtures/december-trip";
 import { jacob, kenny, testContext } from "../testing";
