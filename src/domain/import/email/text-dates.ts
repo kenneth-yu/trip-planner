@@ -91,7 +91,7 @@ export function findDates(text: string, yearless: YearlessDates): DateMention[] 
   return found;
 }
 
-const CLOCK_AFTER_DATE = /^,?\s+(\d{1,2}):(\d{2})(?![\d:])(?!\s*[ap]\.?m\b)/i;
+const CLOCK_AFTER_DATE = /^,?\s+(\d{1,2}):(\d{2})(?![\d:])(?!\s*[ap]\.?m\b)(?!\s*(?:h|hrs?|hours?|m|mins?|minutes?)\b)/i;
 
 export function clockAfterDate(text: string, mention: DateMention): string | null {
   const m = CLOCK_AFTER_DATE.exec(text.slice(mention.index + mention.length));

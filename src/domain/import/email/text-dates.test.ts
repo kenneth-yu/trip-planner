@@ -11,7 +11,11 @@ describe("clockAfterDate", () => {
   const clock = (text: string) => clockAfterDate(text, findDates(text, never)[0]);
 
   it("reads a 24-hour time written right after the date", () => {
-    expect(["13 Dec 09:10", "13 Dec 2026 09:10", "Dec 13 09:10", "Dec 13, 2026 09:10", "13 Dec 9:10", "13 Dec 00:00", "13 Dec 23:59"].map(clock)).toEqual(["09:10", "09:10", "09:10", "09:10", "09:10", "00:00", "23:59"]);
+    expect(["13 Dec 09:10", "13 Dec 2026 09:10", "Dec 13 09:10", "Dec 13, 2026 09:10", "13 Dec 9:10", "13 Dec 00:00", "13 Dec 23:59", "2026-12-13 09:10"].map(clock)).toEqual(["09:10", "09:10", "09:10", "09:10", "09:10", "00:00", "23:59", "09:10"]);
+  });
+
+  it("is not a time when it is a duration", () => {
+    expect(["13 Dec 2:45 hrs", "13 Dec 2:45h", "13 Dec 2:45 hr", "13 Dec 2:45 hours", "13 Dec 0:45 mins", "13 Dec 0:45m", "13 Dec 0:45 minutes", "13 Dec 2:45 H"].map(clock)).toEqual([null, null, null, null, null, null, null, null]);
   });
 
   it("is not a time when the hour or minute is out of range, or when there is none", () => {

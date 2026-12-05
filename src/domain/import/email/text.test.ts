@@ -171,7 +171,7 @@ describe("an SMS-style flight with a 24-hour time after the date", () => {
     expect(only(extractFromTextWithin(textEmail(`${sms}, ref PLACEHOLDER2`, null), ctx, span)).start).toEqual(departs);
   });
 
-  it.each(["CX 524 HKG-NRT 13 Dec 2026 09:10", "CX 524 HKG-NRT Dec 13 09:10", "CX 524 HKG-NRT Dec 13, 2026 09:10", "CX 524 HKG-NRT 13 Dec 9:10"])("reads %s", (text) => {
+  it.each(["CX 524 HKG-NRT 13 Dec 2026 09:10", "CX 524 HKG-NRT Dec 13 09:10", "CX 524 HKG-NRT Dec 13, 2026 09:10", "CX 524 HKG-NRT 13 Dec 9:10", "CX 524 HKG-NRT 2026-12-13 09:10"])("reads %s", (text) => {
     expect(only(extractFromText(textEmail(text), ctx)).start).toEqual(departs);
   });
 
@@ -180,6 +180,24 @@ describe("an SMS-style flight with a 24-hour time after the date", () => {
     expect(flight.start).toEqual(fromLocal("2026-12-13T00:00", "Asia/Hong_Kong"));
     expect(flight.startIsEstimated).toBe(true);
     expect(flight.problems).toContain("What time does this flight leave?");
+  });
+
+  it.each(["CX 524 HKG-NRT 13 Dec 2:45 hrs", "CX 524 HKG-NRT 13 Dec 2:45h"])("does not read the duration in %s as the departure", (text) => {
+    const flight = only(extractFromText(textEmail(text), ctx));
+    expect(flight.start).toEqual(fromLocal("2026-12-13T00:00", "Asia/Hong_Kong"));
+    expect(flight).toMatchObject({ startIsEstimated: true, endIsEstimated: true });
+    expect(flight.problems).toEqual(["What time does this flight leave?", "What time does this flight land?"]);
+  });
+
+  it("flags an unlabelled overnight line and lists it, as with am and pm", () => {
+    const result = extractFromText(textEmail("CX 524 HKG-NRT 13 Dec 23:50 - 14 Dec 04:30"), ctx);
+    const flight = only(result);
+    expect(flight.start).toEqual(fromLocal("2026-12-13T23:50", "Asia/Hong_Kong"));
+    expect(flight.problems).toEqual(["This ends before it starts. Check both times."]);
+    expect(result.unparsed).toEqual(["CX 524 HKG-NRT 13 Dec 23:50 - 14 Dec 04:30"]);
+    const twelveHour = extractFromText(textEmail("CX 524 HKG-NRT 13 Dec 11:50pm - 14 Dec 4:30am"), ctx);
+    expect(only(twelveHour).problems).toEqual(flight.problems);
+    expect(twelveHour.unparsed).toEqual(["CX 524 HKG-NRT 13 Dec 11:50pm - 14 Dec 4:30am"]);
   });
 
   it("with no time keeps the date only", () => {
