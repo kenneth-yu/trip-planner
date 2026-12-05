@@ -5,7 +5,10 @@ import { FlagAnchor, flagAnchor, hiddenFlags } from "./flag-store";
 import { tipsForPerson } from "./smarts-service";
 import { personalOf } from "../personal";
 import { DateTime } from "@/domain/time/luxon";
-import { sleepFlags, sleepPlan, type SleepPlan } from "@/domain/timeline/sleep-plan";
+import { dismissedCheckKeys } from "./check-service";
+import { isBeforeTrip } from "@/domain/time/trip-start";
+import { nowhereKey } from "@/domain/checks/checks";
+import { sleepFlags, sleepPlan, type SettledNight, type SleepPlan } from "@/domain/timeline/sleep-plan";
 import { SLEEP_DISMISS, TIP_DISMISS } from "@/domain/attention/dismiss";
 import { perspectives } from "@/domain/people/personal";
 import { AccessDenied, type TripView } from "@/domain/visibility/project";
@@ -24,15 +27,17 @@ export interface PersonalFlag {
   hidden: string;
 }
 
-function planFrom(view: TripView, nowMs: number): { from?: string } {
-  const firstStart = view.items.map((i) => i.start.at).sort()[0];
-  const beforeTrip = !firstStart || new Date(nowMs).toISOString() < firstStart;
-  return beforeTrip ? {} : { from: DateTime.fromMillis(nowMs, { zone: view.homeZone }).toISODate() };
+async function planOptions(ctx: ServiceContext, view: TripView, mine: Pick<TripView, "items">): Promise<{ from?: string; settled: SettledNight }> {
+  const now = ctx.now();
+  const dismissed = await dismissedCheckKeys(ctx, view.trip.id);
+  const settled: SettledNight = (night) => dismissed.has(nowhereKey(mine, night));
+  return isBeforeTrip(view, now) ? { settled } : { from: DateTime.fromJSDate(now, { zone: view.homeZone }).toISODate(), settled };
 }
 
 export async function loadSleepPlan(ctx: ServiceContext, view: TripView, requester: Requester): Promise<SleepPlan> {
   const hidden = await hiddenFlags(ctx, view.trip.id, requester);
-  return sleepPlan(personalOf(view).mine, { ...planFrom(view, ctx.now().getTime()), hidden: (flag) => hidden.has(flagAnchor(view.trip.id, flag.key)) });
+  const mine = personalOf(view).mine;
+  return sleepPlan(mine, { ...(await planOptions(ctx, view, mine)), hidden: (flag) => hidden.has(flagAnchor(view.trip.id, flag.key)) });
 }
 
 async function personalFlags(ctx: ServiceContext, view: TripView, requester: Requester): Promise<PersonalFlag[]> {
@@ -41,7 +46,8 @@ async function personalFlags(ctx: ServiceContext, view: TripView, requester: Req
   for (const perspective of perspectives(view)) {
     for (const tip of (await tipsForPerson(ctx, perspective, requester)).tips) out.set(tip.anchor, { anchor: tip.anchor, line: tip.line, hidden: TIP_DISMISS[tip.kind].hidden });
   }
-  for (const flag of sleepFlags(personalOf(view).mine, planFrom(view, ctx.now().getTime()))) {
+  const mine = personalOf(view).mine;
+  for (const flag of sleepFlags(mine, await planOptions(ctx, view, mine))) {
     const anchor = flagAnchor(tripId, flag.key);
     out.set(anchor, { anchor, line: flag.text, hidden: SLEEP_DISMISS[flag.kind].hidden });
   }

@@ -281,13 +281,24 @@ function nightNotes(flights: VisibleItem[], inStretch: Set<string>, homeZone: Zo
 
 const NOTHING_HIDDEN: HiddenFlag = () => false;
 
-export function sleepPlan(view: Pick<TripView, "items" | "homeZone">, opts: { from?: string; hidden?: HiddenFlag } = {}): SleepPlan {
+export type SettledNight = (night: string) => boolean;
+
+const NOTHING_SETTLED: SettledNight = () => false;
+
+export interface SleepPlanOptions {
+  from?: string;
+  hidden?: HiddenFlag;
+  settled?: SettledNight;
+}
+
+export function sleepPlan(view: Pick<TripView, "items" | "homeZone">, opts: SleepPlanOptions = {}): SleepPlan {
   const hidden = opts.hidden ?? NOTHING_HIDDEN;
+  const settled = opts.settled ?? NOTHING_SETTLED;
   const items = [...view.items].sort(byStart);
   const flights = items.filter((i) => i.type === "flight");
   if (!flights.length) return { stretches: [], planeNights: [], entries: [], summary: null };
   const legs = items.filter((i) => i.type === "flight" || i.type === "transfer");
-  const statuses = nightStatuses(view);
+  const statuses = nightStatuses(view).map((n): NightStatus => (n.state === "open" && settled(n.night) ? { ...n, state: "covered" } : n));
   const landingDate = [localDateKey(flights[0].end), opts.from ?? ""].sort().at(-1) ?? "";
 
   const stretches: SleepStretch[] = [];
@@ -322,7 +333,7 @@ export function sleepPlan(view: Pick<TripView, "items" | "homeZone">, opts: { fr
   return { stretches, planeNights, entries, summary };
 }
 
-export function sleepFlags(view: Pick<TripView, "items" | "homeZone">, opts: { from?: string } = {}): SleepWarning[] {
+export function sleepFlags(view: Pick<TripView, "items" | "homeZone">, opts: Omit<SleepPlanOptions, "hidden"> = {}): SleepWarning[] {
   const flags: SleepWarning[] = [];
   sleepPlan(view, {
     ...opts,

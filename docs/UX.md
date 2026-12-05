@@ -98,7 +98,7 @@ Each screen answers one question. What follows is what answers it, in order, wha
 - **Times:** say "midnight" and "noon", never "12:00am". A deadline at local midnight reads "by the end of Fri Dec 4".
 
 ### Travel tips (trip page, item page)
-- **Shows:** a tip is a yellow callout under its row: role note named Tip, a small icon by kind, the first sentence bold, "Why?" and "Got it" at the right edge of the line, "Also:" and "Hide tips like this" inside. "Got it" hides that one tip for you: "Hidden. Undo" for 10 seconds, then it is gone until its flight or stay changes (WP-60). The same "Got it" sits after each Where you'll sleep warning and hint. A check under the same row stays a plain warning line. Visitors see no tips. Meaning is in the words, never in the color or icon alone.
+- **Shows:** a tip is a yellow callout under its row: role note named Tip, a small icon by kind, the first sentence bold, "Why?" and "Got it" at the right edge of the line (below 360 px they wrap onto their own line under the sentence, still right-aligned), "Also:" and "Hide tips like this" inside. "Got it" hides that one tip for you: "Hidden. Undo" for 10 seconds, then it is gone until its flight or stay changes (WP-60). The same "Got it" sits after each Where you'll sleep warning and hint. "I have somewhere" on a Nowhere booked night takes that night out of "You need a place to stay", the grid and the phone overview for everyone; with every night answered the panel goes, and Show again brings a night back. A check under the same row stays a plain warning line. Visitors see no tips. Meaning is in the words, never in the color or icon alone.
 
 ### Review inbox (`/trips/[id]/inbox`)
 - **Question:** is this imported stuff right?

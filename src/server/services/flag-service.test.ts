@@ -7,6 +7,8 @@ import type { Requester } from "@/domain/types";
 import { present } from "@/testing/present";
 import * as t from "../db/schema";
 import { jacob, kenny, testContext } from "../testing";
+import { personalOf } from "../personal";
+import { dismissCheck, loadChecks, restoreCheck } from "./check-service";
 import { deleteAccount, deleteTrip } from "./deletion-service";
 import { dismissFlag, FlagGone, listHiddenFlags, loadSleepPlan, restoreFlag } from "./flag-service";
 import { flagAnchor } from "./flag-store";
@@ -117,6 +119,48 @@ describe("who may dismiss what", () => {
     await expect(restoreFlag(world.ctx, await viewOf(world, linkVisitor), linkVisitor, tip.anchor)).rejects.toBeInstanceOf(AccessDenied);
     expect(await rows(world)).toHaveLength(1);
     expect((await tipsOf(world, kenny)).map((x) => x.line)).not.toContain(BAGS);
+  });
+});
+
+describe("I have somewhere on a Nowhere booked night", () => {
+  async function nowhere(world: World) {
+    const view = await viewOf(world, kenny);
+    return (await loadChecks(world.ctx, personalOf(view).mine, kenny)).everyFinding.filter((f) => f.kind === "nowhere_to_sleep");
+  }
+
+  async function planOf(world: World) {
+    return loadSleepPlan(world.ctx, await viewOf(world, kenny), kenny);
+  }
+
+  it("takes each dismissed night out of the panel, and with every night dismissed the panel goes; Show again brings it back", async () => {
+    const world = await setup();
+    await removeItem(world.ctx, TRIP_ID, RESOL_UENO_FIRST, kenny);
+    const before = await planOf(world);
+    const open = await nowhere(world);
+    expect(open.length).toBeGreaterThan(1);
+    expect(present(before.summary).nights).toBe(open.length);
+
+    await dismissCheck(world.ctx, TRIP_ID, kenny, open[0].anchor);
+    const one = await planOf(world);
+    expect(present(one.summary).nights).toBe(open.length - 1);
+    expect(one.stretches.flatMap((s) => s.nights)).toHaveLength(open.length - 1);
+
+    for (const f of open.slice(1)) await dismissCheck(world.ctx, TRIP_ID, kenny, f.anchor);
+    const none = await planOf(world);
+    expect(none.summary).toBeNull();
+    expect(none.stretches).toEqual([]);
+    expect(none.planeNights).toEqual(before.planeNights);
+
+    for (const f of open) await restoreCheck(world.ctx, TRIP_ID, kenny, f.anchor);
+    expect(await planOf(world)).toEqual(before);
+  });
+
+  it("is the trip's answer, so a viewer's panel follows it too", async () => {
+    const world = await setup();
+    await removeItem(world.ctx, TRIP_ID, RESOL_UENO_FIRST, kenny);
+    expect((await loadSleepPlan(world.ctx, await viewOf(world, viewer), viewer)).summary).not.toBeNull();
+    for (const f of await nowhere(world)) await dismissCheck(world.ctx, TRIP_ID, kenny, f.anchor);
+    expect((await loadSleepPlan(world.ctx, await viewOf(world, viewer), viewer)).summary).toBeNull();
   });
 });
 

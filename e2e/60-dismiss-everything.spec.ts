@@ -133,6 +133,28 @@ test("a Where you'll sleep hint and warning dismiss the same way, and leave afte
     await expect(entry.getByRole("status").filter({ hasText: "Showing again." })).toBeVisible();
     await kenny.goto(trip);
     await expect(kenny.getByText(hint).filter({ visible: true })).toBeVisible();
+
+    const needStay = /^You need a place to stay: \d+ nights?$/;
+    await expect(kenny.getByText(needStay).filter({ visible: true }).first()).toBeVisible();
+    const somewhere = kenny.getByRole("button", { name: /^I have somewhere: Nowhere booked/ });
+    await kenny.goto(`${trip}/deadlines`);
+    while ((await somewhere.count()) > 0) {
+      await somewhere.first().click();
+      await expect(kenny.getByRole("button", { name: "Undo" }).first()).toBeFocused();
+      await kenny.reload();
+    }
+    await kenny.goto(trip);
+    await expect(kenny.getByText(needStay)).toHaveCount(0);
+    await expect(kenny.getByText("Nowhere booked", { exact: true })).toHaveCount(0);
+    await expectNoSeriousViolations(kenny);
+
+    await kenny.goto(`${trip}/deadlines`);
+    await kenny.getByText(/^Hidden \(\d+\)$/).click();
+    const night = kenny.getByRole("listitem").filter({ hasText: /^Nowhere booked for the night of/ }).first();
+    await night.getByRole("button", { name: "Show again" }).click();
+    await expect(night.getByRole("status").filter({ hasText: "Showing again." })).toBeVisible();
+    await kenny.goto(trip);
+    await expect(kenny.getByText("You need a place to stay: 1 night").filter({ visible: true }).first()).toBeVisible();
   } finally {
     await kenny.goto(`${trip}/settings/delete`);
     await kenny.getByLabel("Type the trip name to confirm").fill(name);

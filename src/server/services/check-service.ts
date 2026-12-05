@@ -53,6 +53,8 @@ async function dismissedKeys(db: DbOrTx, tripId: string): Promise<Set<string>> {
   return new Set(rows.map((r) => r.key));
 }
 
+export const dismissedCheckKeys = cache((ctx: ServiceContext, tripId: string) => dismissedKeys(ctx.db, tripId));
+
 async function findingsFor(ctx: ServiceContext, view: PersonalTripView, requester: Requester, dismissed: Set<string>): Promise<OpenCheck[]> {
   return withAnchors(view.trip.id, allFindings(view, { dismissedKeys: dismissed, extra: await disagreementFindings(ctx, view.trip.id, requester) }));
 }
