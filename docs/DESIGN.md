@@ -111,6 +111,7 @@ Each component lists what it shows and why.
 ### Trip grid (timeline)
 * One column per day, rows labeled in plain words: Sleeping in, Travel, Plans, Not sure yet.
 * City blocks carry their own name and nights, so no legend is needed. The clock change rides on each landing: "Land in Tokyo, 5:25am, clocks +14h".
+* Stay bars run by half days (WP-58): a bar starts at the middle of its check-in day and ends at the middle of its check-out day, so on a change day the old place fills the morning half and the new one the afternoon half. The grid draws each day as two equal tracks; the night markers ("Need a bed", "On the plane") sit on the same half-day lines, one per night. A bar's accessible name and title add its dates: "Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Airbnb, 528 Nathan Road". On the phone's Trip at a glance, each row's 4px bar is split the same way: the top half is the night before, the bottom half the night that starts.
 * Each travel item and plan sits in its own soft, rounded bubble. A missing transfer gets a softly red bubble.
 * Each row has a faint neutral tint, and soft day lines run the full height, so rows and days are easy to follow. The tints are near-neutral so they never read as city colors.
 * A cell shows at most three plans, then "+N more". The grid is the shape of the trip, not the full list.

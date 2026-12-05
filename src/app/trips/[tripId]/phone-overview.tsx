@@ -18,18 +18,20 @@ function Ring() {
 }
 
 function nightLabel(row: OverviewRow, previous: OverviewRow | undefined): { text: string; className: string } | null {
-  if (row.night === "city") return previous?.city !== row.city && row.city ? { text: row.city, className: styles.name } : null;
+  if (row.night === "city") return previous?.city !== row.city && row.sleeping ? { text: row.sleeping, className: styles.name } : null;
   if (row.night === "plane") return { text: "On the plane", className: `${styles.name} ${styles.muted}` };
   if (row.night === "unbooked") return { text: "Nowhere booked", className: `${styles.name} ${styles.warn}` };
   return null;
 }
 
-function Bar({ row, previous, next }: { row: OverviewRow; previous: OverviewRow | undefined; next: OverviewRow | undefined }) {
-  if (row.night !== "city") return <span aria-hidden="true" />;
-  const starts = previous?.city !== row.city;
-  const ends = next?.city !== row.city;
-  const cityClass = row.cityIndex !== null && row.cityIndex >= 0 ? CITY[row.cityIndex % CITY.length] : "";
-  return <span className={`${styles.bar} ${cityClass} ${starts ? styles.first : ""} ${ends ? styles.last : ""}`} aria-hidden="true" />;
+function Bar({ row }: { row: OverviewRow }) {
+  return (
+    <span className={styles.halves} aria-hidden="true">
+      {row.bar.map((h, i) => (
+        <span key={i} className={h ? `${styles.half} ${CITY[h.cityIndex % CITY.length]} ${h.first ? styles.first : ""} ${h.last ? styles.last : ""}` : styles.half} />
+      ))}
+    </span>
+  );
 }
 
 export function PhoneOverviewList({ overview, selectedKey }: { overview: PhoneOverview; selectedKey: string | null }) {
@@ -90,7 +92,7 @@ export function PhoneOverviewList({ overview, selectedKey }: { overview: PhoneOv
                   <span className={`${styles.date} ${row.today ? styles.today : ""}`} aria-hidden="true">
                     {row.date}
                   </span>
-                  <Bar row={row} previous={before} next={rows[index + 1]} />
+                  <Bar row={row} />
                   <span className={styles.body} aria-hidden="true">
                     {night && <span className={night.className}>{night.text}</span>}
                     <span className={`${styles.line} ${row.line.kind === "free" ? styles.muted : ""}`}>
