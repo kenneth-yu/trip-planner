@@ -19,7 +19,7 @@
         "^src/instrumentation\\.ts$",
         "^src/app/api/",
         "^src/app/.*actions\\.ts$",
-        "^src/app/(.+/)?route\\.ts$",
+        "^src/app/(.+/)?route\\.[jt]sx?$",
         "^drizzle/",
         "^package(-lock)?\\.json$",
         "^scripts/(migrate|seed|import-trip)\\.ts$",
@@ -33,7 +33,7 @@
       "exclude": ["\\.test\\.tsx?$"]
     },
     "product": {
-      "paths": ["^src/app/.+\\.tsx$", "^src/app/(.+/)?route\\.ts$", "^src/domain/checks/", "^src/domain/import/"],
+      "paths": ["^src/app/.+\\.tsx?$", "^src/app/(.+/)?route\\.[jt]sx?$", "^src/domain/checks/", "^src/domain/import/"],
       "exclude": ["\\.test\\.tsx?$"]
     },
     "ux": {

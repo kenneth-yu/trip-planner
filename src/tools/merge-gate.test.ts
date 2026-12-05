@@ -429,7 +429,7 @@ describe("merge gate", () => {
       [["e2e/a.spec.ts"], ["qa"]],
       [["src/app/trips/x.module.css"], ["qa", "ux"]],
       [["src/app/trips/page.tsx"], ["qa", "product", "ux"]],
-      [["src/app/trips/actions.ts"], ["qa", "security"]],
+      [["src/app/trips/actions.ts"], ["qa", "security", "product"]],
       [["src/server/services/a.ts"], ["qa", "security"]],
       [["src/server/services/sharing-service.ts"], high],
       [["src/server/services/view-link-service.ts"], high],
@@ -450,7 +450,7 @@ describe("merge gate", () => {
       [["src/domain/visibility/project.test.ts"], high],
       [["public/icon.svg"], ["qa", "ux"]],
       [["public/sw.js"], ["qa", "ux"]],
-      [["src/app/manifest.ts"], ["qa", "ux"]],
+      [["src/app/manifest.ts"], ["qa", "product", "ux"]],
       [["src/app/trips/page.tsx", "src/server/repo/trip-repo.ts"], ["qa", "security", "product", "ux", "architect"]],
       [["package.json"], high],
       [[".github/workflows/ci.yml"], high],
@@ -944,6 +944,30 @@ describe("risk tiers", () => {
       expect(reviewers, path).toContain("product");
     }
     expect(requiredReviewers(["src/app/anything/new/route.test.ts"], { lines: 20 })).toEqual(["qa"]);
+  });
+
+  it("maps a route handler to Security and Product whatever its extension", () => {
+    for (const path of ["src/app/x/route.js", "src/app/x/route.jsx", "src/app/x/route.tsx", "src/app/x/route.ts"]) {
+      const reviewers = requiredReviewers([path], { lines: 20 });
+      expect(reviewers, path).toContain("security");
+      expect(reviewers, path).toContain("product");
+    }
+  });
+
+  it("keeps Product on the src/app .ts files that hold user-facing copy and behaviour", () => {
+    for (const path of [
+      "src/app/trips/[tripId]/activity/describe.ts",
+      "src/app/trips/[tripId]/inbox/messages.ts",
+      "src/app/trips/[tripId]/connect/calendar-link-text.ts",
+      "src/app/trips/[tripId]/import/ics/problems.ts",
+      "src/app/offline/offline-html.ts",
+      "src/app/account/confirm.ts",
+      "src/app/invite/role-words.ts",
+      "src/app/trips/[tripId]/inbox/actions.ts",
+    ]) {
+      expect(requiredReviewers([path], { lines: 20 }), path).toContain("product");
+    }
+    expect(requiredReviewers(["src/app/trips/[tripId]/activity/describe.test.ts"], { lines: 20 })).toEqual(["qa"]);
   });
 
   it("keeps the service worker out of Low, because it is code that runs on every request", () => {
