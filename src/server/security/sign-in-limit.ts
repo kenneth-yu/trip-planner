@@ -12,7 +12,7 @@ export async function spendSignInAttempt(): Promise<SignInAttempt> {
     const verdict = await consumeRateLimit(await getDb(), RATE_RULES.signIn, subject, new Date());
     return verdict.allowed ? "allowed" : "limited";
   } catch {
-    console.error(`rate limit unavailable for rule ${RATE_RULES.signIn.name}`);
+    console.error(`rate limit unavailable for rule ${RATE_RULES.signIn.id}`);
     return "unavailable";
   }
 }
