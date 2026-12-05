@@ -4,8 +4,8 @@ import * as t from "../db/schema";
 import { TRIP_ID, USERS, fixture, fixtureUuid } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
 import type { Requester } from "@/domain/types";
-import { personalView, withNames } from "@/domain/people/personal";
-import { allFindings } from "@/domain/checks/checks";
+import { personalView, perspectives, withNames } from "@/domain/people/personal";
+import { allFindings, type Finding } from "@/domain/checks/checks";
 import { kenny, testContext } from "../testing";
 import { createTrip, getTripView, quickAddItem } from "./trip-service";
 import { approveEntry, importCalendarEvents, importProposals, listInbox } from "./inbox-service";
@@ -165,6 +165,22 @@ describe("I'm staying here", () => {
     const undone = present((await getTripView(ctx, TRIP_ID, lwin)).items.find((i) => i.id === stay.id));
     expect(undone.travelerIds).toHaveLength(2);
     expect(undone.travelerIds).not.toContain(LWIN_TRAVELER);
+  });
+
+  it("is offered only in your own view, never on someone else's nights or item page", async () => {
+    const { ctx } = await withLwin();
+    await asiaTrip(ctx);
+    const stay = await quickAddItem(ctx, TRIP_ID, kenny, { type: "stay", name: "Airbnb, 528 Nathan Road", address: "Hong Kong", checkInDate: "2026-12-11", checkOutDate: "2026-12-14", travelers: ["Kenneth", "Jacob"] });
+    const kennyView = await getTripView(ctx, TRIP_ID, kenny);
+    const labels = (findings: Finding[]) => findings.filter((f) => f.kind === "nowhere_to_sleep").map((f) => f.actions.fixes.map((x) => x.label));
+    const lwinsPerspective = present([...perspectives(kennyView)].find((p) => p.perspective.travelerIds.includes(LWIN_TRAVELER)));
+    expect(labels(allFindings(lwinsPerspective))).toEqual([["Add a stay"], ["Add a stay"]]);
+    const cx712 = present(kennyView.items.find((i) => i.flight?.flightNumber === "CX712"));
+    const onLwinsPage = labels((await loadAttention(ctx, kennyView, kenny, cx712)).findings);
+    expect(onLwinsPage).toEqual([["Add a stay"], ["Add a stay"]]);
+    const lwinView = await getTripView(ctx, TRIP_ID, lwin);
+    const own = present((await loadChecks(ctx, personalView(lwinView).mine, lwin)).open.find((f) => f.kind === "nowhere_to_sleep"));
+    expect(own.actions.fixes[0]).toMatchObject({ kind: "apply", op: { type: "joinStay", itemId: stay.id, travelerId: LWIN_TRAVELER } });
   });
 
   it("never offers a stay hidden from you", async () => {

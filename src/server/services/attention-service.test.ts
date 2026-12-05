@@ -6,6 +6,7 @@ import { openDeadlines } from "@/domain/attention/counts";
 import { TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { AccessDenied } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
+import { personalView } from "@/domain/people/personal";
 import * as t from "../db/schema";
 import { jacob, kenny, testContext } from "../testing";
 import { loadAttentionCounts, markAttentionSeen } from "./attention-service";
@@ -90,7 +91,7 @@ describe("what is new to a person", () => {
   it("a dismissed check leaves every count, and never comes back as new", async () => {
     const env = await testContext();
     const view = await getTripView(env.ctx, TRIP_ID, kenny);
-    const check = present((await loadChecks(env.ctx, view, kenny)).open[0]);
+    const check = present((await loadChecks(env.ctx, personalView(view).mine, kenny)).open[0]);
     const before = await counts(env, kenny);
     await dismissCheck(env.ctx, TRIP_ID, kenny, check.anchor);
     const after = await counts(env, kenny);

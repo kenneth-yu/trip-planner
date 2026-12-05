@@ -1,23 +1,30 @@
 import { and, eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { z } from "zod";
 import { present } from "@/testing/present";
-import { TRIP_ID, USERS } from "@/fixtures/december-trip";
+import { TRIP_ID, USERS, fixtureUuid } from "@/fixtures/december-trip";
 import { AccessDenied } from "@/domain/visibility/project";
+import { allFindings } from "@/domain/checks/checks";
+import { itemPerspective, personalView, wholeTripView, type PersonalTripView } from "@/domain/people/personal";
 import type { Requester } from "@/domain/types";
 import * as t from "../db/schema";
 import { jacob, kenny, testContext } from "../testing";
 import { createAssistantToken, resolveAssistantToken } from "./assistant-service";
-import { anchorOf, CheckGone, dismissCheck, loadChecks, restoreCheck, visibleFindings } from "./check-service";
+import { anchorOf, CheckGone, dismissCheck, findAnchored, loadChecks, restoreCheck, visibleFindings } from "./check-service";
 import { getTripView, quickAddItem, updateItem } from "./trip-service";
 import { createMcpServer } from "../mcp/server";
+
+vi.mock("@/domain/checks/checks", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/domain/checks/checks")>();
+  return { ...real, allFindings: vi.fn(real.allFindings) };
+});
 
 type Env = Awaited<ReturnType<typeof testContext>>;
 
 async function stateFor(env: Env, who: Requester) {
-  return loadChecks(env.ctx, await getTripView(env.ctx, TRIP_ID, who), who);
+  return loadChecks(env.ctx, wholeTripView(await getTripView(env.ctx, TRIP_ID, who)), who);
 }
 
 async function overlapFor(env: Env, who: Requester = kenny) {
@@ -244,11 +251,72 @@ describe("assistant output", () => {
     expect(after).not.toMatch(/marked as fine|dismissed/i);
   });
 
-  it("visibleFindings is the same list the pages use", async () => {
+  it("visibleFindings is the open list for the view it is given", async () => {
     const env = await testContext();
     const overlap = await overlapFor(env);
     await dismissCheck(env.ctx, TRIP_ID, kenny, overlap.anchor);
     const view = await getTripView(env.ctx, TRIP_ID, kenny);
-    expect((await visibleFindings(env.ctx, view, kenny)).map((f) => f.key)).toEqual((await stateFor(env, kenny)).open.map((f) => f.key));
+    for (const given of [personalView(view).mine, wholeTripView(view)]) {
+      const keys = (await visibleFindings(env.ctx, given, kenny)).map((f) => f.key);
+      expect(keys).toEqual((await loadChecks(env.ctx, given, kenny)).open.map((f) => f.key));
+      expect(keys).not.toContain(overlap.key);
+    }
+  });
+});
+
+describe("finding an anchor across perspectives", () => {
+  const LWIN_TRAVELER = fixtureUuid(2, 31);
+  const lwin: Requester = { kind: "member", userId: USERS.lwin.id, homeZone: USERS.lwin.homeZone };
+  const flight = (n: string, from: string, to: string, depart: string, arrive: string) => ({ type: "flight" as const, flightNumber: n, fromAirport: from, toAirport: to, departLocal: depart, arriveLocal: arrive });
+
+  async function withLwinsTightLunch() {
+    const env = await testContext();
+    await env.db.insert(t.users).values({ id: USERS.lwin.id, name: USERS.lwin.name, email: USERS.lwin.email }).onConflictDoNothing();
+    await env.db.insert(t.memberships).values({ tripId: TRIP_ID, userId: USERS.lwin.id, role: "editor" });
+    await env.db.insert(t.travelers).values({ id: LWIN_TRAVELER, tripId: TRIP_ID, name: USERS.lwin.name, userId: USERS.lwin.id });
+    const cx712 = await quickAddItem(env.ctx, TRIP_ID, lwin, flight("CX 712", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
+    await quickAddItem(env.ctx, TRIP_ID, lwin, flight("CX 713", "HKG", "BKK", "2026-12-13T09:40", "2026-12-13T11:35"));
+    await quickAddItem(env.ctx, TRIP_ID, lwin, { type: "plan", title: "Lunch, Kam's Roast Goose", city: "Hong Kong", startLocal: "2026-12-11T14:30", travelers: ["Lwin"] });
+    return { env, cx712 };
+  }
+
+  it("dismissing a check from your own view computes one perspective's findings", async () => {
+    const { env } = await withLwinsTightLunch();
+    const overlap = await overlapFor(env);
+    vi.mocked(allFindings).mockClear();
+    await dismissCheck(env.ctx, TRIP_ID, kenny, overlap.anchor);
+    expect(vi.mocked(allFindings)).toHaveBeenCalledTimes(1);
+    vi.mocked(allFindings).mockClear();
+    await restoreCheck(env.ctx, TRIP_ID, kenny, overlap.anchor);
+    expect(vi.mocked(allFindings)).toHaveBeenCalledTimes(1);
+  });
+
+  it("still finds, dismisses and restores a check only another traveler's perspective holds", async () => {
+    const { env, cx712 } = await withLwinsTightLunch();
+    const kennyView = await getTripView(env.ctx, TRIP_ID, kenny);
+    expect((await loadChecks(env.ctx, personalView(kennyView).mine, kenny)).open.some((f) => f.kind === "tight_connection")).toBe(false);
+    const onItemPage = present((await loadChecks(env.ctx, itemPerspective(kennyView, present(kennyView.items.find((i) => i.id === cx712.id))), kenny)).open.find((f) => f.kind === "tight_connection"));
+    vi.mocked(allFindings).mockClear();
+    await dismissCheck(env.ctx, TRIP_ID, kenny, onItemPage.anchor);
+    expect(vi.mocked(allFindings).mock.calls.length).toBeLessThanOrEqual(kennyView.travelers.length);
+    expect((await env.db.select().from(t.checkDismissals)).map((r) => r.checkKey)).toEqual([onItemPage.key]);
+    await restoreCheck(env.ctx, TRIP_ID, kenny, onItemPage.anchor);
+    expect(await env.db.select().from(t.checkDismissals)).toEqual([]);
+  });
+
+  it("stops at the first perspective that holds the anchor, and walks each perspective once for an unknown one", async () => {
+    const { env } = await withLwinsTightLunch();
+    const view = await getTripView(env.ctx, TRIP_ID, kenny);
+    const asked: string[][] = [];
+    const finder = (v: PersonalTripView) => {
+      asked.push([...v.perspective.travelerIds]);
+      return loadChecks(env.ctx, v, kenny).then((s) => s.everyFinding);
+    };
+    const own = present((await loadChecks(env.ctx, personalView(view).mine, kenny)).open[0]);
+    expect((await findAnchored(view, own.anchor, finder))?.key).toBe(own.key);
+    expect(asked).toHaveLength(1);
+    asked.length = 0;
+    expect(await findAnchored(view, "0".repeat(16), finder)).toBeUndefined();
+    expect(asked).toHaveLength(view.travelers.length);
   });
 });

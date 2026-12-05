@@ -4,6 +4,7 @@ import { fromLocal } from "../time/format";
 import { projectTrip } from "../visibility/project";
 import type { Requester } from "../types";
 import { allFindings, byImportance, runChecks } from "./checks";
+import { wholeTripView } from "../people/personal";
 
 const NY = "America/New_York";
 const kenny: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: NY };
@@ -128,7 +129,7 @@ describe("a stay that outlasts its city", () => {
     const past = runChecks(view).filter((f) => f.kind === "stay_after_leaving").map((f) => f.key);
     const found = runChecks(view, { dismissedKeys: new Set(past) });
     expect(found.map((f) => f.sentence)).toContain("Two stays overlap Dec 13 to 14: Airbnb, 528 Nathan Road and 'Hotel Resol Ueno'.");
-    expect(allFindings(view, { dismissedKeys: new Set(past) }).filter((f) => f.kind === "stay_after_leaving")).toHaveLength(1);
+    expect(allFindings(wholeTripView(view), { dismissedKeys: new Set(past) }).filter((f) => f.kind === "stay_after_leaving")).toHaveLength(1);
   });
 
   it("a stay with a return trip inside it raises nothing", () => {

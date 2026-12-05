@@ -204,7 +204,8 @@ describe("stays", () => {
   it("asks where it is and what it is called when neither is labelled", () => {
     const stay = only(extractFromText(textEmail("Check-in: Dec 5, 2026\nCheck-out: Dec 6, 2026"), ctx));
     expect(stay.title).toBe("Stay");
-    expect(stay.problems).toContain("What is this stay called?");
+    expect(stay.problems).toContain("What's it called? The email didn't say.");
+    expect(stay.problems).not.toContain("What is this stay called?");
     expect(stay.problems).toHaveLength(2);
     expect(stay.start.zone).toBe("America/New_York");
   });

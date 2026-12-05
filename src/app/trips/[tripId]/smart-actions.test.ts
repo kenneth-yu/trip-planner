@@ -4,6 +4,7 @@ import { present } from "@/testing/present";
 import type { Requester } from "@/domain/types";
 import type { ServiceContext } from "@/server/services/context";
 import type { TripView } from "@/domain/visibility/project";
+import { personalView } from "@/domain/people/personal";
 import { kenny, testContext } from "@/server/testing";
 import { getTripView } from "@/server/services/trip-service";
 import { loadChecks } from "@/server/services/check-service";
@@ -37,7 +38,7 @@ describe("a one tap fix from Worth a look", () => {
     page.ctx = env.ctx;
     page.requester = kenny;
     page.view = await getTripView(env.ctx, TRIP_ID, kenny);
-    const overlap = present((await loadChecks(env.ctx, page.view, kenny)).open.find((f) => f.kind === "overlapping_stays"));
+    const overlap = present((await loadChecks(env.ctx, personalView(page.view).mine, kenny)).open.find((f) => f.kind === "overlapping_stays"));
     const result = await applyFixAction({ tripId: TRIP_ID, anchor: overlap.anchor, index: 0 });
     if (!result.ok || result.undoActivityId === null) throw new Error("expected a fix with Undo");
     expect(page.revalidated).toEqual([`/trips/${TRIP_ID} layout`]);
