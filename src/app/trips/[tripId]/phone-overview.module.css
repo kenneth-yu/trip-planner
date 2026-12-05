@@ -36,6 +36,15 @@
   font-weight: 700;
 }
 
+.halves {
+  display: flex;
+  flex-direction: column;
+}
+
+.half {
+  flex: 1 1 0;
+}
+
 .bar {
   background: var(--city, transparent);
 }

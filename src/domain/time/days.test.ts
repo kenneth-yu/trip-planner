@@ -1,8 +1,9 @@
 import { present } from "@/testing/present";
 import { describe, expect, it } from "vitest";
-import { buildFixtureTrip, USERS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { projectTrip } from "../visibility/project";
-import { buildDays, groupFreeDays, whereAt } from "./days";
+import type { Item } from "../types";
+import { buildDays, groupFreeDays, whereAt, type Day } from "./days";
 import { DateTime } from "./luxon";
 
 const view = projectTrip(buildFixtureTrip(), { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" });
@@ -70,6 +71,73 @@ describe("whereAt", () => {
   });
   it("falls back to home before the trip", () => {
     expect(whereAt(at("2026-11-26T12:00", "America/New_York"), view.items, view.homeZone).zone).toBe("America/New_York");
+  });
+});
+
+describe("change days read in travel order (WP-58)", () => {
+  const AIRBNB = "00000000-0000-4000-8400-000000000009";
+  const TOKYO_AGAIN = "00000000-0000-4000-8400-000000000012";
+  const lines = (d: Day) =>
+    d.entries.map((e) => {
+      if (e.kind === "flight") return `flight ${e.card.header}`;
+      if (e.kind === "check_in" || e.kind === "check_out") return [e.lead ?? e.time, e.text, e.note].filter((s) => s !== null && s !== "").join(" | ");
+      return e.kind;
+    });
+  const withStay = (id: string, change: Partial<Item>) => {
+    const trip = buildFixtureTrip();
+    trip.items = trip.items.map((i) => (i.id === id ? { ...i, ...change } : i));
+    return trip;
+  };
+
+  it("on Dec 13 the 11:00am check-out shows before the 10:30am CX520, then the Tokyo check-in", () => {
+    const dec13 = day("2026-12-13");
+    expect(lines(dec13).filter((l) => !l.includes("Stay at Total"))).toEqual([
+      "Check out of Airbnb, 528 Nathan Road before you leave for the airport | Check-out is by 11:00am",
+      expect.stringMatching(/^flight CX ?520/),
+      "after | Check in at Hotel Resol Ueno",
+    ]);
+    expect(dec13.place).toBe("Hong Kong to Tokyo");
+  });
+
+  it("says when check-in opens if you arrive before it", () => {
+    expect(lines(day("2026-12-05"))).toContain("3:00pm | Check in at Stanford Hotel, from 3:00pm");
+  });
+
+  it("uses the leave-for-the-airport time when the stay knows how far the airport is", () => {
+    const trip = withStay(AIRBNB, { stay: { propertyName: "Airbnb, 528 Nathan Road", kind: "rental", timeToAirportMinutes: 60 } });
+    const dec13 = present(buildDays(projectTrip(trip, { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" })).find((d) => d.key === "2026-12-13"));
+    expect(lines(dec13)[0]).toBe("Check out of Airbnb, 528 Nathan Road before you leave, around 6:30am | Check-out is by 11:00am");
+  });
+
+  it("a change day opens with one line built from its own entries", () => {
+    expect(day("2026-12-13").summary).toBe("Check out of Airbnb, 528 Nathan Road, fly CX520 to Tokyo, check in at Hotel Resol Ueno.");
+    expect(day("2026-12-05").summary).toBe("Check out of Hotel Resol Ueno, fly CX509 to Hong Kong, check in at Stanford Hotel.");
+  });
+
+  it("has no summary without a check-out, a departure and a check-in in that order", () => {
+    expect(day("2026-12-15").summary).toBeNull();
+    expect(day("2026-12-06").summary).toBeNull();
+    expect(day("2026-12-02").summary).toBeNull();
+    expect(day("2026-12-01").summary).toBeNull();
+  });
+
+  it("a stay the person cannot see is left out of their summary and their day", () => {
+    const trip = withStay(TOKYO_AGAIN, { visibility: "only_me", createdBy: USERS.jacob.id });
+    trip.memberships.push({ tripId: TRIP_ID, userId: "user-mom", role: "viewer" });
+    for (const userId of [USERS.kenny.id, "user-mom"]) {
+      const dec13 = present(buildDays(projectTrip(trip, { kind: "member", userId, homeZone: "America/New_York" })).find((d) => d.key === "2026-12-13"));
+      expect(dec13.summary).toBeNull();
+      expect(JSON.stringify(dec13)).not.toContain("Hotel Resol Ueno");
+    }
+    const jacobs = present(buildDays(projectTrip(trip, { kind: "member", userId: USERS.jacob.id, homeZone: "America/New_York" })).find((d) => d.key === "2026-12-13"));
+    expect(jacobs.summary).toContain("check in at Hotel Resol Ueno");
+  });
+
+  it("a viewer sees the same summary line", () => {
+    const trip = buildFixtureTrip();
+    trip.memberships.push({ tripId: TRIP_ID, userId: "user-mom", role: "viewer" });
+    const dec13 = present(buildDays(projectTrip(trip, { kind: "member", userId: "user-mom", homeZone: "America/New_York" })).find((d) => d.key === "2026-12-13"));
+    expect(dec13.summary).toBe("Check out of Airbnb, 528 Nathan Road, fly CX520 to Tokyo, check in at Hotel Resol Ueno.");
   });
 });
 

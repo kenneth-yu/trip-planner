@@ -127,6 +127,14 @@
   padding: 12px 0;
 }
 
+.change {
+  margin: 0;
+  padding: 0 0 10px;
+  color: var(--muted);
+  font-size: var(--size-small);
+  border-bottom: 1px solid var(--rule);
+}
+
 .flightEntry {
   border-bottom: 0;
 }

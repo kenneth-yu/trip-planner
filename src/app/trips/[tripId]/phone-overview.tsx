@@ -18,18 +18,28 @@ function Ring() {
 }
 
 function nightLabel(row: OverviewRow, previous: OverviewRow | undefined): { text: string; className: string } | null {
-  if (row.night === "city") return previous?.city !== row.city && row.city ? { text: row.city, className: styles.name } : null;
+  if (row.night === "city") return previous?.city !== row.city && row.sleeping ? { text: row.sleeping, className: styles.name } : null;
   if (row.night === "plane") return { text: "On the plane", className: `${styles.name} ${styles.muted}` };
   if (row.night === "unbooked") return { text: "Nowhere booked", className: `${styles.name} ${styles.warn}` };
   return null;
 }
 
+const cityClass = (index: number | null) => (index !== null && index >= 0 ? CITY[index % CITY.length] : null);
+
+function Half({ city, before, after }: { city: number | null; before: number | null; after: number | null }) {
+  const own = cityClass(city);
+  if (!own) return <span className={styles.half} />;
+  return <span className={`${styles.half} ${styles.bar} ${own} ${before !== city ? styles.first : ""} ${after !== city ? styles.last : ""}`} />;
+}
+
 function Bar({ row, previous, next }: { row: OverviewRow; previous: OverviewRow | undefined; next: OverviewRow | undefined }) {
-  if (row.night !== "city") return <span aria-hidden="true" />;
-  const starts = previous?.city !== row.city;
-  const ends = next?.city !== row.city;
-  const cityClass = row.cityIndex !== null && row.cityIndex >= 0 ? CITY[row.cityIndex % CITY.length] : "";
-  return <span className={`${styles.bar} ${cityClass} ${starts ? styles.first : ""} ${ends ? styles.last : ""}`} aria-hidden="true" />;
+  const evening = row.night === "city" ? row.cityIndex : null;
+  return (
+    <span className={styles.halves} aria-hidden="true">
+      <Half city={row.morningCityIndex} before={previous?.night === "city" ? previous.cityIndex : null} after={evening} />
+      <Half city={evening} before={row.morningCityIndex} after={next ? next.morningCityIndex : null} />
+    </span>
+  );
 }
 
 export function PhoneOverviewList({ overview, selectedKey }: { overview: PhoneOverview; selectedKey: string | null }) {
