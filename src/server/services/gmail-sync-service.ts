@@ -1,8 +1,9 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import * as t from "../db/schema";
-import { decryptSecret, encryptSecret } from "../auth/tokens";
+import { encryptSecret } from "../auth/tokens";
 import type { DbOrTx } from "../repo/trip-repo";
-import { deleteTripSync, gmailWindow, syncGmailTrip, type SyncOutcome } from "../google/gmail-sync";
+import { deleteTripSync, deleteUserGmailRows } from "../repo/gmail-sync-repo";
+import { gmailWindow, releaseUnusedConnection, revokeReplaced, revokeSealed, syncGmailTrip, type Revoke, type SyncOutcome } from "./gmail-sync";
 import type { ServiceContext } from "./context";
 import { requireAggregate } from "./trip-service";
 import { assertCanEditTrip, projectTrip } from "@/domain/visibility/project";
@@ -13,6 +14,8 @@ import type { Requester } from "@/domain/types";
 export const OPEN_INTERVAL_MS = 15 * 60_000;
 export const DAILY_MAX_PAIRS = 200;
 export const DAILY_BUDGET_MS = 50_000;
+export const OPEN_RETRY_MS = 3 * 60_000;
+export type { Revoke };
 
 function memberOf(requester: Requester): string {
   if (requester.kind !== "member") throw new Error("Gmail sync needs a signed in person.");
@@ -38,15 +41,18 @@ async function requireEditor(ctx: ServiceContext, tripId: string, requester: Req
 export async function connectGmailSync(ctx: ServiceContext, tripId: string, requester: Requester, refreshToken: string): Promise<void> {
   const userId = memberOf(requester);
   await requireEditor(ctx, tripId, requester);
-  await ctx.db.transaction(async (tx) => {
-    transition(syncMachine, stateOf(await connectionOf(tx, userId)), "connect");
+  const replaced = await ctx.db.transaction(async (tx) => {
+    const previous = await connectionOf(tx, userId);
+    transition(syncMachine, stateOf(previous), "connect");
     const sealed = encryptSecret(refreshToken);
     await tx
       .insert(t.gmailSyncConnections)
       .values({ userId, refreshTokenEnc: sealed, state: "ok", pausedAt: null })
       .onConflictDoUpdate({ target: t.gmailSyncConnections.userId, set: { refreshTokenEnc: sealed, state: "ok", pausedAt: null } });
     await tx.insert(t.gmailSyncTrips).values({ tripId, userId }).onConflictDoNothing();
+    return previous?.refreshTokenEnc ?? null;
   });
+  if (replaced !== null) await revokeReplaced(ctx, replaced, refreshToken);
 }
 
 export type TurnOn = "on" | "needs_google";
@@ -59,24 +65,16 @@ export async function turnOnGmailSync(ctx: ServiceContext, tripId: string, reque
   return "on";
 }
 
-export async function stopGmailSync(ctx: ServiceContext, tripId: string, requester: Requester): Promise<void> {
+export async function stopGmailSync(ctx: ServiceContext, tripId: string, requester: Requester): Promise<Revoke> {
   const userId = memberOf(requester);
   await ctx.db.transaction((tx) => deleteTripSync(tx, tripId, userId));
+  return releaseUnusedConnection(ctx, userId);
 }
-
-export async function deleteUserGmailRows(db: DbOrTx, userId: string): Promise<void> {
-  await db.delete(t.gmailSyncEvents).where(eq(t.gmailSyncEvents.userId, userId));
-  await db.delete(t.gmailSyncTrips).where(eq(t.gmailSyncTrips.userId, userId));
-  await db.delete(t.gmailSyncConnections).where(eq(t.gmailSyncConnections.userId, userId));
-}
-
-export type Revoke = "revoked" | "unreachable" | "none";
 
 export async function revokeGmailSync(ctx: ServiceContext, userId: string): Promise<Revoke> {
   const conn = await connectionOf(ctx.db, userId);
   if (!conn) return "none";
-  if (!ctx.gmail) return "unreachable";
-  return ctx.gmail.revoke(decryptSecret(conn.refreshTokenEnc));
+  return revokeSealed(ctx, conn.refreshTokenEnc);
 }
 
 export async function disconnectGmailSync(ctx: ServiceContext, requester: Requester): Promise<Revoke> {
@@ -125,7 +123,8 @@ export async function checkGmailNow(ctx: ServiceContext, tripId: string, request
   return syncGmailTrip(ctx, tripId, userId, { since: null });
 }
 
-const RETRY_LATER: ReadonlySet<SyncOutcome["kind"]> = new Set(["unreachable", "too_many", "unavailable"]);
+const RETRY_LATER: ReadonlySet<SyncOutcome["kind"]> = new Set(["unreachable", "unavailable"]);
+const FAILED: ReadonlySet<SyncOutcome["kind"]> = new Set(["unreachable", "unavailable", "too_many"]);
 
 export async function syncOnOpen(ctx: ServiceContext, tripId: string, userId: string): Promise<SyncOutcome | null> {
   const [row] = await ctx.db.select().from(t.gmailSyncTrips).where(and(eq(t.gmailSyncTrips.tripId, tripId), eq(t.gmailSyncTrips.userId, userId)));
@@ -141,7 +140,10 @@ export async function syncOnOpen(ctx: ServiceContext, tripId: string, userId: st
     .returning({ tripId: t.gmailSyncTrips.tripId });
   if (claimed.length === 0) return null;
   const outcome = await syncGmailTrip(ctx, tripId, userId, { since: previous });
-  if (RETRY_LATER.has(outcome.kind)) await ctx.db.update(t.gmailSyncTrips).set({ lastCheckedAt: previous }).where(and(pair, eq(t.gmailSyncTrips.lastCheckedAt, now)));
+  if (RETRY_LATER.has(outcome.kind)) {
+    const retryAt = new Date(now.getTime() - OPEN_INTERVAL_MS + OPEN_RETRY_MS);
+    await ctx.db.update(t.gmailSyncTrips).set({ lastCheckedAt: retryAt }).where(and(pair, eq(t.gmailSyncTrips.lastCheckedAt, now)));
+  }
   return outcome;
 }
 
@@ -164,14 +166,15 @@ export async function runDailyGmailSync(ctx: ServiceContext, elapsedMs: () => nu
     .limit(limits.maxPairs);
   const result: DailyResult = { pairs: 0, checked: 0, paused: 0, failed: 0, skipped: 0, stoppedEarly: false };
   for (const { tripId, userId } of pairs) {
-    if (elapsedMs() >= limits.budgetMs) {
+    const left = limits.budgetMs - elapsedMs();
+    if (left <= 0) {
       result.stoppedEarly = true;
       break;
     }
     result.pairs += 1;
     let outcome: SyncOutcome;
     try {
-      outcome = await syncGmailTrip(ctx, tripId, userId, { since: null, skipEnded: true });
+      outcome = await syncGmailTrip(ctx, tripId, userId, { since: null, skipEnded: true, budget: AbortSignal.timeout(left) });
     } catch (e) {
       console.error("Gmail daily sync failed for one trip", { error: e instanceof Error ? e.name : "unknown" });
       result.failed += 1;
@@ -179,7 +182,7 @@ export async function runDailyGmailSync(ctx: ServiceContext, elapsedMs: () => nu
     }
     if (outcome.kind === "checked") result.checked += 1;
     else if (outcome.kind === "paused") result.paused += 1;
-    else if (RETRY_LATER.has(outcome.kind)) result.failed += 1;
+    else if (FAILED.has(outcome.kind)) result.failed += 1;
     else result.skipped += 1;
     if (outcome.kind === "ended" || outcome.kind === "no_dates") {
       await ctx.db.update(t.gmailSyncTrips).set({ lastFullAt: ctx.now() }).where(and(eq(t.gmailSyncTrips.tripId, tripId), eq(t.gmailSyncTrips.userId, userId)));

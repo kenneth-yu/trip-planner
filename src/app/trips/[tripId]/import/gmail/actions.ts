@@ -6,8 +6,8 @@ import { z } from "zod";
 import { loadTripPage } from "@/server/web";
 import { IMPORT_CONNECT_PATH } from "@/server/google/import-guard";
 import { consumeRateLimit, RATE_RULES } from "@/server/security/rate-limit";
-import { checkGmailNow, disconnectGmailSync, stopGmailSync, turnOnGmailSync } from "@/server/services/gmail-sync-service";
-import type { SyncOutcome } from "@/server/google/gmail-sync";
+import { checkGmailNow, disconnectGmailSync, stopGmailSync, turnOnGmailSync, type Revoke } from "@/server/services/gmail-sync-service";
+import type { SyncOutcome } from "@/server/services/gmail-sync";
 import { checkedText, GMAIL_COPY } from "./copy";
 
 export interface GmailActionState {
@@ -26,6 +26,14 @@ function outcomeState(outcome: SyncOutcome): GmailActionState {
   return { message: null, error: false };
 }
 
+function revokedState(revoked: Revoke): GmailActionState {
+  return revoked === "unreachable" ? { message: GMAIL_COPY.revokeUnconfirmed, error: true } : { message: GMAIL_COPY.disconnected, error: false };
+}
+
+function stoppedState(released: Revoke): GmailActionState {
+  return released === "none" ? { message: GMAIL_COPY.stopped, error: false } : revokedState(released);
+}
+
 export async function gmailSyncAction(_previous: GmailActionState, form: FormData): Promise<GmailActionState> {
   const parsed = Form.safeParse({ tripId: form.get("tripId"), action: form.get("action") });
   if (!parsed.success) notFound();
@@ -38,13 +46,8 @@ export async function gmailSyncAction(_previous: GmailActionState, form: FormDat
   if (action === "on") {
     if ((await turnOnGmailSync(ctx, tripId, requester)) === "needs_google") return { message: null, error: false, goTo: `${IMPORT_CONNECT_PATH}?trip=${tripId}&mode=sync` };
   } else if (action === "check") state = outcomeState(await checkGmailNow(ctx, tripId, requester));
-  else if (action === "stop") {
-    await stopGmailSync(ctx, tripId, requester);
-    state = { message: GMAIL_COPY.stopped, error: false };
-  } else {
-    const revoked = await disconnectGmailSync(ctx, requester);
-    state = revoked === "unreachable" ? { message: GMAIL_COPY.revokeUnconfirmed, error: true } : { message: GMAIL_COPY.disconnected, error: false };
-  }
+  else if (action === "stop") state = stoppedState(await stopGmailSync(ctx, tripId, requester));
+  else state = revokedState(await disconnectGmailSync(ctx, requester));
   revalidatePath(`/trips/${tripId}`, "layout");
   return state;
 }

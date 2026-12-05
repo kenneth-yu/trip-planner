@@ -31,8 +31,8 @@ export function fakeRefreshTokenFor(code: string): string | null {
   return code === FAKE_REFUSED_CODE ? FAKE_REFUSED_REFRESH_TOKEN : null;
 }
 
-function refreshingAccess(cfg: GoogleOAuthConfig, refreshToken: string): () => Promise<string> {
-  const source = accessTokenSource(cfg, refreshToken);
+function refreshingAccess(cfg: GoogleOAuthConfig, refreshToken: string, budget?: AbortSignal): () => Promise<string> {
+  const source = accessTokenSource(cfg, refreshToken, fetch, () => Date.now(), budget);
   return async () => {
     try {
       return await source();
@@ -52,7 +52,7 @@ export function gmailGoogle(appUrl: string): GmailGoogle | undefined {
       revoke: async () => "revoked",
     };
   }
-  return { reader: (token) => googleCalendarReader(refreshingAccess(cfg, token)), revoke: (token) => revokeToken(token) };
+  return { reader: (token, budget) => googleCalendarReader(refreshingAccess(cfg, token, budget), fetch, budget), revoke: (token) => revokeToken(token) };
 }
 
 export async function importReader(token: string): Promise<GoogleCalendarReader> {

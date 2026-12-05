@@ -71,8 +71,11 @@ export type TokenResponse = z.infer<typeof TokenResponseSchema>;
 
 const IdTokenClaims = z.object({ email: z.string().optional() });
 
-export async function tokenRequest(body: Record<string, string>, fetchImpl: typeof fetch): Promise<TokenResponse> {
-  const res = await fetchImpl(TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
+export const TOKEN_TIMEOUT_MS = 10_000;
+
+export async function tokenRequest(body: Record<string, string>, fetchImpl: typeof fetch, budget?: AbortSignal): Promise<TokenResponse> {
+  const timeout = AbortSignal.timeout(TOKEN_TIMEOUT_MS);
+  const res = await fetchImpl(TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body), signal: budget ? AbortSignal.any([timeout, budget]) : timeout });
   if (!res.ok) {
     const text = await res.text();
     const message = `Google sign in failed: ${res.status}`;
@@ -105,11 +108,11 @@ export async function revokeToken(token: string, fetchImpl: typeof fetch = fetch
   return res.status === 400 && (await res.text()).includes("invalid_token") ? "revoked" : "unreachable";
 }
 
-export function accessTokenSource(cfg: GoogleOAuthConfig, refreshToken: string, fetchImpl: typeof fetch = fetch, now = () => Date.now()) {
+export function accessTokenSource(cfg: GoogleOAuthConfig, refreshToken: string, fetchImpl: typeof fetch = fetch, now = () => Date.now(), budget?: AbortSignal) {
   let cached: { token: string; expiresAt: number } | null = null;
   return async (): Promise<string> => {
     if (cached && cached.expiresAt - 60_000 > now()) return cached.token;
-    const r = await tokenRequest({ refresh_token: refreshToken, client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "refresh_token" }, fetchImpl);
+    const r = await tokenRequest({ refresh_token: refreshToken, client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "refresh_token" }, fetchImpl, budget);
     cached = { token: r.access_token, expiresAt: now() + r.expires_in * 1000 };
     return cached.token;
   };

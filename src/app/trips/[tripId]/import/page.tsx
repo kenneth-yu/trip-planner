@@ -21,10 +21,11 @@ import { connectProblemText, onText, pausedText } from "./gmail/messages";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 function gmailViewOf(status: GmailSyncStatus, zone: string, now: Date): GmailView {
-  if (!status.hasDates) return { kind: "no_dates", on: status.on };
+  const connected = status.connection !== "Off";
+  if (!status.hasDates) return { kind: "no_dates", on: status.on, connected };
   if (status.on && status.connection === "Paused") return { kind: "paused", text: pausedText(status.pausedAt?.toISOString() ?? null, zone) };
   if (status.on && status.connection === "On") return { kind: "on", text: onText(status.lastCheckedAt?.toISOString() ?? null, zone, now.toISOString()) };
-  return { kind: "off" };
+  return { kind: "off", connected };
 }
 
 function alertFor(query: Record<string, string | undefined>, tripId: string) {

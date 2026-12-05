@@ -81,13 +81,21 @@ export interface GmailBookingReader {
   listGmailBookings(range: GmailRange, limit: number): Promise<GmailBooking[]>;
 }
 
+export class ReadBudgetSpent extends Error {
+  constructor() {
+    super("The time for this run is spent.");
+    this.name = "ReadBudgetSpent";
+  }
+}
+
 export interface GmailGoogle {
-  reader(refreshToken: string): GmailBookingReader;
+  reader(refreshToken: string, budget?: AbortSignal): GmailBookingReader;
   revoke(refreshToken: string): Promise<"revoked" | "unreachable">;
 }
 
 export const GMAIL_EVENT_TYPE = "fromGmail";
-export const GMAIL_FIELDS = "items(id,status,updated,summary,description,location,start,end,eventType),nextPageToken";
+export const GMAIL_FIELDS = "timeZone,items(id,status,updated,summary,description,location,start,end,eventType),nextPageToken";
+export const GMAIL_MAX_EVENTS = 500;
 
 export class GoogleApiError extends Error {
   constructor(
@@ -205,14 +213,14 @@ const GmailResource = z.object({
   start: EventTime.optional(),
   end: EventTime.optional(),
 });
-const GmailPage = z.object({ nextPageToken: z.string().optional(), items: z.array(z.unknown()).default([]) });
+const GmailPage = z.object({ nextPageToken: z.string().optional(), timeZone: z.string().max(64).optional(), items: z.array(z.unknown()).default([]) });
 
-export function gmailBookingOf(raw: unknown): GmailBooking | null {
+export function gmailBookingOf(raw: unknown, calendarZone?: string): GmailBooking | null {
   const parsed = GmailResource.safeParse(raw);
   if (!parsed.success) return null;
   const e = parsed.data;
   if (e.eventType !== undefined && e.eventType !== GMAIL_EVENT_TYPE) return null;
-  const event = e.status !== "cancelled" && e.start && e.end ? { summary: e.summary, description: e.description, location: e.location, eventType: GMAIL_EVENT_TYPE, start: e.start, end: e.end } : null;
+  const event = e.status !== "cancelled" && e.start && e.end ? { summary: e.summary, description: e.description, location: e.location, eventType: GMAIL_EVENT_TYPE, start: zonedBy(e.start, calendarZone), end: zonedBy(e.end, calendarZone) } : null;
   return { id: e.id, status: e.status, updated: e.updated, event };
 }
 
@@ -222,12 +230,15 @@ export function gmailParams(range: GmailRange): URLSearchParams {
   return params;
 }
 
-export function googleCalendarReader(getAccessToken: () => Promise<string>, fetchImpl: typeof fetch = fetch): GoogleCalendarReader & GmailBookingReader {
+export function googleCalendarReader(getAccessToken: () => Promise<string>, fetchImpl: typeof fetch = fetch, budget?: AbortSignal): GoogleCalendarReader & GmailBookingReader {
   async function get(path: string, params: URLSearchParams): Promise<unknown> {
+    if (budget?.aborted) throw new ReadBudgetSpent();
     const authorization = `Bearer ${await getAccessToken()}`;
+    if (budget?.aborted) throw new ReadBudgetSpent();
+    const timeout = AbortSignal.timeout(READ_TIMEOUT_MS);
     let res: Response;
     try {
-      res = await fetchImpl(`${BASE}${path}?${params}`, { method: "GET", headers: { authorization }, signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+      res = await fetchImpl(`${BASE}${path}?${params}`, { method: "GET", headers: { authorization }, signal: budget ? AbortSignal.any([timeout, budget]) : timeout });
     } catch (e) {
       if (e instanceof Error) throw new GoogleApiError(503, `Google Calendar GET could not be reached: ${e.name}`);
       throw e;
@@ -271,13 +282,15 @@ export function googleCalendarReader(getAccessToken: () => Promise<string>, fetc
     },
     listGmailBookings: async (range, limit) => {
       const bookings: GmailBooking[] = [];
+      let calendarZone: string | undefined;
       let pageToken: string | undefined;
       for (let page = 0; page < MAX_PAGES; page++) {
         const params = gmailParams(range);
         if (pageToken) params.set("pageToken", pageToken);
         const parsed = GmailPage.parse(await get("/calendars/primary/events", params));
+        calendarZone = parsed.timeZone ?? calendarZone;
         for (const raw of parsed.items) {
-          const booking = gmailBookingOf(raw);
+          const booking = gmailBookingOf(raw, calendarZone);
           if (!booking) continue;
           bookings.push(booking);
           if (bookings.length > limit) throw new EventLimitExceeded(limit);

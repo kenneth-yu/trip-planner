@@ -4,12 +4,12 @@ import { eq } from "drizzle-orm";
 import * as schema from "@/server/db/schema";
 import { TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { kenny, testContext } from "@/server/testing";
-import { getTripView } from "@/server/services/trip-service";
+import { createTrip, getTripView } from "@/server/services/trip-service";
 import type { ServiceContext } from "@/server/services/context";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { connectGmailSync } from "@/server/services/gmail-sync-service";
-import { pauseGmailSync } from "@/server/google/gmail-sync";
+import { pauseGmailSync } from "@/server/services/gmail-sync";
 import ImportPage, { metadata } from "./page";
 
 const world = vi.hoisted(() => {
@@ -178,6 +178,16 @@ describe("the Gmail section", () => {
     expect(html).toContain("so syncing is paused. Connect again to keep it going.");
     expect(html).toContain(`href="/api/google/import/connect?trip=${TRIP_ID}&amp;mode=sync"`);
     expect(html).not.toContain("Check now");
+    expect(html).toMatch(/<button[^>]*class="quiet"[^>]*>Disconnect Gmail sync<\/button>/);
+  });
+
+  it("offers Disconnect on a trip that is not syncing while another trip keeps the connection, and not without a connection", async () => {
+    expect(await page()).not.toContain("Disconnect Gmail sync");
+    const second = await createTrip(ctx(), { id: USERS.kenny.id, name: USERS.kenny.name }, "Lisbon");
+    await connectGmailSync(ctx(), second, kenny, "refresh-token-page");
+    const html = await page();
+    expect(html).toContain("Keep in sync with Gmail</button>");
+    expect(html).toMatch(/<button[^>]*class="quiet"[^>]*>Disconnect Gmail sync<\/button>/);
   });
 
   it("asks for a flight or stay first on a trip with no dates", async () => {

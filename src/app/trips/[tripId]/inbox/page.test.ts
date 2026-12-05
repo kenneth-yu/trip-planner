@@ -5,7 +5,7 @@ import { kenny, testContext } from "@/server/testing";
 import { getTripView } from "@/server/services/trip-service";
 import type { ServiceContext } from "@/server/services/context";
 import { FakeGmailBookings, GMAIL_EVENT_TYPE } from "@/server/google/calendar-api";
-import { pauseGmailSync, syncGmailTrip } from "@/server/google/gmail-sync";
+import { pauseGmailSync, syncGmailTrip } from "@/server/services/gmail-sync";
 import { connectGmailSync } from "@/server/services/gmail-sync-service";
 import { approveEntry, listInbox } from "@/server/services/inbox-service";
 import { present } from "@/testing/present";
