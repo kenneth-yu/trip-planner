@@ -46,7 +46,7 @@ test("continuing through the fake Google lists the person's calendars in 44px ro
 test("the review inbox leads to the import page, which lists Google Calendar first for an editor", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/inbox`);
   await kenny.getByRole("link", { name: "Import bookings", exact: true }).click();
-  await expect(kenny.getByRole("heading", { name: "Import bookings" })).toBeVisible();
+  await expect(kenny.getByRole("heading", { name: "Bring in bookings" })).toBeVisible();
   const link = kenny.getByRole("link", { name: "Google Calendar", exact: true });
   await expect(link).toHaveAttribute("href", PAGE);
   await expect(kenny.getByText("Pick calendars and dates. Read only.")).toBeVisible();
