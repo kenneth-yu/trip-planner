@@ -24,20 +24,12 @@ function nightLabel(row: OverviewRow, previous: OverviewRow | undefined): { text
   return null;
 }
 
-const cityClass = (index: number | null) => (index !== null && index >= 0 ? CITY[index % CITY.length] : null);
-
-function Half({ city, before, after }: { city: number | null; before: number | null; after: number | null }) {
-  const own = cityClass(city);
-  if (!own) return <span className={styles.half} />;
-  return <span className={`${styles.half} ${styles.bar} ${own} ${before !== city ? styles.first : ""} ${after !== city ? styles.last : ""}`} />;
-}
-
-function Bar({ row, previous, next }: { row: OverviewRow; previous: OverviewRow | undefined; next: OverviewRow | undefined }) {
-  const evening = row.night === "city" ? row.cityIndex : null;
+function Bar({ row }: { row: OverviewRow }) {
   return (
     <span className={styles.halves} aria-hidden="true">
-      <Half city={row.morningCityIndex} before={previous?.night === "city" ? previous.cityIndex : null} after={evening} />
-      <Half city={evening} before={row.morningCityIndex} after={next ? next.morningCityIndex : null} />
+      {row.bar.map((h, i) => (
+        <span key={i} className={h ? `${styles.half} ${CITY[h.cityIndex % CITY.length]} ${h.first ? styles.first : ""} ${h.last ? styles.last : ""}` : styles.half} />
+      ))}
     </span>
   );
 }
@@ -100,7 +92,7 @@ export function PhoneOverviewList({ overview, selectedKey }: { overview: PhoneOv
                   <span className={`${styles.date} ${row.today ? styles.today : ""}`} aria-hidden="true">
                     {row.date}
                   </span>
-                  <Bar row={row} previous={before} next={rows[index + 1]} />
+                  <Bar row={row} />
                   <span className={styles.body} aria-hidden="true">
                     {night && <span className={night.className}>{night.text}</span>}
                     <span className={`${styles.line} ${row.line.kind === "free" ? styles.muted : ""}`}>

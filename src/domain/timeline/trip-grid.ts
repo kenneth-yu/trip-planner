@@ -438,11 +438,18 @@ export interface OverviewRow {
   city: string | null;
   cityIndex: number | null;
   morningCityIndex: number | null;
+  bar: [BarHalf, BarHalf];
   sleeping: string | null;
   line: OverviewLine;
   more: number;
   checkAnchor: string | null;
   label: string;
+}
+
+export type BarHalf = { cityIndex: number; first: boolean; last: boolean } | null;
+
+function barHalves(cities: (number | null)[]): BarHalf[] {
+  return cities.map((cityIndex, i) => (cityIndex === null ? null : { cityIndex, first: cities[i - 1] !== cityIndex, last: cities[i + 1] !== cityIndex }));
 }
 
 export type OverviewPhase = "before" | "during" | "after";
@@ -483,9 +490,11 @@ function candidatesFor(grid: TripGrid, i: number, checks: PhoneCheck[], gapAncho
 
 export function phoneOverview(grid: TripGrid, checks: PhoneCheck[], todayKey: string, gapAnchors: Record<string, string> = {}): PhoneOverview {
   const lastIndex = grid.days.length - 1;
+  const nightOf = (i: number) => grid.sleep.find((s) => s.from <= i && i < s.to) ?? null;
+  const halves = barHalves(grid.days.flatMap((_, i) => [nightOf(i - 1)?.cityIndex ?? null, nightOf(i)?.cityIndex ?? null]));
   const rows = grid.days.map((d, i): OverviewRow => {
-    const span = grid.sleep.find((s) => s.from <= i && i < s.to) ?? null;
-    const morning = grid.sleep.find((s) => s.from < i && i <= s.to) ?? null;
+    const span = nightOf(i);
+    const morning = nightOf(i - 1);
     const night: OverviewNight = span ? "city" : grid.nights[i] === "plane" ? "plane" : grid.nights[i] === "bed" && i < lastIndex ? "unbooked" : "none";
     const candidates = candidatesFor(grid, i, checks, gapAnchors);
     const first = candidates[0];
@@ -501,6 +510,7 @@ export function phoneOverview(grid: TripGrid, checks: PhoneCheck[], todayKey: st
       city: span ? span.city : null,
       cityIndex: span ? span.cityIndex : null,
       morningCityIndex: morning ? morning.cityIndex : null,
+      bar: [halves[2 * i], halves[2 * i + 1]],
       sleeping: span ? `${span.city} until ${span.checkOut}` : null,
       line,
       more: Math.max(0, candidates.length - 1),

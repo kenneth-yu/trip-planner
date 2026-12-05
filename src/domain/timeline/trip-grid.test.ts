@@ -80,6 +80,12 @@ describe("trip grid on the fixture trip", () => {
       expect([row("2026-12-02").morningCityIndex, row("2026-12-02").cityIndex]).toEqual([null, 0]);
       expect([row("2026-12-15").morningCityIndex, row("2026-12-15").night]).toEqual([0, "none"]);
       expect(row("2026-12-10").sleeping).toBe("Hong Kong until Sun Dec 13");
+      expect(row("2026-12-13").bar).toEqual([
+        { cityIndex: 1, first: false, last: true },
+        { cityIndex: 0, first: true, last: false },
+      ]);
+      expect(row("2026-12-15").bar).toEqual([{ cityIndex: 0, first: false, last: true }, null]);
+      expect(row("2026-12-01").bar).toEqual([null, null]);
     });
   });
 
