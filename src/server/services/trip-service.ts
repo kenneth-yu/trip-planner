@@ -182,17 +182,30 @@ export async function updateItem(ctx: ServiceContext, tripId: string, itemId: st
   return (await changeItem(ctx, tripId, itemId, requester, rawPatch)).item;
 }
 
-export async function changeItem(ctx: ServiceContext, tripId: string, itemId: string, requester: Requester, rawPatch: ItemPatch): Promise<{ item: Item; activityId: string }> {
-  const actorId = memberId(requester);
+export type PatchFromLocked = (before: Item, agg: TripAggregate) => ItemPatch;
+
+function parsePatch(rawPatch: ItemPatch): ItemPatch {
   const parsed = itemPatchSchema.safeParse(rawPatch);
   if (!parsed.success) throw new InputProblem("That change is not valid.");
-  const patch = parsed.data;
+  return parsed.data;
+}
+
+function lockedPatch(rawPatch: ItemPatch | PatchFromLocked): PatchFromLocked {
+  if (typeof rawPatch === "function") return (before, agg) => parsePatch(rawPatch(before, agg));
+  const patch = parsePatch(rawPatch);
+  return () => patch;
+}
+
+export async function changeItem(ctx: ServiceContext, tripId: string, itemId: string, requester: Requester, rawPatch: ItemPatch | PatchFromLocked): Promise<{ item: Item; activityId: string }> {
+  const actorId = memberId(requester);
+  const patchFor = lockedPatch(rawPatch);
   const updated = await ctx.db.transaction(async (tx) => {
     await lockItem(tx, tripId, itemId);
     const agg = await requireAggregate(tx, tripId);
     const before = agg.items.find((i) => i.id === itemId);
     if (!before || !canSeeItem(before, requester)) throw new NotFound();
     assertCanEditItem(agg, requester, before);
+    const patch = patchFor(before, agg);
     if ((patch.visibility || patch.visibleToUserIds || patch.showAsBusy !== undefined) && before.createdBy !== actorId) {
       throw new AccessDenied("Only the person who added this can change who sees it.");
     }

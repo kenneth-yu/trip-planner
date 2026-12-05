@@ -29,7 +29,7 @@ export async function requestContext(): Promise<ServiceContext> {
       onTripChanged: (tripId) => {
         after(async () => {
           const outcomes = await syncTripMirrors(ctx, tripId);
-          for (const o of outcomes) if (o.status === "failed") console.error(`Calendar mirror for ${o.userId} on ${tripId} failed: ${o.error}`);
+          for (const o of outcomes) if (o.status === "failed") console.error(`Calendar mirror for ${o.userId} on ${tripId} failed: ${o.errorName}`);
         });
       },
     },

@@ -4,6 +4,7 @@ import { buildDemoTrip } from "@/fixtures/demo-trips";
 import { projectTrip } from "../visibility/project";
 import type { Requester } from "../types";
 import { nowhereToSleep } from "./checks";
+import { personalView } from "../people/personal";
 
 const kenny: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" };
 
@@ -27,12 +28,12 @@ describe("nowhere to sleep across three time zones", () => {
   });
 
   it("names the city each open night is in, not the first landing's city", () => {
-    const findings = nowhereToSleep(projectTrip(trip, kenny));
+    const findings = nowhereToSleep(personalView(projectTrip(trip, kenny)).mine);
     expect(findings.map((f) => f.sentence)).toEqual(["Nowhere booked for the night of Mar 3 in Tokyo.", "Nowhere booked for the night of Mar 7 in Hong Kong."]);
   });
 
   it("gives each finding its own key", () => {
-    const keys = nowhereToSleep(projectTrip(trip, kenny)).map((f) => f.key);
+    const keys = nowhereToSleep(personalView(projectTrip(trip, kenny)).mine).map((f) => f.key);
     expect(new Set(keys).size).toBe(2);
   });
 });

@@ -26,6 +26,7 @@ import {
   type CheckActions,
 } from "./actions";
 import type { Zone } from "../types";
+import { wholeTripView, type PersonalTripView } from "../people/personal";
 
 export type CheckKind =
   | "overlapping_stays"
@@ -221,18 +222,19 @@ export function nightStatuses(view: Pick<TripView, "items" | "homeZone">): Night
   return out;
 }
 
-function joinable(view: TripView, n: NightStatus): { stay: VisibleItem; travelerId: string } | undefined {
+function joinable(view: PersonalTripView, n: NightStatus): { stay: VisibleItem; travelerId: string } | undefined {
   const travelerId = view.viewerTravelerId;
-  if (travelerId === null) return undefined;
+  const { own, travelerIds } = view.perspective;
+  if (travelerId === null || !own || travelerIds.length !== 1 || travelerIds[0] !== travelerId) return undefined;
   const there = (s: VisibleItem) => {
     const city = itemCity(s);
     return city === null ? s.start.zone === n.zone : city === n.city;
   };
-  const stay = (view.notYours ?? []).find((s) => s.type === "stay" && there(s) && nights(s).includes(n.night));
+  const stay = view.notYours.find((s) => s.type === "stay" && there(s) && nights(s).includes(n.night));
   return stay ? { stay, travelerId } : undefined;
 }
 
-export function nowhereToSleep(view: TripView): Finding[] {
+export function nowhereToSleep(view: PersonalTripView): Finding[] {
   const flights = of(view, "flight");
   if (!flights.length) return [];
   const stays = of(view, "stay");
@@ -398,7 +400,7 @@ export function smartFindings(view: TripView): Finding[] {
   }));
 }
 
-export const CHECKS: ((view: TripView) => Finding[])[] = [
+export const CHECKS: ((view: PersonalTripView) => Finding[])[] = [
   likelyDuplicateStays,
   stayAfterLeaving,
   overlappingStays,
@@ -439,7 +441,7 @@ export interface CheckOptions {
   extra?: Finding[];
 }
 
-export function allFindings(view: TripView, opts: CheckOptions = {}): Finding[] {
+export function allFindings(view: PersonalTripView, opts: CheckOptions = {}): Finding[] {
   if (!view.permissions.canSeeDeadlines) return [];
   const all = [...CHECKS.flatMap((c) => c(view)), ...(opts.extra ?? [])];
   const open = new Set(all.filter((f) => !opts.dismissedKeys?.has(f.key)).map((f) => f.key));
@@ -447,5 +449,5 @@ export function allFindings(view: TripView, opts: CheckOptions = {}): Finding[] 
 }
 
 export function runChecks(view: TripView, opts: CheckOptions = {}): Finding[] {
-  return allFindings(view, opts).filter((f) => !opts.dismissedKeys?.has(f.key));
+  return allFindings(wholeTripView(view), opts).filter((f) => !opts.dismissedKeys?.has(f.key));
 }
