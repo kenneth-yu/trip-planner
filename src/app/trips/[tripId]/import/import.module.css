@@ -18,16 +18,39 @@
   max-width: 28rem;
 }
 
-.dates {
-  border: 0;
-  margin: 0 0 16px;
-  padding: 0;
+.field textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 40rem;
+  min-height: 9rem;
+  resize: vertical;
 }
 
-.dates legend {
+.field input[type="file"] {
+  display: block;
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.action {
+  margin: 0 0 20px;
+}
+
+.dates {
+  margin: 0 0 16px;
+}
+
+.dates summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   font-weight: 700;
-  padding: 0;
-  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.datesBody {
+  padding-top: 8px;
 }
 
 .rowLink {
