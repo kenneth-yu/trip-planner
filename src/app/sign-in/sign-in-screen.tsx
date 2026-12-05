@@ -93,6 +93,9 @@ export function SignInScreen({ providers, next, problem, demoAccounts, lockup }:
           </ul>
         </section>
       )}
+      <p className={styles.aboutLink}>
+        <a href="/about">About Seecha</a>
+      </p>
       <p className={styles.meaning}>
         Seecha comes from <span lang="yue-Hant">時差</span>, Cantonese for the time difference.
       </p>

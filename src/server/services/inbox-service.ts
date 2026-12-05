@@ -6,6 +6,7 @@ import { placeContextFor } from "./place-service";
 import { NotFound, proposalToItem, requireAggregate, withTravelers } from "./trip-service";
 import { openJson, SealError, sealJson } from "../crypto/sealed";
 import { importPayloadSchema } from "../crypto/schemas";
+import { settledImport } from "../crypto/settled-import";
 import { insertActivity } from "../repo/activity-repo";
 import { inputToProposal } from "@/domain/import/quick-add";
 import { InputProblem } from "@/domain/import/problem";
@@ -218,6 +219,16 @@ async function loadEntry(db: DbOrTx, tripId: string, entryId: string, event: Inb
   return { ...row, importerId, proposed: { ...proposed, private: proposed.private.map((p) => ({ ...p, addedBy: p.addedBy ?? importerId })) } };
 }
 
+async function settleSealed(db: DbOrTx, entryId: string) {
+  const [row] = await db.select().from(t.importedItems).where(eq(t.importedItems.id, entryId));
+  if (!row) throw new EntryGone();
+  const payload = openImport(row);
+  await db
+    .update(t.importedItems)
+    .set({ sealed: sealJson(settledImport(payload), "import", entryId) })
+    .where(eq(t.importedItems.id, entryId));
+}
+
 async function claimEntry(db: DbOrTx, entryId: string, event: InboxEntryEvent, decision: { decidedBy: string; decidedAt: Date; resultItemId?: string }) {
   const next = transition(inboxEntry, "Pending", event);
   const claimed = await db
@@ -225,7 +236,10 @@ async function claimEntry(db: DbOrTx, entryId: string, event: InboxEntryEvent, d
     .set({ ...decision, state: STORED_OF_STATE[next] })
     .where(and(eq(t.importedItems.id, entryId), eq(t.importedItems.state, STORED_OF_STATE.Pending)))
     .returning({ id: t.importedItems.id });
-  if (claimed.length) return;
+  if (claimed.length) {
+    await settleSealed(db, entryId);
+    return;
+  }
   const [current] = await db.select({ state: t.importedItems.state }).from(t.importedItems).where(eq(t.importedItems.id, entryId));
   if (!current) throw new EntryGone();
   throw new InvalidTransition(inboxEntry.name, STATE_OF_STORED[current.state], event);
