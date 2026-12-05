@@ -186,6 +186,53 @@ describe("leaving very early", () => {
   });
 });
 
+describe("late check-out counts hours on the check-out day only (WP-84)", () => {
+  const stayFrom = (checkInDate: string, checkOutDate: string) => ({ input: { ...hongKongStay.input, checkInDate, checkOutDate } });
+  const lateCheckOuts = (plan: SleepPlan) => plan.stretches.flatMap((s) => s.warnings).filter((w) => w.kind === "late_check_out");
+
+  it("gives no warning when the run ends days before the flight home, where it used to say 146 hours", () => {
+    const plan = sleepPlan(viewOf(trip([outbound("2027-01-15T09:00", "2027-01-16T14:00"), stayFrom("2027-01-21", "2027-01-27"), inbound])));
+    const block = onlyStretch(plan);
+    expect(block.checkOut).toBe("2027-01-21");
+    expect(lateCheckOuts(plan)).toEqual([]);
+  });
+
+  it("still warns about a same-day late flight, counting from 11:00am to the time you leave", () => {
+    const evening = trip([outbound("2027-01-15T09:00", "2027-01-16T14:00"), flight("HKG", "JFK", "2027-01-27T20:00", "2027-01-27T22:30", "CX846")]);
+    expect(lateCheckOuts(sleepPlan(viewOf(evening))).map((w) => w.text)).toEqual([
+      "Check-out is usually 11:00am and you leave for the airport around 5:00pm. Ask for a late check-out, or plan 6 hours with your bags.",
+    ]);
+  });
+
+  it("still warns when you leave exactly two hours after the usual check-out", () => {
+    expect(lateCheckOuts(sleepPlan(viewOf(worked()))).map((w) => w.text)).toEqual([
+      "Check-out is usually 11:00am and you leave for the airport around 1:00pm. Ask for a late check-out, or plan 2 hours with your bags.",
+    ]);
+  });
+
+  it("gives no warning when the flight leaves the day after check-out", () => {
+    const plan = sleepPlan(viewOf(trip([outbound("2027-01-15T09:00", "2027-01-16T14:00"), stayFrom("2027-01-21", "2027-01-22"), flight("HKG", "JFK", "2027-01-22T16:00", "2027-01-22T18:30", "CX846")])));
+    expect(plan.stretches.map((s) => s.checkOut)).toEqual(["2027-01-21"]);
+    expect(lateCheckOuts(plan)).toEqual([]);
+  });
+
+  it("never counts more hours than the check-out day holds, for random flight sequences", () => {
+    const hop = fc.record({ wait: fc.integer({ min: 1, max: 9 }), hour: fc.integer({ min: 0, max: 23 }), stayDays: fc.integer({ min: 0, max: 6 }) });
+    fc.assert(
+      fc.property(hop, ({ wait, hour, stayDays }) => {
+        const home = DateTime.fromISO("2027-01-16T00:00").plus({ days: wait }).set({ hour });
+        const items: DemoTripSpec["items"] = [outbound("2027-01-15T09:00", "2027-01-16T14:00"), flight("HKG", "JFK", home.toFormat("yyyy-MM-dd'T'HH:mm"), home.plus({ hours: 3 }).toFormat("yyyy-MM-dd'T'HH:mm"), "CX846")];
+        if (stayDays > 0 && stayDays < wait) items.push(stayFrom(home.minus({ days: stayDays }).toISODate(), home.toISODate()));
+        for (const w of lateCheckOuts(sleepPlan(viewOf(trip(items))))) {
+          const hours = Number(present(w.text.match(/plan (\d+) hours/))[1]);
+          expect(hours, w.text).toBeLessThanOrEqual(13);
+        }
+      }),
+      { numRuns: 60 },
+    );
+  });
+});
+
 describe("two calendar dates that are not a date line", () => {
   it("New York to Hong Kong landing 3:00am two dates later does not claim a date line", () => {
     const plan = sleepPlan(viewOf(trip([outbound("2027-01-15T22:00", "2027-01-17T03:00"), inbound]), true));
@@ -322,6 +369,19 @@ describe("the December fixture, all booked", () => {
     const open = nightStatuses(view).filter((n) => n.state === "open" && n.city !== null && n.night >= landing);
     const plan = sleepPlan(view);
     expect(plan.stretches.flatMap((s) => s.nights).sort()).toEqual(open.map((n) => n.night).sort());
+  });
+
+  it("reads the same for each traveler: no stretch to book, no sleep warning, only the night of Tue Dec 1 on the plane (WP-84)", () => {
+    for (const user of [USERS.kenny, USERS.jacob]) {
+      const view = projectTrip(buildFixtureTrip(), { kind: "member", userId: user.id, homeZone: user.homeZone });
+      const plan = sleepPlan(view);
+      expect(plan.stretches).toEqual([]);
+      expect(plan.summary).toBeNull();
+      expect(plan.planeNights.map((p) => [p.night, p.reason, p.line, p.explanation])).toEqual([
+        ["2026-12-01", "date_line", "Tue Dec 1: on the plane. No bed needed.", "You are on the plane overnight and land Wed Dec 2, 5:25am Tokyo time (3:25pm Tue New York)."],
+      ]);
+      expect(sleepFlags(view)).toEqual([]);
+    }
   });
 });
 
