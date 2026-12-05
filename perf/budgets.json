@@ -65,7 +65,7 @@
       "budgetGzipBytes": 154000
     },
     "/trips/[tripId]": {
-      "budgetGzipBytes": 151000
+      "budgetGzipBytes": 151100
     },
     "/trips/[tripId]/add": {
       "budgetGzipBytes": 178000

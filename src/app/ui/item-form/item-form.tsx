@@ -76,8 +76,21 @@ function liveFrom(initial: ItemFormValues | undefined, entries: FormState["value
     Object.assign(live, initial.fields);
     for (const s of initial.seats) live[`seat:${s.traveler}`] = s.seat;
   }
-  for (const [k, v] of entries) if (k !== "person") live[k] = v;
-  return live;
+  return answeredInto(live, entries);
+}
+
+export function answeredInto(live: Record<string, string>, values: FormState["values"]): Record<string, string> {
+  const next = { ...live };
+  for (const [k, v] of values) if (k !== "person") next[k] = v;
+  return next;
+}
+
+export function rememberedInto(live: Record<string, string>, remembered: ItemType | null): Record<string, string> {
+  return remembered && !isItemType(live.type) ? { ...live, type: remembered } : live;
+}
+
+export function formType(live: Record<string, string>, remembered: ItemType | null): ItemType {
+  return isItemType(live.type) ? live.type : (remembered ?? "flight");
 }
 
 const subscribeNever = () => () => undefined;
@@ -147,8 +160,15 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
   const [people, setPeople] = useState<string[]>(initial?.visibleToUserIds ?? []);
   const [busy, setBusy] = useState(initial?.showAsBusy ?? false);
   const errors = state.errors;
-  const remembered = useSyncExternalStore(subscribeNever, readLastType, () => null);
-  const type: ItemType = isItemType(live.type) ? live.type : (!initial && state.values.length === 0 && remembered) || "flight";
+  const [answered, setAnswered] = useState({ state, count: 0 });
+  if (answered.state !== state) {
+    setAnswered({ state, count: answered.count + 1 });
+    setLive((l) => answeredInto(l, state.values));
+  }
+  const storedType = useSyncExternalStore(subscribeNever, readLastType, () => null);
+  const remembered = initial ? null : storedType;
+  if (remembered && !isItemType(live.type)) setLive((l) => rememberedInto(l, remembered));
+  const type = formType(live, remembered);
   const visibility = live.visibility ?? "everyone";
   const hasDetails = DETAIL_FIELDS.some((f) => live[f] || errors[f]) || visibility !== "everyone" || Object.keys(live).some((k) => (k.startsWith("seat:") || k.startsWith("code:")) && live[k]) || (focusField !== null && (DETAIL_FIELDS.includes(focusField) || /^(seat|code):/.test(focusField)));
   const [detailsOpen, setDetailsOpen] = useState(hasDetails);
@@ -313,7 +333,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
         </p>
       )}
       {!editing && (
-      <fieldset className={styles.types}>
+      <fieldset key={`types-${answered.count}`} className={styles.types}>
         <legend className={typeLegend ? undefined : styles.srOnly}>{typeLegend ?? "What are you adding"}</legend>
         {TYPES.map((t) => (
           <label key={t.type} className={styles.type}>
@@ -324,7 +344,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
       </fieldset>
       )}
 
-      <fieldset className={styles.group}>
+      <fieldset key={`booked-${answered.count}`} className={styles.group}>
         <legend>Is it booked?</legend>
         <label className={styles.choice}>
           <input type="radio" name="booked" value="yes" checked={booked} onChange={() => setLive((l) => ({ ...l, booked: "yes" }))} />
