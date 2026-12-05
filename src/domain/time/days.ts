@@ -182,7 +182,8 @@ function checkOutWords(stay: VisibleItem, departure: VisibleItem): { text: strin
 }
 
 function checkInWords(stay: VisibleItem, arrival: VisibleItem): { text: string; lead: string | null } {
-  return { text: `Check in at ${stay.title}`, lead: instantMs(arrival.end) >= instantMs(stay.start) ? "after" : null };
+  if (instantMs(arrival.end) >= instantMs(stay.start)) return { text: `Check in at ${stay.title}`, lead: "after" };
+  return { text: stay.startIsEstimated ? `Check in at ${stay.title}, usually from ${formatClock(toLocal(stay.start))}` : `Check in at ${stay.title}`, lead: null };
 }
 
 const isEntryOf = (itemId: string, kinds: DayEntry["kind"][]) => (e: DayEntry) => "itemId" in e && e.itemId === itemId && kinds.includes(e.kind);

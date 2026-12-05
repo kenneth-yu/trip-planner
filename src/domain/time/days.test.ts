@@ -103,6 +103,13 @@ describe("change days read in travel order (WP-58)", () => {
     expect(lines(day("2026-12-05"))).toContain("3:00pm | Check in at Stanford Hotel");
   });
 
+  it("an estimated check-in on a change day still says it is an estimate", () => {
+    const trip = buildFixtureTrip();
+    trip.items = trip.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, startIsEstimated: true } : i));
+    const dec5 = present(buildDays(projectTrip(trip, { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" })).find((d) => d.key === "2026-12-05"));
+    expect(lines(dec5)).toContain("3:00pm | Check in at Stanford Hotel, usually from 3:00pm");
+  });
+
   it("Dec 15: an 11:00am check-out before a 10:55pm flight keeps its time and its place, with or without a time to the airport", () => {
     const asOnMain = ["11:00am | Check out by 11:00am: Hotel Resol Ueno", expect.stringMatching(/^flight NH ?160/)];
     expect(lines(day("2026-12-15"))).toEqual(asOnMain);
