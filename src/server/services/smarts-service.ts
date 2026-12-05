@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { ServiceContext } from "./context";
-import { CheckAnchor, CheckGone, openFromAnyView } from "./check-service";
+import { CheckAnchor, CheckGone, findAnchored, loadChecks } from "./check-service";
 import { loadTipPreferences, markTipsIntroSeen } from "./preference-service";
-import { changeItem, NotFound, removeItem, updateItem } from "./trip-service";
+import { changeItem, NotFound, removeItem, updateItem, type ItemPatch } from "./trip-service";
 import { smartTips, type SmartTip } from "@/domain/smarts/tips";
-import type { Requester } from "@/domain/types";
+import type { Item, Requester, TripAggregate } from "@/domain/types";
 import { AccessDenied, type TripView } from "@/domain/visibility/project";
 
 export interface ShownTip extends SmartTip {
@@ -47,7 +47,8 @@ export async function applyCheckFix(ctx: ServiceContext, view: TripView, request
   if (requester.kind !== "member" || !view.permissions.canEdit) throw new AccessDenied();
   const parsed = CheckAnchor.safeParse(anchor);
   if (!parsed.success) throw new CheckGone();
-  const fix = (await openFromAnyView(ctx, view, requester)).find((f) => f.anchor === parsed.data)?.actions.fixes[index];
+  const found = await findAnchored(view, parsed.data, async (v) => (await loadChecks(ctx, v, requester)).open);
+  const fix = found?.actions.fixes[index];
   if (!fix || fix.kind !== "apply") throw new CheckGone();
   const tripId = view.trip.id;
   const op = fix.op;
@@ -62,10 +63,14 @@ export async function applyCheckFix(ctx: ServiceContext, view: TripView, request
     }
   }
   if (op.type === "joinStay") {
-    const stay = view.items.find((i) => i.id === op.itemId);
-    if (!stay) throw new CheckGone();
+    const userId = requester.userId;
+    const join = (before: Item, agg: TripAggregate): ItemPatch => {
+      const own = agg.travelers.find((x) => x.userId === userId)?.id;
+      if (before.type !== "stay" || before.travelerIds.length === 0 || before.travelerIds.includes(op.travelerId) || own !== op.travelerId) throw new CheckGone();
+      return { travelerIds: [...before.travelerIds, op.travelerId] };
+    };
     try {
-      const { activityId } = await changeItem(ctx, tripId, op.itemId, requester, { travelerIds: [...stay.travelerIds, op.travelerId] });
+      const { activityId } = await changeItem(ctx, tripId, op.itemId, requester, join);
       return { done: fix.done, undoActivityId: activityId };
     } catch (e) {
       if (e instanceof NotFound) throw new CheckGone();

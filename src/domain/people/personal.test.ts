@@ -18,6 +18,7 @@ import {
   sharingStatus,
   stayingRow,
   storedTravelers,
+  viewFor,
   whoseLine,
   withNames,
 } from "./personal";
@@ -189,10 +190,57 @@ describe("yours or someone else's", () => {
     expect(otherLines(personalView(two))).toEqual([]);
   });
 
-  it("offers every traveler's view for checks, starting with yours", () => {
-    const all = perspectives(view(ALL, K));
-    expect(all).toHaveLength(5);
+  it("offers every traveler's view for checks, starting with yours, and never yours twice", () => {
+    const all = [...perspectives(view(ALL, K))];
+    expect(all.map((p) => p.perspective)).toEqual([
+      { travelerIds: [K], own: true },
+      { travelerIds: [J], own: false },
+      { travelerIds: [L], own: false },
+      { travelerIds: [M], own: false },
+    ]);
     expect(ids(all[0].items)).toEqual(ids(kenny.mine.items));
+  });
+
+  it("stops computing perspectives as soon as the caller stops asking", () => {
+    const walk = perspectives(view(ALL, K));
+    expect(walk.next().value?.perspective.own).toBe(true);
+    expect(walk.return(undefined).done).toBe(true);
+  });
+
+  it("gives someone with no traveler the whole trip first, then each traveler's", () => {
+    const all = [...perspectives(view(ALL, null))];
+    expect(all.map((p) => p.perspective)).toEqual([
+      { travelerIds: [], own: true },
+      { travelerIds: [K], own: false },
+      { travelerIds: [J], own: false },
+      { travelerIds: [L], own: false },
+      { travelerIds: [M], own: false },
+    ]);
+  });
+
+  it("marks a perspective as yours only when it is exactly your own traveler", () => {
+    const v = view(ALL, K);
+    expect(viewFor(v, [K]).perspective).toEqual({ travelerIds: [K], own: true });
+    expect(viewFor(v, [L]).perspective.own).toBe(false);
+    expect(viewFor(v, [K, J]).perspective.own).toBe(false);
+    expect(viewFor(view(ALL, null), [K]).perspective.own).toBe(false);
+    expect(kenny.mine.perspective).toEqual({ travelerIds: [K], own: true });
+  });
+
+  it("gives people with no traveler nothing that is not theirs", () => {
+    const visitor = personalView(view(ALL, null)).mine;
+    expect(visitor.notYours).toEqual([]);
+    expect(visitor.perspective).toEqual({ travelerIds: [], own: true });
+    const unlinked = personalView(view(ALL, "traveler-gone")).mine;
+    expect(unlinked.notYours).toEqual([]);
+    expect(unlinked.items).toHaveLength(ALL.length);
+  });
+
+  it("builds every perspective only from the items you were sent", () => {
+    const hidden = ALL.filter((i) => i !== tailor);
+    for (const p of perspectives(view(hidden, K))) {
+      expect(JSON.stringify([p.items, p.notYours])).not.toContain(tailor.title);
+    }
   });
 });
 
@@ -278,6 +326,16 @@ describe("nights and the I'm staying here fix", () => {
     const v = view([outbound, toHongKong, lwinIn, lwinOut, home], L);
     const findings = nowhereToSleep(personalView(v).mine);
     expect(findings[0].actions.fixes.map((f) => f.label)).toEqual(["Add a stay"]);
+  });
+
+  it("offers only Add a stay in someone else's perspective, so it never adds you to their night", () => {
+    const narrow = { ...airbnb, startIsEstimated: false, travelerIds: [K, J], start: fromLocal("2026-12-11T15:00", HK) };
+    const v = view([outbound, toHongKong, lwinIn, lwinOut, home, narrow], K);
+    const lwinsNights = present([...perspectives(v)].find((p) => p.perspective.travelerIds.includes(L)));
+    const findings = nowhereToSleep(lwinsNights);
+    expect(findings.map((f) => f.sentence)).toEqual(["Nowhere booked for the night of Dec 11 in Hong Kong.", "Nowhere booked for the night of Dec 12 in Hong Kong."]);
+    for (const f of findings) expect(f.actions.fixes.map((x) => x.label)).toEqual(["Add a stay"]);
+    expect(nowhereToSleep(viewFor(v, [L])).flatMap((f) => f.actions.fixes.map((x) => x.label))).not.toContain("I'm staying here: Airbnb, 528 Nathan Road");
   });
 });
 
