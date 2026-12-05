@@ -5,7 +5,7 @@ import { airlineFor } from "../airlines";
 import type { MapContext } from "../calendar-event";
 import { extractFlightNumber, readClock } from "../patterns";
 import type { ProposedItem } from "../proposal";
-import { findDates, type DateMention, type YearlessDates } from "./text-dates";
+import { clockAfterDate, findDates, type DateMention, type YearlessDates } from "./text-dates";
 import { looksLikeDeadline } from "./text-deadlines";
 import { privateRows } from "./text-private";
 import { isPersonal, labelBefore, type Unit } from "./text-units";
@@ -85,15 +85,28 @@ export interface LegFacts {
   range: [number, number];
 }
 
+const NO_YEAR: YearlessDates = () => null;
+
+function clocksIn(text: string): { clock: string; index: number }[] {
+  const found: { clock: string; index: number }[] = [];
+  for (const m of text.matchAll(TIME)) {
+    const clock = readClock(m[0]);
+    if (clock !== null) found.push({ clock, index: m.index });
+  }
+  for (const mention of findDates(text, NO_YEAR)) {
+    const clock = clockAfterDate(text, mention);
+    if (clock !== null) found.push({ clock, index: mention.index });
+  }
+  return found.sort((a, b) => a.index - b.index);
+}
+
 function readTimes(units: Unit[]): { dep: string | null; arr: string | null; ambiguous: Unit[] } {
   let dep: string | null = null;
   let arr: string | null = null;
   const loose: { clock: string; unit: Unit }[] = [];
   for (const unit of units) {
-    for (const m of unit.text.matchAll(TIME)) {
-      const clock = readClock(m[0]);
-      if (clock === null) continue;
-      const label = labelBefore(unit.text, m.index);
+    for (const { clock, index } of clocksIn(unit.text)) {
+      const label = labelBefore(unit.text, index);
       if (label === "other") continue;
       if (label === "dep") dep ??= clock;
       else if (label === "arr") arr ??= clock;
