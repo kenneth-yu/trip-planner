@@ -265,10 +265,10 @@ describe("others' lines", () => {
   });
 
   it("writes check in and check out lines for someone else's stay", () => {
-    const hostel = item("stay", "Yesinn Hostel", ["2026-12-11T15:00", HK], ["2026-12-13T08:00", HK], [L]);
+    const hostel = item("stay", "Lanternlight Hostel", ["2026-12-11T15:00", HK], ["2026-12-13T08:00", HK], [L]);
     const lines = otherLines(personalView(view([...ALL, hostel], K)));
-    expect(text(lines)).toContain("2026-12-11 3:00pm Lwin checks in at Yesinn Hostel");
-    expect(text(lines)).toContain("2026-12-13 8:00am Lwin checks out of Yesinn Hostel");
+    expect(text(lines)).toContain("2026-12-11 3:00pm Lwin checks in at Lanternlight Hostel");
+    expect(text(lines)).toContain("2026-12-13 8:00am Lwin checks out of Lanternlight Hostel");
   });
 
   it("gives a hidden item no line, no name and no range", () => {
