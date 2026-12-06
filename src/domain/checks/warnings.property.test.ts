@@ -89,6 +89,25 @@ describe("warnings make sense (WP-98)", () => {
     for (let now = start; now < Date.parse("2026-12-17T00:00:00Z"); now += 3 * 60 * MINUTE) expect(aboutThePast(view, now).map((f) => f.kind), new Date(now).toISOString()).toEqual([]);
   });
 
+  it("dismissing a warning hides only that warning, and anything it brings back was held under it (WP-99)", () => {
+    const hidesOnlyItself = (view: ReturnType<typeof projectTrip>, nowMs: number) => {
+      const shown = runChecks(view, { nowMs });
+      for (const f of shown) {
+        const after = runChecks(view, { nowMs, dismissedKeys: new Set([f.key]) });
+        const keys = new Set(after.map((a) => a.key));
+        expect(shown.filter((s) => s.key !== f.key && !keys.has(s.key)).map((s) => s.kind), f.kind).toEqual([]);
+        expect(keys.has(f.key), f.kind).toBe(false);
+        const before = new Set(shown.map((s) => s.key));
+        expect(after.filter((a) => !before.has(a.key) && !a.coveredBy?.includes(f.key)).map((a) => a.kind), f.kind).toEqual([]);
+      }
+    };
+    fc.assert(
+      fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), instantMsArb, (agg, viewer, now) => hidesOnlyItself(projectTrip(agg, viewer), now)),
+      fcParams(60),
+    );
+    hidesOnlyItself(projectTrip(buildFixtureTrip(), OWNER), FIXTURE_TODAY_MS);
+  });
+
   describe("metamorphic: late arrival", () => {
     it("moving check-in earlier on the same day never adds a late_arrival", () => {
       fc.assert(

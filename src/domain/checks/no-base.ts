@@ -23,6 +23,7 @@ export interface NoBaseWindow {
   city: string | null;
   estimated: boolean;
   planned: boolean;
+  crossing: boolean;
 }
 
 interface Span {
@@ -91,9 +92,11 @@ function windowsOf(items: VisibleItem[], bounds: { from: number | null; to: numb
       const zone = before.end.zone;
       const inside = (bounds.from === null || fromMs >= bounds.from) && (bounds.to === null || toMs <= bounds.to);
       const city = cityAfter(before) ?? cityBefore(after);
-      if (toMs - fromMs >= NO_BASE_TIP_HOURS * HOUR && inside && sameCity(cityAfter(before), cityBefore(after)) && !overnight(fromMs, toMs, zone)) {
+      const crossing = !sameCity(cityAfter(before), cityBefore(after));
+      const between = !crossing || (before.type === "stay" && after.type === "stay");
+      if (toMs - fromMs >= NO_BASE_TIP_HOURS * HOUR && inside && between && !overnight(fromMs, toMs, zone)) {
         const planned = plannedMs(plans, fromMs, toMs) >= NO_BASE_PLANNED_SHARE * (toMs - fromMs);
-        out.push({ before, after, fromMs, toMs, zone, city, estimated: estimatedEnds(before, after), planned });
+        out.push({ before, after, fromMs, toMs, zone, city, estimated: estimatedEnds(before, after), planned, crossing });
       }
     }
     if (next.to > reach.to) reach = next;

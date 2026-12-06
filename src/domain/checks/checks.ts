@@ -230,7 +230,7 @@ export function nightStatuses(view: Pick<TripView, "items" | "homeZone">): Night
   const stop = localDateKey(lastDeparture.start);
   while (d.toISODate() < stop) {
     const night = d.toISODate();
-    const landed = flights.filter((f) => look.dateKey(f.end) <= night).at(-1);
+    const landed = flights.filter((f) => look.dateKey(f.start) <= night && look.dateKey(f.end) <= night).at(-1);
     const zone = landed ? landed.end.zone : firstLanding.start.zone;
     const bedTime = DateTime.fromISO(`${night}T23:30`, { zone }).toMillis();
     const where = whereAt(bedTime, items, view.homeZone, look);
@@ -275,15 +275,23 @@ export function nowhereToSleep(view: PersonalTripView): Finding[] {
 }
 
 export function noBaseGap(view: PersonalTripView): Finding[] {
+  const unbooked = new Set(cityChangeNoTransport(view).map((f) => f.key));
   return noBaseWindows(view)
     .filter(isNoBaseCheck)
-    .map((w) => ({
-      key: findingKey("no_base_gap", [w.before, w.after]),
-      kind: "no_base_gap" as const,
-      sentence: noBaseSentence(w),
-      itemIds: [w.before.id, w.after.id],
-      actions: noBaseActions(view.permissions.canEdit, view.trip.id, { before: w.before, after: w.after, city: w.city, ...noBaseLocal(w) }),
-    }));
+    .flatMap((w) => {
+      const change = findingKey("city_change_no_transport", [w.before, w.after]);
+      if (w.crossing && !unbooked.has(change)) return [];
+      return [
+        {
+          key: findingKey("no_base_gap", [w.before, w.after]),
+          kind: "no_base_gap" as const,
+          sentence: noBaseSentence(w),
+          itemIds: [w.before.id, w.after.id],
+          actions: noBaseActions(view.permissions.canEdit, view.trip.id, { before: w.before, after: w.after, city: w.city, ...noBaseLocal(w) }),
+          ...(w.crossing ? { coveredBy: [change] } : {}),
+        },
+      ];
+    });
 }
 
 export function airportSwitch(view: TripView): Finding[] {
