@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { agentState, gateNote, deployStatus, GATE_MARKER, DEPLOY_WAIT_MIN, isLocalHost, packageIdOf, packageRows, parseCwds, parsePlan, parseProcesses, parseWorktrees, processesIn, prStage, readyToDeploy, summarizeChecks, summarizeVerdicts, toolOf } from "../../tools/dashboard-lib.mjs";
 
 const NOW = Date.parse("2026-12-04T12:00:00Z");
+const OWNER = "kenneth-yu";
 
 describe("plan parsing", () => {
   it("reads wave packages from headings and later ones from bullets, once each", () => {
@@ -73,15 +74,27 @@ describe("pull requests", () => {
 
   it("marks a verdict fresh only when it names the head commit, and lists the reviewers the paths need", () => {
     const comments = [
-      { body: "## QA review\n\nVerdict: approve at abc1234", createdAt: "2026-12-04T10:00:00Z" },
-      { body: "## Product review\n\nVerdict: send back at 0000000", createdAt: "2026-12-04T10:00:00Z" },
+      { author: { login: OWNER }, body: "## QA review\n\nVerdict: approve at abc1234", createdAt: "2026-12-04T10:00:00Z" },
+      { author: { login: OWNER }, body: "## Product review\n\nVerdict: send back at 0000000", createdAt: "2026-12-04T10:00:00Z" },
     ];
-    const verdicts = summarizeVerdicts(comments, "abc1234ffff", ["src/app/trips/[tripId]/nav.tsx"]);
+    const verdicts = summarizeVerdicts(comments, "abc1234ffff", ["src/app/trips/[tripId]/nav.tsx"], OWNER);
     const qa = verdicts.find((v) => v.role === "qa");
     const product = verdicts.find((v) => v.role === "product");
     expect(qa).toMatchObject({ outcome: "positive", fresh: true, required: true });
     expect(product).toMatchObject({ outcome: "negative", fresh: false });
     expect(verdicts.find((v) => v.role === "ux")).toMatchObject({ outcome: "none", required: true });
+  });
+
+  it("shows the verdict the merge gate counts: the latest by creation time, from the owner only", () => {
+    const comments = [
+      { author: { login: OWNER }, body: "## QA review\n\nVerdict: send back at abc1234", createdAt: "2026-12-04T11:00:00Z", updatedAt: "2026-12-04T11:00:00Z" },
+      { author: { login: OWNER }, body: "## QA review\n\nVerdict: approve at abc1234", createdAt: "2026-12-04T10:00:00Z", updatedAt: "2026-12-04T12:00:00Z" },
+      { author: { login: "someone-else" }, body: "## QA review\n\nVerdict: approve at abc1234", createdAt: "2026-12-04T13:00:00Z" },
+      { author: { login: "someone-else" }, body: "## Security review\n\nVerdict: clear at abc1234", createdAt: "2026-12-04T13:00:00Z" },
+    ];
+    const verdicts = summarizeVerdicts(comments, "abc1234ffff", ["src/app/trips/[tripId]/nav.tsx"], OWNER);
+    expect(verdicts.find((v) => v.role === "qa")).toMatchObject({ outcome: "negative", at: "2026-12-04T11:00:00Z" });
+    expect(verdicts.find((v) => v.role === "security")).toBeUndefined();
   });
 
   it("gives a stage from draft, CI, labels and fresh verdicts", () => {

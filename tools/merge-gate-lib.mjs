@@ -257,18 +257,27 @@ export function pushStart(commits, verifiedMerges, runsFor) {
   return null;
 }
 
+export function trustedComments(comments, reviewerLogin) {
+  return comments
+    .filter((c) => c.author === reviewerLogin && c.authorType !== "Bot")
+    .map((c) => ({ ...c, time: Date.parse(c.createdAt) }))
+    .sort((a, b) => a.time - b.time);
+}
+
+export function latestVerdict(trusted, reviewerKey) {
+  return trusted
+    .map((comment) => ({ comment, verdict: parseVerdict(comment.body) }))
+    .findLast((x) => x.verdict !== null && x.verdict.reviewer === reviewerKey) ?? null;
+}
+
 function reasonsForVerdicts(input, reviewers) {
   const needed = new Set(reviewers);
   const required = REVIEWERS.filter((r) => needed.has(r.key));
-  const trusted = input.comments
-    .filter((c) => c.author === input.reviewerLogin && c.authorType !== "Bot")
-    .map((c) => ({ ...c, time: Date.parse(c.updatedAt) }))
-    .sort((a, b) => a.time - b.time);
+  const trusted = trustedComments(input.comments, input.reviewerLogin);
   const head = headOf(input);
   const reasons = [];
   for (const reviewer of required) {
-    const verdicts = trusted.map((comment) => ({ comment, verdict: parseVerdict(comment.body) })).filter((x) => x.verdict && x.verdict.reviewer === reviewer.key);
-    const latest = verdicts[verdicts.length - 1];
+    const latest = latestVerdict(trusted, reviewer.key);
     if (!latest) {
       reasons.push(`No ${reviewer.label} review verdict on the pull request.`);
       continue;
@@ -362,7 +371,7 @@ export function buildInput(raw, reviewerLogin, repo) {
   need(Array.isArray(commits) && commits.every((c) => typeof c.sha === "string" && Array.isArray(c.parents)), "The commits could not be listed.");
   need(commits.length === pr.commits, `Only ${commits.length} of ${pr.commits} commits could be listed.`);
   need(commits.length > 0 && commits[commits.length - 1].sha === pr.head.sha, "The last listed commit is not the head, so the commit list is not current.");
-  need(Array.isArray(comments) && comments.every((c) => typeof c.user?.login === "string" && typeof c.updated_at === "string" && typeof c.body === "string"), "The comments could not be read.");
+  need(Array.isArray(comments) && comments.every((c) => typeof c.user?.login === "string" && typeof c.created_at === "string" && Number.isFinite(Date.parse(c.created_at)) && typeof c.body === "string"), "The comments could not be read.");
   need(Array.isArray(checkRuns) && Number.isInteger(checkRunsTotal) && checkRuns.length === checkRunsTotal, "The check runs could not all be read.");
   need(Number.isInteger(compare?.behind_by), "How far the branch is behind main could not be read.");
   need(Array.isArray(riskRaisedAt) && riskRaisedAt.every((t) => typeof t === "string" && Number.isFinite(Date.parse(t))), `When the ${RISK_LABEL} label was added could not be read.`);
@@ -376,7 +385,7 @@ export function buildInput(raw, reviewerLogin, repo) {
     lines: Number.isInteger(pr.additions) && Number.isInteger(pr.deletions) ? pr.additions + pr.deletions : null,
     riskRaisedAt: riskRaisedAt.map((t) => Date.parse(t)),
     changedFiles: pr.changed_files,
-    comments: comments.map((c) => ({ author: c.user.login, authorType: c.user.type, body: c.body, updatedAt: c.updated_at })),
+    comments: comments.map((c) => ({ author: c.user.login, authorType: c.user.type, body: c.body, createdAt: c.created_at })),
     commits: commits.map((c) => ({ sha: c.sha, parents: c.parents.map((p) => p.sha) })),
     checkRuns: checkRuns.map((r) => ({ id: r.id, name: r.name, status: r.status, conclusion: r.conclusion, appSlug: r.app ? r.app.slug : "", startedAt: r.started_at })),
     behindBy: compare.behind_by,
