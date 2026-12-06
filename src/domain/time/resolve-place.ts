@@ -58,6 +58,12 @@ const ALIASES: Record<string, string> = {
   "hong kong sar": "HK",
 };
 
+const CITY_STATES: Readonly<Record<string, string>> = {
+  HK: "Hong Kong",
+  MO: "Macau",
+  SG: "Singapore",
+};
+
 const normalize = (s: string) =>
   s
     .normalize("NFD")
@@ -116,7 +122,7 @@ export function resolvePlace(query: PlaceQuery, ctx: ResolveContext = {}): Place
   if (ctx.geocoded) {
     const zone = tzlookup(ctx.geocoded.lat, ctx.geocoded.lng);
     const agrees = !candidates.length || candidates.some((c) => c.zone === zone);
-    const city = query.city ?? candidates[0]?.city ?? null;
+    const city = query.city ?? candidates[0]?.city ?? named.map((c) => CITY_STATES[c.code]).find(Boolean) ?? null;
     if (agrees) return { status: "sure", zone, city, source: "address lookup" };
     return {
       status: "check",
@@ -158,13 +164,22 @@ export function resolvePlace(query: PlaceQuery, ctx: ResolveContext = {}): Place
   }
 
   const singleZone = named.find((c) => c.zones.length === 1);
-  if (singleZone) return { status: "sure", zone: singleZone.zones[0], city: query.city ?? null, source: "country" };
+  if (singleZone) return { status: "sure", zone: singleZone.zones[0], city: query.city ?? CITY_STATES[singleZone.code] ?? null, source: "country" };
   if (named.length) return { status: "unknown", reason: `${named[0].name} has more than one time zone, and we could not find ${label} in it. Add the city.` };
   return { status: "unknown", reason: `We could not tell where ${label} is. Add the city and country.` };
 }
 
 function countryName(code: string): string {
   return byCode.get(code)?.name ?? code;
+}
+
+export function keptCity<T extends { name?: string; address?: string; city?: string }>(before: T | null | undefined, after: T): T {
+  if (after.city || !before?.city) return after;
+  const old = resolvePlace({ city: before.city });
+  const text = [after.address, after.name].filter(Boolean).join(", ");
+  const now = text ? resolvePlace({ address: text }) : null;
+  const noCitySameZone = old.status !== "unknown" && now !== null && now.status !== "unknown" && now.city === null && now.zone === old.zone;
+  return noCitySameZone ? { ...after, city: before.city } : after;
 }
 
 export interface PlaceContext {

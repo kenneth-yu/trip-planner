@@ -57,14 +57,18 @@ export async function restoreDeadlineAction(raw: unknown): Promise<CheckResult> 
 
 const SeenInput = z.object({ tripId: z.string().uuid() });
 
-export async function markAttentionSeenAction(raw: unknown): Promise<CheckResult> {
+export interface SeenResult {
+  ok: boolean;
+  marked: number;
+}
+
+export async function markAttentionSeenAction(raw: unknown): Promise<SeenResult> {
   const input = SeenInput.parse(raw);
   const { ctx, requester } = await loadTripPage(input.tripId);
   try {
-    await markAttentionSeen(ctx, input.tripId, requester);
-    return { ok: true };
+    return { ok: true, marked: await markAttentionSeen(ctx, input.tripId, requester) };
   } catch (e) {
-    if (e instanceof AccessDenied) return { ok: false };
+    if (e instanceof AccessDenied) return { ok: false, marked: 0 };
     throw e;
   }
 }

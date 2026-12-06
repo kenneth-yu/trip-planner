@@ -114,8 +114,8 @@ export function summarizeChecks(rollup) {
   return { required, failingOther, overall };
 }
 
-export function summarizeVerdicts(comments, headSha, paths) {
-  const needed = new Set(requiredReviewers(paths));
+export function summarizeVerdicts(comments, headSha, paths, context = {}) {
+  const needed = new Set(requiredReviewers(paths, context));
   const latest = new Map();
   for (const comment of comments ?? []) {
     const verdict = parseVerdict(comment.body ?? "");

@@ -108,6 +108,8 @@
     "to": 4,
     "city": "Tokyo",
     "cityIndex": 0,
+    "where": "Tokyo",
+    "stayId": null,
     "nights": 3,
     "stays": [
      "Hotel Gracery Shinjuku"
@@ -125,6 +127,8 @@
     "to": 7,
     "city": "Kyoto",
     "cityIndex": 1,
+    "where": "Kyoto",
+    "stayId": null,
     "nights": 3,
     "stays": [
      "Ace Hotel Kyoto"
@@ -487,7 +491,7 @@
    "weekday": "Sun",
    "day": "7",
    "month": "Mar",
-   "cityIndex": null,
+   "tone": null,
    "city": null,
    "busy": true,
    "needsAttention": false,
@@ -498,7 +502,7 @@
    "weekday": "Mon",
    "day": "8",
    "month": null,
-   "cityIndex": 0,
+   "tone": 0,
    "city": "Tokyo",
    "busy": true,
    "needsAttention": false,
@@ -509,7 +513,7 @@
    "weekday": "Tue",
    "day": "9",
    "month": null,
-   "cityIndex": 0,
+   "tone": 0,
    "city": "Tokyo",
    "busy": true,
    "needsAttention": false,
@@ -520,7 +524,7 @@
    "weekday": "Wed",
    "day": "10",
    "month": null,
-   "cityIndex": 0,
+   "tone": 0,
    "city": "Tokyo",
    "busy": true,
    "needsAttention": false,
@@ -531,7 +535,7 @@
    "weekday": "Thu",
    "day": "11",
    "month": null,
-   "cityIndex": 1,
+   "tone": 1,
    "city": "Kyoto",
    "busy": true,
    "needsAttention": false,
@@ -542,7 +546,7 @@
    "weekday": "Fri",
    "day": "12",
    "month": null,
-   "cityIndex": 1,
+   "tone": 1,
    "city": "Kyoto",
    "busy": true,
    "needsAttention": true,
@@ -553,7 +557,7 @@
    "weekday": "Sat",
    "day": "13",
    "month": null,
-   "cityIndex": 1,
+   "tone": 1,
    "city": "Kyoto",
    "busy": true,
    "needsAttention": true,
@@ -564,7 +568,7 @@
    "weekday": "Sun",
    "day": "14",
    "month": null,
-   "cityIndex": null,
+   "tone": null,
    "city": null,
    "busy": true,
    "needsAttention": false,
@@ -606,7 +610,7 @@
     "bar": [
      null,
      {
-      "cityIndex": 0,
+      "tone": 0,
       "first": true,
       "last": false
      }
@@ -631,12 +635,12 @@
     "morningCityIndex": 0,
     "bar": [
      {
-      "cityIndex": 0,
+      "tone": 0,
       "first": false,
       "last": false
      },
      {
-      "cityIndex": 0,
+      "tone": 0,
       "first": false,
       "last": false
      }
@@ -661,12 +665,12 @@
     "morningCityIndex": 0,
     "bar": [
      {
-      "cityIndex": 0,
+      "tone": 0,
       "first": false,
       "last": false
      },
      {
-      "cityIndex": 0,
+      "tone": 0,
       "first": false,
       "last": false
      }
@@ -691,12 +695,12 @@
     "morningCityIndex": 0,
     "bar": [
      {
-      "cityIndex": 0,
+      "tone": 0,
       "first": false,
       "last": true
      },
      {
-      "cityIndex": 1,
+      "tone": 1,
       "first": true,
       "last": false
      }
@@ -721,12 +725,12 @@
     "morningCityIndex": 1,
     "bar": [
      {
-      "cityIndex": 1,
+      "tone": 1,
       "first": false,
       "last": false
      },
      {
-      "cityIndex": 1,
+      "tone": 1,
       "first": false,
       "last": false
      }
@@ -751,12 +755,12 @@
     "morningCityIndex": 1,
     "bar": [
      {
-      "cityIndex": 1,
+      "tone": 1,
       "first": false,
       "last": false
      },
      {
-      "cityIndex": 1,
+      "tone": 1,
       "first": false,
       "last": false
      }
@@ -781,7 +785,7 @@
     "morningCityIndex": 1,
     "bar": [
      {
-      "cityIndex": 1,
+      "tone": 1,
       "first": false,
       "last": true
      },

@@ -7,6 +7,7 @@ import { googleCalendarRest } from "./google/calendar-api";
 import { accessTokenSource, googleOAuthConfig } from "./google/oauth";
 import { defaultContext, type ServiceContext } from "./services/context";
 import { syncTripMirrors } from "./services/mirror-service";
+import { gmailGoogle } from "./google/import-guard";
 import { serverEnv } from "./env";
 import { nominatimGeocoder, type Geocoder } from "./places/geocoder";
 
@@ -36,6 +37,7 @@ export async function requestContext(): Promise<ServiceContext> {
     {
       appUrl: appUrl(),
       geocoder,
+      gmail: gmailGoogle(appUrl()),
       googleFor: async (userId) => {
         const cfg = googleOAuthConfig(appUrl());
         if (!cfg) return null;

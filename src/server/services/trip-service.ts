@@ -11,7 +11,7 @@ import { withoutBookedOnly } from "@/domain/drafts";
 import { inputToProposal, InputProblem, placeQueries } from "@/domain/import/quick-add";
 import { placeContextFor } from "./place-service";
 import type { ProposedItem } from "@/domain/import/proposal";
-import type { PlaceContext } from "@/domain/time/resolve-place";
+import { keptCity, type PlaceContext } from "@/domain/time/resolve-place";
 import type { Item, Requester, TripAggregate, Visibility } from "@/domain/types";
 import { orderTrips, type TripListing } from "@/domain/timeline/trip-order";
 import { defaultTravelers, storedTravelers } from "@/domain/people/personal";
@@ -206,6 +206,7 @@ export async function changeItem(ctx: ServiceContext, tripId: string, itemId: st
     if (!before || !canSeeItem(before, requester)) throw new NotFound();
     assertCanEditItem(agg, requester, before);
     const patch = patchFor(before, agg);
+    if (patch.location) patch.location = keptCity(before.location, patch.location);
     if ((patch.visibility || patch.visibleToUserIds || patch.showAsBusy !== undefined) && before.createdBy !== actorId) {
       throw new AccessDenied("Only the person who added this can change who sees it.");
     }

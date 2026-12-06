@@ -1,12 +1,37 @@
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { appUrl } from "@/server/app-context";
 import { currentUser } from "@/server/auth/session";
 import { GoogleAuthorizationError } from "@/server/google/calendar-api";
-import { FAKE_ACCESS_TOKEN, FAKE_CODE, fakeGoogleActive, IMPORT_CALLBACK_PATH, importIsRateLimited, importOAuthConfig, importPagePath } from "@/server/google/import-guard";
-import { exchangeImportCode, IMPORT_COOKIE, IMPORT_FLOW_COOKIE, IMPORT_FLOW_PATH, IMPORT_SEEN_COOKIE, IMPORT_SEEN_MAX_AGE_S, ImportConsentMissing, openImportFlow, openImportState, sealImportToken } from "@/server/google/import-oauth";
+import { FAKE_ACCESS_TOKEN, FAKE_CODE, fakeGoogleActive, fakeRefreshTokenFor, IMPORT_CALLBACK_PATH, importIsRateLimited, importOAuthConfig, importPagePath } from "@/server/google/import-guard";
+import { exchangeImportCode, exchangeSyncCode, IMPORT_COOKIE, IMPORT_FLOW_COOKIE, IMPORT_FLOW_PATH, IMPORT_SEEN_COOKIE, IMPORT_SEEN_MAX_AGE_S, ImportConsentMissing, modeOf, openImportFlow, openImportState, sealImportToken } from "@/server/google/import-oauth";
+import type { GoogleOAuthConfig } from "@/server/google/oauth";
+import { connectGmailSync, firstGmailCheck } from "@/server/services/gmail-sync-service";
+import { loadTripPage } from "@/server/web";
+import { AccessDenied } from "@/domain/visibility/project";
+import type { ConnectProblem } from "@/app/trips/[tripId]/import/gmail/messages";
+
+export const maxDuration = 60;
 
 type Outcome = { kind: "connected"; sealed: ReturnType<typeof sealImportToken> } | { kind: "declined" | "expired" | "failed" };
+
+async function connectSync(cfg: GoogleOAuthConfig, tripId: string, code: string, verifier: string): Promise<"on" | ConnectProblem> {
+  try {
+    const fake = fakeGoogleActive() ? fakeRefreshTokenFor(code) : null;
+    const refreshToken = fake ?? (await exchangeSyncCode(cfg, code, verifier)).refreshToken;
+    const { ctx, requester } = await loadTripPage(tripId);
+    await connectGmailSync(ctx, tripId, requester, refreshToken);
+    return await firstGmailCheck(ctx, tripId, requester);
+  } catch (e) {
+    unstable_rethrow(e);
+    if (e instanceof ImportConsentMissing) return "declined";
+    if (e instanceof GoogleAuthorizationError) return "expired";
+    if (e instanceof AccessDenied) return "failed";
+    if (!(e instanceof Error)) throw e;
+    console.error(`Gmail sync connect failed: ${e.name}`);
+    return "failed";
+  }
+}
 
 export async function GET(request: Request) {
   const user = await currentUser();
@@ -18,9 +43,13 @@ export async function GET(request: Request) {
   const flow = state ? openImportFlow(jar.get(IMPORT_FLOW_COOKIE)?.value, state) : null;
   jar.delete({ name: IMPORT_FLOW_COOKIE, path: IMPORT_FLOW_PATH });
   if (!state) redirect("/");
-  const page = importPagePath(state.tripId);
   const cfg = importOAuthConfig(appUrl());
   const code = url.searchParams.get("code");
+  if (modeOf(state) === "sync") {
+    const outcome = !flow || !cfg ? "failed" : !code || url.searchParams.get("error") ? "declined" : await connectSync(cfg, state.tripId, code, flow.verifier);
+    redirect(`/trips/${state.tripId}/import${outcome === "on" ? "" : `?gmail=${outcome}`}`);
+  }
+  const page = importPagePath(state.tripId);
   let outcome: Outcome;
   if (!flow || !cfg) outcome = { kind: "failed" };
   else if (!code || url.searchParams.get("error")) outcome = { kind: "declined" };

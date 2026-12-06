@@ -34,14 +34,16 @@ export async function loadAttentionCounts(ctx: ServiceContext, view: TripView, r
   return open ? attentionCounts(open) : null;
 }
 
-export async function markAttentionSeen(ctx: ServiceContext, tripId: string, requester: Requester): Promise<void> {
+export async function markAttentionSeen(ctx: ServiceContext, tripId: string, requester: Requester): Promise<number> {
   const view = await getTripView(ctx, tripId, requester);
   const open = await loadOpenAttention(ctx, view, requester);
   if (requester.kind !== "member" || !open) throw new AccessDenied();
   const keys = unseenKeys(open);
-  if (keys.length === 0) return;
-  await ctx.db
+  if (keys.length === 0) return 0;
+  const marked = await ctx.db
     .insert(t.attentionSeen)
     .values(keys.map((seenKey) => ({ tripId, userId: requester.userId, seenKey, seenAt: ctx.now() })))
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ seenKey: t.attentionSeen.seenKey });
+  return marked.length;
 }

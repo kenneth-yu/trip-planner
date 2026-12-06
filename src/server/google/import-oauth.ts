@@ -20,8 +20,16 @@ function parseJson(text: string): unknown {
   }
 }
 
-const ImportState = z.object({ userId: z.string(), tripId: z.string(), exp: z.number(), nonce: z.string().min(16) });
+const IMPORT_MODES = ["import", "sync"] as const;
+export type ImportMode = (typeof IMPORT_MODES)[number];
+export const ImportModeParam = z.enum(IMPORT_MODES).catch("import");
+
+const ImportState = z.object({ userId: z.string(), tripId: z.string(), exp: z.number(), nonce: z.string().min(16), mode: z.enum(IMPORT_MODES).optional() });
 export type ImportState = z.infer<typeof ImportState>;
+
+export function modeOf(state: ImportState): ImportMode {
+  return state.mode ?? "import";
+}
 
 const mac = (body: string) => createHmac("sha256", appSecret()).update(`google-import-state:${body}`).digest("base64url");
 
@@ -48,12 +56,12 @@ export class ImportConsentMissing extends Error {
 const Flow = z.object({ userId: z.string(), tripId: z.string(), nonce: z.string(), verifier: z.string(), exp: z.number() });
 export type ImportFlow = z.infer<typeof Flow>;
 
-export function startImportFlow(userId: string, tripId: string, nowMs = Date.now()): { state: string; challenge: string; cookie: { value: string; maxAgeS: number } } {
+export function startImportFlow(userId: string, tripId: string, nowMs = Date.now(), mode: ImportMode = "import"): { state: string; challenge: string; cookie: { value: string; maxAgeS: number } } {
   const nonce = randomBytes(24).toString("base64url");
   const verifier = randomBytes(48).toString("base64url");
   const exp = nowMs + IMPORT_WINDOW_MS;
   return {
-    state: sealImportState({ userId, tripId, exp, nonce }),
+    state: sealImportState(mode === "sync" ? { userId, tripId, exp, nonce, mode } : { userId, tripId, exp, nonce }),
     challenge: createHash("sha256").update(verifier).digest("base64url"),
     cookie: { value: encryptSecret(JSON.stringify({ userId, tripId, nonce, verifier, exp })), maxAgeS: IMPORT_WINDOW_MS / 1000 },
   };
@@ -87,6 +95,20 @@ export async function exchangeImportCode(cfg: GoogleOAuthConfig, code: string, v
   const tokens = await tokenRequest({ code, code_verifier: verifier, client_id: cfg.clientId, client_secret: cfg.clientSecret, redirect_uri: cfg.redirectUri, grant_type: "authorization_code" }, fetchImpl);
   if (!tokens.scope.split(" ").includes(IMPORT_SCOPE)) throw new ImportConsentMissing();
   return { accessToken: tokens.access_token, expiresInS: tokens.expires_in, email: emailFromIdToken(tokens.id_token) };
+}
+
+export class SyncTokenMissing extends Error {
+  constructor() {
+    super("Google did not give offline access.");
+    this.name = "SyncTokenMissing";
+  }
+}
+
+export async function exchangeSyncCode(cfg: GoogleOAuthConfig, code: string, verifier: string, fetchImpl: typeof fetch = fetch): Promise<{ refreshToken: string }> {
+  const tokens = await tokenRequest({ code, code_verifier: verifier, client_id: cfg.clientId, client_secret: cfg.clientSecret, redirect_uri: cfg.redirectUri, grant_type: "authorization_code" }, fetchImpl);
+  if (!tokens.scope.split(" ").includes(IMPORT_SCOPE)) throw new ImportConsentMissing();
+  if (!tokens.refresh_token) throw new SyncTokenMissing();
+  return { refreshToken: tokens.refresh_token };
 }
 
 const Held = z.object({ userId: z.string(), tripId: z.string(), accessToken: z.string(), email: z.string().optional(), exp: z.number() });

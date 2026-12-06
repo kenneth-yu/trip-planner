@@ -63,7 +63,7 @@ export default async function VisitorPage({ params, searchParams }: PageProps<"/
             {query.view === "grid" ? (
               <>
                 <section className={pageStyles.gridWrap}>
-                  <TripGridView grid={grid} selectedKey={selected} dayHref={(key) => `?view=grid&day=${key}`} checkHref={() => null} />
+                  <TripGridView grid={grid} selectedKey={selected} dayHref={(key) => `?view=grid&day=${key}`} itemHref={null} checkHref={() => null} />
                 </section>
                 <p>
                   <Link href={here}>Back to now</Link>

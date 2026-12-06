@@ -39,6 +39,8 @@
     "to": 2,
     "city": "Chicago",
     "cityIndex": 0,
+    "where": "Chicago",
+    "stayId": null,
     "nights": 2,
     "stays": [
      "Thompson Chicago"
@@ -128,7 +130,7 @@
    "weekday": "Fri",
    "day": "16",
    "month": "Apr",
-   "cityIndex": 0,
+   "tone": 0,
    "city": "Chicago",
    "busy": true,
    "needsAttention": false,
@@ -139,7 +141,7 @@
    "weekday": "Sat",
    "day": "17",
    "month": null,
-   "cityIndex": 0,
+   "tone": 0,
    "city": "Chicago",
    "busy": false,
    "needsAttention": false,
@@ -150,7 +152,7 @@
    "weekday": "Sun",
    "day": "18",
    "month": null,
-   "cityIndex": null,
+   "tone": null,
    "city": null,
    "busy": true,
    "needsAttention": false,
@@ -170,7 +172,7 @@
     "bar": [
      null,
      {
-      "cityIndex": 0,
+      "tone": 0,
       "first": true,
       "last": false
      }
@@ -195,12 +197,12 @@
     "morningCityIndex": 0,
     "bar": [
      {
-      "cityIndex": 0,
+      "tone": 0,
       "first": false,
       "last": false
      },
      {
-      "cityIndex": 0,
+      "tone": 0,
       "first": false,
       "last": false
      }
@@ -225,7 +227,7 @@
     "morningCityIndex": 0,
     "bar": [
      {
-      "cityIndex": 0,
+      "tone": 0,
       "first": false,
       "last": true
      },

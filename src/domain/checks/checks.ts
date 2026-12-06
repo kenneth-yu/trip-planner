@@ -12,12 +12,14 @@ import {
   busyOverlapActions,
   cityChangeActions,
   lateArrivalActions,
+  noBaseActions,
   outsidePlacesActions,
   overlapActions,
   riskyConnectionActions,
   sameBookingActions,
   sameBookingKeep,
   stayAfterLeavingActions,
+  stayCityActions,
   sleepActions,
   stayLabel,
   tightConnectionActions,
@@ -27,6 +29,7 @@ import {
 } from "./actions";
 import type { Zone } from "../types";
 import { wholeTripView, type PersonalTripView } from "../people/personal";
+import { isNoBaseCheck, noBaseLocal, noBaseSentence, noBaseWindows } from "./no-base";
 
 export const CHECK_KINDS = [
   "overlapping_stays",
@@ -41,8 +44,10 @@ export const CHECK_KINDS = [
   "tight_connection",
   "busy_overlap",
   "unsure_place",
+  "stay_city_unknown",
   "wrong_time",
   "risky_connection",
+  "no_base_gap",
 ] as const;
 
 export type CheckKind = (typeof CHECK_KINDS)[number];
@@ -256,6 +261,18 @@ export function nowhereToSleep(view: PersonalTripView): Finding[] {
     }));
 }
 
+export function noBaseGap(view: PersonalTripView): Finding[] {
+  return noBaseWindows(view)
+    .filter(isNoBaseCheck)
+    .map((w) => ({
+      key: findingKey("no_base_gap", [w.before, w.after]),
+      kind: "no_base_gap" as const,
+      sentence: noBaseSentence(w),
+      itemIds: [w.before.id, w.after.id],
+      actions: noBaseActions(view.permissions.canEdit, view.trip.id, { before: w.before, after: w.after, city: w.city, ...noBaseLocal(w) }),
+    }));
+}
+
 export function airportSwitch(view: TripView): Finding[] {
   const flights = of(view, "flight");
   const out: Finding[] = [];
@@ -394,6 +411,18 @@ export function unsurePlace(view: TripView): Finding[] {
     }));
 }
 
+export function stayCityUnknown(view: TripView): Finding[] {
+  return of(view, "stay")
+    .filter((s) => s.status === "confirmed" && s.flags.length === 0 && itemCity(s) === null)
+    .map((s) => ({
+      key: findingKey("stay_city_unknown", [s]),
+      kind: "stay_city_unknown" as const,
+      sentence: `We can't tell which city ${label(s)} is in. Add the city so it shows in the right place.`,
+      itemIds: [s.id],
+      actions: stayCityActions(view.permissions.canEdit, view.trip.id, s),
+    }));
+}
+
 export function smartFindings(view: TripView): Finding[] {
   const canEdit = view.permissions.canEdit;
   return smartChecks(view).map((c) => ({
@@ -411,6 +440,7 @@ export const CHECKS: ((view: PersonalTripView) => Finding[])[] = [
   stayAfterLeaving,
   overlappingStays,
   nowhereToSleep,
+  noBaseGap,
   airportSwitch,
   cityChangeNoTransport,
   lateArrival,
@@ -418,6 +448,7 @@ export const CHECKS: ((view: PersonalTripView) => Finding[])[] = [
   tightConnection,
   busyOverlap,
   unsurePlace,
+  stayCityUnknown,
   smartFindings,
 ];
 
@@ -429,6 +460,7 @@ const PRIORITY: CheckKind[] = [
   "overlapping_stays",
   "city_change_no_transport",
   "nowhere_to_sleep",
+  "no_base_gap",
   "late_arrival",
   "risky_connection",
   "wrong_time",
@@ -436,6 +468,7 @@ const PRIORITY: CheckKind[] = [
   "plan_outside_places",
   "airport_switch",
   "busy_overlap",
+  "stay_city_unknown",
 ];
 
 export function byImportance<T extends Pick<Finding, "kind">>(findings: T[]): T[] {

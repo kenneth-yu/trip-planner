@@ -10,15 +10,11 @@ export function MarkSeen({ tripId, unseen }: { tripId: string; unseen: number })
   const send = useSend();
   useEffect(() => {
     if (unseen === 0) return;
-    let current = true;
     async function record() {
       const result = await send(() => markAttentionSeenAction({ tripId }));
-      if (current && result.sent && result.value.ok) router.refresh();
+      if (result.sent && result.value.marked > 0) router.refresh();
     }
     void record();
-    return () => {
-      current = false;
-    };
   }, [tripId, unseen, router, send]);
   return null;
 }

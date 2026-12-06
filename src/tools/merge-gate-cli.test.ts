@@ -27,6 +27,8 @@ interface Options {
   commitList?: Array<{ sha: string; parents: string[] }>;
   failingCheck?: boolean;
   runningCheck?: boolean;
+  riskEvents?: string[];
+  labels?: string[];
 }
 
 function routesFor(options: Options): Route[] {
@@ -49,7 +51,9 @@ function routesFor(options: Options): Route[] {
     draft: false,
     changed_files: files.length,
     commits: options.commitList?.length ?? 1,
-    labels: [],
+    labels: (options.labels ?? []).map((name) => ({ name })),
+    additions: 10,
+    deletions: 2,
     body: options.body ?? "",
     merge_commit_sha: "c".repeat(40),
   };
@@ -64,8 +68,9 @@ function routesFor(options: Options): Route[] {
     { match: `${base}/pulls?base=`, out: "" },
     { match: `${base}/commits/${head}/check-runs?per_page=100`, out: lines([{ total: options.checkRunsTotal ?? checks.length, runs: checks }]) },
     { match: `${base}/compare/main...${head}`, out: JSON.stringify(options.behindBy === null ? {} : { behind_by: options.behindBy ?? 0, status: "ahead" }) },
-    { match: `${base}/pulls/${number}/files`, out: lines(files.map((filename) => ({ filename }))) },
+    { match: `${base}/pulls/${number}/files`, out: lines(files.map((filename) => ({ filename, additions: 5, deletions: 1 }))) },
     { match: `${base}/issues/${number}/comments`, out: lines(options.comments ?? []) },
+    { match: `${base}/issues/${number}/events`, out: lines(options.riskEvents ?? []) },
     { match: `${base}/pulls/${number}/commits`, out: lines((options.commitList ?? [{ sha: head, parents: ["d".repeat(40)] }]).map((c) => ({ sha: c.sha, parents: c.parents.map((sha) => ({ sha })) }))) },
     { match: `${base}/pulls/${number} `, out: JSON.stringify(pr) },
     { match: `${base}/pulls/${number}`, out: JSON.stringify(pr) },
@@ -100,14 +105,14 @@ describe("merge-gate.mjs against a fake GitHub", () => {
 
   it("writes the validated Semver level into the merge commit for a pull request that changes the app", () => {
     const head = headOf(7);
-    const comments = [verdict("approve", "QA", head), verdict("clear", "Security", head), verdict("approve", "Product", head)];
+    const comments = [verdict("approve", "QA", head), verdict("clear", "Security", head), verdict("approve", "Architect", head)];
     const { calls } = sweep([7], [{ number: 7, files: ["src/server/services/a.ts"], body: "Notes\n\nSemver: minor\n", comments }]);
     expect(calls.find((c) => c.includes("/pulls/7/merge"))).toBe(`api -X PUT repos/${REPO}/pulls/7/merge -f merge_method=merge -f sha=${head} -f commit_message=Semver: minor [gate]`);
   });
 
   it("does not merge, and says why, when a pull request that changes the app has no Semver line", () => {
     const head = headOf(7);
-    const comments = [verdict("approve", "QA", head), verdict("clear", "Security", head), verdict("approve", "Product", head)];
+    const comments = [verdict("approve", "QA", head), verdict("clear", "Security", head), verdict("approve", "Architect", head)];
     const { calls } = sweep([7], [{ number: 7, files: ["src/server/services/a.ts"], body: "no version", comments }]);
     expect(calls.some((c) => c.includes("/merge -f merge_method"))).toBe(false);
     expect(calls.some((c) => c.includes(`-X POST repos/${REPO}/issues/7/comments`) && c.includes("Semver"))).toBe(true);
@@ -160,14 +165,14 @@ describe("merge-gate.mjs against a fake GitHub", () => {
   });
 
   describe("spending as little of GitHub's API budget as it can", () => {
-    it("reads a pull request with six calls, and says how many each one took and what is left of the budget", () => {
+    it("reads a pull request with seven calls, and says how many each one took and what is left of the budget", () => {
       const { result, calls } = sweep([7], [{ number: 7 }]);
       const reads = calls.filter((c) => c.startsWith("api") && !c.includes("-X") && !c.includes("pulls?state=open") && !c.includes("pulls?base=") && !c.includes("rate_limit"));
-      expect(reads).toHaveLength(6);
-      expect(result.stdout).toContain("#7: 6 API calls");
+      expect(reads).toHaveLength(7);
+      expect(result.stdout).toContain("#7: 7 API calls");
       expect(result.stdout).toContain("#7: 3 API calls to merge");
       expect(result.stdout).toContain("Rate budget: 900 of 1000 calls left, resets at 2026-");
-      expect(result.stdout).toContain("This run made 10.");
+      expect(result.stdout).toContain("This run made 11.");
     });
 
     it("asks for whole pages", () => {
@@ -211,22 +216,19 @@ describe("merge-gate.mjs against a fake GitHub", () => {
       expect(calls.some((c) => c.includes("/pulls/8"))).toBe(false);
     });
 
-    it("stops the run when the limit is hit while refusing a merge, while deleting the merged branch, or while saying the token is missing", () => {
+    it.each<[string, Options, string, Record<string, string>]>([
+      ["refusing a merge", { number: 7, mergeFails: true }, `-X POST ${REPO_BASE}/issues/7/comments`, {}],
+      ["deleting the merged branch", { number: 7 }, `-X DELETE ${REPO_BASE}/git/refs/heads/`, {}],
+      ["saying the token is missing", { number: 7 }, `-X POST ${REPO_BASE}/issues/7/comments`, { GATE_TOKEN: "" }],
+    ])("stops the run when the limit is hit while %s", (_while, options, failing, env) => {
       const limit = "gh: API rate limit exceeded for installation. (HTTP 403)";
-      const cases: Array<[string, Options, string, Record<string, string>]> = [
-        ["a refused merge's comment", { number: 7, mergeFails: true }, `-X POST ${REPO_BASE}/issues/7/comments`, {}],
-        ["the branch delete", { number: 7 }, `-X DELETE ${REPO_BASE}/git/refs/heads/`, {}],
-        ["the missing token comment", { number: 7 }, `-X POST ${REPO_BASE}/issues/7/comments`, { GATE_TOKEN: "" }],
-      ];
-      for (const [, options, failing, env] of cases) {
-        const routes = routesFor(options).map((route) => (route.match === failing ? { match: route.match, fail: limit } : route));
-        const harness = makeHarness({ pullRefs: [7, 8] });
-        harness.setRoutes([budget(900), { match: "pulls?state=open", out: listed(7, 8) }, ...routes, ...routesFor({ number: 8 })]);
-        const result = harness.run(process.execPath, [tool, "--sweep"], { ...actions, ...env });
-        expect(result.status).toBe(1);
-        expect(result.stderr).toContain("GitHub's API rate limit is used up");
-        expect(harness.calls().some((c) => c.includes("-X") && /\/(issues|pulls)\/8\//.test(c))).toBe(false);
-      }
+      const routes = routesFor(options).map((route) => (route.match === failing ? { match: route.match, fail: limit } : route));
+      const harness = makeHarness({ pullRefs: [7, 8] });
+      harness.setRoutes([budget(900), { match: "pulls?state=open", out: listed(7, 8) }, ...routes, ...routesFor({ number: 8 })]);
+      const result = harness.run(process.execPath, [tool, "--sweep"], { ...actions, ...env });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("GitHub's API rate limit is used up");
+      expect(harness.calls().some((c) => c.includes("-X") && /\/(issues|pulls)\/8\//.test(c))).toBe(false);
     });
 
     it("stops at the first rate limit answer: no merge, no comment on any pull request, and a failed run", () => {
@@ -662,7 +664,7 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
     return harness.run(process.execPath, [tool, "7", "--dry-run"], actions);
   };
 
-  const threeReviews = (code: string) => [verdictComment(1, "QA", "approve", code), verdictComment(2, "Security", "clear", code), verdictComment(3, "Product", "approve", code)];
+  const threeReviews = (code: string) => [verdictComment(1, "QA", "approve", code), verdictComment(2, "Security", "clear", code), verdictComment(3, "Architect", "approve", code)];
 
   it("carries every verdict over a plain merge of main, as git sees it", () => {
     const result = run("plain", threeReviews);
@@ -680,7 +682,6 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
       expect(result.stdout).toContain("#7: blocked");
       expect(result.stdout).toContain("The QA verdict is older than the head");
       expect(result.stdout).toContain("The Security verdict is older than the head");
-      expect(result.stdout).toContain("The Product verdict is older than the head");
     }
   });
 
@@ -703,7 +704,6 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
       expect(result.stdout).toContain("#7: blocked");
       expect(result.stdout).toContain("The QA verdict is older than the head");
       expect(result.stdout).toContain("The Security verdict is older than the head");
-      expect(result.stdout).toContain("The Product verdict is older than the head");
     }
   });
 
@@ -718,7 +718,6 @@ describe("verdicts that carry over a merge of main, with a real git history", ()
     expect(result.stdout).toContain("#7: blocked");
     expect(result.stdout).toContain("The QA verdict is older than the head");
     expect(result.stdout).toContain("The Security verdict is older than the head");
-    expect(result.stdout).toContain("The Product verdict is older than the head");
   });
 
   it("does not carry verdicts over a merge of something other than main", () => {

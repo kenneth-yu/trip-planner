@@ -173,25 +173,37 @@ describe("gaps around check-in and check-out", () => {
     expect(bagTips(view([flight(out), flight(back), stay(hotel())])).filter((t) => t.row === "check_in")).toEqual([]);
   });
 
-  it("landing at 9:00am gives About 4 hours before check-in, with the landing and ready times in Why?", () => {
-    const early: FlightSpec = { ...out, lands: "2027-01-16T09:00" };
+  it("landing at 11:30am gives About 2 hours before check-in, with the landing and ready times in Why?", () => {
+    const early: FlightSpec = { ...out, lands: "2027-01-16T11:30" };
     const found = bagTips(view([flight(early), stay(hotel())])).filter((t) => t.row === "check_in");
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ itemId: id(3), line: "About 4 hours before check-in. Store your bags?" });
-    expect(found[0]?.why).toBe("You land at 9:00am and should be at Hotel Resol around 10:30am. Check-in is usually from 3:00pm. Most hotels hold bags at the front desk, or ask for an early check-in.");
+    expect(found[0]).toMatchObject({ itemId: id(3), line: "About 2 hours before check-in. Store your bags?" });
+    expect(found[0]?.why).toBe("You land at 11:30am and should be at Hotel Resol around 1:00pm. Check-in is usually from 3:00pm. Most hotels hold bags at the front desk, or ask for an early check-in.");
   });
 
   it("a confirmed check-in time is not called usual", () => {
-    const early: FlightSpec = { ...out, lands: "2027-01-16T09:00" };
+    const early: FlightSpec = { ...out, lands: "2027-01-16T11:30" };
     const found = bagTips(view([flight(early), stay(hotel({ estimated: false }))])).filter((t) => t.row === "check_in");
     expect(found[0]?.why).toContain("Check-in is from 3:00pm.");
   });
 
   it("a domestic landing needs only 45 minutes to be ready", () => {
-    const domestic: FlightSpec = { id: id(6), number: "UA200", from: "ORD", to: "JFK", leaves: "2027-02-08T05:00", fromZone: "America/Chicago", lands: "2027-02-08T08:30", toZone: "America/New_York" };
+    const domestic: FlightSpec = { id: id(6), number: "UA200", from: "ORD", to: "JFK", leaves: "2027-02-08T08:00", fromZone: "America/Chicago", lands: "2027-02-08T11:30", toZone: "America/New_York" };
     const found = bagTips(view([flight(domestic), stay(hotel({ name: "Chelsea Pines", city: "New York", zone: "America/New_York", checkIn: "2027-02-08T15:00", checkOut: "2027-02-10T11:00" }))])).filter((t) => t.row === "check_in");
-    expect(found[0]?.why).toContain("around 9:15am");
-    expect(found[0]?.line).toBe("About 5 hours before check-in. Store your bags?");
+    expect(found[0]?.why).toContain("around 12:15pm");
+    expect(found[0]?.line).toBe("About 2 hours before check-in. Store your bags?");
+  });
+
+  it.each([
+    ["2h59 before check-in gives the tip", "2027-01-16T10:31", 1],
+    ["3h before check-in is the no-base check's, not a tip", "2027-01-16T10:30", 0],
+    ["5h before check-in is the no-base check's, not a tip", "2027-01-16T08:30", 0],
+  ])("%s", (_name, lands, tips) => {
+    expect(bagTips(view([flight({ ...out, lands }), stay(hotel())])).filter((t) => t.row === "check_in")).toHaveLength(tips);
+  });
+
+  it("8 hours between check-out and leaving is the no-base check's, not a tip", () => {
+    expect(bagTips(view([flight({ ...back, leaves: "2027-01-27T22:00" }), stay(hotel())])).filter((t) => t.row === "check_out")).toEqual([]);
   });
 
   it.each([

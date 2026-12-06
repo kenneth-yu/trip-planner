@@ -7,7 +7,7 @@ import { DAY_PANEL_ID } from "./day-panel";
 import { PlaneIcon } from "@/app/ui/plane-icon";
 import type { OverviewRow, PhoneOverview } from "@/domain/timeline/trip-grid";
 
-const CITY = [styles.city1, styles.city2, styles.city3, styles.city4, styles.city5];
+const CITY = [styles.city1, styles.city2, styles.city3, styles.city4, styles.city5, styles.neutral];
 
 function Ring() {
   return (
@@ -28,7 +28,7 @@ function Bar({ row }: { row: OverviewRow }) {
   return (
     <span className={styles.halves} aria-hidden="true">
       {row.bar.map((h, i) => (
-        <span key={i} className={h ? `${styles.half} ${CITY[h.cityIndex % CITY.length]} ${h.first ? styles.first : ""} ${h.last ? styles.last : ""}` : styles.half} />
+        <span key={i} className={h ? `${styles.half} ${CITY[h.tone]} ${h.first ? styles.first : ""} ${h.last ? styles.last : ""}` : styles.half} />
       ))}
     </span>
   );

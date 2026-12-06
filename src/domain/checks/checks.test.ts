@@ -16,6 +16,8 @@ describe("checks on the fixture trip", () => {
   it("finds exactly the expected problems", () => {
     expect(found).toEqual([
       "Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Total (USD) $1,183.22'.",
+      "8 hours with no room on Wed Dec 2: land at 5:25am, check-in from 3:00pm.",
+      "Probably 8 hours with no room on Tue Dec 15: check-out at 11:00am, be at the airport by 7:55pm.",
       "You land at Haneda on Dec 2 but fly out of Narita on Dec 5.",
       "You land at Narita on Dec 13 but fly out of Haneda on Dec 15.",
       "Nothing booked to get from Hong Kong to Shenzhen on Dec 6.",
@@ -238,5 +240,62 @@ describe("They're different", () => {
     expect(open.map((f) => f.kind)).toEqual(["likely_duplicate_stay"]);
     const different = new Set(open.map((f) => f.key));
     expect(runChecks(view, { dismissedKeys: different }).filter(pair).map((f) => f.kind)).toEqual(["overlapping_stays"]);
+  });
+});
+
+describe("a stay with no readable city (WP-96)", () => {
+  const SENTENCE = "We can't tell which city Stanford Hotel is in. Add the city so it shows in the right place.";
+  const withoutCity = () => {
+    const agg = buildFixtureTrip();
+    agg.items = agg.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, location: { name: i.title, address: "118 Soy Street" } } : i));
+    return agg;
+  };
+
+  it("asks for the city, with Edit place opening the place field", () => {
+    const agg = withoutCity();
+    const finding = allFindings(wholeTripView(projectTrip(agg, kenny))).find((f) => f.kind === "stay_city_unknown");
+    const stanford = fixtureItem(agg, byTitle("Stanford Hotel"));
+    expect(finding).toMatchObject({ sentence: SENTENCE, itemIds: [stanford.id] });
+    expect(finding?.actions).toEqual({ fixes: [{ kind: "link", label: "Edit place", href: `/trips/${TRIP_ID}/items/${stanford.id}/edit?focus=place` }], dismissLabel: "I know where it is" });
+  });
+
+  it("says nothing for Hong Kong stays whose place is an address only", () => {
+    const agg = buildFixtureTrip();
+    agg.items = agg.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, location: { name: i.title, address: "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong" } } : i));
+    expect(sentences(agg)).toEqual(sentences());
+  });
+
+  it("gives a viewer nothing for a stay hidden from them", () => {
+    const agg = withoutCity();
+    agg.items = agg.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, createdBy: USERS.jacob.id, visibility: "only_me" as const, showAsBusy: false } : i));
+    expect(sentences(agg).join(" ")).not.toContain("Stanford");
+    const jacob: Requester = { kind: "member", userId: USERS.jacob.id, homeZone: NY };
+    expect(sentences(agg, jacob)).toContain(SENTENCE);
+  });
+
+  it("stays quiet for a Not sure yet stay, such as the fixture's Stay at Total, which has no city", () => {
+    const total = fixtureItem(buildFixtureTrip(), byTitle("Stay at Total"));
+    expect([total.status, total.location?.city]).toEqual(["needs_review", undefined]);
+    expect(runChecks(projectTrip(buildFixtureTrip(), kenny)).filter((f) => f.kind === "stay_city_unknown")).toEqual([]);
+  });
+
+  it("stays quiet for a stay already flagged as an unsure place, which gets that line instead", () => {
+    const agg = withoutCity();
+    agg.items = agg.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, flags: ["We could not tell where 118 Soy Street is."] } : i));
+    const kinds = runChecks(projectTrip(agg, kenny)).filter((f) => f.itemIds.includes(fixtureItem(agg, byTitle("Stanford Hotel")).id)).map((f) => f.kind);
+    expect(kinds).toContain("unsure_place");
+    expect(kinds).not.toContain("stay_city_unknown");
+  });
+
+  it("comes after the booking problems", () => {
+    const kinds = byImportance(runChecks(projectTrip(withoutCity(), kenny))).map((f) => f.kind);
+    expect(kinds.at(-1)).toBe("stay_city_unknown");
+  });
+
+  it("has no fix for someone who cannot edit", () => {
+    const agg = withoutCity();
+    const view = projectTrip(agg, kenny);
+    const finding = allFindings(wholeTripView({ ...view, permissions: { ...view.permissions, canEdit: false } })).find((f) => f.kind === "stay_city_unknown");
+    expect(finding?.actions).toEqual({ fixes: [], dismissLabel: null });
   });
 });

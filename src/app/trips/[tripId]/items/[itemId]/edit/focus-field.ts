@@ -1,10 +1,11 @@
 import type { ItemType } from "@/domain/types";
 
 const SECRET_TARGETS = ["code", "seat"] as const;
-const FIELD_TARGETS = ["start", "date", "place"] as const;
+const FIELD_TARGETS = ["start", "end", "date", "place"] as const;
 
 const FIELD_FOR: Record<(typeof FIELD_TARGETS)[number], Record<ItemType, string>> = {
   start: { flight: "departs", transfer: "departs", plan: "starts", stay: "checkInTime" },
+  end: { flight: "arrives", transfer: "arrives", plan: "ends", stay: "checkOutTime" },
   date: { flight: "date", transfer: "date", plan: "date", stay: "checkInDate" },
   place: { flight: "from", transfer: "from", plan: "place", stay: "place" },
 };

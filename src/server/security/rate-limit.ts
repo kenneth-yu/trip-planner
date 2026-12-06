@@ -5,7 +5,7 @@ import { appSecret } from "../auth/tokens";
 import type { DbOrTx } from "../repo/trip-repo";
 
 export interface RateRule {
-  id: "signIn" | "inviteAccept" | "inviteLookup" | "viewLink" | "feed" | "assistant" | "quickAdd" | "placeHint" | "travelerAdd" | "inviteCreate" | "viewLinkChange" | "dataExport" | "assistantLink" | "ideaChange" | "googleImport" | "icsUrl" | "emailImport" | "flagChange";
+  id: "signIn" | "inviteAccept" | "inviteLookup" | "viewLink" | "feed" | "assistant" | "quickAdd" | "placeHint" | "travelerAdd" | "inviteCreate" | "viewLinkChange" | "dataExport" | "assistantLink" | "ideaChange" | "googleImport" | "icsUrl" | "emailImport" | "flagChange" | "gmailSync" | "gmailSyncStop";
   limit: number;
   windowMs: number;
 }
@@ -32,6 +32,8 @@ export const RATE_RULES: Record<RateRule["id"], RateRule> = {
   icsUrl: { id: "icsUrl", limit: 10, windowMs: 15 * MINUTE },
   emailImport: { id: "emailImport", limit: 20, windowMs: 15 * MINUTE },
   flagChange: { id: "flagChange", limit: 60, windowMs: MINUTE },
+  gmailSync: { id: "gmailSync", limit: 10, windowMs: 15 * MINUTE },
+  gmailSyncStop: { id: "gmailSyncStop", limit: 30, windowMs: 15 * MINUTE },
 };
 
 const GOOGLE_IMPORT_PAGE = /^\/trips\/[^/]+\/import\/google\/?$/;

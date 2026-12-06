@@ -1,0 +1,1 @@
+ALTER TABLE "gmail_sync_trips" ADD COLUMN "last_read_at" timestamp with time zone;

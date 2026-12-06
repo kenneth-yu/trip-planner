@@ -5,6 +5,7 @@ import { insertActivity, listActivity, type StoredActivity } from "../repo/activ
 import { readSnapshot } from "../repo/activity-snapshot";
 import { deleteItem, lockItemRow, saveItem, touchTrip, UnknownTraveler } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
+import { batchesHiddenFrom } from "./import-privacy";
 import { requireAggregate } from "./trip-service";
 import { canSeeIdea } from "@/domain/ideas/ideas";
 import { firstName } from "@/domain/people/first-name";
@@ -21,7 +22,8 @@ const IdeaActivity = z.object({ ideaId: z.string(), title: z.string(), visibilit
 const INBOX_DECISIONS: readonly string[] = ["kept", "discarded"];
 const DEADLINE_MARKS: readonly string[] = ["deadline_done", "deadline_reopened"];
 const NOT_ITEM_CHANGES: readonly string[] = [...INBOX_DECISIONS, ...DEADLINE_MARKS];
-const DecisionPayload = z.object({ title: z.string(), seen: IdeaActivity.pick({ visibility: true, createdBy: true, visibleToUserIds: true }).nullable() });
+const ImportedPayload = z.object({ count: z.number(), source: z.string(), batchId: z.string().optional() });
+const DecisionPayload =z.object({ title: z.string(), seen: IdeaActivity.pick({ visibility: true, createdBy: true, visibleToUserIds: true }).nullable() });
 const UNDOABLE: readonly string[] = ["created", "updated", "deleted", "undone"];
 const UNNAMED = "A trip member";
 
@@ -130,6 +132,7 @@ const SOURCE_WORDS: Record<string, string> = {
   email: "an email",
   manual: "a pasted record",
   assistant: "an AI assistant",
+  gmail: "Gmail",
 };
 
 type Snapshot = { readable: true; item: Item | null } | { readable: false };
@@ -204,6 +207,13 @@ export async function listActivityLines(ctx: ServiceContext, tripId: string, req
     if (!judge(e).visible) hiddenFromBatch.set(e.via, (hiddenFromBatch.get(e.via) ?? 0) + 1);
   }
 
+  const batchOf = (e: StoredActivity): string | null => {
+    if (e.action === "imported") return ImportedPayload.parse(e.after).batchId ?? null;
+    return INBOX_DECISIONS.includes(e.action) && e.via.startsWith("import:") ? e.via.slice("import:".length) : null;
+  };
+  const personalBatches = await batchesHiddenFrom(ctx.db, [...new Set(entries.flatMap((e) => batchOf(e) ?? []))], requester);
+  const hiddenImport = (e: StoredActivity) => personalBatches.has(batchOf(e) ?? "");
+
   const ideaIds = [...new Set(entries.filter((e) => e.action.startsWith("idea_") && e.itemId).map((e) => e.itemId ?? ""))];
   const nowIdeas = new Map((ideaIds.length > 0 ? await ctx.db.select().from(t.ideas).where(inArray(t.ideas.id, ideaIds)) : []).map((row) => [row.id, row]));
   const lines: ActivityLine[] = [];
@@ -211,15 +221,15 @@ export async function listActivityLines(ctx: ServiceContext, tripId: string, req
     const kind = ACTIVITY_KIND.parse(e.action);
     const by = e.actorId === me ? "You" : (names.get(e.actorId) ?? UNNAMED);
     if (kind === "imported") {
-      if (!perms.canEdit) continue;
-      const payload = z.object({ count: z.number(), source: z.string() }).parse(e.after);
+      if (!perms.canEdit || hiddenImport(e)) continue;
+      const payload = ImportedPayload.parse(e.after);
       const count = payload.count - (hiddenFromBatch.get(e.via) ?? 0);
       if (count <= 0) continue;
       lines.push({ id: e.id, at: e.at, kind, by, title: null, itemId: null, changed: [], via: null, count, source: SOURCE_WORDS[payload.source] ?? "somewhere else", canUndo: false, undid: null });
       continue;
     }
     if (INBOX_DECISIONS.includes(kind)) {
-      if (!perms.canEdit) continue;
+      if (!perms.canEdit || hiddenImport(e)) continue;
       const matched = e.itemId ? currentItem(agg, e.itemId) : null;
       if (e.itemId && (!matched || !canSeeItem(matched, requester))) continue;
       const { title, seen } = DecisionPayload.parse(e.after);

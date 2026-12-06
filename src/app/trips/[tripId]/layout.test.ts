@@ -25,6 +25,7 @@ vi.mock("@/server/web", async () => {
       requester: { kind: "member", userId: users.kenny.id, homeZone: "America/New_York" },
       view: project(build(), { kind: "member", userId: users.kenny.id, homeZone: "America/New_York" }),
     }),
+    syncGmailAfterOpen: () => undefined,
   };
 });
 

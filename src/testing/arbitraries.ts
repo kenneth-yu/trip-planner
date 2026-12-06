@@ -349,9 +349,15 @@ export function forbiddenStrings(agg: TripAggregate, requester: Requester): stri
   return out;
 }
 
-export function fcParams(numRuns: number): fc.Parameters<unknown> {
+export const LOCAL_RUN_SHARE = 4;
+
+export function runsFor(ciRuns: number, env: Record<string, string | undefined> = process.env): number {
+  return env.CI ? ciRuns : Math.ceil(ciRuns / LOCAL_RUN_SHARE);
+}
+
+export function fcParams(ciRuns: number): fc.Parameters<unknown> {
   const fromEnv = process.env.FC_SEED ? Number(process.env.FC_SEED) : process.env.CI ? 20261126 : undefined;
-  return { numRuns, ...(fromEnv === undefined ? {} : { seed: fromEnv }) };
+  return { numRuns: runsFor(ciRuns), ...(fromEnv === undefined ? {} : { seed: fromEnv }) };
 }
 
 export function expectedBusyIntervals(agg: TripAggregate, requester: Requester): [string, string][] {

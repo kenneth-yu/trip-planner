@@ -113,6 +113,20 @@
       "when": 1796497454818,
       "tag": "0015_flag_dismissals",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796510982382,
+      "tag": "0016_gmail_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796520057883,
+      "tag": "0017_gmail_sync_last_read",
+      "breakpoints": true
     }
   ]
 }

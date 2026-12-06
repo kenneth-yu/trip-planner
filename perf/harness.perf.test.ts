@@ -2,7 +2,7 @@ import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { describe, expect, it } from "vitest";
-import { measureAsync, measureSync, median, MIN_SAMPLES, RESULTS_DIR, SAMPLES, TooSlow } from "./harness";
+import { measureAsync, measureSync, median, MIN_SAMPLES, RESULTS_DIR, RETRIES, SAMPLES, TooSlow, withinBudget } from "./harness";
 
 function spin(ms: number): void {
   const until = performance.now() + ms;
@@ -56,6 +56,37 @@ describe("the perf harness", () => {
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({ name: "slow/path", medianMs: null, budgetMs: 12, status: "slower than the cap" });
     expect(results[0].samples).toBeLessThan(MIN_SAMPLES);
+  });
+
+  describe("a timing budget on a noisy runner", () => {
+    const series = (...medians: number[]) => {
+      let call = 0;
+      const measure = () => ({ medianMs: medians[call++] ?? Number.POSITIVE_INFINITY, samples: SAMPLES });
+      return { measure, calls: () => call };
+    };
+
+    it("measures once when the first try is inside the budget", async () => {
+      const s = series(32.9);
+      expect(await withinBudget(s.measure, 33)).toEqual({ medianMs: 32.9, samples: SAMPLES, attempts: 1 });
+      expect(s.calls()).toBe(1);
+    });
+
+    it("measures again after noise, such as 33.057 ms against 33 ms, and passes on the faster try", async () => {
+      const s = series(33.057, 32.4);
+      expect(await withinBudget(s.measure, 33)).toEqual({ medianMs: 32.4, samples: SAMPLES, attempts: 2 });
+    });
+
+    it("stays over, with the fastest try, when every try is over: a real regression still fails", async () => {
+      const s = series(40, 38, 39, 1);
+      expect(RETRIES).toBe(2);
+      expect(await withinBudget(s.measure, 33)).toEqual({ medianMs: 38, samples: SAMPLES, attempts: RETRIES + 1 });
+      expect(s.calls()).toBe(RETRIES + 1);
+    });
+
+    it("works with asynchronous measurements", async () => {
+      const values = [130, 110];
+      expect(await withinBudget(async () => ({ medianMs: values.shift() ?? 0, samples: 9 }), 120)).toMatchObject({ medianMs: 110, attempts: 2 });
+    });
   });
 
   it("takes the median of an odd and an even number of values", () => {

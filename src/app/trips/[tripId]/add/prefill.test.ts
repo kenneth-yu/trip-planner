@@ -46,7 +46,7 @@ describe("what the Add page takes from the link", () => {
 
   it("a stay and a plan ignore the route fields", () => {
     expect(prefillFromQuery({ type: "stay", from: "Hong Kong", to: "Shenzhen", date: "2026-12-06" })?.fields).toEqual({});
-    expect(prefillFromQuery({ type: "plan", from: "Hong Kong", date: "2026-12-06" })?.fields).toEqual({});
+    expect(prefillFromQuery({ type: "plan", from: "Hong Kong", to: "Shenzhen" })?.fields).toEqual({});
   });
 
   it("no query means no prefill", () => {
@@ -60,8 +60,27 @@ describe("what the Add page takes from the link", () => {
     expect(prefillFromQuery({ type: ["stay", "plan"], city: ["a", "b"] })).toBeUndefined();
   });
 
-  it("only a stay takes the city and dates", () => {
-    expect(prefillFromQuery({ type: "plan", city: "Hong Kong", checkIn: "2027-01-16" })?.fields).toEqual({});
+  it("only a stay takes the check-in and check-out dates", () => {
+    expect(prefillFromQuery({ type: "plan", checkIn: "2027-01-16", checkOut: "2027-01-17" })?.fields).toEqual({});
+  });
+
+  it("a day room keeps the city, the day and the window's times (WP-59)", () => {
+    expect(prefillFromQuery({ type: "stay", city: "Tokyo", checkIn: "2026-12-15", checkOut: "2026-12-15", start: "11:00", end: "19:55" })?.fields).toEqual({
+      place: "Tokyo",
+      checkInDate: "2026-12-15",
+      checkOutDate: "2026-12-15",
+      checkInTime: "11:00",
+      checkOutTime: "19:55",
+    });
+  });
+
+  it("a plan in the window keeps the city, the day and the start time (WP-59)", () => {
+    expect(prefillFromQuery({ type: "plan", city: "Tokyo", date: "2026-12-15", start: "11:00" })?.fields).toEqual({ place: "Tokyo", date: "2026-12-15", starts: "11:00" });
+  });
+
+  it("drops a time that is not a real clock time", () => {
+    expect(prefillFromQuery({ type: "plan", date: "2026-12-15", start: "25:00" })?.fields).toEqual({ date: "2026-12-15" });
+    expect(prefillFromQuery({ type: "stay", start: "7pm", end: "19:5" })?.fields).toEqual({});
   });
 });
 
