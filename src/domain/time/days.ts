@@ -282,7 +282,8 @@ function movesAway(a: VisibleItem, b: VisibleItem, moves: VisibleItem[], look: L
   const comesBack = (afterMs: number) => shared.some((r) => look.ms(r.start) > afterMs && onDay(look.ms(r.end)) && sameCity(cityAfter(r, look), here));
   return shared.some((m) => {
     const startMs = look.ms(m.start);
-    if (!onDay(startMs) || startMs >= look.ms(b.end) || differentCities(cityBefore(m, look), here) || sameCity(cityAfter(m, look), here)) return false;
+    const beforeCheckIn = startMs <= look.ms(b.start);
+    if (!onDay(startMs) || (!beforeCheckIn && itemCity(b, look) !== null) || differentCities(cityBefore(m, look), here) || sameCity(cityAfter(m, look), here)) return false;
     return !comesBack(startMs);
   });
 }

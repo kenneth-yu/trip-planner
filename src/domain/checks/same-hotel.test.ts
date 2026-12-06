@@ -177,6 +177,41 @@ describe("two back-to-back bookings at the same hotel (WP-121)", () => {
     expect(texts(view(items))).not.toContain(ROW);
   });
 
+  describe("leaving after the next check-in, for a next booking in a readable city", () => {
+    const evening = flight(6, "SX106", "HND", "JFK", ["2026-12-15T22:55", TOKYO], ["2026-12-15T21:55", NY]);
+
+    it("the owner's shape: an extra night from 15:00 and a flight home at 22:55 the same day is one stay, in the whole-trip view and the traveller's own", () => {
+      const items = [inbound, first(), extraNight(), evening];
+      for (const v of [view(items), mine(items, kenny)]) {
+        expect(roomTips(v).map((t) => t.itemIds)).toEqual([[id(3), id(4)]]);
+        expect(texts(v)).toEqual([ROW]);
+      }
+      expect(gaps(items)).toEqual([]);
+      expect(myGaps(items, kenny)).toEqual([]);
+    });
+
+    it("a day room until 23:30 with a 22:55 flight is one stay", () => {
+      const items = [inbound, first(), stay(4, "Hotel Kappa Ueno", "2026-12-15T15:00", "2026-12-15T23:30"), evening];
+      expect(roomTips(view(items)).map((t) => t.itemIds)).toEqual([[id(3), id(4)]]);
+      expect(texts(view(items))).toContain(ROW);
+      expect(gaps(items)).toEqual([]);
+    });
+
+    it("a day room until 20:30 with an airport transfer whose city can't be read is one stay: the transfer leaves the day room, not the first booking", () => {
+      const transfer: Item = { ...flight(7, "Car to the airport", "HND", "HND", ["2026-12-15T19:30", TOKYO], ["2026-12-15T20:30", TOKYO]), type: "transfer", title: "Car to the airport", flight: undefined, location: null, transfer: { mode: "car", fromPlace: { name: "Kappa front door" }, toPlace: { name: "Terminal 3" } } };
+      const items = [inbound, first(), stay(4, "Hotel Kappa Ueno", "2026-12-15T15:00", "2026-12-15T20:30"), transfer, evening];
+      expect(roomTips(view(items)).map((t) => t.itemIds)).toEqual([[id(3), id(4)]]);
+      expect(texts(view(items))).toContain(ROW);
+      expect(gaps(items)).toEqual([]);
+    });
+
+    it("the same unreadable transfer before the next check-in is a move away", () => {
+      const transfer: Item = { ...flight(7, "Car", "HND", "HND", ["2026-12-15T12:00", TOKYO], ["2026-12-15T13:00", TOKYO]), type: "transfer", title: "Car", flight: undefined, location: null, transfer: { mode: "car", fromPlace: { name: "Kappa front door" }, toPlace: { name: "Terminal 3" } } };
+      const items = [inbound, first(), transfer, extraNight(), home];
+      expect(roomTips(view(items))).toEqual([]);
+    });
+  });
+
   it("a first stay with no city and a next stay in a known city merge across a taxi within that city", () => {
     const taxi: Item = { ...flight(6, "Taxi", "HND", "HND", ["2026-12-15T12:00", TOKYO], ["2026-12-15T12:30", TOKYO]), type: "transfer", flight: undefined, location: null, transfer: { mode: "car", fromPlace: { city: "Tokyo" }, toPlace: { city: "Tokyo" } } };
     const items = [inbound, first({ location: null }), taxi, extraNight(), home];
