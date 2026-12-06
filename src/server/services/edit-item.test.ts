@@ -386,3 +386,34 @@ describe("WP-69: saving never wipes a code the editor cannot see", () => {
     expect(JSON.stringify(await flightOf(ctx, kenny, "NH159"))).not.toContain("PLACEHOLDER");
   });
 });
+
+describe("editing a place keeps a city that still applies (WP-96)", () => {
+  it("keeps Tokyo when the new address names only the country", async () => {
+    const { ctx } = await testContext();
+    const hotel = await titled(ctx, kenny, "Hotel Resol Ueno");
+    const result = await submit(ctx, kenny, hotel, (e) => set(e, "place", "7-2-9 Ueno, Taito-ku, Japan"));
+    expect(result.ok).toBe(true);
+    expect((await titled(ctx, kenny, "Hotel Resol Ueno")).location).toMatchObject({ address: "7-2-9 Ueno, Taito-ku, Japan", city: "Tokyo" });
+  });
+
+  it("keeps the city when the update service gets a place with no city in the same time zone", async () => {
+    const { ctx } = await testContext();
+    const hotel = await titled(ctx, kenny, "Hotel Resol Ueno");
+    await updateItem(ctx, TRIP_ID, hotel.id, kenny, { location: { name: "Hotel Resol Ueno", address: "7-2-9 Ueno, Taito-ku, Japan" } });
+    expect((await titled(ctx, kenny, "Hotel Resol Ueno")).location?.city).toBe("Tokyo");
+  });
+
+  it("leaves the city empty when the new address is in another time zone", async () => {
+    const { ctx } = await testContext();
+    const hotel = await titled(ctx, kenny, "Hotel Resol Ueno");
+    await updateItem(ctx, TRIP_ID, hotel.id, kenny, { location: { name: "Hotel Resol Ueno", address: "12 Some Road, South Korea" } });
+    expect((await titled(ctx, kenny, "Hotel Resol Ueno")).location?.city).toBeUndefined();
+  });
+
+  it("takes Hong Kong from an address-only Hong Kong place", async () => {
+    const { ctx } = await testContext();
+    const stanford = await titled(ctx, kenny, "Stanford Hotel");
+    await submit(ctx, kenny, stanford, (e) => set(e, "place", "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong"));
+    expect((await titled(ctx, kenny, "Stanford Hotel")).location?.city).toBe("Hong Kong");
+  });
+});

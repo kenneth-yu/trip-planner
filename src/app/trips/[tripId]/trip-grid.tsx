@@ -4,7 +4,7 @@ import { halfDays, type HalfDays, type TripGrid } from "@/domain/timeline/trip-g
 const CITY = [styles.city1, styles.city2, styles.city3, styles.city4, styles.city5];
 const PER_CELL = 3;
 
-export function TripGridView({ grid, dayHref, selectedKey, checkHref }: { grid: TripGrid; dayHref: (dayKey: string) => string; selectedKey: string | null; checkHref: (key: string) => string | null }) {
+export function TripGridView({ grid, dayHref, itemHref, selectedKey, checkHref }: { grid: TripGrid; dayHref: (dayKey: string) => string; itemHref: ((itemId: string) => string) | null; selectedKey: string | null; checkHref: (key: string) => string | null }) {
   const col = (i: number) => `${2 * i + 2} / span 2`;
   const days = (from: number, to: number) => `${2 * from + 2} / ${2 * to + 2}`;
   const halves = (h: HalfDays) => `${h.start + 2} / ${h.end + 2}`;
@@ -44,8 +44,8 @@ export function TripGridView({ grid, dayHref, selectedKey, checkHref }: { grid: 
         <span className={`${styles.rowLabel} ${styles.bandSleep}`} style={{ gridRow: rows.sleep }}>Sleeping in</span>
         {grid.sleep.map((s) => (
           <div key={s.key} className={styles.sleep} style={{ gridColumn: halves(s), gridRow: rows.sleep }}>
-            <a className={`${styles.block} ${CITY[s.cityIndex % CITY.length]} ${s.draft ? styles.draft : ""}`} href={dayHref(grid.days[s.from].key)} title={s.draft ? `${s.label}. Not booked yet` : s.label}>
-              <b>{s.city}</b>
+            <a className={`${styles.block} ${grid.sleep.some((o) => o.end === s.start) ? styles.joinStart : ""} ${grid.sleep.some((o) => o.start === s.end) ? styles.joinEnd : ""} ${s.cityIndex === null ? styles.noCity : CITY[s.cityIndex % CITY.length]} ${s.draft ? styles.draft : ""}`} href={s.stayId && itemHref ? itemHref(s.stayId) : dayHref(grid.days[s.from].key)} title={s.draft ? `${s.label}. Not booked yet` : s.label}>
+              <b>{s.where}</b>
               <span className={styles.srOnly}>{`, ${s.dates}, `}</span>
               <span>
                 {s.nights} night{s.nights === 1 ? "" : "s"}, {s.stays.join(" and ")}

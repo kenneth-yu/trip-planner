@@ -21,8 +21,10 @@ export interface SleepSpan {
   to: number;
   start: number;
   end: number;
-  city: string;
-  cityIndex: number;
+  city: string | null;
+  cityIndex: number | null;
+  where: string;
+  stayId: string | null;
   nights: number;
   stays: string[];
   dates: string;
@@ -43,7 +45,7 @@ export function halfDays(checkInDay: number, checkOutDay: number, dayCount: numb
 const dayLabel = (key: string) => DateTime.fromISO(key).toFormat("ccc LLL d", { locale: "en-US" });
 
 function sleepingLine(span: Pick<SleepSpan, "city" | "dates" | "nights" | "stays">): string {
-  return `${span.city}, ${span.dates}, ${span.nights} ${span.nights === 1 ? "night" : "nights"}, ${span.stays.join(" and ")}`;
+  return [span.city, span.dates, `${span.nights} ${span.nights === 1 ? "night" : "nights"}`, span.stays.join(" and ")].filter(Boolean).join(", ");
 }
 
 export interface TravelEntry {
@@ -112,22 +114,23 @@ function nightKeys(stay: VisibleItem): string[] {
 }
 
 function sleepSpans(stays: VisibleItem[], keys: string[], cities: string[]): SleepSpan[] {
-  const byNight = keys.map((key) => stays.find((s) => itemCity(s) && nightKeys(s).includes(key)) ?? null);
+  const covers = (key: string) => (s: VisibleItem) => nightKeys(s).includes(key);
+  const byNight = keys.map((key) => stays.find((s) => itemCity(s) && covers(key)(s)) ?? stays.find(covers(key)) ?? null);
   const runs: Omit<SleepSpan, "start" | "end" | "dates" | "checkOut" | "label">[] = [];
   byNight.forEach((stay, i) => {
     if (!stay) return;
     const city = itemCity(stay);
-    if (!city) return;
     const name = stay.stay?.propertyName ?? stay.title;
+    const stayId = city ? null : stay.id;
     const last = runs.at(-1);
-    if (last && last.to === i && last.city === city) {
+    if (last && last.to === i && last.city === city && last.stayId === stayId) {
       last.to = i + 1;
       last.nights += 1;
       if (!last.stays.includes(name)) last.stays.push(name);
       last.draft = last.draft && !stay.booked;
       return;
     }
-    runs.push({ key: `sleep:${keys[i]}`, from: i, to: i + 1, city, cityIndex: cities.indexOf(city), nights: 1, stays: [name], draft: !stay.booked });
+    runs.push({ key: `sleep:${keys[i]}`, from: i, to: i + 1, city, cityIndex: city ? cities.indexOf(city) : null, where: city ?? name, stayId, nights: 1, stays: [name], draft: !stay.booked });
   });
   return runs.map((run) => {
     const checkOut = dayLabel(DateTime.fromISO(keys[run.to - 1]).plus({ days: 1 }).toISODate());
@@ -355,7 +358,7 @@ export function dayStrip(grid: TripGrid): StripDay[] {
       day: d.day,
       month: d.month,
       cityIndex: night ? night.cityIndex : null,
-      city: night ? night.city : null,
+      city: night ? night.where : null,
       busy: grid.plans[i].length > 0 || grid.travel[i].some((t) => t.kind !== "missing" && t.kind !== "other"),
       needsAttention: grid.travel[i].some((t) => t.kind === "missing") || grid.unsure.some((u) => u.from <= i && i < u.to),
       today: d.today,
@@ -500,18 +503,18 @@ export function phoneOverview(grid: TripGrid, checks: PhoneCheck[], todayKey: st
     const first = candidates[0];
     const line: OverviewLine = first ? first.line : { kind: grid.plans[i].length ? "plans" : "free", text: plansText(grid.plans[i].length), clocks: null };
     const date = DateTime.fromISO(d.key).toFormat("ccc LLL d", { locale: "en-US" });
-    const sleeping = night === "city" && span ? `sleeping in ${span.city} until ${span.checkOut}` : night === "plane" ? "night on the plane" : night === "unbooked" ? "nowhere booked to sleep" : null;
+    const sleeping = night === "city" && span ? `sleeping in ${span.where} until ${span.checkOut}` : night === "plane" ? "night on the plane" : night === "unbooked" ? "nowhere booked to sleep" : null;
     const spoken = [first ? first.line.text : line.text, first?.words ? `clocks ${first.words}` : null].filter(Boolean).join(", ");
     return {
       key: d.key,
       date,
       today: d.today,
       night,
-      city: span ? span.city : null,
+      city: span ? span.where : null,
       cityIndex: span ? span.cityIndex : null,
       morningCityIndex: morning ? morning.cityIndex : null,
       bar: [halves[2 * i], halves[2 * i + 1]],
-      sleeping: span ? `${span.city} until ${span.checkOut}` : null,
+      sleeping: span ? `${span.where} until ${span.checkOut}` : null,
       line,
       more: Math.max(0, candidates.length - 1),
       checkAnchor: first?.line.kind === "check" ? first.anchor : null,

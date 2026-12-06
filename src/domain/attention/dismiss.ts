@@ -26,6 +26,7 @@ export const CHECK_DISMISS: Record<CheckKind, Dismiss> = {
   tight_connection: trip("I'll make it"),
   busy_overlap: trip("Both are right"),
   unsure_place: trip("That's right"),
+  stay_city_unknown: trip("Leave it as is"),
   wrong_time: trip("That's right"),
   risky_connection: trip("I'll make it"),
 };

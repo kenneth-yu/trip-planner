@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolvePlace } from "./resolve-place";
+import { keptCity, resolvePlace } from "./resolve-place";
 
 const TOKYO = "Asia/Tokyo";
 
@@ -9,6 +9,39 @@ describe("resolving a place to a time zone", () => {
     expect(resolvePlace({ address: "No.1001 Baoan South Road, Luohu District, Shenzhen, China 518001" })).toMatchObject({ status: "sure", zone: "Asia/Shanghai" });
     expect(resolvePlace({ address: "Hotel Resol Ueno, 7-2-9 Ueno, Taito-ku, Tokyo 110-0005, Japan" })).toMatchObject({ status: "sure", zone: TOKYO });
     expect(resolvePlace({ address: "Onward Building, 528 Nathan Road, Kowloon, Hong Kong" })).toMatchObject({ status: "sure", zone: "Asia/Hong_Kong" });
+  });
+
+  it("reads a city-state's name as its city (WP-96)", () => {
+    const hongKong = { status: "sure", zone: "Asia/Hong_Kong", city: "Hong Kong" };
+    expect(resolvePlace({ address: "Onward Building, 528 Nathan Road, Kowloon, Hong Kong" })).toMatchObject(hongKong);
+    expect(resolvePlace({ address: "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong" })).toMatchObject(hongKong);
+    expect(resolvePlace({ address: "Eaton HK, 380 Nathan Road, Yau Ma Tei, Hong Kong" })).toMatchObject(hongKong);
+    expect(resolvePlace({ address: "Hotel Lisboa, 2-4 Avenida de Lisboa, Macao" })).toMatchObject({ status: "sure", zone: "Asia/Macau", city: "Macau" });
+    expect(resolvePlace({ address: "Hotel Lisboa, 2-4 Avenida de Lisboa, Macau" })).toMatchObject({ status: "sure", zone: "Asia/Macau", city: "Macau" });
+    expect(resolvePlace({ address: "The Fullerton, 1 Fullerton Square, Singapore" })).toMatchObject({ status: "sure", zone: "Asia/Singapore", city: "Singapore" });
+    expect(resolvePlace({ address: "Mumian Hotel, 1001 Baoan South Road, Luohu District, Shenzhen, China" })).toMatchObject({ status: "sure", zone: "Asia/Shanghai", city: "Shenzhen" });
+  });
+
+  it("keeps a typed city over the city-state's name", () => {
+    expect(resolvePlace({ city: "Kowloon", country: "Hong Kong" })).toMatchObject({ zone: "Asia/Hong_Kong", city: "Kowloon" });
+  });
+
+  describe("keeping a city when the place is edited (WP-96)", () => {
+    it("keeps the old city when the new address has no city but the same time zone", () => {
+      expect(keptCity({ city: "Tokyo" }, { name: "Hotel Resol", address: "7-2-9 Ueno, Taito-ku, Japan" })).toEqual({ name: "Hotel Resol", address: "7-2-9 Ueno, Taito-ku, Japan", city: "Tokyo" });
+    });
+
+    it("drops the old city when the new address is in another time zone", () => {
+      expect(keptCity({ city: "Tokyo" }, { address: "12 Some Road, South Korea" })).toEqual({ address: "12 Some Road, South Korea" });
+    });
+
+    it("drops the old city when the new address cannot be read", () => {
+      expect(keptCity({ city: "Tokyo" }, { address: "12 Nowhere Lane" })).toEqual({ address: "12 Nowhere Lane" });
+    });
+
+    it("takes the new address's own city", () => {
+      expect(keptCity({ city: "Tokyo" }, { address: "Onward Building, 528 Nathan Road, Kowloon, Hong Kong", city: "Hong Kong" })).toMatchObject({ city: "Hong Kong" });
+    });
   });
 
   it("finds cities that have no airport", () => {
