@@ -1,6 +1,6 @@
 import { and, eq, inArray, ne, or } from "drizzle-orm";
 import * as t from "../db/schema";
-import { deleteGmailBatches, deletePendingGmailEntries } from "../repo/gmail-sync-repo";
+import { deleteGmailBatches, deleteTripGmailEntries } from "../repo/gmail-sync-repo";
 import type { DbOrTx } from "../repo/trip-repo";
 import type { Requester } from "@/domain/types";
 
@@ -34,5 +34,5 @@ export async function batchesHiddenFrom(db: DbOrTx, ids: string[], requester: Re
 export async function forgetPersonalImports(db: DbOrTx, userId: string, scope: { tripId: string } | "account"): Promise<void> {
   if (!GMAIL_INBOX.onlyForImporter) return;
   if (scope === "account") await deleteGmailBatches(db, userId);
-  else await deletePendingGmailEntries(db, userId, scope.tripId);
+  else await deleteTripGmailEntries(db, userId, scope.tripId);
 }

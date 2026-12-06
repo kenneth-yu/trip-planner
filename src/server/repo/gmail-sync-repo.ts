@@ -15,12 +15,12 @@ export async function deleteUserGmailRows(db: DbOrTx, userId: string): Promise<v
 
 const INBOX_LINES = ["imported", "kept", "discarded"];
 
-export async function deletePendingGmailEntries(db: DbOrTx, userId: string, tripId: string): Promise<void> {
+export async function deleteTripGmailEntries(db: DbOrTx, userId: string, tripId: string): Promise<void> {
   const batches = db
     .select({ id: t.importBatches.id })
     .from(t.importBatches)
     .where(and(eq(t.importBatches.tripId, tripId), eq(t.importBatches.userId, userId), eq(t.importBatches.source, "gmail")));
-  await db.delete(t.importedItems).where(and(eq(t.importedItems.state, "pending"), inArray(t.importedItems.batchId, batches)));
+  await db.delete(t.importedItems).where(inArray(t.importedItems.batchId, batches));
 }
 
 export async function deleteGmailBatches(db: DbOrTx, userId: string): Promise<void> {

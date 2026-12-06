@@ -613,7 +613,7 @@ export async function importGmailBookings(
   const view = projectTrip(agg, requester);
   const me = agg.travelers.find((x) => x.userId === requester.userId);
   const everyone = agg.travelers.map((x) => x.id);
-  const places = await placeContextFor(ctx, view.items, requester.homeZone, plan.add.map((a) => ({ address: a.event.location || undefined })), placeBudget);
+  const places = await placeContextFor(ctx, view.items, requester.homeZone, plan.add.map((a) => ({ address: a.event.location || undefined })), { budget: placeBudget, stopOnError: true });
   const written: GmailWritten[] = [];
   const drafts: GmailDraft[] = [];
   const visible = (id: string | null) => (id ? agg.items.find((i) => i.id === id && canSeeItem(i, requester)) : undefined);

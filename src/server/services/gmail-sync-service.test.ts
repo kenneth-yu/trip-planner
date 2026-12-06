@@ -13,7 +13,7 @@ import { checkGmailNow, connectGmailSync, disconnectGmailSync, gmailSyncPausedOn
 import { changeRole, removeMember } from "./sharing-service";
 import { deleteAccount, deleteTrip } from "./deletion-service";
 import { createTrip, quickAddItem } from "./trip-service";
-import { countWaiting, listInbox } from "./inbox-service";
+import { countWaiting, discardEntry, listInbox } from "./inbox-service";
 import { listActivityLines } from "./activity-service";
 
 beforeAll(() => {
@@ -58,6 +58,8 @@ const DINNER = {
   updated: "2026-11-20T00:00:00Z",
   event: { eventType: GMAIL_EVENT_TYPE, summary: "Reservation at Sushi Placeholder", start: { dateTime: "2026-12-03T19:00:00+09:00", timeZone: "Asia/Tokyo" }, end: { dateTime: "2026-12-03T21:00:00+09:00", timeZone: "Asia/Tokyo" }, location: "Tokyo", description: "" },
 };
+
+const LUNCH = { ...DINNER, id: "lunch", event: { ...DINNER.event, summary: "Lunch at Placeholder", start: { dateTime: "2026-12-04T12:00:00+09:00", timeZone: "Asia/Tokyo" }, end: { dateTime: "2026-12-04T13:00:00+09:00", timeZone: "Asia/Tokyo" } } };
 
 describe("who can turn it on", () => {
   it("lets an editor connect and turns sync on for that trip", async () => {
@@ -226,15 +228,17 @@ describe("stopping and disconnecting", () => {
     expect(await rowsFor(db, USERS.jacob.id)).toEqual(NOTHING);
   });
 
-  it("a role change to viewer or a removal deletes the person's waiting Gmail entries on that trip, so none is left for no one", async () => {
+  it("a role change to viewer or a removal deletes the person's Gmail entries on that trip, waiting and decided, so none is left for no one", async () => {
     for (const leave of [(ctx: Awaited<ReturnType<typeof world>>["ctx"]) => changeRole(ctx, TRIP_ID, kenny, USERS.jacob.id, "viewer"), (ctx: Awaited<ReturnType<typeof world>>["ctx"]) => removeMember(ctx, TRIP_ID, kenny, USERS.jacob.id)]) {
       const { ctx, db, gmail } = await world();
-      gmail.bookings = [DINNER];
+      gmail.bookings = [DINNER, LUNCH];
       await connectGmailSync(ctx, TRIP_ID, jacob, TOKEN);
       await checkGmailNow(ctx, TRIP_ID, jacob);
-      expect(await db.select().from(t.importedItems).where(eq(t.importedItems.state, "pending"))).toHaveLength(1);
+      await discardEntry(ctx, TRIP_ID, present((await listInbox(ctx, TRIP_ID, jacob))[0]).id, jacob);
+      const gmailEntries = () => db.select({ state: t.importedItems.state }).from(t.importedItems).innerJoin(t.importBatches, eq(t.importBatches.id, t.importedItems.batchId)).where(eq(t.importBatches.source, "gmail"));
+      expect((await gmailEntries()).map((e) => e.state).sort()).toEqual(["discarded", "pending"]);
       await leave(ctx);
-      expect(await db.select().from(t.importedItems).where(eq(t.importedItems.state, "pending"))).toEqual([]);
+      expect(await gmailEntries()).toEqual([]);
     }
   });
 
@@ -350,6 +354,26 @@ describe("the daily run", () => {
     const { ctx } = await testContext({ withItems: true, overrides: { geocoder, gmail: { reader: () => gmail, revoke: async () => "revoked" } } });
     await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
     expect(await runDailyGmailSync(ctx, () => 0, { maxPairs: 200, budgetMs: 300 })).toMatchObject({ checked: 1, failed: 0 });
+    expect(asked).toHaveLength(1);
+    expect(await listInbox(ctx, TRIP_ID, kenny)).toHaveLength(2);
+  });
+
+  it("an address lookup that fails (a 429) means no place: the bookings still land, lookups stop for that sync, and Check now succeeds", async () => {
+    const gmail = new FakeGmailBookings();
+    gmail.bookings = [{ ...DINNER, event: { ...DINNER.event, location: "1-2-3 Placeholder-dori, Chuo" } }, { ...LUNCH, event: { ...LUNCH.event, location: "4-5-6 Placeholder-cho, Minato" } }];
+    const asked: string[] = [];
+    const geocoder = {
+      lookup: async (query: string) => {
+        asked.push(query);
+        throw new Error("Address lookup failed: 429");
+      },
+    };
+    const { ctx } = await testContext({ withItems: true, overrides: { geocoder, gmail: { reader: () => gmail, revoke: async () => "revoked" } } });
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await checkGmailNow(ctx, TRIP_ID, kenny)).toEqual({ kind: "checked", newBookings: 2, changes: 0 });
+    expect(JSON.stringify(errors.mock.calls)).not.toMatch(/Placeholder|429/);
+    errors.mockRestore();
     expect(asked).toHaveLength(1);
     expect(await listInbox(ctx, TRIP_ID, kenny)).toHaveLength(2);
   });
