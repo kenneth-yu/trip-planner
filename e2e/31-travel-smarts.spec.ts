@@ -216,7 +216,7 @@ test("Travel tips on the account page: axe with tips on and off, and tips off hi
     await expect(section.getByRole("heading", { name: "Travel smarts" })).toBeVisible();
     await expect(section.getByText(/always show/)).toBeVisible();
     await expect(section.getByRole("switch", { name: "Travel tips" })).toBeChecked();
-    await expect(section.getByRole("checkbox")).toHaveCount(3);
+    await expect(section.getByRole("checkbox")).toHaveCount(4);
     await expectNoSeriousViolations(kenny);
     await section.getByRole("switch", { name: "Travel tips" }).uncheck();
     await expect(section.getByRole("checkbox")).toHaveCount(0);
@@ -233,7 +233,7 @@ test("Travel tips on the account page: axe with tips on and off, and tips off hi
 
     await kenny.goto("/account#travel-smarts");
     await kenny.locator("#travel-smarts").getByRole("switch", { name: "Travel tips" }).check();
-    await expect(kenny.locator("#travel-smarts").getByRole("checkbox")).toHaveCount(3);
+    await expect(kenny.locator("#travel-smarts").getByRole("checkbox")).toHaveCount(4);
     await kenny.locator("#travel-smarts").getByRole("button", { name: "Save" }).click();
     await expect(kenny.locator("#travel-smarts").getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
     await kenny.goto(tipDay);
