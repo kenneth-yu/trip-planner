@@ -1,7 +1,7 @@
 {
   "requiredChecks": ["static", "test", "postgres", "prod-build", "gitleaks"],
   "skippableWithoutCode": ["static", "test", "postgres", "prod-build"],
-  "docsOnly": ["^docs/(?!STATECHARTS\\.md$|PIPELINE\\.md$|SECURITY\\.md$).+\\.md$", "^[^/]+\\.md$", "^\\.pipeline/"],
+  "docsOnly": ["^docs/(?!STATECHARTS\\.md$|PIPELINE\\.md$|SECURITY\\.md$).+\\.md$", "^[^/]+\\.md$"],
   "holdLabels": ["hold", "do-not-merge", "needs-owner"],
   "ownerLabel": "needs-owner",
   "ownerOnly": ["^\\.claude/", "^CLAUDE\\.md$"],
@@ -19,6 +19,7 @@
         "^src/instrumentation\\.ts$",
         "^src/app/api/",
         "^src/app/.*actions\\.ts$",
+        "^src/app/(.+/)?route\\.[jt]sx?$",
         "^drizzle/",
         "^package(-lock)?\\.json$",
         "^scripts/(migrate|seed|import-trip)\\.ts$",
@@ -32,8 +33,8 @@
       "exclude": ["\\.test\\.tsx?$"]
     },
     "product": {
-      "paths": ["^src/app/", "^src/server/services/", "^src/server/mcp/", "^src/domain/"],
-      "exclude": ["\\.test\\.tsx?$", "^e2e/", "\\.css$"]
+      "paths": ["^src/app/.+\\.tsx?$", "^src/app/(.+/)?route\\.[jt]sx?$", "^src/domain/checks/", "^src/domain/import/"],
+      "exclude": ["\\.test\\.tsx?$"]
     },
     "ux": {
       "paths": ["^src/app/.+\\.tsx$", "\\.css$", "^public/", "^src/app/manifest\\.ts$"],
@@ -73,7 +74,82 @@
         "^\\.claude/",
         "^docs/PIPELINE\\.md$"
       ],
-      "exclude": []
+      "exclude": [],
+      "smallChangeExempt": { "^src/app/layout\\.tsx$": 10 }
     }
+  },
+  "riskLabel": "risk:high",
+  "tiers": {
+    "low": ["\\.test\\.tsx?$", "^e2e/", "^public/.+\\.(ico|png|svg|jpe?g|webp|gif)$", "\\.css$", "^src/app/.+\\.(ico|png|svg|jpe?g|webp)$"],
+    "lowNeedsUx": ["^public/", "\\.css$", "^src/app/.+\\.(ico|png|svg|jpe?g|webp)$"],
+    "high": [
+      "^src/domain/visibility/",
+      "^src/domain/(.+/)?(projection|sharing)",
+      "^src/domain/state/item-visibility\\.",
+      "^src/domain/auth/",
+      "^src/server/auth/",
+      "^src/proxy\\.ts$",
+      "^src/instrumentation\\.ts$",
+      "^drizzle/",
+      "^src/server/db/schema\\.ts$",
+      "^scripts/migrate\\.ts$",
+      "^src/server/repo/(trip|activity)-repo\\.ts$",
+      "^src/server/crypto/",
+      "^src/server/services/(deletion|export)-service",
+      "^src/server/services/(sharing|view-link|member|assistant)-service",
+      "^src/server/services/leaving-codes\\.ts$",
+      "^src/domain/people/",
+      "^src/server/web\\.ts$",
+      "^src/domain/state/(invite|view-link)\\.machine",
+      "^src/domain/ideas/ideas\\.ts$",
+      "^src/app/invite/.+\\.ts$",
+      "^src/app/account/export/",
+      "^src/app/api/mcp/",
+      "^src/server/import/",
+      "^docs/SECURITY\\.md$",
+      "^\\.github/",
+      "^tools/ci/",
+      "^tools/merge-gate",
+      "^src/tools/(merge-gate|changed-paths|workflow-dispatch)",
+      "^src/lint/vercel-config",
+      "^\\.claude/",
+      "^CLAUDE\\.md$"
+    ],
+    "knownTopLevel": [
+      ".claude",
+      ".env.example",
+      ".github",
+      ".gitignore",
+      ".gitleaks.toml",
+      ".gitleaksignore",
+      ".pipeline",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "CONTRIBUTING.md",
+      "README.md",
+      "docs",
+      "drizzle.config.ts",
+      "drizzle",
+      "e2e",
+      "eslint.config.mjs",
+      "lighthouserc.json",
+      "next.config.ts",
+      "package-lock.json",
+      "package.json",
+      "perf",
+      "playwright.config.ts",
+      "public",
+      "scripts",
+      "src",
+      "stryker.config.json",
+      "tools",
+      "tsconfig.json",
+      "vercel.json",
+      "vitest.config.mts",
+      "vitest.mutation.config.mts",
+      "vitest.perf.config.mts"
+    ],
+    "sizeForArchitect": 400,
+    "smoke": ["e2e/a11y.spec.ts", "e2e/pwa.spec.ts", "e2e/sign-in.spec.ts"]
   }
 }

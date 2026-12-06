@@ -10,7 +10,7 @@ import { buildDays } from "@/domain/time/days";
 import { projectTrip } from "@/domain/visibility/project";
 import type { Requester, TripAggregate } from "@/domain/types";
 import { budgets } from "./budgets";
-import { check, measureSync } from "./harness";
+import { check, measureSync, withinBudget } from "./harness";
 
 const owner: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: USERS.kenny.homeZone };
 const NOW = Date.parse(fixture.today);
@@ -29,10 +29,10 @@ function budgetFor(name: string): number {
 describe.each(trips)("hot paths on the $label trip", ({ label, agg }) => {
   const view = projectTrip(agg, owner);
   const run = (name: string, fn: () => unknown) => {
-    it(`${name} stays inside its budget`, () => {
+    it(`${name} stays inside its budget`, async () => {
       const key = `${name}/${label}`;
       const budgetMs = budgetFor(key);
-      check("hot-paths", key, measureSync(fn, { name: key, target: { name: key, file: "hot-paths", budgetMs } }), budgetMs);
+      check("hot-paths", key, await withinBudget(() => measureSync(fn, { name: key, target: { name: key, file: "hot-paths", budgetMs } }), budgetMs), budgetMs);
     });
   };
 
@@ -52,11 +52,11 @@ describe.each(trips)("hot paths on the $label trip", ({ label, agg }) => {
 describe("an import at the size limit", () => {
   const events: CalendarEvent[] = Array.from({ length: 500 }, (_, i) => ({ summary: `Event ${i}`, start: { dateTime: "2026-12-05T10:00:00Z" }, end: { dateTime: "2026-12-05T11:00:00Z" } }));
 
-  it("planCalendarImport on 500 events at one moment stays inside its budget", () => {
+  it("planCalendarImport on 500 events at one moment stays inside its budget", async () => {
     const view = projectTrip(buildDemoTrip(PACKED_TRIP), owner);
     const run = () => planCalendarImport(events, view.items, { calendarTravelers: {}, defaultTravelerIds: [TRAVELERS.kenny], homeZone: owner.homeZone });
     const key = "planCalendarImport/500events";
     const budgetMs = budgetFor(key);
-    check("hot-paths", key, measureSync(run, { name: key, target: { name: key, file: "hot-paths", budgetMs } }), budgetMs);
+    check("hot-paths", key, await withinBudget(() => measureSync(run, { name: key, target: { name: key, file: "hot-paths", budgetMs } }), budgetMs), budgetMs);
   });
 });
