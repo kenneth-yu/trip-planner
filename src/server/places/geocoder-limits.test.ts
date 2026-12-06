@@ -100,3 +100,19 @@ describe("address lookup cache", () => {
     expect(await db.select().from(t.geocodeCache)).toHaveLength(3);
   });
 });
+
+describe("address lookup time limits", () => {
+  it("gives every request a time limit, and starts none once the caller's time is spent", async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const fakeFetch: typeof fetch = async (_url, init) => {
+      signals.push(init?.signal);
+      return new Response(JSON.stringify([]), { status: 200 });
+    };
+    const geo = nominatimGeocoder({ userAgent: "trip-planner", minIntervalMs: 0, fetchImpl: fakeFetch });
+    await geo.lookup("1 Soy Street");
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+    const spent = AbortSignal.abort(new DOMException("spent", "TimeoutError"));
+    await expect(geo.lookup("2 Soy Street", spent)).rejects.toMatchObject({ name: "TimeoutError" });
+    expect(signals).toHaveLength(1);
+  });
+});
