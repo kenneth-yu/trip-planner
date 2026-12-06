@@ -237,3 +237,22 @@ describe("following stops at a move out of the next stay's city from its check-i
     expect(cityChanges(withItems(buildFixtureTrip(), out, back))).toContain(SHENZHEN_TO_HONG_KONG);
   });
 });
+
+describe("an unreadable arrival from the next stay's city, off the moving day, leaves you anywhere (WP-116 round 4)", () => {
+  const HONG_KONG = "Asia/Hong_Kong";
+  const dayTripBackToLoWu = () => [train("Shenzhen", "Hong Kong", "2026-12-08T09:00", "2026-12-08T10:00"), train("Hong Kong", "Lo Wu", "2026-12-08T18:00", "2026-12-08T19:00", HONG_KONG)];
+
+  it("a train to Hong Kong on Dec 8 and back to Lo Wu that evening, with nothing on Dec 10, leaves the Dec 10 change showing", () => {
+    expect(cityChanges(withItems(buildFixtureTrip(), ...dayTripBackToLoWu()))).toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("the same day trip followed by the Dec 10 train to Hong Kong is covered: a move out of Shenzhen puts you back on the way", () => {
+    expect(cityChanges(withItems(buildFixtureTrip(), ...dayTripBackToLoWu(), directTrain()))).not.toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("on the moving day, a train to Hong Kong and then a taxi to Kowloon before check-in is still covered", () => {
+    const early = train("Shenzhen", "Hong Kong", "2026-12-10T09:00", "2026-12-10T10:00");
+    const taxi = { ...train("Hong Kong", "Kowloon", "2026-12-10T11:00", "2026-12-10T11:30", HONG_KONG), title: "Taxi to Kowloon" };
+    expect(cityChanges(withItems(buildFixtureTrip(), early, taxi))).not.toContain(SHENZHEN_TO_HONG_KONG);
+  });
+});

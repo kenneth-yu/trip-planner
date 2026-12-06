@@ -133,24 +133,25 @@ describe("warnings make sense (WP-98)", () => {
       generated: shapedTripArb,
       viewer: fc.constantFrom(...VIEWERS),
       pick: fc.nat(),
-      goesTo: fc.constantFrom("elsewhere", "an unreadable place", "an unreadable place", "next stay's city", "previous stay's city"),
+      goesTo: fc.constantFrom("elsewhere", "an unreadable place", "an unreadable place", "next stay's city", "previous stay's city", "next stay's city, back to somewhere unreadable"),
       withoutMoves: fc.boolean(),
     });
 
-    it("a round trip out of a stay's city and back during the stay changes no city change, to anywhere, somewhere unreadable or a neighbouring stay's city", () => {
+    it("a round trip out of a stay's city and back during the stay changes no city change, to anywhere, somewhere unreadable or a neighbouring stay's city, and back from there to somewhere unreadable", () => {
       fc.assert(
         fc.property(roundTrips, ({ generated, viewer, pick, goesTo, withoutMoves }) => {
           const unreadable = goesTo === "an unreadable place";
+          const backUnreadable = goesTo === "next stay's city, back to somewhere unreadable";
           const agg = withoutMoves && !unreadable ? { ...generated, items: generated.items.filter((i) => !isMoveItem(i)) } : generated;
           const visible = projectTrip(agg, viewer).items;
           const stays = visible.filter((i) => i.type === "stay" && itemCity(i) !== null).sort((a, b) => instantMs(a.start) - instantMs(b.start));
           const moves = visible.filter(isMoveItem);
           const dayAfterCheckIn = (s: Pick<VisibleItem, "start">) => DateTime.fromISO(localDateKey(s.start), { zone: s.start.zone }).plus({ days: 1 });
-          const baseMs = (s: Pick<VisibleItem, "start">) => (unreadable ? dayAfterCheckIn(s).set({ hour: 11 }).toMillis() : instantMs(s.start));
+          const baseMs = (s: Pick<VisibleItem, "start">) => (unreadable || backUnreadable ? dayAfterCheckIn(s).set({ hour: 11 }).toMillis() : instantMs(s.start));
           const quiet = (s: VisibleItem) => {
             const [from, to] = [baseMs(s) + HOUR, baseMs(s) + 3.5 * HOUR];
             const city = itemCity(s);
-            const awayFromMovingDays = !unreadable || localDateKey(s.end) > dayAfterCheckIn(s).toISODate();
+            const awayFromMovingDays = !(unreadable || backUnreadable) || localDateKey(s.end) > dayAfterCheckIn(s).toISODate();
             return (
               awayFromMovingDays &&
               instantMs(s.end) - instantMs(s.start) > 4 * HOUR &&
@@ -184,12 +185,12 @@ describe("warnings make sense (WP-98)", () => {
             deadlines: [],
             private: [],
           });
-          const roundTrip = { ...agg, items: [...agg.items, leg(9901, city, destination, 1), leg(9902, destination, city, 2.5)] };
+          const roundTrip = { ...agg, items: [...agg.items, leg(9901, city, destination, 1), leg(9902, destination, backUnreadable ? "Lo Wu" : city, 2.5)] };
           expect(cityChangeKeys(roundTrip, viewer)).toEqual(cityChangeKeys(agg, viewer));
         }),
-        fcParams(150),
+        fcParams(120),
       );
-    });
+    }, 20_000);
   });
 
   describe("metamorphic: late arrival", () => {

@@ -42,11 +42,18 @@ function legsIn(moves: VisibleItem[], window: MoveWindow, look: Lookups): Leg[] 
     .sort((x, y) => x.startMs - y.startMs);
 }
 
+const onMovingDay = (stays: Stays, leg: Leg) => leg.startMs >= stays.movingDay.fromMs && leg.endMs <= stays.movingDay.toMs;
+
+function whereAfterUnreadable(leg: Leg, here: string | null, stays: Stays): string | null {
+  return sameCity(here, stays.to) && !onMovingDay(stays, leg) ? null : here;
+}
+
 function arrivesForStay(legs: Leg[], stays: Stays, follows: (leg: Leg) => boolean): boolean {
   let here: string | null = stays.from;
   for (const leg of legs) {
     if (leg.startMs >= stays.checkInMs && sameCity(leg.from, stays.to)) break;
-    if (sameCity(leg.from, here) && follows(leg)) here = leg.to ?? here;
+    const leavesHere = sameCity(leg.from, here ?? stays.from);
+    if (leavesHere && follows(leg)) here = leg.to ?? whereAfterUnreadable(leg, here, stays);
   }
   return sameCity(here, stays.to);
 }
@@ -58,8 +65,7 @@ const mayConnect = (stays: Stays) => (leg: Leg) =>
   (leg.from === null || leg.to === null) &&
   (leg.from === null || sameCity(leg.from, stays.from)) &&
   (leg.to === null || sameCity(leg.to, stays.to)) &&
-  leg.startMs >= stays.movingDay.fromMs &&
-  leg.endMs <= stays.movingDay.toMs;
+  onMovingDay(stays, leg);
 
 export function moveBetweenStays(
   view: Pick<PersonalTripView, "items" | "notYours">,
