@@ -4,7 +4,8 @@ import styles from "../../ui/page.module.css";
 import { loadTripPage } from "@/server/web";
 import { checksForTripPage, gridChecks, loadAttention, withoutHiddenBubbles } from "@/server/attention";
 import { buildDays } from "@/domain/time/days";
-import { buildTripGrid, dayStrip, drawnOnOverview, phoneChecks, phoneOverview, pickDay, upNext } from "@/domain/timeline/trip-grid";
+import { dayStrip, drawnOnOverview, phoneChecks, phoneOverview, pickDay, upNext } from "@/domain/timeline/trip-grid";
+import { tripGrid } from "@/server/trip-grid";
 import { DayView } from "./day-view";
 import { AttentionPanel } from "./attention";
 import { TripGridView } from "./trip-grid";
@@ -46,7 +47,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const plan = await loadSleepPlan(ctx, view, requester);
   const anchorOf = (key: string) => flagAnchor(tripId, key);
   const days = buildDays(shown, { others: { lines, staying: stayingRow(personal) } });
-  const fullGrid = buildTripGrid(shown, nowMs, plan, lines, days.map((d) => d.key));
+  const fullGrid = tripGrid(shown, nowMs, plan, lines, days.map((d) => d.key));
   const ideas = (await listIdeas(ctx, tripId, requester)).filter((idea) => idea.state === "open");
   const everyDay = requested === "all";
   const onGrid = gridChecks(mine, fullGrid, attention.everyFinding, attention.findings);

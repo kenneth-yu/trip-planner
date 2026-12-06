@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { buildFixtureTrip, FIXTURE_TODAY, USERS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
-import { buildTripGrid, phoneOverview } from "@/domain/timeline/trip-grid";
+import { phoneOverview } from "@/domain/timeline/trip-grid";
+import { tripGrid } from "@/server/trip-grid";
 import { projectTrip } from "@/domain/visibility/project";
 import { PhoneOverviewList } from "./phone-overview";
 
@@ -13,7 +14,7 @@ vi.mock("@/app/ui/link", () => ({
 }));
 
 const view = projectTrip(buildFixtureTrip(), { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" });
-const grid = present(buildTripGrid(view, new Date(FIXTURE_TODAY).getTime(), sleepPlan(view)));
+const grid = present(tripGrid(view, new Date(FIXTURE_TODAY).getTime(), sleepPlan(view)));
 
 function rowHtml(key: string): string {
   const overview = { ...phoneOverview(grid, [], "2026-11-26"), start: 0, visible: 15 };

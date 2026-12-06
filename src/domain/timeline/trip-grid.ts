@@ -32,6 +32,7 @@ export interface SleepSpan {
   checkOut: string;
   label: string;
   draft: boolean;
+  unsure: boolean;
 }
 
 export const CITY_TONES = 5;
@@ -54,8 +55,8 @@ const dayLabel = (key: string) => DateTime.fromISO(key).toFormat("ccc LLL d", { 
 
 const nightsText = (span: Pick<SleepSpan, "nights">) => `${span.nights} ${span.nights === 1 ? "night" : "nights"}`;
 
-function sleepingLine(span: Pick<SleepSpan, "city" | "where" | "dates" | "nights" | "stays">): string {
-  return [span.where, span.dates, nightsText(span), ...(span.city ? [span.stays.join(" and ")] : [])].join(", ");
+function sleepingLine(span: Pick<SleepSpan, "city" | "where" | "dates" | "nights" | "stays" | "unsure">): string {
+  return [span.where, span.dates, nightsText(span), ...(span.city ? [span.stays.join(" and ")] : []), ...(span.unsure ? ["not sure yet"] : [])].join(", ");
 }
 
 export interface TravelEntry {
@@ -97,6 +98,7 @@ export interface TripGrid {
   nights: ("bed" | "plane" | null)[];
   cities: string[];
   route: string[];
+  fallbackNights: number;
 }
 
 const byStartWith = (look: Lookups) => (a: VisibleItem, b: VisibleItem) => look.ms(a.start) - look.ms(b.start);
@@ -124,25 +126,72 @@ function nightKeys(stay: VisibleItem, look: Lookups): string[] {
   return out;
 }
 
-function sleepSpans(stays: VisibleItem[], keys: string[], cities: string[], look: Lookups): SleepSpan[] {
+interface NightStay {
+  stay: VisibleItem;
+  city: string | null;
+  unsure: boolean;
+}
+
+export interface SleepRow {
+  sleep: SleepSpan[];
+  fallbackNights: number;
+}
+
+function unsureCities(stays: VisibleItem[], known: string[], look: Lookups): string[] {
+  const out: string[] = [];
+  for (const stay of stays) {
+    const city = isConfirmed(stay) ? null : itemCity(stay, look);
+    if (city && !known.includes(city) && !out.includes(city)) out.push(city);
+  }
+  return out;
+}
+
+export function sleepRow(stays: VisibleItem[], keys: string[], cities: string[], look: Lookups = direct): SleepRow {
+  const confirmed = stays.filter(isConfirmed);
+  const sleep = sleepSpans(confirmed, keys, cities, look);
   const placed = stays.map((stay) => ({ stay, nights: new Set(nightKeys(stay, look)), city: itemCity(stay, look) }));
+  const rest = keys.map((key, i): NightStay | null => {
+    if (sleep.some((s) => s.from <= i && i < s.to)) return null;
+    const covering = placed.filter((p) => p.nights.has(key));
+    const lost = covering.find((p) => isConfirmed(p.stay));
+    if (lost) return { stay: lost.stay, city: null, unsure: false };
+    const unsure = covering.find((p) => p.city) ?? covering[0];
+    return unsure ? { stay: unsure.stay, city: unsure.city, unsure: true } : null;
+  });
+  const fallbackNights = rest.filter((n) => n && !n.unsure).length;
+  if (!rest.some(Boolean)) return { sleep, fallbackNights };
+  return { sleep: [...sleep, ...finishRuns(nightRuns(rest, keys, cities), keys)].sort((a, b) => a.from - b.from), fallbackNights };
+}
+
+function sleepSpans(stays: VisibleItem[], keys: string[], cities: string[], look: Lookups): SleepSpan[] {
+  const placed = stays.map((stay) => ({ stay, nights: new Set(nightKeys(stay, look)), city: itemCity(stay, look), unsure: false }));
   const byNight = keys.map((key) => placed.find((p) => p.city && p.nights.has(key)) ?? placed.find((p) => p.nights.has(key)) ?? null);
-  const runs: Omit<SleepSpan, "start" | "end" | "dates" | "checkOut" | "label">[] = [];
+  return finishRuns(nightRuns(byNight, keys, cities), keys);
+}
+
+type SleepRun = Omit<SleepSpan, "start" | "end" | "dates" | "checkOut" | "label">;
+
+function nightRuns(byNight: (NightStay | null)[], keys: string[], cities: string[]): SleepRun[] {
+  const runs: SleepRun[] = [];
   byNight.forEach((night, i) => {
     if (!night) return;
-    const { stay, city } = night;
+    const { stay, city, unsure } = night;
     const name = stay.stay?.propertyName ?? stay.title;
-    const stayId = city ? null : stay.id;
+    const stayId = city && !unsure ? null : stay.id;
     const last = runs.at(-1);
-    if (last && last.to === i && last.city === city && last.stayId === stayId) {
+    if (last && last.to === i && last.city === city && last.stayId === stayId && last.unsure === unsure) {
       last.to = i + 1;
       last.nights += 1;
       if (!last.stays.includes(name)) last.stays.push(name);
       last.draft = last.draft && !stay.booked;
       return;
     }
-    runs.push({ key: `sleep:${keys[i]}`, from: i, to: i + 1, city, cityIndex: city ? cities.indexOf(city) : null, where: city ?? name, stayId, nights: 1, stays: [name], draft: !stay.booked });
+    runs.push({ key: `sleep:${keys[i]}`, from: i, to: i + 1, city, cityIndex: city ? cities.indexOf(city) : null, where: city ?? name, stayId, nights: 1, stays: [name], draft: !stay.booked, unsure });
   });
+  return runs;
+}
+
+function finishRuns(runs: SleepRun[], keys: string[]): SleepSpan[] {
   return runs.map((run) => {
     const checkOut = dayLabel(DateTime.fromISO(keys[run.to - 1]).plus({ days: 1 }).toISODate());
     const dates = `${dayLabel(keys[run.from])} to ${checkOut}`;
@@ -254,9 +303,10 @@ export function buildTripGrid(view: TripView, nowMs: number, plan: SleepPlan, ot
   if (!days.length) return null;
   const keys = days.map((d) => d.key);
   const items = [...view.items].sort(byStartWith(look));
-  const cities = stayCities(view, look);
-  const confirmedStays = items.filter((i) => i.type === "stay" && isConfirmed(i));
-  const sleep = sleepSpans(confirmedStays, keys, cities, look);
+  const stays = items.filter((i) => i.type === "stay");
+  const known = stayCities(view, look);
+  const cities = [...known, ...unsureCities(stays, known, look)];
+  const { sleep, fallbackNights } = sleepRow(stays, keys, cities, look);
   const gaps = missingTransfers(items, look);
   const todayKey = DateTime.fromMillis(nowMs, { zone: whereAt(nowMs, items, view.homeZone, look).zone }).toISODate();
 
@@ -288,6 +338,7 @@ export function buildTripGrid(view: TripView, nowMs: number, plan: SleepPlan, ot
     nights: nightMarks(plan, keys),
     cities,
     route: routeOf(view, look),
+    fallbackNights,
   };
 }
 
@@ -511,7 +562,8 @@ export function phoneOverview(grid: TripGrid, checks: PhoneCheck[], todayKey: st
     const first = candidates[0];
     const line: OverviewLine = first ? first.line : { kind: grid.plans[i].length ? "plans" : "free", text: plansText(grid.plans[i].length), clocks: null };
     const date = DateTime.fromISO(d.key).toFormat("ccc LLL d", { locale: "en-US" });
-    const sleeping = night === "city" && span ? `sleeping in ${span.where} until ${span.checkOut}` : night === "plane" ? "night on the plane" : night === "unbooked" ? "nowhere booked to sleep" : null;
+    const until = span ? `${span.where} until ${span.checkOut}${span.unsure ? ", not sure yet" : ""}` : null;
+    const sleeping = night === "city" && span ? `sleeping in ${until}` : night === "plane" ? "night on the plane" : night === "unbooked" ? "nowhere booked to sleep" : null;
     const spoken = [first ? first.line.text : line.text, first?.words ? `clocks ${first.words}` : null].filter(Boolean).join(", ");
     return {
       key: d.key,
@@ -522,7 +574,7 @@ export function phoneOverview(grid: TripGrid, checks: PhoneCheck[], todayKey: st
       cityIndex: span ? span.cityIndex : null,
       morningCityIndex: morning ? morning.cityIndex : null,
       bar: [halves[2 * i], halves[2 * i + 1]],
-      sleeping: span ? `${span.where} until ${span.checkOut}` : null,
+      sleeping: until,
       line,
       more: Math.max(0, candidates.length - 1),
       checkAnchor: first?.line.kind === "check" ? first.anchor : null,

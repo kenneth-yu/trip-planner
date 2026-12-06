@@ -1,4 +1,4 @@
-import { lookupViaCity } from "city-timezones";
+import { cityMapping, type CityData } from "city-timezones";
 import tzlookup from "@photostructure/tz-lookup";
 import { getAllCountries } from "countries-and-timezones";
 import type { Zone } from "../types";
@@ -83,6 +83,14 @@ for (const [alias, code] of Object.entries(ALIASES)) {
   if (c) countries.set(alias, c);
 }
 
+const citiesByName = new Map<string, CityData[]>();
+for (const c of cityMapping) {
+  const key = c.city.toLowerCase();
+  const named = citiesByName.get(key);
+  if (named) named.push(c);
+  else citiesByName.set(key, [c]);
+}
+
 function countryNamed(text: string): Country | null {
   return countries.get(normalize(text)) ?? null;
 }
@@ -99,7 +107,7 @@ function cityCandidates(name: string): Candidate[] {
   for (const a of airportsInCity(name)) {
     out.push({ zone: a.zone, city: a.city, countryCode: countryNamed(a.country)?.code ?? a.country, population: Number.MAX_SAFE_INTEGER, source: "airport city" });
   }
-  for (const c of lookupViaCity(name)) {
+  for (const c of citiesByName.get(name.toLowerCase()) ?? []) {
     if (normalize(c.city_ascii) !== normalize(name) && normalize(c.city) !== normalize(name)) continue;
     out.push({ zone: c.timezone, city: c.city_ascii, countryCode: c.iso2, population: c.pop, source: "city" });
   }
