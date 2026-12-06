@@ -2,7 +2,7 @@ import { getTableName, is, sql } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import { openPgliteDb, type Db } from "./client";
 import * as schema from "./schema";
-import { closeWhenDone, closeWhenFileDone } from "./test-closers";
+import { closeWhenDone, closeWhenFileDone } from "@/testing/test-closers";
 
 type Opened = Awaited<ReturnType<typeof openPgliteDb>>;
 

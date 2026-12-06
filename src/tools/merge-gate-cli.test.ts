@@ -216,22 +216,19 @@ describe("merge-gate.mjs against a fake GitHub", () => {
       expect(calls.some((c) => c.includes("/pulls/8"))).toBe(false);
     });
 
-    it("stops the run when the limit is hit while refusing a merge, while deleting the merged branch, or while saying the token is missing", () => {
+    it.each<[string, Options, string, Record<string, string>]>([
+      ["refusing a merge", { number: 7, mergeFails: true }, `-X POST ${REPO_BASE}/issues/7/comments`, {}],
+      ["deleting the merged branch", { number: 7 }, `-X DELETE ${REPO_BASE}/git/refs/heads/`, {}],
+      ["saying the token is missing", { number: 7 }, `-X POST ${REPO_BASE}/issues/7/comments`, { GATE_TOKEN: "" }],
+    ])("stops the run when the limit is hit while %s", (_while, options, failing, env) => {
       const limit = "gh: API rate limit exceeded for installation. (HTTP 403)";
-      const cases: Array<[string, Options, string, Record<string, string>]> = [
-        ["a refused merge's comment", { number: 7, mergeFails: true }, `-X POST ${REPO_BASE}/issues/7/comments`, {}],
-        ["the branch delete", { number: 7 }, `-X DELETE ${REPO_BASE}/git/refs/heads/`, {}],
-        ["the missing token comment", { number: 7 }, `-X POST ${REPO_BASE}/issues/7/comments`, { GATE_TOKEN: "" }],
-      ];
-      for (const [, options, failing, env] of cases) {
-        const routes = routesFor(options).map((route) => (route.match === failing ? { match: route.match, fail: limit } : route));
-        const harness = makeHarness({ pullRefs: [7, 8] });
-        harness.setRoutes([budget(900), { match: "pulls?state=open", out: listed(7, 8) }, ...routes, ...routesFor({ number: 8 })]);
-        const result = harness.run(process.execPath, [tool, "--sweep"], { ...actions, ...env });
-        expect(result.status).toBe(1);
-        expect(result.stderr).toContain("GitHub's API rate limit is used up");
-        expect(harness.calls().some((c) => c.includes("-X") && /\/(issues|pulls)\/8\//.test(c))).toBe(false);
-      }
+      const routes = routesFor(options).map((route) => (route.match === failing ? { match: route.match, fail: limit } : route));
+      const harness = makeHarness({ pullRefs: [7, 8] });
+      harness.setRoutes([budget(900), { match: "pulls?state=open", out: listed(7, 8) }, ...routes, ...routesFor({ number: 8 })]);
+      const result = harness.run(process.execPath, [tool, "--sweep"], { ...actions, ...env });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("GitHub's API rate limit is used up");
+      expect(harness.calls().some((c) => c.includes("-X") && /\/(issues|pulls)\/8\//.test(c))).toBe(false);
     });
 
     it("stops at the first rate limit answer: no merge, no comment on any pull request, and a failed run", () => {

@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { makeTempDir } from "@/testing/temp-dir";
 
 const read = (name: string) => readFileSync(path.join(process.cwd(), ".github", "workflows", name), "utf8");
 
@@ -167,24 +167,20 @@ describe("risk tiers in ci", () => {
     })();
 
     const runStep = (script: string) => {
-      const dir = mkdtempSync(path.join(tmpdir(), "decide-"));
-      try {
-        mkdirSync(path.join(dir, "bin"));
-        mkdirSync(path.join(dir, "tools", "ci"), { recursive: true });
-        writeFileSync(path.join(dir, "bin", "gh"), `#!/bin/bash\ncase "$*" in\n  *changed_files*) echo 1 ;;\n  *events*) ;;\n  *) echo docs/PIPELINE.md ;;\nesac\n`, { mode: 0o755 });
-        writeFileSync(path.join(dir, "tools", "ci", "changed-paths.mjs"), script);
-        const out = path.join(dir, "out");
-        writeFileSync(out, "");
-        const actionsBashFlags = ["--noprofile", "--norc", "-eo", "pipefail"];
-        const result = spawnSync("bash", [...actionsBashFlags, "-c", step], {
-          cwd: dir,
-          encoding: "utf8",
-          env: { NODE_ENV: "development", PATH: `${path.join(dir, "bin")}:${process.env.PATH ?? ""}`, GITHUB_OUTPUT: out, EVENT: "pull_request", PR: "1", GH_REPO: "o/r", GH_TOKEN: "x" },
-        });
-        return { status: result.status, outputs: readFileSync(out, "utf8") };
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
+      const dir = makeTempDir("decide-");
+      mkdirSync(path.join(dir, "bin"));
+      mkdirSync(path.join(dir, "tools", "ci"), { recursive: true });
+      writeFileSync(path.join(dir, "bin", "gh"), `#!/bin/bash\ncase "$*" in\n  *changed_files*) echo 1 ;;\n  *events*) ;;\n  *) echo docs/PIPELINE.md ;;\nesac\n`, { mode: 0o755 });
+      writeFileSync(path.join(dir, "tools", "ci", "changed-paths.mjs"), script);
+      const out = path.join(dir, "out");
+      writeFileSync(out, "");
+      const actionsBashFlags = ["--noprofile", "--norc", "-eo", "pipefail"];
+      const result = spawnSync("bash", [...actionsBashFlags, "-c", step], {
+        cwd: dir,
+        encoding: "utf8",
+        env: { NODE_ENV: "development", PATH: `${path.join(dir, "bin")}:${process.env.PATH ?? ""}`, GITHUB_OUTPUT: out, EVENT: "pull_request", PR: "1", GH_REPO: "o/r", GH_TOKEN: "x" },
+      });
+      return { status: result.status, outputs: readFileSync(out, "utf8") };
     };
 
     it("runs everything when decide crashes, and does not fall back to the path-only logic", () => {

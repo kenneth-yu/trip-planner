@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { closeWhenDone, closeWhenFileDone } from "@/server/db/test-closers";
+import { closeWhenDone, closeWhenFileDone } from "./test-closers";
 
 function made(prefix: string, register: (close: () => Promise<void>) => void): string {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix));

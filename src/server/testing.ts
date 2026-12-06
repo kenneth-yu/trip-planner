@@ -1,4 +1,4 @@
-import { closeWhenDone } from "./db/test-closers";
+import { closeWhenDone } from "@/testing/test-closers";
 import type { Db } from "./db/client";
 import { createIsolatedPostgresDb } from "./db/test-db";
 import { claimPgliteForTest } from "./db/test-pglite";
