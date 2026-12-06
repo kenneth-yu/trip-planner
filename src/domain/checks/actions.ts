@@ -167,6 +167,10 @@ export function unsurePlaceActions(canEdit: boolean, tripId: string, item: Visib
   return editOnly(canEdit, { fixes: [{ kind: "link", label: "Fix the place", href: editHref(tripId, item.id, "place") }], dismissLabel: CHECK_DISMISS.unsure_place.label });
 }
 
+export function stayCityActions(canEdit: boolean, tripId: string, stay: VisibleItem): CheckActions {
+  return editOnly(canEdit, { fixes: [{ kind: "link", label: "Edit place", href: editHref(tripId, stay.id, "place") }], dismissLabel: CHECK_DISMISS.stay_city_unknown.label });
+}
+
 export function recordsDisagreeActions(tripId: string, entryId: string): CheckActions {
   return { fixes: [{ kind: "link", label: "Pick the right one", href: inboxHref(tripId, entryId) }], dismissLabel: CHECK_DISMISS.records_disagree.label };
 }

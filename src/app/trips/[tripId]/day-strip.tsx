@@ -73,7 +73,7 @@ function restoreOnceTallEnough(url: string, top: number, strip: HTMLElement | nu
   for (const kind of USER_SCROLLS) window.addEventListener(kind, stop, { capture: true, passive: true });
 }
 
-const CITY = [styles.city1, styles.city2, styles.city3, styles.city4, styles.city5];
+const CITY = [styles.city1, styles.city2, styles.city3, styles.city4, styles.city5, styles.neutral];
 
 export function DayStrip({ days, selectedKey }: { days: StripDay[]; selectedKey: string | null }) {
   const chosen = useRef<HTMLAnchorElement>(null);
@@ -169,7 +169,7 @@ export function DayStrip({ days, selectedKey }: { days: StripDay[]; selectedKey:
               const moves = `${lands.pathname}${lands.search}` !== here();
               tapped.current = !plain ? null : !isChosen ? "other" : moves ? "same" : null;
             }}
-            className={`${styles.chip} ${isChosen ? styles.chosen : ""} ${d.cityIndex !== null ? CITY[d.cityIndex % CITY.length] : ""}`}
+            className={`${styles.chip} ${isChosen ? styles.chosen : ""} ${d.tone !== null ? CITY[d.tone] : ""}`}
             aria-current={isChosen ? "date" : undefined}
             aria-label={`${d.month ?? d.weekday} ${d.day}${d.month ? `, ${d.weekday}` : ""}${d.city ? `, sleeping in ${d.city}` : ""}${d.needsAttention ? ", needs a look" : ""}`}
           >
