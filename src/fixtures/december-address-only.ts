@@ -2,12 +2,12 @@ import { buildFixtureTrip } from "./december-trip";
 import type { TripAggregate } from "../domain/types";
 
 export const ADDRESS_ONLY_PLACES: Readonly<Record<string, string>> = {
-  "Hotel Resol Ueno": "Hotel Resol Ueno, 7-2-9 Ueno, Taito-ku, Tokyo 110-0005, Japan",
-  "Head spa, Belle Cheveu Hiroo": "Belle Cheveu Hiroo, 2F Confort Minami Azabu, 4-5-47 Minami-Azabu, Minato-ku, Tokyo 106-0047, Japan",
-  "Stanford Hotel": "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong",
-  "Jantzen Tailor": "Jantzen Tailor, Room D-E, 5/F, On Lok Yuen Building, 25-27 Des Voeux Road Central, Central, Hong Kong",
-  "Sun Kai Tat": "Sun Kai Tat, Shop B07, B/F, Lee Tung Avenue, 200 Queen's Road East, Wan Chai, Hong Kong",
-  "Mumian Hotel Luohu": "No.1001 Baoan South Road, Luohu District, Shenzhen, China 518001",
+  "Hotel Kikyo Asakusa": "Hotel Kikyo Asakusa, 2-14-3 Asakusa, Taito-ku, Tokyo 111-0032, Japan",
+  "Head spa, Kaze Scalp Studio": "Kaze Scalp Studio, 3F Ebisu Terrace, 3-8-12 Ebisu, Shibuya-ku, Tokyo 150-0013, Japan",
+  "Kestrel Hotel": "Kestrel Hotel, 42 Fife Street, Mong Kok, Kowloon, Hong Kong",
+  "Marlowe Tailor": "Marlowe Tailor, Room 3, 7/F, 61 Wellington Street, Central, Hong Kong",
+  "Lucky Star Cards": "Lucky Star Cards, Shop 5, G/F, 9 Spring Garden Lane, Wan Chai, Hong Kong",
+  "Lychee Hotel Luohu": "No.88 Jianshe Road, Luohu District, Shenzhen, China 518010",
   "Cordis, 555 Shanghai Street": "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong",
 };
 

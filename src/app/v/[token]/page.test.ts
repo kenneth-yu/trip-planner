@@ -83,7 +83,7 @@ describe("the visitor page", () => {
     const html = await render(token);
     expect(html).toMatch(/They leave in [45] days\./);
     expect(html).toContain("Up next");
-    expect(html).toContain("NH159");
+    expect(html).toContain("NH147");
     for (const absent of ["Add flight", "Inbox", "Connect", "Share", "Sign in", "Worth a look", "Busy", "Ring shopping", "Decisions"]) {
       expect(html).not.toContain(absent);
     }
@@ -92,7 +92,7 @@ describe("the visitor page", () => {
 
   it("carries no code, seat, phone, price, user id, email or hidden item anywhere in the HTML", async () => {
     const html = await render(await linkToken());
-    for (const secret of ["PLACEHOLDER_", "30K", "30C", USERS.kenny.id, USERS.jacob.id, USERS.kenny.email, USERS.jacob.email, "Ring shopping", "Feldman", "Kenneth Yu"]) {
+    for (const secret of ["PLACEHOLDER_", "41F", "41D", USERS.kenny.id, USERS.jacob.id, USERS.kenny.email, USERS.jacob.email, "Ring shopping", "Fenwick", "Kenneth Young"]) {
       expect(html).not.toContain(secret);
     }
   });
@@ -103,7 +103,7 @@ describe("the visitor page", () => {
     await setLinkShowsDeadlines(present(world.ctx), TRIP_ID, kenny, true);
     const html = await render(token);
     expect(html).toContain("Decisions");
-    expect(html).toContain("Hotel Resol Ueno");
+    expect(html).toContain("Hotel Kikyo Asakusa");
     expect(html).not.toMatch(/warning/i);
     expect(world.inboxReads).toBe(0);
   });

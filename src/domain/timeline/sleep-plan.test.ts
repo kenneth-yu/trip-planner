@@ -18,10 +18,10 @@ function viewOf(agg: TripAggregate, estimatedEnds = false): TripView {
 }
 
 function trip(items: DemoTripSpec["items"]): TripAggregate {
-  return buildDemoTrip({ index: 9, name: "Hong Kong in January", travelers: ["Kenneth Yu"], members: [{ user: "kenny", role: "owner" }], items });
+  return buildDemoTrip({ index: 9, name: "Hong Kong in January", travelers: ["Kenneth Young"], members: [{ user: "kenny", role: "owner" }], items });
 }
 
-const flight = (fromAirport: string, toAirport: string, departLocal: string, arriveLocal: string, flightNumber = "CX845") => ({
+const flight = (fromAirport: string, toAirport: string, departLocal: string, arriveLocal: string, flightNumber = "CX816") => ({
   input: { type: "flight" as const, flightNumber, fromAirport, toAirport, departLocal, arriveLocal },
 });
 const outbound = (departLocal: string, arriveLocal: string) => flight("JFK", "HKG", departLocal, arriveLocal);
@@ -330,7 +330,7 @@ describe("once the trip has started", () => {
 
   it("keeps a later flight's hint, which no longer shares a slot with the one already flown", () => {
     const flights = [
-      flight("JFK", "HKG", "2027-01-15T09:00", "2027-01-16T14:00", "CX845"),
+      flight("JFK", "HKG", "2027-01-15T09:00", "2027-01-16T14:00", "CX816"),
       flight("HKG", "LAX", "2027-01-27T22:30", "2027-01-27T20:00", "CX880"),
       flight("LAX", "SYD", "2027-01-29T22:30", "2027-01-31T08:30", "QF11"),
     ];

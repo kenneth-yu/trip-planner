@@ -4,12 +4,12 @@ import { present } from "@/testing/present";
 import { fromLocal, isValidZone } from "../../time/format";
 import { extractFromText, extractFromTextWithin, MAX_UNPARSED_CHARS, MAX_UNPARSED_LINES } from "./text";
 import type { EmailInput } from "./types";
-import htmlCx509 from "./fixtures/html-cx509.txt?raw";
-import cx509Lines from "./fixtures/text-cx509-lines.txt?raw";
-import cx509Yearless from "./fixtures/text-cx509-yearless.txt?raw";
-import cx509 from "./fixtures/text-cx509.txt?raw";
+import htmlCx562 from "./fixtures/html-cx562.txt?raw";
+import cx562Lines from "./fixtures/text-cx562-lines.txt?raw";
+import cx562Yearless from "./fixtures/text-cx562-yearless.txt?raw";
+import cx562 from "./fixtures/text-cx562.txt?raw";
 import flightNoAirports from "./fixtures/text-flight-no-airports.txt?raw";
-import nh159Cancelled from "./fixtures/text-nh159-cancelled.txt?raw";
+import nh147Cancelled from "./fixtures/text-nh147-cancelled.txt?raw";
 import stayTimesEmail from "./fixtures/text-stay-times.txt?raw";
 import stayEmail from "./fixtures/text-stay.txt?raw";
 
@@ -27,13 +27,13 @@ function only(result: ReturnType<typeof extractFromText>) {
   return present(result.proposals[0]);
 }
 
-describe("a flight in plain text (CX509 from the December trip)", () => {
-  const result = extractFromText(textEmail(cx509), ctx);
+describe("a flight in plain text (CX562 from the December trip)", () => {
+  const result = extractFromText(textEmail(cx562), ctx);
   const flight = only(result);
 
   it("is one needs review flight with the airports' own zones and instants", () => {
-    expect(flight).toMatchObject({ type: "flight", title: "CX509", status: "needs_review", notes: "", startIsEstimated: false, endIsEstimated: false, location: null });
-    expect(flight.flight).toEqual({ flightNumber: "CX509", fromAirport: "NRT", toAirport: "HKG", airline: "Cathay Pacific" });
+    expect(flight).toMatchObject({ type: "flight", title: "CX562", status: "needs_review", notes: "", startIsEstimated: false, endIsEstimated: false, location: null });
+    expect(flight.flight).toEqual({ flightNumber: "CX562", fromAirport: "NRT", toAirport: "HKG", airline: "Cathay Pacific" });
     expect(flight.start).toEqual(fromLocal("2026-12-05T08:50", "Asia/Tokyo"));
     expect(flight.end).toEqual(fromLocal("2026-12-05T13:25", "Asia/Hong_Kong"));
     expect(Date.parse(flight.start.at)).toBe(Date.UTC(2026, 11, 4, 23, 50));
@@ -49,26 +49,26 @@ describe("a flight in plain text (CX509 from the December trip)", () => {
   });
 
   it("does not pick a traveler when there are two", () => {
-    const two = only(extractFromText(textEmail(cx509), both));
+    const two = only(extractFromText(textEmail(cx562), both));
     expect(two.travelerIds).toEqual(both.travelerIds);
     expect(two.private).toEqual([{ travelerId: null, bookingReference: "PLACEHOLDER_C" }]);
   });
 
   it("reads the same flight when the details are on separate lines", () => {
-    const lines = only(extractFromText(textEmail(cx509Lines), ctx));
+    const lines = only(extractFromText(textEmail(cx562Lines), ctx));
     expect(lines.start).toEqual(flight.start);
     expect(lines.end).toEqual(flight.end);
-    expect(lines.private).toEqual([{ travelerId: TRAVELERS.kenny, bookingReference: "PLACEHOLDER_C", seat: "39G" }]);
+    expect(lines.private).toEqual([{ travelerId: TRAVELERS.kenny, bookingReference: "PLACEHOLDER_C", seat: "27C" }]);
   });
 
   it("never reads the booking link", () => {
-    const result = extractFromText(textEmail(cx509Lines), ctx);
+    const result = extractFromText(textEmail(cx562Lines), ctx);
     expect(JSON.stringify(result)).not.toMatch(/example\.test|https?:|manage/);
   });
 });
 
 describe("a date without a year", () => {
-  const yearless = cx509Yearless;
+  const yearless = cx562Yearless;
 
   it("is the next such date on or after the sending date", () => {
     expect(only(extractFromText(textEmail(yearless, NOV_2), ctx)).start).toEqual(fromLocal("2026-12-05T08:50", "Asia/Tokyo"));
@@ -78,7 +78,7 @@ describe("a date without a year", () => {
   it("is not read without a sending date: no proposal, the sentence is listed", () => {
     const result = extractFromText(textEmail(yearless, null), ctx);
     expect(result.proposals).toEqual([]);
-    expect(result.unparsed).toEqual(["Flight CX509 from NRT to HKG, departs 8:50am Sat Dec 5 and lands 1:25pm.", "Booking reference: PLACEHOLDER_C"]);
+    expect(result.unparsed).toEqual(["Flight CX562 from NRT to HKG, departs 8:50am Sat Dec 5 and lands 1:25pm.", "Booking reference: PLACEHOLDER_C"]);
   });
 
   it("takes the year inside the trip first, even when the sending date says otherwise", () => {
@@ -100,13 +100,13 @@ describe("a flight with parts missing", () => {
   });
 
   it("never turns a city name into an airport", () => {
-    const flight = only(extractFromText(textEmail("Flight CX509 from Tokyo to Hong Kong on Dec 5, 2026 at 8:50am."), ctx));
+    const flight = only(extractFromText(textEmail("Flight CX562 from Tokyo to Hong Kong on Dec 5, 2026 at 8:50am."), ctx));
     expect(flight.flight).toMatchObject({ fromAirport: "", toAirport: "" });
     expect(flight.start.zone).toBe("America/New_York");
   });
 
   it("starts the day in the zone and marks both times estimated when no time is written", () => {
-    const flight = only(extractFromText(textEmail("Flight CX509 NRT to HKG on Dec 5, 2026."), ctx));
+    const flight = only(extractFromText(textEmail("Flight CX562 NRT to HKG on Dec 5, 2026."), ctx));
     expect(flight.start).toEqual(fromLocal("2026-12-05T00:00", "Asia/Tokyo"));
     expect(flight).toMatchObject({ startIsEstimated: true, endIsEstimated: true });
     expect(flight.problems).toEqual(["What time does this flight leave?", "What time does this flight land?"]);
@@ -114,34 +114,34 @@ describe("a flight with parts missing", () => {
   });
 
   it("uses an arrival date written with the landing", () => {
-    const flight = only(extractFromText(textEmail("Flight NH159 JFK to HND. Departs 12:55am Dec 1, 2026. Arrives 5:25am Dec 2, 2026."), ctx));
+    const flight = only(extractFromText(textEmail("Flight NH147 JFK to HND. Departs 12:55am Dec 1, 2026. Arrives 5:25am Dec 2, 2026."), ctx));
     expect(flight.end).toEqual(fromLocal("2026-12-02T05:25", "Asia/Tokyo"));
     expect(flight.problems).toEqual([]);
   });
 
   it("flags a landing that comes before the departure", () => {
-    const flight = only(extractFromText(textEmail("Flight CX509 NRT to HKG. Departs 8:50pm Dec 5, 2026. Arrives 1:25am Dec 5, 2026."), ctx));
+    const flight = only(extractFromText(textEmail("Flight CX562 NRT to HKG. Departs 8:50pm Dec 5, 2026. Arrives 1:25am Dec 5, 2026."), ctx));
     expect(flight.problems).toEqual(["This ends before it starts. Check both times."]);
   });
 
   it("does not guess when three airports are named", () => {
-    const flight = only(extractFromText(textEmail("Flight CX509 NRT HKG JFK on Dec 5, 2026 departs 8:50am arrives 1:25pm."), ctx));
+    const flight = only(extractFromText(textEmail("Flight CX562 NRT HKG JFK on Dec 5, 2026 departs 8:50am arrives 1:25pm."), ctx));
     expect(flight.flight).toMatchObject({ fromAirport: "", toAirport: "" });
   });
 
   it("does not take month or weekday abbreviations in capitals for airports", () => {
-    const flight = only(extractFromText(textEmail("FLIGHT CX509 SAT DEC 5 2026 NRT TO HKG"), ctx));
+    const flight = only(extractFromText(textEmail("FLIGHT CX562 SAT DEC 5 2026 NRT TO HKG"), ctx));
     expect(flight.flight).toMatchObject({ fromAirport: "NRT", toAirport: "HKG" });
   });
 
   it("ignores boarding times and booked-on dates", () => {
-    const flight = only(extractFromText(textEmail("Booked on Nov 1, 2026.\nFlight CX509 NRT to HKG\nBoarding 8:20am\nDeparts 8:50am Dec 5, 2026\nArrives 1:25pm"), ctx));
+    const flight = only(extractFromText(textEmail("Booked on Nov 1, 2026.\nFlight CX562 NRT to HKG\nBoarding 8:20am\nDeparts 8:50am Dec 5, 2026\nArrives 1:25pm"), ctx));
     expect(flight.start).toEqual(fromLocal("2026-12-05T08:50", "Asia/Tokyo"));
     expect(flight.end).toEqual(fromLocal("2026-12-05T13:25", "Asia/Hong_Kong"));
   });
 
   it("lists the sentence when two unlabelled times could be either", () => {
-    const result = extractFromText(textEmail("Flight CX509 NRT to HKG on Dec 5, 2026.\n8:20am\n8:50am\n1:25pm"), ctx);
+    const result = extractFromText(textEmail("Flight CX562 NRT to HKG on Dec 5, 2026.\n8:20am\n8:50am\n1:25pm"), ctx);
     expect(only(result).problems).toContain("What time does this flight leave?");
     expect(result.unparsed).toEqual(["8:20am", "8:50am", "1:25pm"]);
   });
@@ -215,26 +215,26 @@ describe("an SMS-style flight with a 24-hour time after the date", () => {
 
 describe("flight numbers", () => {
   it("makes one proposal per distinct flight number", () => {
-    const text = "Flight NH159 JFK to HND departs 12:55am Dec 1, 2026.\n\nFlight CX509 NRT to HKG departs 8:50am Dec 5, 2026.\n\nFlight CX509 again on Dec 5, 2026 lands 1:25pm.";
+    const text = "Flight NH147 JFK to HND departs 12:55am Dec 1, 2026.\n\nFlight CX562 NRT to HKG departs 8:50am Dec 5, 2026.\n\nFlight CX562 again on Dec 5, 2026 lands 1:25pm.";
     const result = extractFromText(textEmail(text), ctx);
-    expect(result.proposals.map((p) => p.title)).toEqual(["NH159", "CX509"]);
+    expect(result.proposals.map((p) => p.title)).toEqual(["NH147", "CX562"]);
     expect(result.proposals[1].end).toEqual(fromLocal("2026-12-05T13:25", "Asia/Hong_Kong"));
   });
 
   it("makes no proposal when the date cannot be tied to the flight, and lists its sentence", () => {
-    const result = extractFromText(textEmail("Flight CX509 from NRT to HKG, 8:50am.\n\nSee you on Dec 5, 2026."), ctx);
+    const result = extractFromText(textEmail("Flight CX562 from NRT to HKG, 8:50am.\n\nSee you on Dec 5, 2026."), ctx);
     expect(result.proposals).toEqual([]);
-    expect(result.unparsed).toEqual(["Flight CX509 from NRT to HKG, 8:50am."]);
+    expect(result.unparsed).toEqual(["Flight CX562 from NRT to HKG, 8:50am."]);
   });
 
   it("lists a sentence that names two flights instead of choosing", () => {
-    const result = extractFromText(textEmail("Flights NH159 and CX509 are on Dec 5, 2026."), ctx);
+    const result = extractFromText(textEmail("Flights NH147 and CX562 are on Dec 5, 2026."), ctx);
     expect(result.proposals).toEqual([]);
-    expect(result.unparsed).toEqual(["Flights NH159 and CX509 are on Dec 5, 2026."]);
+    expect(result.unparsed).toEqual(["Flights NH147 and CX562 are on Dec 5, 2026."]);
   });
 
   it("ignores things that only look like flight numbers", () => {
-    const result = extractFromText(textEmail("Seat 39G at gate A12 on Dec 5, 2026, total USD 450, PM 12, call 555 0100."), ctx);
+    const result = extractFromText(textEmail("Seat 27C at gate A12 on Dec 5, 2026, total USD 450, PM 12, call 555 0100."), ctx);
     expect(result).toEqual({ proposals: [], unparsed: [], cancelled: 0 });
   });
 
@@ -246,10 +246,10 @@ describe("flight numbers", () => {
 describe("stays", () => {
   it("needs a labelled check in and check out, uses 3pm and 11am as estimates", () => {
     const stay = only(extractFromText(textEmail(stayEmail), ctx));
-    expect(stay).toMatchObject({ type: "stay", title: "Stanford Hotel", status: "needs_review", notes: "", startIsEstimated: true, endIsEstimated: true });
+    expect(stay).toMatchObject({ type: "stay", title: "Kestrel Hotel", status: "needs_review", notes: "", startIsEstimated: true, endIsEstimated: true });
     expect(stay.start).toEqual(fromLocal("2026-12-05T15:00", "Asia/Hong_Kong"));
     expect(stay.end).toEqual(fromLocal("2026-12-06T11:00", "Asia/Hong_Kong"));
-    expect(stay.stay).toEqual({ propertyName: "Stanford Hotel", kind: "hotel" });
+    expect(stay.stay).toEqual({ propertyName: "Kestrel Hotel", kind: "hotel" });
     expect(stay.private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_H" }]);
     expect(stay.problems).toEqual([]);
   });
@@ -262,7 +262,7 @@ describe("stays", () => {
   });
 
   it("is not made from a check in alone, and the sentence is listed", () => {
-    const result = extractFromText(textEmail("Hotel: Stanford Hotel\nCheck-in: Sat Dec 5, 2026"), ctx);
+    const result = extractFromText(textEmail("Hotel: Kestrel Hotel\nCheck-in: Sat Dec 5, 2026"), ctx);
     expect(result.proposals).toEqual([]);
     expect(result.unparsed).toEqual(["Check-in: Sat Dec 5, 2026"]);
   });
@@ -277,10 +277,10 @@ describe("stays", () => {
   });
 
   it("reads two stays", () => {
-    const text = "Hotel: Stanford Hotel\nAddress: 118 Soy Street, Mong Kok, Kowloon, Hong Kong\nCheck-in: Dec 5, 2026\nCheck-out: Dec 6, 2026\n\nHotel: Hotel Resol Ueno\nCheck-in: Dec 13, 2026\nCheck-out: Dec 15, 2026";
+    const text = "Hotel: Kestrel Hotel\nAddress: 42 Fife Street, Mong Kok, Kowloon, Hong Kong\nCheck-in: Dec 5, 2026\nCheck-out: Dec 6, 2026\n\nHotel: Hotel Kikyo Asakusa\nCheck-in: Dec 13, 2026\nCheck-out: Dec 15, 2026";
     expect(extractFromText(textEmail(text), ctx).proposals.map((p) => [p.title, p.start.at.slice(0, 10)])).toEqual([
-      ["Stanford Hotel", "2026-12-05"],
-      ["Hotel Resol Ueno", "2026-12-13"],
+      ["Kestrel Hotel", "2026-12-05"],
+      ["Hotel Kikyo Asakusa", "2026-12-13"],
     ]);
   });
 
@@ -291,13 +291,13 @@ describe("stays", () => {
   });
 
   it("flags a check out before the check in", () => {
-    const stay = only(extractFromText(textEmail("Hotel: Stanford Hotel\nCheck-in: Dec 6, 2026\nCheck-out: Dec 5, 2026"), ctx));
+    const stay = only(extractFromText(textEmail("Hotel: Kestrel Hotel\nCheck-in: Dec 6, 2026\nCheck-out: Dec 5, 2026"), ctx));
     expect(stay.problems).toContain("This ends before it starts. Check both times.");
   });
 });
 
 describe("deadlines", () => {
-  const flight = "Flight NH159 JFK to HND departs 12:55am Dec 1, 2026 and lands 5:25am Dec 2, 2026.\n\n";
+  const flight = "Flight NH147 JFK to HND departs 12:55am Dec 1, 2026 and lands 5:25am Dec 2, 2026.\n\n";
 
   it("reads free cancellation in the zone it names", () => {
     const p = only(extractFromText(textEmail(`${flight}Free cancellation until Nov 28 11:59pm (Japan time)`), ctx));
@@ -305,7 +305,7 @@ describe("deadlines", () => {
   });
 
   it("does not mistake the deadline's date and time for the flight's", () => {
-    const p = only(extractFromText(textEmail("Flight NH159 JFK to HND departs 12:55am Dec 1, 2026 and lands 5:25am Dec 2, 2026.\nFree cancellation until Nov 28 11:59pm (Japan time)"), ctx));
+    const p = only(extractFromText(textEmail("Flight NH147 JFK to HND departs 12:55am Dec 1, 2026 and lands 5:25am Dec 2, 2026.\nFree cancellation until Nov 28 11:59pm (Japan time)"), ctx));
     expect(p.problems).toEqual([]);
     expect(p.start).toEqual(fromLocal("2026-12-01T00:55", "America/New_York"));
     expect(p.deadlines).toHaveLength(1);
@@ -348,7 +348,7 @@ describe("deadlines", () => {
   });
 
   it("is not attached to a proposal when it is unclear which one it belongs to", () => {
-    const text = "Flight NH159 JFK to HND departs 12:55am Dec 1, 2026.\n\nFlight CX509 NRT to HKG departs 8:50am Dec 5, 2026.\n\nFree cancellation until Nov 28 11:59pm (Japan time)";
+    const text = "Flight NH147 JFK to HND departs 12:55am Dec 1, 2026.\n\nFlight CX562 NRT to HKG departs 8:50am Dec 5, 2026.\n\nFree cancellation until Nov 28 11:59pm (Japan time)";
     const result = extractFromText(textEmail(text), ctx);
     expect(result.proposals.flatMap((p) => p.deadlines)).toEqual([]);
     expect(result.unparsed).toEqual(["Free cancellation until Nov 28 11:59pm (Japan time)"]);
@@ -357,8 +357,8 @@ describe("deadlines", () => {
 
 describe("cancellations", () => {
   it("make no proposal and are counted", () => {
-    expect(extractFromText(textEmail("Your booking NH159 has been cancelled."), ctx)).toEqual({ proposals: [], unparsed: [], cancelled: 1 });
-    expect(extractFromText(textEmail(nh159Cancelled), ctx)).toEqual({ proposals: [], unparsed: [], cancelled: 1 });
+    expect(extractFromText(textEmail("Your booking NH147 has been cancelled."), ctx)).toEqual({ proposals: [], unparsed: [], cancelled: 1 });
+    expect(extractFromText(textEmail(nh147Cancelled), ctx)).toEqual({ proposals: [], unparsed: [], cancelled: 1 });
   });
 
   it.each(["Your reservation is cancelled.", "The flight was canceled by the airline.", "Cancellation confirmed.", "Your cancellation has been confirmed."])("reads %s", (sentence) => {
@@ -403,12 +403,12 @@ describe("what could not be read", () => {
   });
 
   it("lists the same sentence once", () => {
-    const text = Array.from({ length: 5 }, () => "Flight CX509 from NRT to HKG, 8:50am.").join("\n\n");
-    expect(extractFromText(textEmail(text), ctx).unparsed).toEqual(["Flight CX509 from NRT to HKG, 8:50am."]);
+    const text = Array.from({ length: 5 }, () => "Flight CX562 from NRT to HKG, 8:50am.").join("\n\n");
+    expect(extractFromText(textEmail(text), ctx).unparsed).toEqual(["Flight CX562 from NRT to HKG, 8:50am."]);
   });
 
   it("drops a sentence with a link instead of showing it", () => {
-    for (const bad of ["Flight CX509 details: https://example.test/m?t=SECRET", "Flight CX509 at www.example.test/m", "Flight CX509 mail pat@example.test"]) {
+    for (const bad of ["Flight CX562 details: https://example.test/m?t=SECRET", "Flight CX562 at www.example.test/m", "Flight CX562 mail pat@example.test"]) {
       const result = extractFromText(textEmail(bad), ctx);
       expect(result.proposals).toEqual([]);
       expect(result.unparsed).toEqual([]);
@@ -416,18 +416,18 @@ describe("what could not be read", () => {
   });
 
   it("drops a sentence with a passenger name and never reads the name", () => {
-    const result = extractFromText(textEmail("Passenger: Pat Example, flight CX509 from NRT to HKG on Dec 5.", null), ctx);
+    const result = extractFromText(textEmail("Passenger: Pat Example, flight CX562 from NRT to HKG on Dec 5.", null), ctx);
     expect(result).toEqual({ proposals: [], unparsed: [], cancelled: 0 });
   });
 
   it("keeps the passenger line out of every proposal", () => {
-    const result = extractFromText(textEmail("Passenger: Pat Example\nFlight CX509 NRT to HKG departs 8:50am Dec 5, 2026 lands 1:25pm.\nPassenger name: Sam Example"), ctx);
+    const result = extractFromText(textEmail("Passenger: Pat Example\nFlight CX562 NRT to HKG departs 8:50am Dec 5, 2026 lands 1:25pm.\nPassenger name: Sam Example"), ctx);
     expect(JSON.stringify(result)).not.toContain("Example");
     expect(result.proposals).toHaveLength(1);
   });
 
   it("never reads an airport, a time or a seat out of a passenger line", () => {
-    const named = textEmail("Flight CX509 departs 8:50am Dec 5, 2026 and lands 1:25pm.\nPassenger: KIM/ADA MS, seat 12A, arrives 3pm");
+    const named = textEmail("Flight CX562 departs 8:50am Dec 5, 2026 and lands 1:25pm.\nPassenger: KIM/ADA MS, seat 12A, arrives 3pm");
     const flight = only(extractFromText(named, ctx));
     expect(flight.flight).toMatchObject({ fromAirport: "", toAirport: "" });
     expect(flight.problems).toEqual(["Which airport does this flight leave from?", "Which airport does this flight land at?"]);
@@ -451,10 +451,10 @@ describe("what could not be read", () => {
 });
 
 describe("html emails", () => {
-  const html = htmlCx509;
+  const html = htmlCx562;
 
   it("read the same as the text twin", () => {
-    const twin = extractFromText(textEmail(cx509), ctx);
+    const twin = extractFromText(textEmail(cx562), ctx);
     const fromHtml = extractFromText({ html, text: null, receivedAt: NOV_2 }, ctx);
     expect(fromHtml).toEqual(twin);
     expect(fromHtml.proposals).toHaveLength(1);
@@ -465,24 +465,24 @@ describe("html emails", () => {
   });
 
   it("use the text part when there is one, and the html when the text is empty", () => {
-    expect(extractFromText({ html: null, text: cx509, receivedAt: NOV_2 }, ctx).proposals).toHaveLength(1);
+    expect(extractFromText({ html: null, text: cx562, receivedAt: NOV_2 }, ctx).proposals).toHaveLength(1);
     expect(extractFromText({ html, text: "", receivedAt: NOV_2 }, ctx).proposals).toHaveLength(1);
   });
 
   it("an empty html part does not hide the text", () => {
-    expect(extractFromText({ html: "", text: cx509, receivedAt: NOV_2 }, ctx).proposals).toHaveLength(1);
+    expect(extractFromText({ html: "", text: cx562, receivedAt: NOV_2 }, ctx).proposals).toHaveLength(1);
   });
 });
 
 describe("limits", () => {
   it("reads a huge email without trouble", () => {
-    const huge = "Flight NH159 free cancellation until Check in 3pm ".repeat(40000);
+    const huge = "Flight NH147 free cancellation until Check in 3pm ".repeat(40000);
     const result = extractFromText(textEmail(huge), ctx);
     expect(result.unparsed.length).toBeLessThanOrEqual(MAX_UNPARSED_LINES);
   });
 
   it("every proposal is sound whatever the zones", () => {
-    const result = extractFromText(textEmail(cx509Lines), ctx);
+    const result = extractFromText(textEmail(cx562Lines), ctx);
     for (const p of result.proposals) {
       expect(isValidZone(p.start.zone)).toBe(true);
       expect(isValidZone(p.end.zone)).toBe(true);

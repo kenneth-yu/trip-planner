@@ -23,7 +23,7 @@ export const FAKE_GMAIL_BOOKINGS = [
     updated: "2026-11-20T10:00:00Z",
     event: {
       eventType: GMAIL_EVENT_TYPE,
-      summary: "Flight to Hong Kong (CX 509)",
+      summary: "Flight to Hong Kong (CX 562)",
       start: { dateTime: "2026-12-05T09:00:00+09:00", timeZone: "Asia/Tokyo" },
       end: { dateTime: "2026-12-05T13:25:00+08:00", timeZone: "Asia/Hong_Kong" },
       location: "Tokyo NRT",

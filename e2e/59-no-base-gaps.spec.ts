@@ -13,7 +13,7 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const LAND = dayOffset(3);
 const LEAVE = dayOffset(9);
 const TRIP_NAME = `Tokyo, no base ${Date.now().toString(36)}`;
-const HOTEL = "Sample Hotel Ueno";
+const HOTEL = "Sample Hotel Asakusa";
 const OUT_DAY_TEXT = `Probably 8 hours with no room on ${header(LEAVE)}: check-out at 11:00am, be at the airport by 7:55pm.`;
 const OUT_DAY = new RegExp(`^${escape(OUT_DAY_TEXT)}`);
 const IN_DAY = new RegExp(`^${escape(`8 hours with no room on ${header(LAND)}: land at 5:25am, check-in from 3:00pm.`)}`);
@@ -73,7 +73,7 @@ test.beforeAll(async ({ browser }) => {
   trip = new URL(page.url()).pathname;
   await addFlight(page, { number: "NH860", date: LAND, from: "HKG", to: "HND", departs: "00:30", arrives: "05:25" });
   await addHotel(page);
-  await addFlight(page, { number: "NH160", date: LEAVE, from: "HND", to: "JFK", departs: "22:55", arrives: "21:55" });
+  await addFlight(page, { number: "NH148", date: LEAVE, from: "HND", to: "JFK", departs: "22:55", arrives: "21:55" });
   await context.close();
 });
 
@@ -143,7 +143,7 @@ test("one window, one line: the day of the flight home has neither the Store you
   const kenny = await pageSignedInAs("kenny", `${trip}?day=${LEAVE}`);
   await expect(kenny.getByText(/Check-out|Check out/).filter({ visible: true }).first()).toBeVisible();
   await expect(kenny.getByText(/hours between check-out and leaving/)).toHaveCount(0);
-  await expect(kenny.getByText(/NH ?160/).filter({ visible: true }).first()).toBeVisible();
+  await expect(kenny.getByText(/NH ?148/).filter({ visible: true }).first()).toBeVisible();
   await expect(airportTip(kenny)).toHaveCount(0);
 });
 

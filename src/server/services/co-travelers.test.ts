@@ -110,7 +110,7 @@ describe("people from your trips", () => {
       outputs.push(JSON.stringify((await listCoTravelers(ctx, tripId, kenny)).map((p) => p.name)));
     }
     expect(outputs[0]).toBe(outputs[1]);
-    expect(JSON.parse(outputs[0])).toEqual(["émile Roy", "Eve Cole", "Jacob Feldman", "Sam Adler", "Sam Park"]);
+    expect(JSON.parse(outputs[0])).toEqual(["émile Roy", "Eve Cole", "Jacob Fenwick", "Sam Adler", "Sam Park"]);
   });
 
   it("refuses an editor, a viewer, a view link and a non member the same way", async () => {
@@ -139,7 +139,7 @@ describe("people from your trips", () => {
   });
 
   it("gives the same first name to the sort and to the link line, even with stray spaces", async () => {
-    expect(firstName("  Jacob   Feldman ")).toBe("Jacob");
+    expect(firstName("  Jacob   Fenwick ")).toBe("Jacob");
     expect(firstName("Sam")).toBe("Sam");
   });
 });

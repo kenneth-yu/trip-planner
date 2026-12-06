@@ -81,9 +81,9 @@ Each screen answers one question. If something does not help answer it, it belon
 
 The December trip in `src/fixtures/december-trip.json` can be imported from Google Calendar in under five minutes, and the app shows, without the user looking for them:
 * the two cancellation deadlines that close in the first weekend
-* the unexplained "$1,183.22" stay that overlaps the Airbnb
-* that the two NH159 records are two travelers on one flight, not a conflict
-* the 10 minute disagreement on the CX509 departure time
+* the unexplained "$1,276.45" stay that overlaps the Airbnb
+* that the two NH147 records are two travelers on one flight, not a conflict
+* the 10 minute disagreement on the CX562 departure time
 * the airport switches (Haneda in, Narita out, Narita in, Haneda out)
 
 And a person who did not build it can answer "when do you land in Hong Kong, and what time is it in New York then?" in a few seconds.

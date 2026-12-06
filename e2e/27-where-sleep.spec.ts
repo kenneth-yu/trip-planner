@@ -32,7 +32,7 @@ test("a new trip starts with the flights, then says which nights need a bed", as
   await expect(page.getByText("Connect Claude or ChatGPT")).toHaveCount(0);
   await expectNoSeriousViolations(page);
 
-  await addFlight(page, tripUrl, { number: "CX845", date: "2027-01-15", from: "JFK", to: "HKG", departs: "09:00", arrives: "14:00" });
+  await addFlight(page, tripUrl, { number: "CX816", date: "2027-01-15", from: "JFK", to: "HKG", departs: "09:00", arrives: "14:00" });
   await addFlight(page, tripUrl, { number: "CX846", date: "2027-01-27", from: "HKG", to: "JFK", departs: "16:00", arrives: "18:30" });
   await page.goto(tripUrl);
 

@@ -42,7 +42,7 @@ async function addShenzhenStayWithNoWayThere(kenny: Page, trip: string): Promise
 
 async function addJacobAsEditor(kenny: Page, jacob: Page, trip: string): Promise<void> {
   await kenny.goto(`${trip}/share`);
-  await kenny.getByRole("button", { name: "Jacob Feldman Invite" }).click();
+  await kenny.getByRole("button", { name: "Jacob Fenwick Invite" }).click();
   const link = await kenny.getByLabel("Invite link").inputValue();
   await jacob.goto(link);
   await jacob.getByRole("button", { name: "Join this trip" }).click();

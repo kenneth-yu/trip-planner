@@ -8,8 +8,8 @@ const NY = "America/New_York";
 const card = (n: string) => buildFlightCard(fixtureItem(trip, byFlight(n)), NY);
 
 describe("flight cards (TIME_RULES expected outputs)", () => {
-  it("NH159 JFK to Haneda", () => {
-    const c = card("NH159");
+  it("NH147 JFK to Haneda", () => {
+    const c = card("NH147");
     expect(c.dayKey).toBe("2026-12-01");
     expect(`${c.depart.time} ${c.depart.place}`).toBe("12:55am New York, JFK");
     expect(c.duration).toBe("14h 30m");
@@ -19,9 +19,9 @@ describe("flight cards (TIME_RULES expected outputs)", () => {
     expect(c.arrive.home).toBe("3:25pm Tue NY");
   });
 
-  it("CX509 Narita to Hong Kong", () => {
-    const c = card("CX509");
-    expect(formatDayHeader(toLocal(fixtureItem(trip, byFlight("CX509")).start))).toBe("Sat Dec 5");
+  it("CX562 Narita to Hong Kong", () => {
+    const c = card("CX562");
+    expect(formatDayHeader(toLocal(fixtureItem(trip, byFlight("CX562")).start))).toBe("Sat Dec 5");
     expect(`${c.depart.time} ${c.depart.place}`).toBe("8:50am Tokyo, Narita");
     expect(c.duration).toBe("5h 35m");
     expect(`${c.arrive.time} ${c.arrive.place}`).toBe("1:25pm Hong Kong");
@@ -30,8 +30,8 @@ describe("flight cards (TIME_RULES expected outputs)", () => {
     expect(c.arrive.home).toBe("12:25am NY");
   });
 
-  it("CX520 Hong Kong to Narita", () => {
-    const c = card("CX520");
+  it("CX573 Hong Kong to Narita", () => {
+    const c = card("CX573");
     expect(c.dayKey).toBe("2026-12-13");
     expect(`${c.depart.time} ${c.depart.place}`).toBe("10:30am Hong Kong");
     expect(c.duration).toBe("4h 0m");
@@ -40,8 +40,8 @@ describe("flight cards (TIME_RULES expected outputs)", () => {
     expect(c.clockSentence).toBe("Clocks go forward 1 hour.");
   });
 
-  it("NH160 Haneda to JFK lands at an earlier clock time", () => {
-    const c = card("NH160");
+  it("NH148 Haneda to JFK lands at an earlier clock time", () => {
+    const c = card("NH148");
     expect(c.dayKey).toBe("2026-12-15");
     expect(`${c.depart.time} ${c.depart.place}`).toBe("10:55pm Tokyo, Haneda");
     expect(c.duration).toBe("13h 0m");

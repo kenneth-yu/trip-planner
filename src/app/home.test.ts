@@ -34,7 +34,7 @@ describe("sign in screen", () => {
   it("in development lists demo accounts under a plain label, after the real options", () => {
     const html = render({ NODE_ENV: "development", DEV_SIGN_IN: "1", ...google });
     expect(html).toContain("Demo accounts, for testing only");
-    expect(html).toContain("Continue as Kenneth Yu");
+    expect(html).toContain("Continue as Kenneth Young");
     expect(html.indexOf("Continue with Google")).toBeLessThan(html.indexOf("Demo accounts"));
     expect(html.indexOf("Email me a link")).toBeLessThan(html.indexOf("Demo accounts"));
   });

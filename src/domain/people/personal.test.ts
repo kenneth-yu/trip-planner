@@ -67,14 +67,14 @@ function flight(number: string, from: string, to: string, start: [string, string
   return item("flight", `${number} ${from} to ${to}`, start, end, travelerIds, { flight: { flightNumber: number, fromAirport: from, toAirport: to } });
 }
 
-const outbound = flight("NH 159", "JFK", "HND", ["2026-12-01T00:55", NY], ["2026-12-02T05:25", TYO], [K, J]);
-const toHongKong = flight("CX 509", "HND", "HKG", ["2026-12-10T08:50", TYO], ["2026-12-10T13:25", HK], [K, J]);
+const outbound = flight("NH 147", "JFK", "HND", ["2026-12-01T00:55", NY], ["2026-12-02T05:25", TYO], [K, J]);
+const toHongKong = flight("CX 562", "HND", "HKG", ["2026-12-10T08:50", TYO], ["2026-12-10T13:25", HK], [K, J]);
 const lwinIn = flight("CX 712", "BKK", "HKG", ["2026-12-11T10:25", BKK], ["2026-12-11T14:15", HK], [L]);
 const lwinOut = flight("CX 713", "HKG", "BKK", ["2026-12-13T09:40", HK], ["2026-12-13T11:35", BKK], [L]);
-const home = flight("NH 160", "HKG", "JFK", ["2026-12-15T10:55", HK], ["2026-12-15T14:55", NY], [K, J]);
+const home = flight("NH 148", "HKG", "JFK", ["2026-12-15T10:55", HK], ["2026-12-15T14:55", NY], [K, J]);
 const airbnb = item("stay", "Cordis, 555 Shanghai Street", ["2026-12-10T15:00", HK], ["2026-12-15T08:00", HK], [K, J], { stay: { propertyName: "Cordis, 555 Shanghai Street", kind: "rental" } });
 const dimSum = item("plan", "Dim sum, Tim Ho Wan", ["2026-12-11T12:00", HK], ["2026-12-11T13:00", HK], [K, J]);
-const tailor = item("plan", "Tailor fitting, Jantzen", ["2026-12-11T09:40", HK], ["2026-12-11T10:40", HK], [J]);
+const tailor = item("plan", "Tailor fitting, Marlowe", ["2026-12-11T09:40", HK], ["2026-12-11T10:40", HK], [J]);
 const dinner = item("plan", "Dinner, Mott 32", ["2026-12-11T19:30", HK], ["2026-12-11T21:00", HK], []);
 const hike = item("plan", "Hiking, Dragon's Back", ["2026-12-12T10:00", HK], ["2026-12-12T14:00", HK], [K, J]);
 const ferry = item("transfer", "Ferry to Macau", ["2026-12-12T16:05", HK], ["2026-12-12T17:05", HK], [M, L], { transfer: { mode: "ferry", toPlace: { city: "Macau" } } });
@@ -83,10 +83,10 @@ function view(items: VisibleItem[], viewerTravelerId: string | null, extra: Part
   return {
     trip: { id: "trip", name: "Asia, December" },
     travelers: [
-      { id: K, name: "Kenneth Yu" },
-      { id: J, name: "Jacob Feldman" },
+      { id: K, name: "Kenneth Young" },
+      { id: J, name: "Jacob Fenwick" },
       { id: L, name: "Lwin Demo" },
-      { id: M, name: "Maya Yu" },
+      { id: M, name: "Maya Young" },
     ],
     items,
     busy: [],
@@ -185,7 +185,7 @@ describe("yours or someone else's", () => {
   });
 
   it("changes nothing on a trip where everyone shares every booking", () => {
-    const two = view([outbound, airbnb, dimSum, home], K, { travelers: [{ id: K, name: "Kenneth Yu" }, { id: J, name: "Jacob Feldman" }] });
+    const two = view([outbound, airbnb, dimSum, home], K, { travelers: [{ id: K, name: "Kenneth Young" }, { id: J, name: "Jacob Fenwick" }] });
     expect(personalView(two).others).toEqual([]);
     expect(otherLines(personalView(two))).toEqual([]);
   });
@@ -250,7 +250,7 @@ describe("others' lines", () => {
 
   it("puts a flight at its landing, or at its departure when it leaves a city you are in that day", () => {
     expect(text(kennyLines)).toEqual([
-      "2026-12-11 9:40am Jacob Tailor fitting, Jantzen",
+      "2026-12-11 9:40am Jacob Tailor fitting, Marlowe",
       "2026-12-11 2:15pm Lwin lands from Bangkok · CX 712",
       "2026-12-12 4:05pm Lwin and Maya leave for Macau · Ferry",
       "2026-12-13 9:40am Lwin flies to Bangkok · CX 713",
@@ -343,7 +343,7 @@ describe("names for people with no traveler of their own", () => {
   it("starts an item for some travelers with first names, and leaves the group's alone", () => {
     const named = withNames(view(ALL, null));
     expect(present(named.items.find((i) => i.id === lwinIn.id)).flight?.flightNumber).toBe("Lwin · CX 712");
-    expect(present(named.items.find((i) => i.id === tailor.id)).title).toBe("Jacob · Tailor fitting, Jantzen");
+    expect(present(named.items.find((i) => i.id === tailor.id)).title).toBe("Jacob · Tailor fitting, Marlowe");
     expect(present(named.items.find((i) => i.id === dinner.id)).title).toBe("Dinner, Mott 32");
   });
 
@@ -373,7 +373,7 @@ describe("who is on it, when adding", () => {
 });
 
 describe("the status line after adding or saving", () => {
-  const names = new Map([["user-jacob", "Jacob Feldman"], ["user-lwin", "Lwin Demo"]]);
+  const names = new Map([["user-jacob", "Jacob Fenwick"], ["user-lwin", "Lwin Demo"]]);
 
   it("says who can see an item that is for some people only", () => {
     expect(sharingStatus("Added CX 712.", lwinIn, view(ALL, L), names)).toBe("Added CX 712. Everyone on the trip can see it.");

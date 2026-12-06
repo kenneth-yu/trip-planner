@@ -110,7 +110,7 @@ test("Lwin, on part of the trip, is one line in Kenneth's day and his own day la
     const lwinLeaves = newYorkDate(14);
     const leave = newYorkDate(16);
 
-    await addFlight(kenny, trip, { number: "CX 509", date: arrive, from: "HND", to: "HKG", departs: "08:50", arrives: "13:25", alsoTick: ["Jacob"] });
+    await addFlight(kenny, trip, { number: "CX 562", date: arrive, from: "HND", to: "HKG", departs: "08:50", arrives: "13:25", alsoTick: ["Jacob"] });
     await addFlight(kenny, trip, { number: "CX 548", date: leave, from: "HKG", to: "HND", departs: "10:00", arrives: "15:00", alsoTick: ["Jacob"] });
     await addStay(kenny, trip, "Cordis, 555 Shanghai Street", arrive, leave);
 

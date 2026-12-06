@@ -19,7 +19,7 @@ tester.run("copy", plugin.rules.copy, {
     tsx(`const a = <button>Sign in with Google</button>;`),
     tsx(`const a = <button>Connect Google Calendar</button>;`),
     tsx(`const a = <h2>Trip name</h2>;`),
-    tsx(`const a = <p>Hotel Resol Ueno becomes non refundable in 2 days.</p>;`),
+    tsx(`const a = <p>Hotel Kikyo Asakusa becomes non refundable in 2 days.</p>;`),
     tsx(`const a = <p>Tokyo Haneda</p>;`),
     tsx(`const a = <input placeholder="Japan and Hong Kong" aria-label="Trip name" />;`),
     tsx(`const a = <button>{"Copy link"}</button>;`),

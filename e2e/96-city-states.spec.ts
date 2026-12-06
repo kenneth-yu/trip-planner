@@ -4,9 +4,9 @@ import { expect, test } from "./fixtures";
 const TRIP = "Change days, address-only Hong Kong";
 
 const STAYS = [
-  { name: "Hotel Resol Ueno", place: "Tokyo", checkIn: "2027-03-10", checkOut: "2027-03-12" },
+  { name: "Hotel Kikyo Asakusa", place: "Tokyo", checkIn: "2027-03-10", checkOut: "2027-03-12" },
   { name: "Cordis, 555 Shanghai Street", place: "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong", checkIn: "2027-03-12", checkOut: "2027-03-14" },
-  { name: "Mumian Hotel Luohu", place: "Shenzhen", checkIn: "2027-03-14", checkOut: "2027-03-16" },
+  { name: "Lychee Hotel Luohu", place: "Shenzhen", checkIn: "2027-03-14", checkOut: "2027-03-16" },
 ];
 
 async function box(locator: Locator): Promise<{ x: number; width: number }> {

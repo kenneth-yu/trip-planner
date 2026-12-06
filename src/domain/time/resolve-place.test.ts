@@ -6,20 +6,20 @@ const TOKYO = "Asia/Tokyo";
 describe("resolving a place to a time zone", () => {
   it("is sure about trip cities from the city name or the address", () => {
     expect(resolvePlace({ city: "Shenzhen" })).toMatchObject({ status: "sure", zone: "Asia/Shanghai" });
-    expect(resolvePlace({ address: "No.1001 Baoan South Road, Luohu District, Shenzhen, China 518001" })).toMatchObject({ status: "sure", zone: "Asia/Shanghai" });
-    expect(resolvePlace({ address: "Hotel Resol Ueno, 7-2-9 Ueno, Taito-ku, Tokyo 110-0005, Japan" })).toMatchObject({ status: "sure", zone: TOKYO });
+    expect(resolvePlace({ address: "No.88 Jianshe Road, Luohu District, Shenzhen, China 518010" })).toMatchObject({ status: "sure", zone: "Asia/Shanghai" });
+    expect(resolvePlace({ address: "Hotel Kikyo Asakusa, 2-14-3 Asakusa, Taito-ku, Tokyo 111-0032, Japan" })).toMatchObject({ status: "sure", zone: TOKYO });
     expect(resolvePlace({ address: "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong" })).toMatchObject({ status: "sure", zone: "Asia/Hong_Kong" });
   });
 
   it("reads a city-state's name as its city (WP-96)", () => {
     const hongKong = { status: "sure", zone: "Asia/Hong_Kong", city: "Hong Kong" };
     expect(resolvePlace({ address: "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong" })).toMatchObject(hongKong);
-    expect(resolvePlace({ address: "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong" })).toMatchObject(hongKong);
+    expect(resolvePlace({ address: "Kestrel Hotel, 42 Fife Street, Mong Kok, Kowloon, Hong Kong" })).toMatchObject(hongKong);
     expect(resolvePlace({ address: "Eaton HK, 380 Nathan Road, Yau Ma Tei, Hong Kong" })).toMatchObject(hongKong);
     expect(resolvePlace({ address: "Hotel Lisboa, 2-4 Avenida de Lisboa, Macao" })).toMatchObject({ status: "sure", zone: "Asia/Macau", city: "Macau" });
     expect(resolvePlace({ address: "Hotel Lisboa, 2-4 Avenida de Lisboa, Macau" })).toMatchObject({ status: "sure", zone: "Asia/Macau", city: "Macau" });
     expect(resolvePlace({ address: "The Fullerton, 1 Fullerton Square, Singapore" })).toMatchObject({ status: "sure", zone: "Asia/Singapore", city: "Singapore" });
-    expect(resolvePlace({ address: "Mumian Hotel, 1001 Baoan South Road, Luohu District, Shenzhen, China" })).toMatchObject({ status: "sure", zone: "Asia/Shanghai", city: "Shenzhen" });
+    expect(resolvePlace({ address: "Lychee Hotel, 88 Jianshe Road, Luohu District, Shenzhen, China" })).toMatchObject({ status: "sure", zone: "Asia/Shanghai", city: "Shenzhen" });
   });
 
   it("keeps a typed city over the city-state's name", () => {
@@ -28,7 +28,7 @@ describe("resolving a place to a time zone", () => {
 
   describe("keeping a city when the place is edited (WP-96)", () => {
     it("keeps the old city when the new address has no city but the same time zone", () => {
-      expect(keptCity({ city: "Tokyo" }, { name: "Hotel Resol", address: "7-2-9 Ueno, Taito-ku, Japan" })).toEqual({ name: "Hotel Resol", address: "7-2-9 Ueno, Taito-ku, Japan", city: "Tokyo" });
+      expect(keptCity({ city: "Tokyo" }, { name: "Hotel Kikyo", address: "2-14-3 Asakusa, Taito-ku, Japan" })).toEqual({ name: "Hotel Kikyo", address: "2-14-3 Asakusa, Taito-ku, Japan", city: "Tokyo" });
     });
 
     it("drops the old city when the new address is in another time zone", () => {

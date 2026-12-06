@@ -31,31 +31,31 @@ function seededAccount() {
 const december = { from: "2026-11-30", to: "2026-12-16", calendarTravelers };
 
 describe("importing the fixture's calendars from Google", () => {
-  it("puts NH159 in the inbox merged with both travelers' seats, and nothing on the trip until someone approves", async () => {
+  it("puts NH147 in the inbox merged with both travelers' seats, and nothing on the trip until someone approves", async () => {
     const { ctx, changed } = await testContext({ withItems: false });
     const { google, all } = seededAccount();
     const result = await importFromGoogle(ctx, google, TRIP_ID, kenny, { calendarIds: all, ...december });
     expect(result.events).toBe(fixtureEvents.length);
     expect(result.calendars).toEqual(names);
-    const nh159 = present((await listInbox(ctx, TRIP_ID, kenny)).find((e) => e.proposed.title === "NH159"));
-    expect(nh159.proposed.private.map((p) => p.seat)).toEqual(["30K", "30C"]);
-    expect(nh159.proposed.travelerIds).toEqual([TRAVELERS.kenny, TRAVELERS.jacob]);
+    const nh147 = present((await listInbox(ctx, TRIP_ID, kenny)).find((e) => e.proposed.title === "NH147"));
+    expect(nh147.proposed.private.map((p) => p.seat)).toEqual(["41F", "41D"]);
+    expect(nh147.proposed.travelerIds).toEqual([TRAVELERS.kenny, TRAVELERS.jacob]);
     expect((await getTripView(ctx, TRIP_ID, kenny)).items).toEqual([]);
     expect(changed).toEqual([]);
   });
 
-  it("shows the CX509 disagreement and makes the person choose before it is added", async () => {
+  it("shows the CX562 disagreement and makes the person choose before it is added", async () => {
     const { ctx } = await testContext({ withItems: false });
     const { google, all } = seededAccount();
     await importFromGoogle(ctx, google, TRIP_ID, kenny, { calendarIds: all, ...december });
-    const cx509 = present((await listInbox(ctx, TRIP_ID, kenny)).find((e) => e.proposed.title === "CX509"));
-    await expect(approveEntry(ctx, TRIP_ID, cx509.id, kenny)).rejects.toThrow(NeedsDecision);
+    const cx562 = present((await listInbox(ctx, TRIP_ID, kenny)).find((e) => e.proposed.title === "CX562"));
+    await expect(approveEntry(ctx, TRIP_ID, cx562.id, kenny)).rejects.toThrow(NeedsDecision);
     const sentences = (await disagreementFindings(ctx, TRIP_ID, kenny)).map((f) => f.sentence);
     expect(sentences).toHaveLength(1);
-    expect(sentences[0]).toMatch(/^Two records for CX509 disagree on departure: (9:00am and 8:50am|8:50am and 9:00am)\.$/);
+    expect(sentences[0]).toMatch(/^Two records for CX562 disagree on departure: (9:00am and 8:50am|8:50am and 9:00am)\.$/);
   });
 
-  it("makes the $1,183.22 stay only a possible match for the Airbnb, never added in bulk", async () => {
+  it("makes the $1,276.45 stay only a possible match for the Airbnb, never added in bulk", async () => {
     const { ctx } = await testContext();
     const existing = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title.startsWith("Stay at Total")));
     await removeItem(ctx, TRIP_ID, existing.id, kenny);
@@ -84,7 +84,7 @@ describe("importing the fixture's calendars from Google", () => {
     const result = await importFromGoogle(ctx, google, TRIP_ID, kenny, { calendarIds: [shared], from: "2026-12-14", to: "2026-12-16", calendarTravelers });
     expect(result.calendars).toEqual(["shared China"]);
     const inbox = await listInbox(ctx, TRIP_ID, kenny);
-    expect(inbox.map((e) => e.proposed.title).sort()).toEqual(["CX520", "Hotel Resol Ueno", "NH160"]);
+    expect(inbox.map((e) => e.proposed.title).sort()).toEqual(["CX573", "Hotel Kikyo Asakusa", "NH148"]);
     expect(google.reads).toEqual(["listCalendars", `listEvents ${shared}`]);
   });
 
@@ -188,17 +188,17 @@ describe("importing the fixture through the real Google reader, a few events to 
     expect(google.requests.some((r) => r.includes("?page="))).toBe(true);
   });
 
-  it("proposes the stay with the $1,183.22 amount in its title, and it overlaps the Airbnb from Dec 10 to 13 once both are added", async () => {
+  it("proposes the stay with the $1,276.45 amount in its title, and it overlaps the Airbnb from Dec 10 to 13 once both are added", async () => {
     const { ctx } = await importAll();
     const inbox = await listInbox(ctx, TRIP_ID, kenny);
-    const total = present(inbox.find((e) => e.proposed.title === "Stay at Total (USD) $1,183.22"));
+    const total = present(inbox.find((e) => e.proposed.title === "Stay at Total (USD) $1,276.45"));
     expect(total.proposed.type).toBe("stay");
     for (const entry of inbox) {
-      if (entry.proposed.title === "CX509") await approveEntry(ctx, TRIP_ID, entry.id, kenny, { choices: { start: 1 } });
+      if (entry.proposed.title === "CX562") await approveEntry(ctx, TRIP_ID, entry.id, kenny, { choices: { start: 1 } });
       else await approveEntry(ctx, TRIP_ID, entry.id, kenny);
     }
     const sentences = runChecks(await getTripView(ctx, TRIP_ID, kenny), { nowMs: FIXTURE_TODAY_MS }).map((f) => f.sentence);
-    expect(sentences).toContain("Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Total (USD) $1,183.22'.");
+    expect(sentences).toContain("Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Total (USD) $1,276.45'.");
   });
 
   it("proposes exactly the four cancellation deadlines the events name, each with its instant and its zone", async () => {
@@ -207,9 +207,9 @@ describe("importing the fixture through the real Google reader, a few events to 
     const local = (iso: string) => Date.parse(iso);
     expect(found).toEqual(
       expect.arrayContaining([
-        { title: "Hotel Resol Ueno", kind: "free_cancellation", instant: local("2026-11-28T23:59:00+09:00"), zone: "Asia/Tokyo", consequence: "Non refundable after this" },
-        { title: "Head spa, Belle Cheveu Hiroo", kind: "change", instant: local("2026-11-29T10:00:00+09:00"), zone: "Asia/Tokyo", consequence: "Changes cost extra after this" },
-        { title: "Mumian Hotel Luohu", kind: "free_cancellation", instant: local("2026-12-05T00:00:00+08:00"), zone: "Asia/Shanghai", consequence: "Non refundable after this" },
+        { title: "Hotel Kikyo Asakusa", kind: "free_cancellation", instant: local("2026-11-28T23:59:00+09:00"), zone: "Asia/Tokyo", consequence: "Non refundable after this" },
+        { title: "Head spa, Kaze Scalp Studio", kind: "change", instant: local("2026-11-29T10:00:00+09:00"), zone: "Asia/Tokyo", consequence: "Changes cost extra after this" },
+        { title: "Lychee Hotel Luohu", kind: "free_cancellation", instant: local("2026-12-05T00:00:00+08:00"), zone: "Asia/Shanghai", consequence: "Non refundable after this" },
         { title: "Cordis, 555 Shanghai Street", kind: "partial_refund", instant: local("2026-12-03T14:00:00+08:00"), zone: "Asia/Hong_Kong", consequence: "Only a partial refund before this, none after" },
       ]),
     );

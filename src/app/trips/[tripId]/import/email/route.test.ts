@@ -48,8 +48,8 @@ vi.mock("@/server/import/email-import", async (importOriginal) => {
 });
 
 const MARKER = "PLACEHOLDER_MARKER";
-const CX509 = `Flight CX509 from NRT to HKG, departs 8:50am Sat Dec 5, 2026 and lands 1:25pm.\nBooking reference: PLACEHOLDER_C\n\n${MARKER} keeps this sentence out of every address.`;
-const RAW = ["From: Example Air <bookings@example.test>", "Date: Mon, 02 Nov 2026 09:00:00 -0500", "Content-Type: text/plain; charset=utf-8", "", CX509, ""].join("\r\n");
+const CX562 = `Flight CX562 from NRT to HKG, departs 8:50am Sat Dec 5, 2026 and lands 1:25pm.\nBooking reference: PLACEHOLDER_C\n\n${MARKER} keeps this sentence out of every address.`;
+const RAW = ["From: Example Air <bookings@example.test>", "Date: Mon, 02 Nov 2026 09:00:00 -0500", "Content-Type: text/plain; charset=utf-8", "", CX562, ""].join("\r\n");
 const CALENDAR = ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:a@example.test", "DTSTART:20261205T100000Z", "DTEND:20261205T110000Z", "SUMMARY:Dinner", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
 
 function post(form: FormData, headers: Record<string, string> = {}, tripId = TRIP_ID) {
@@ -107,11 +107,11 @@ beforeEach(async () => {
 
 describe("the booking email route", () => {
   it("brings a pasted booking into the review inbox and answers with counts only", async () => {
-    const response = await post(pasted(CX509));
+    const response = await post(pasted(CX562));
     expect(response.status).toBe(303);
     expect(location(response)).toBe(`/trips/${TRIP_ID}/inbox?imported=1&matched=0`);
     expect(keysOf(response)).toEqual(["imported", "matched"]);
-    expect(location(response)).not.toMatch(/PLACEHOLDER|CX509|example/);
+    expect(location(response)).not.toMatch(/PLACEHOLDER|CX562|example/);
     expect(world.readEml).toBe(0);
     expect(await listInbox(present(world.ctx), TRIP_ID, kenny)).toHaveLength(1);
   });
@@ -200,7 +200,7 @@ describe("the booking email route", () => {
     ["a form from a different host", { origin: "https://trips.test.evil.example" }],
     ["a form that says it is cross site and sends no origin", { origin: "", "sec-fetch-site": "cross-site" }],
   ])("refuses %s with 403 and imports nothing", async (_name, headers) => {
-    const response = await post(pasted(CX509), headers);
+    const response = await post(pasted(CX562), headers);
     expect(response.status).toBe(403);
     expect(world.importText).toBe(0);
     expect(await listInbox(present(world.ctx), TRIP_ID, kenny)).toEqual([]);
@@ -208,30 +208,30 @@ describe("the booking email route", () => {
 
   it("sends a signed out person to sign in, with the page to come back to", async () => {
     world.user = null;
-    const response = await post(pasted(CX509));
+    const response = await post(pasted(CX562));
     expect(location(response)).toBe(`/sign-in?next=${encodeURIComponent(`/trips/${TRIP_ID}/import`)}`);
     expect(world.importText).toBe(0);
   });
 
   it("answers a person who is not on the trip like a missing trip, and stores nothing", async () => {
     world.user = { id: "00000000-0000-4000-8100-0000000000fd", homeZone: "UTC" };
-    const response = await post(pasted(CX509));
+    const response = await post(pasted(CX562));
     expect(location(response)).toBe("/not-on-your-account");
     expect(await listInbox(present(world.ctx), TRIP_ID, kenny)).toEqual([]);
   });
 
   it("answers a bad trip id with 404", async () => {
-    expect((await post(pasted(CX509), {}, "not-a-uuid")).status).toBe(404);
+    expect((await post(pasted(CX562), {}, "not-a-uuid")).status).toBe(404);
   });
 
   it("logs only the trip id and the error class when something unexpected fails", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     world.ctx = { ...present(world.ctx), newId: () => "not-a-uuid" };
-    const response = await post(pasted(CX509));
+    const response = await post(pasted(CX562));
     expect(location(response)).toBe(`/trips/${TRIP_ID}/import?problem=try_again`);
     expect(error).toHaveBeenCalledTimes(1);
     const logged = JSON.stringify(error.mock.calls);
-    expect(logged).not.toMatch(/PLACEHOLDER|CX509|NRT|example/);
+    expect(logged).not.toMatch(/PLACEHOLDER|CX562|NRT|example/);
     expect(error.mock.calls[0]).toEqual(["Email import failed", { tripId: TRIP_ID, error: expect.any(String) }]);
     error.mockRestore();
   });

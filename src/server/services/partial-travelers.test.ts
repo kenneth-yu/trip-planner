@@ -29,7 +29,7 @@ async function withLwin() {
 const flight = (n: string, from: string, to: string, depart: string, arrive: string, travelers?: string[]) => ({ type: "flight" as const, flightNumber: n, fromAirport: from, toAirport: to, departLocal: depart, arriveLocal: arrive, ...(travelers ? { travelers } : {}) });
 
 async function asiaTrip(ctx: ServiceContext) {
-  await quickAddItem(ctx, TRIP_ID, kenny, flight("CX 509", "HND", "HKG", "2026-12-10T08:50", "2026-12-10T13:25", ["Kenneth", "Jacob"]));
+  await quickAddItem(ctx, TRIP_ID, kenny, flight("CX 562", "HND", "HKG", "2026-12-10T08:50", "2026-12-10T13:25", ["Kenneth", "Jacob"]));
   await quickAddItem(ctx, TRIP_ID, kenny, flight("NH 860", "HKG", "HND", "2026-12-14T14:50", "2026-12-14T19:55", ["Kenneth", "Jacob"]));
   await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 712", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
   await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 713", "HKG", "BKK", "2026-12-13T09:40", "2026-12-13T11:35"));

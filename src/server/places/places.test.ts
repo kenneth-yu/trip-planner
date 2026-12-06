@@ -46,7 +46,7 @@ describe("places in quick add", () => {
   it("skips the lookup when the city already settles it", async () => {
     const fake = new FakeGeocoder({});
     const { ctx } = await testContext({ overrides: { geocoder: fake } });
-    await quickAddItem(ctx, TRIP_ID, kenny, { type: "plan", title: "Tailor", address: "25 Des Voeux Road Central, Hong Kong", startLocal: "2026-12-05T17:00", endLocal: "2026-12-05T18:00" });
+    await quickAddItem(ctx, TRIP_ID, kenny, { type: "plan", title: "Tailor", address: "61 Wellington Street, Hong Kong", startLocal: "2026-12-05T17:00", endLocal: "2026-12-05T18:00" });
     expect(fake.calls).toEqual([]);
   });
 

@@ -29,7 +29,7 @@ vi.mock("@/server/web", async () => {
   };
 });
 
-const VIEWER = { id: "00000000-0000-4000-8100-000000000d01", name: "Mom Feldman" };
+const VIEWER = { id: "00000000-0000-4000-8100-000000000d01", name: "Mom Fenwick" };
 
 async function render() {
   return renderToStaticMarkup(await TripPage({ params: Promise.resolve({ tripId: TRIP_ID }), searchParams: Promise.resolve({ day: "all" }) }));
@@ -37,10 +37,10 @@ async function render() {
 
 async function slipDinner(ctx: ServiceContext) {
   const view = await getTripView(ctx, TRIP_ID, kenny);
-  const plan = present(view.items.find((i) => i.title === "Jantzen Tailor"));
+  const plan = present(view.items.find((i) => i.title === "Marlowe Tailor"));
   const start = fromLocal("2026-12-09T06:30", "Asia/Hong_Kong");
   const length = Date.parse(plan.end.at) - Date.parse(plan.start.at);
-  await updateItem(ctx, TRIP_ID, plan.id, kenny, { title: "Dinner at Jantzen", start, end: { at: new Date(Date.parse(start.at) + length).toISOString(), zone: "Asia/Hong_Kong" } });
+  await updateItem(ctx, TRIP_ID, plan.id, kenny, { title: "Dinner at Marlowe", start, end: { at: new Date(Date.parse(start.at) + length).toISOString(), zone: "Asia/Hong_Kong" } });
 }
 
 describe("the trip page and travel tips", () => {

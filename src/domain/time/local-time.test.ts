@@ -35,14 +35,14 @@ describe("local times that are ambiguous or do not exist", () => {
 
   it("flags a stay whose check in time does not exist, and leaves ordinary bookings clean", () => {
     const skipped = inputToProposal(
-      { type: "stay", name: "Hotel Resol Ueno", city: "New York", checkInDate: "2027-03-14", checkInTime: "02:30", checkOutDate: "2027-03-16" },
+      { type: "stay", name: "Hotel Kikyo Asakusa", city: "New York", checkInDate: "2027-03-14", checkInTime: "02:30", checkOutDate: "2027-03-16" },
       travelers,
       places,
     );
     expect(skipped.status).toBe("needs_review");
     expect(skipped.problems.join(" ")).toContain("does not exist");
     const clean = inputToProposal(
-      { type: "flight", flightNumber: "NH 159", fromAirport: "JFK", toAirport: "HND", departLocal: "2026-12-01T00:55", arriveLocal: "2026-12-02T05:25" },
+      { type: "flight", flightNumber: "NH 147", fromAirport: "JFK", toAirport: "HND", departLocal: "2026-12-01T00:55", arriveLocal: "2026-12-02T05:25" },
       travelers,
       places,
     );

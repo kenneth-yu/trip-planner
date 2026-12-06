@@ -216,9 +216,9 @@ describe("reading calendars and events", () => {
   });
 
   it("lists single events of a calendar for a range, encoding the calendar id", async () => {
-    const { api, calls } = reader([{ body: { items: [{ id: "e1", summary: "NH159", start: { dateTime: "2026-12-01T00:55:00-05:00", timeZone: "America/New_York" }, end: { dateTime: "2026-12-01T15:25:00-05:00" } }] } }]);
+    const { api, calls } = reader([{ body: { items: [{ id: "e1", summary: "NH147", start: { dateTime: "2026-12-01T00:55:00-05:00", timeZone: "America/New_York" }, end: { dateTime: "2026-12-01T15:25:00-05:00" } }] } }]);
     const events = await api.listEvents("shared China@group.calendar.google.com", { timeMin: "2026-11-30T00:00:00.000Z", timeMax: "2026-12-17T00:00:00.000Z" });
-    expect(events).toEqual([{ id: "e1", summary: "NH159", start: { dateTime: "2026-12-01T00:55:00-05:00", timeZone: "America/New_York" }, end: { dateTime: "2026-12-01T15:25:00-05:00" } }]);
+    expect(events).toEqual([{ id: "e1", summary: "NH147", start: { dateTime: "2026-12-01T00:55:00-05:00", timeZone: "America/New_York" }, end: { dateTime: "2026-12-01T15:25:00-05:00" } }]);
     expect(calls[0].url.pathname).toBe("/calendar/v3/calendars/shared%20China%40group.calendar.google.com/events");
     expect(calls[0].url.searchParams.get("singleEvents")).toBe("true");
     expect(calls[0].url.searchParams.get("timeMin")).toBe("2026-11-30T00:00:00.000Z");

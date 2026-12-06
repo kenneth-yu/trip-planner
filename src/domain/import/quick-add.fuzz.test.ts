@@ -9,7 +9,7 @@ import type { ProposedItem } from "./proposal";
 import { FUZZ_SEED, fuzzParams, garbageText, hugeText } from "./fuzz-config";
 
 const travelers = [
-  { id: TRAVELERS.kenny, name: "Kenneth Yu" },
+  { id: TRAVELERS.kenny, name: "Kenneth Young" },
   { id: TRAVELERS.jacob, name: "Jacob Lee" },
 ];
 const places = { homeZone: "America/New_York" };
@@ -27,7 +27,7 @@ const localDate = fc.oneof(
 const clock = fc.option(fc.oneof(fc.constantFrom("00:00", "23:59", "24:00", "99:99", "15:00", "02:30"), garbageText), { nil: undefined });
 const text = fc.option(fc.oneof(garbageText, hugeText, fc.constantFrom("Tokyo", "Hong Kong", "Springfield", "Haneda", "Cairo", "Kyoto")), { nil: undefined });
 const code = fc.oneof(fc.constantFrom("NRT", "HND", "JFK", "HKG", "QQQ", "xyz", "ZZZ", "nrt"), garbageText);
-const flightNumber = fc.oneof(fc.constantFrom("NH159", "CX 509", "cx509", "XX1", "A1 1"), garbageText);
+const flightNumber = fc.oneof(fc.constantFrom("NH147", "CX 562", "cx562", "XX1", "A1 1"), garbageText);
 
 const commonArb = fc.record(
   {
