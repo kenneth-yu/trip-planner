@@ -209,8 +209,8 @@ describe("I'm staying here inside the item lock", () => {
     const { ctx } = world;
     await quickAddItem(ctx, TRIP_ID, kenny, flight("CX 562", "HND", "HKG", "2026-12-10T08:50", "2026-12-10T13:25", ["Kenneth", "Jacob"]));
     await quickAddItem(ctx, TRIP_ID, kenny, flight("NH 860", "HKG", "HND", "2026-12-14T14:50", "2026-12-14T19:55", ["Kenneth", "Jacob"]));
-    await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 712", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
-    await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 713", "HKG", "BKK", "2026-12-13T09:40", "2026-12-13T11:35"));
+    await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 736", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
+    await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 737", "HKG", "BKK", "2026-12-13T09:40", "2026-12-13T11:35"));
     const stay = await quickAddItem(ctx, TRIP_ID, kenny, { type: "stay", name: "Cordis, 555 Shanghai Street", address: "Hong Kong", checkInDate: "2026-12-11", checkOutDate: "2026-12-14", travelers: ["Kenneth"] });
     const stale = await getTripView(ctx, TRIP_ID, lwin);
     const found = present((await loadChecks(ctx, personalView(stale).mine, lwin)).open.find((f) => f.kind === "nowhere_to_sleep"));

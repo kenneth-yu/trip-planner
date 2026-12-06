@@ -55,7 +55,7 @@ function render(agg: TripAggregate, requester: Requester, id: string): string {
 const nh147 = (agg: TripAggregate) => fixtureItem(agg, byFlight("NH147"));
 
 function withChildren(agg: TripAggregate, addedBy: string): Item {
-  agg.travelers.push({ id: "traveler-maya", tripId: TRIP_ID, name: "Maya Young", userId: null }, { id: "traveler-theo", tripId: TRIP_ID, name: "Theo Yu", userId: null });
+  agg.travelers.push({ id: "traveler-maya", tripId: TRIP_ID, name: "Maya Young", userId: null }, { id: "traveler-theo", tripId: TRIP_ID, name: "Theo Young", userId: null });
   const flight = nh147(agg);
   flight.travelerIds = [...flight.travelerIds, "traveler-maya", "traveler-theo"];
   flight.private = [...flight.private, { travelerId: "traveler-maya", confirmationCode: "PLACEHOLDER_M", addedBy }, { travelerId: "traveler-theo", confirmationCode: "PLACEHOLDER_T", addedBy }];

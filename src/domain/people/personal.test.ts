@@ -69,8 +69,8 @@ function flight(number: string, from: string, to: string, start: [string, string
 
 const outbound = flight("NH 147", "JFK", "HND", ["2026-12-01T00:55", NY], ["2026-12-02T05:25", TYO], [K, J]);
 const toHongKong = flight("CX 562", "HND", "HKG", ["2026-12-10T08:50", TYO], ["2026-12-10T13:25", HK], [K, J]);
-const lwinIn = flight("CX 712", "BKK", "HKG", ["2026-12-11T10:25", BKK], ["2026-12-11T14:15", HK], [L]);
-const lwinOut = flight("CX 713", "HKG", "BKK", ["2026-12-13T09:40", HK], ["2026-12-13T11:35", BKK], [L]);
+const lwinIn = flight("CX 736", "BKK", "HKG", ["2026-12-11T10:25", BKK], ["2026-12-11T14:15", HK], [L]);
+const lwinOut = flight("CX 737", "HKG", "BKK", ["2026-12-13T09:40", HK], ["2026-12-13T11:35", BKK], [L]);
 const home = flight("NH 148", "HKG", "JFK", ["2026-12-15T10:55", HK], ["2026-12-15T14:55", NY], [K, J]);
 const airbnb = item("stay", "Cordis, 555 Shanghai Street", ["2026-12-10T15:00", HK], ["2026-12-15T08:00", HK], [K, J], { stay: { propertyName: "Cordis, 555 Shanghai Street", kind: "rental" } });
 const dimSum = item("plan", "Dim sum, Tim Ho Wan", ["2026-12-11T12:00", HK], ["2026-12-11T13:00", HK], [K, J]);
@@ -251,16 +251,16 @@ describe("others' lines", () => {
   it("puts a flight at its landing, or at its departure when it leaves a city you are in that day", () => {
     expect(text(kennyLines)).toEqual([
       "2026-12-11 9:40am Jacob Tailor fitting, Marlowe",
-      "2026-12-11 2:15pm Lwin lands from Bangkok · CX 712",
+      "2026-12-11 2:15pm Lwin lands from Bangkok · CX 736",
       "2026-12-12 4:05pm Lwin and Maya leave for Macau · Ferry",
-      "2026-12-13 9:40am Lwin flies to Bangkok · CX 713",
+      "2026-12-13 9:40am Lwin flies to Bangkok · CX 737",
     ]);
   });
 
   it("makes the verb agree and joins names with and, then counts the rest", () => {
-    const crowd = flight("CX 714", "BKK", "HKG", ["2026-12-12T10:25", BKK], ["2026-12-12T14:15", HK], [J, L, M]);
+    const crowd = flight("CX 738", "BKK", "HKG", ["2026-12-12T10:25", BKK], ["2026-12-12T14:15", HK], [J, L, M]);
     const lines = otherLines(personalView(view([...ALL, crowd], K)));
-    expect(text(lines)).toContain("2026-12-12 2:15pm Jacob, Lwin and 1 more land from Bangkok · CX 714");
+    expect(text(lines)).toContain("2026-12-12 2:15pm Jacob, Lwin and 1 more land from Bangkok · CX 738");
     expect(namesOf(view(ALL, K), [J, L]).text).toBe("Jacob and Lwin");
   });
 
@@ -342,7 +342,7 @@ describe("nights and the I'm staying here fix", () => {
 describe("names for people with no traveler of their own", () => {
   it("starts an item for some travelers with first names, and leaves the group's alone", () => {
     const named = withNames(view(ALL, null));
-    expect(present(named.items.find((i) => i.id === lwinIn.id)).flight?.flightNumber).toBe("Lwin · CX 712");
+    expect(present(named.items.find((i) => i.id === lwinIn.id)).flight?.flightNumber).toBe("Lwin · CX 736");
     expect(present(named.items.find((i) => i.id === tailor.id)).title).toBe("Jacob · Tailor fitting, Marlowe");
     expect(present(named.items.find((i) => i.id === dinner.id)).title).toBe("Dinner, Mott 32");
   });
@@ -376,8 +376,8 @@ describe("the status line after adding or saving", () => {
   const names = new Map([["user-jacob", "Jacob Fenwick"], ["user-lwin", "Lwin Demo"]]);
 
   it("says who can see an item that is for some people only", () => {
-    expect(sharingStatus("Added CX 712.", lwinIn, view(ALL, L), names)).toBe("Added CX 712. Everyone on the trip can see it.");
-    expect(sharingStatus("Added CX 712.", { ...lwinIn, visibility: "only_me" }, view(ALL, L), names)).toBe("Added CX 712. Only you can see it.");
+    expect(sharingStatus("Added CX 736.", lwinIn, view(ALL, L), names)).toBe("Added CX 736. Everyone on the trip can see it.");
+    expect(sharingStatus("Added CX 736.", { ...lwinIn, visibility: "only_me" }, view(ALL, L), names)).toBe("Added CX 736. Only you can see it.");
     expect(sharingStatus("Saved.", { ...lwinIn, visibility: "specific", visibleToUserIds: ["user-jacob", "user-lwin"] }, view(ALL, L), names)).toBe("Saved. Jacob and Lwin can see it.");
   });
 
