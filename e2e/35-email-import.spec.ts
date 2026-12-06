@@ -56,13 +56,13 @@ async function discardAll(page: Page) {
   }
 }
 
-test("Bring in bookings has one filled button per section on a phone (Find bookings, and Gmail sync's own), paste first, and is axe clean", async ({ pageSignedInAs }) => {
+test("Bring in bookings has one filled button on a phone, paste first, and is axe clean", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", IMPORT);
   await expect(kenny.getByRole("heading", { name: "Bring in bookings" })).toBeVisible();
   const filled = await kenny.locator("main button").evaluateAll((buttons) =>
     buttons.filter((b) => b.getBoundingClientRect().width > 0 && getComputedStyle(b).backgroundColor !== "rgba(0, 0, 0, 0)").map((b) => b.textContent),
   );
-  expect(filled).toEqual(["Find bookings", "Keep in sync with Gmail"]);
+  expect(filled).toEqual(["Find bookings"]);
   const paste = kenny.getByLabel("Paste a booking email or message");
   const file = kenny.getByLabel("Or choose a file (.eml or .ics)");
   expect(((await paste.boundingBox())?.y ?? Infinity) < ((await file.boundingBox())?.y ?? 0)).toBe(true);

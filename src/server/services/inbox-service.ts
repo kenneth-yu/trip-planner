@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, type SQL } from "drizzle-orm";
 import * as t from "../db/schema";
 import { deleteItem, lockItemRow, saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
@@ -141,15 +141,24 @@ export interface InboxEntry {
   intent: "add" | "remove";
 }
 
-export async function countWaiting(ctx: ServiceContext, tripId: string, requester: Requester): Promise<number> {
+async function waitingWhere(ctx: ServiceContext, tripId: string, requester: Requester, from?: SQL): Promise<number> {
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
   const [row] = await ctx.db
     .select({ waiting: count() })
     .from(t.importedItems)
     .innerJoin(t.importBatches, eq(t.importBatches.id, t.importedItems.batchId))
-    .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending"), importsShownTo(requester)));
+    .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending"), importsShownTo(requester), from));
   return row?.waiting ?? 0;
+}
+
+export function countWaiting(ctx: ServiceContext, tripId: string, requester: Requester): Promise<number> {
+  return waitingWhere(ctx, tripId, requester);
+}
+
+export function countWaitingFromGmail(ctx: ServiceContext, tripId: string, requester: Requester): Promise<number> {
+  if (requester.kind !== "member") throw new NotFound();
+  return waitingWhere(ctx, tripId, requester, and(eq(t.importBatches.source, "gmail"), eq(t.importBatches.userId, requester.userId)));
 }
 
 function addsNothingNew(existing: Mergeable, incoming: Mergeable): boolean {

@@ -24,7 +24,7 @@ function gmailViewOf(status: GmailSyncStatus, zone: string, now: Date): GmailVie
   const connected = status.connection !== "Off";
   if (!status.hasDates) return { kind: "no_dates", on: status.on, connected };
   if (status.on && status.connection === "Paused") return { kind: "paused", text: pausedText(status.pausedAt?.toISOString() ?? null, zone) };
-  if (status.on && status.connection === "On") return { kind: "on", text: onText(status.lastCheckedAt?.toISOString() ?? null, zone, now.toISOString()) };
+  if (status.on && status.connection === "On") return { kind: "on", text: onText(status.lastCheckedAt?.toISOString() ?? null, zone, now.toISOString(), status.waiting) };
   return { kind: "off", connected };
 }
 

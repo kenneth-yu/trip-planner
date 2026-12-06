@@ -56,15 +56,16 @@
   min-height: 44px;
 }
 
-.filledLink {
+.quietLink {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   box-sizing: border-box;
   padding: 8px 14px;
   font-weight: 700;
-  color: var(--ground);
-  background: var(--text);
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--field-border);
   border-radius: 6px;
   text-decoration: none;
 }

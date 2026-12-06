@@ -69,13 +69,13 @@ describe("the import page", () => {
     expect(html).toContain("Pick calendars and dates. Read only.");
   });
 
-  it("has one filled button for the paste, Find bookings, quiet buttons for a file and a link, and the Gmail section's own filled button", async () => {
+  it("has one filled button, Find bookings, and quiet buttons for a file, a link and Gmail sync", async () => {
     const buttons = [...(await page()).matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map((m) => ({ quiet: /class="quiet"/.test(m[1]), text: m[2] }));
     expect(buttons).toEqual([
       { quiet: false, text: "Find bookings" },
       { quiet: true, text: "Import file" },
       { quiet: true, text: "Import link" },
-      { quiet: false, text: "Keep in sync with Gmail" },
+      { quiet: true, text: "Keep in sync with Gmail" },
     ]);
   });
 
@@ -153,12 +153,12 @@ describe("the Gmail section", () => {
     return world.holder.ctx;
   };
 
-  it("sits after the file and link, before Google Calendar, and is off with one filled button", async () => {
+  it("sits after the file and link, before Google Calendar, is off with a quiet button, and says only the person sees what it finds", async () => {
     const html = await page();
     expect(html.indexOf("Bookings from Gmail")).toBeGreaterThan(html.indexOf("Calendar link"));
     expect(html.indexOf("Bookings from Gmail")).toBeLessThan(html.indexOf(`href="/trips/${TRIP_ID}/import/google"`));
     expect(html).toContain("Seecha can read only those, for this trip&#x27;s dates");
-    expect(html).toContain("Read only. You can stop it any time.");
+    expect(html).toContain("Read only. Only you see what it finds until you add it. You can stop it any time.");
     expect(html).not.toContain("Check now");
   });
 

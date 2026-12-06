@@ -5,6 +5,7 @@ import type { DbOrTx } from "../repo/trip-repo";
 import { deleteTripSync, deleteUserGmailRows } from "../repo/gmail-sync-repo";
 import { gmailWindow, releaseUnusedConnection, revokeReplaced, revokeSealed, syncGmailTrip, type Revoke, type SyncOutcome } from "./gmail-sync";
 import type { ServiceContext } from "./context";
+import { countWaitingFromGmail } from "./inbox-service";
 import { requireAggregate } from "./trip-service";
 import { assertCanEditTrip, projectTrip } from "@/domain/visibility/project";
 import { transition } from "@/domain/state/machine";
@@ -92,6 +93,7 @@ export interface GmailSyncStatus {
   on: boolean;
   lastCheckedAt: Date | null;
   hasDates: boolean;
+  waiting: number;
 }
 
 export async function gmailSyncStatus(ctx: ServiceContext, tripId: string, requester: Requester): Promise<GmailSyncStatus> {
@@ -105,6 +107,7 @@ export async function gmailSyncStatus(ctx: ServiceContext, tripId: string, reque
     on: row !== undefined,
     lastCheckedAt: row?.lastCheckedAt ?? null,
     hasDates: gmailWindow(projectTrip(agg, requester).items) !== null,
+    waiting: row ? await countWaitingFromGmail(ctx, tripId, requester) : 0,
   };
 }
 

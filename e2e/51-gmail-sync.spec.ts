@@ -13,6 +13,12 @@ async function tallEnough(page: Page, names: string[]) {
   for (const name of names) expect((await page.getByRole("button", { name, exact: true }).boundingBox())?.height, name).toBeGreaterThanOrEqual(44);
 }
 
+async function filledControls(page: Page) {
+  return page.locator("main button, main a").evaluateAll((els) =>
+    els.filter((el) => el.getBoundingClientRect().width > 0 && getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)").map((el) => el.textContent),
+  );
+}
+
 const section = (page: Page) => page.getByRole("region", { name: "Bookings from Gmail" });
 
 test("turn on Gmail sync, check, see the bookings in the inbox, pause, connect again and disconnect, at 390 and 1280, and axe is clean", async ({ page, signIn }) => {
@@ -39,14 +45,16 @@ test("turn on Gmail sync, check, see the bookings in the inbox, pause, connect a
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${tripUrl}/import`);
-    await expect(section(page).getByText("Read only. You can stop it any time.")).toBeVisible();
+    await expect(section(page).getByText("Read only. Only you see what it finds until you add it. You can stop it any time.")).toBeVisible();
     await tallEnough(page, ["Keep in sync with Gmail"]);
+    expect(await filledControls(page)).toEqual(["Find bookings"]);
     expect(await seriousViolations(page)).toEqual([]);
   }
 
   await section(page).getByRole("button", { name: "Keep in sync with Gmail" }).click();
   await expect(page).toHaveURL(new RegExp(`${tripUrl}/import$`));
-  await expect(section(page).getByText(/^Keeping this trip in sync with Gmail bookings\./)).toBeVisible();
+  await expect(section(page).getByText(/^Keeping this trip in sync with Gmail bookings\. Last checked/)).toBeVisible();
+  await expect(section(page).getByText("Not checked yet")).toHaveCount(0);
 
   await section(page).getByRole("button", { name: "Check now" }).click();
   await expect(section(page).getByRole("status")).toHaveText(/^Checked\./);
@@ -78,6 +86,7 @@ test("turn on Gmail sync, check, see the bookings in the inbox, pause, connect a
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${tripUrl}/import`);
     expect((await section(page).getByRole("link", { name: "Connect again" }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect(await filledControls(page)).toEqual(["Find bookings"]);
     expect(await seriousViolations(page)).toEqual([]);
   }
 

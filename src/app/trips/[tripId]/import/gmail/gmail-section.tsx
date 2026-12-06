@@ -45,7 +45,7 @@ export function GmailSection({ tripId, view, connectHref }: { tripId: string; vi
         {view.kind === "off" && (
           <>
             <p>{GMAIL_COPY.off}</p>
-            <div className={pageStyles.row}>{button("on", GMAIL_COPY.turnOn, false)}</div>
+            <div className={pageStyles.row}>{button("on", GMAIL_COPY.turnOn, true)}</div>
             <p className={pageStyles.muted}>{GMAIL_COPY.offHint}</p>
           </>
         )}
@@ -53,7 +53,7 @@ export function GmailSection({ tripId, view, connectHref }: { tripId: string; vi
           <>
             <p>{view.text}</p>
             <p>
-              <a className={styles.filledLink} href={connectHref}>
+              <a className={styles.quietLink} href={connectHref}>
                 {GMAIL_COPY.connectAgain}
               </a>
             </p>

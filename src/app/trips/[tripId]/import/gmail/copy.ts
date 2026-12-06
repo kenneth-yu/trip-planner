@@ -1,7 +1,7 @@
 export const GMAIL_COPY = {
   heading: "Bookings from Gmail",
   off: "Gmail adds flight and hotel bookings to your Google Calendar. Seecha can read only those, for this trip's dates, and send new ones and changes to your review inbox.",
-  offHint: "Read only. You can stop it any time.",
+  offHint: "Read only. Only you see what it finds until you add it. You can stop it any time.",
   turnOn: "Keep in sync with Gmail",
   noDates: "Add a flight or stay first, so Seecha knows which dates to look at.",
   checkNow: "Check now",
@@ -17,11 +17,10 @@ export const GMAIL_COPY = {
   pausedInbox: "Gmail sync is paused.",
 } as const;
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export function waitingText(waiting: number): string {
+  return waiting === 1 ? "1 booking from Gmail is in your review inbox." : `${waiting} bookings from Gmail are in your review inbox.`;
+}
 
-export function checkedText(newBookings: number, changes: number): string {
-  if (newBookings === 0 && changes === 0) return "Checked. Nothing new.";
-  if (changes === 0) return `Checked. ${plural(newBookings, "new booking is", "new bookings are")} in your review inbox.`;
-  if (newBookings === 0) return `Checked. ${plural(changes, "change is", "changes are")} in your review inbox.`;
-  return `Checked. ${plural(newBookings, "new booking", "new bookings")} and ${plural(changes, "change", "changes")} are in your review inbox.`;
+export function checkedText(waiting: number): string {
+  return waiting === 0 ? "Checked. Nothing new." : `Checked. ${waitingText(waiting)}`;
 }
