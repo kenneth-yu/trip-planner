@@ -50,6 +50,7 @@ A flight lands at one airport and the next departure in the same city leaves fro
 **City change with no transport**
 Consecutive stays are in different cities with no flight or transfer between them.
 "Nothing booked to get from Hong Kong to Shenzhen on Dec 6."
+A booked move between the two cities that falls between the two stays still counts as covered when it is only for others (WP-101), so someone not on that move is not told the group's move is missing. Such a move that is not booked, or is Not sure yet, never counts, and a move hidden from you never counts.
 
 **Records that disagree**
 Two sources for the same item disagree on a shared field (from the review inbox, if not resolved).

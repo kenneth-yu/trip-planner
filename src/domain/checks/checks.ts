@@ -304,15 +304,19 @@ export function airportSwitch(view: TripView): Finding[] {
   return out;
 }
 
-export function cityChangeNoTransport(view: TripView): Finding[] {
+const isMove = (i: VisibleItem) => i.type === "flight" || i.type === "transfer";
+
+export function cityChangeNoTransport(view: PersonalTripView): Finding[] {
   const stays = of(view, "stay").filter((s) => itemCity(s));
-  const moves = view.items.filter((i) => i.type === "flight" || i.type === "transfer");
+  const yours = view.items.filter(isMove);
+  const forOthers = view.notYours.filter((m) => isMove(m) && m.booked && m.status === "confirmed");
   const out: Finding[] = [];
   for (let i = 1; i < stays.length; i++) {
     const [prev, next] = [stays[i - 1], stays[i]];
     const [from, to] = [itemCity(prev), itemCity(next)];
     if (!from || !to || from === to) continue;
-    const covered = moves.some((m) => instantMs(m.start) >= instantMs(prev.start) && instantMs(m.end) <= instantMs(next.end));
+    const between = (m: VisibleItem) => instantMs(m.start) >= instantMs(prev.start) && instantMs(m.end) <= instantMs(next.end);
+    const covered = yours.some(between) || forOthers.some((m) => between(m) && cityBefore(m) === from && cityAfter(m) === to);
     if (covered) continue;
     out.push({
       key: findingKey("city_change_no_transport", [prev, next]),
