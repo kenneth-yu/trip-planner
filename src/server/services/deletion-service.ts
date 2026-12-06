@@ -2,6 +2,10 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import * as t from "../db/schema";
 import type { ServiceContext } from "./context";
+import { deleteUserGmailRows } from "../repo/gmail-sync-repo";
+import { releaseUnusedConnection } from "./gmail-sync";
+import { revokeGmailSync } from "./gmail-sync-service";
+import { forgetPersonalImports } from "./import-privacy";
 import { dropOwnCodes } from "./leaving-codes";
 import { syncTripMirrors, teardownMirror } from "./mirror-service";
 import { NotFound, requireAggregate } from "./trip-service";
@@ -9,6 +13,8 @@ import { AccessDenied, permissionsFor } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
 
 export const TRIP_DATA_TABLES: readonly (PgTable & { tripId: AnyPgColumn })[] = [
+  t.gmailSyncEvents,
+  t.gmailSyncTrips,
   t.calendarMirrors,
   t.calendarFeeds,
   t.ideas,
@@ -42,7 +48,11 @@ export async function deleteTrip(ctx: ServiceContext, tripId: string, requester:
   const agg = await requireAggregate(ctx.db, tripId);
   if (permissionsFor(agg, requester).role !== "owner") throw new AccessDenied("Only the trip owner can delete a trip.");
   await teardownTripMirrors(ctx, tripId);
+  const synced = await ctx.db.select({ userId: t.gmailSyncTrips.userId }).from(t.gmailSyncTrips).where(eq(t.gmailSyncTrips.tripId, tripId));
   await ctx.db.transaction((tx) => deleteTripRows(tx, tripId));
+  for (const { userId } of synced) {
+    if ((await releaseUnusedConnection(ctx, userId)) === "unreachable") console.error("Gmail sync access was not confirmed revoked after a trip deletion");
+  }
 }
 
 export interface AccountDeletion {
@@ -144,6 +154,7 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
   for (const trip of owned) await teardownTripMirrors(ctx, trip.id);
   const mirrors = await ctx.db.select({ tripId: t.calendarMirrors.tripId }).from(t.calendarMirrors).where(eq(t.calendarMirrors.userId, userId));
   for (const mirror of mirrors) await teardownMirror(ctx, mirror.tripId, userId);
+  if ((await revokeGmailSync(ctx, userId)) === "unreachable") console.error("Gmail sync access was not confirmed revoked during an account deletion");
 
   const settled = new Set<string>();
   const outcome = await ctx.db.transaction(async (tx): Promise<AccountDeletion> => {
@@ -171,6 +182,7 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
       .update(t.itemPrivate)
       .set({ addedBy: sql`(select ${t.trips.ownerId} from ${t.items} join ${t.trips} on ${t.trips.id} = ${t.items.tripId} where ${t.items.id} = ${t.itemPrivate.itemId})` })
       .where(eq(t.itemPrivate.addedBy, userId));
+    await forgetPersonalImports(tx, userId, "account");
     await tx.update(t.importBatches).set({ userId: ownerOfTrip(t.importBatches.tripId) }).where(eq(t.importBatches.userId, userId));
     await tx.update(t.checkDismissals).set({ dismissedBy: ownerOfTrip(t.checkDismissals.tripId) }).where(eq(t.checkDismissals.dismissedBy, userId));
     await tx.update(t.activity).set({ actorId: ownerOfTrip(t.activity.tripId) }).where(eq(t.activity.actorId, userId));
@@ -183,6 +195,7 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
     await tx.delete(t.flagDismissals).where(eq(t.flagDismissals.userId, userId));
     await tx.delete(t.memberships).where(eq(t.memberships.userId, userId));
     await tx.delete(t.googleConnections).where(eq(t.googleConnections.userId, userId));
+    await deleteUserGmailRows(tx, userId);
     await tx.delete(t.authSessions).where(eq(t.authSessions.userId, userId));
     await tx.delete(t.authAccounts).where(eq(t.authAccounts.userId, userId));
     await tx.delete(t.assistantTokens).where(eq(t.assistantTokens.userId, userId));

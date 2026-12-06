@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "../db/client";
 import { serverEnv } from "../env";
 import { systemNow } from "../clock";
-import type { GoogleCalendarApi } from "../google/calendar-api";
+import type { GmailGoogle, GoogleCalendarApi } from "../google/calendar-api";
 import type { Geocoder } from "../places/geocoder";
 
 export interface ServiceContext {
@@ -11,6 +11,7 @@ export interface ServiceContext {
   newId: () => string;
   onTripChanged: (tripId: string) => void | Promise<void>;
   googleFor?: (userId: string) => Promise<GoogleCalendarApi | null>;
+  gmail?: GmailGoogle;
   geocoder?: Geocoder;
   appUrl: string;
 }

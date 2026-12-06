@@ -41,12 +41,12 @@ export function openState(value: string | null, userId: string, nowMs = Date.now
   return state.userId === userId && state.exp > nowMs ? state : null;
 }
 
-export function authorizationUrl(cfg: GoogleOAuthConfig, scope: string, state: string, loginHint?: string, options: { offline?: boolean; challenge?: string } = {}): string {
+export function authorizationUrl(cfg: GoogleOAuthConfig, scope: string, state: string, loginHint?: string, options: { offline?: boolean; challenge?: string; identity?: boolean } = {}): string {
   const params = new URLSearchParams({
     client_id: cfg.clientId,
     redirect_uri: cfg.redirectUri,
     response_type: "code",
-    scope: `openid email ${scope}`,
+    scope: options.identity === false ? scope : `openid email ${scope}`,
     access_type: options.offline === false ? "online" : "offline",
     prompt: "consent",
     include_granted_scopes: "false",
@@ -71,8 +71,11 @@ export type TokenResponse = z.infer<typeof TokenResponseSchema>;
 
 const IdTokenClaims = z.object({ email: z.string().optional() });
 
-export async function tokenRequest(body: Record<string, string>, fetchImpl: typeof fetch): Promise<TokenResponse> {
-  const res = await fetchImpl(TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
+export const TOKEN_TIMEOUT_MS = 10_000;
+
+export async function tokenRequest(body: Record<string, string>, fetchImpl: typeof fetch, budget?: AbortSignal): Promise<TokenResponse> {
+  const timeout = AbortSignal.timeout(TOKEN_TIMEOUT_MS);
+  const res = await fetchImpl(TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body), signal: budget ? AbortSignal.any([timeout, budget]) : timeout });
   if (!res.ok) {
     const text = await res.text();
     const message = `Google sign in failed: ${res.status}`;
@@ -88,11 +91,28 @@ export async function exchangeCode(cfg: GoogleOAuthConfig, code: string, fetchIm
   return { refreshToken: tokens.refresh_token, scope: tokens.scope, email };
 }
 
-export function accessTokenSource(cfg: GoogleOAuthConfig, refreshToken: string, fetchImpl: typeof fetch = fetch, now = () => Date.now()) {
+const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
+const REVOKE_TIMEOUT_MS = 10_000;
+
+export type Revoked = "revoked" | "unreachable";
+
+export async function revokeToken(token: string, fetchImpl: typeof fetch = fetch): Promise<Revoked> {
+  let res: Response;
+  try {
+    res = await fetchImpl(REVOKE_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token }), signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS) });
+  } catch (e) {
+    if (e instanceof Error) return "unreachable";
+    throw e;
+  }
+  if (res.ok) return "revoked";
+  return res.status === 400 && (await res.text()).includes("invalid_token") ? "revoked" : "unreachable";
+}
+
+export function accessTokenSource(cfg: GoogleOAuthConfig, refreshToken: string, fetchImpl: typeof fetch = fetch, now = () => Date.now(), budget?: AbortSignal) {
   let cached: { token: string; expiresAt: number } | null = null;
   return async (): Promise<string> => {
     if (cached && cached.expiresAt - 60_000 > now()) return cached.token;
-    const r = await tokenRequest({ refresh_token: refreshToken, client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "refresh_token" }, fetchImpl);
+    const r = await tokenRequest({ refresh_token: refreshToken, client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "refresh_token" }, fetchImpl, budget);
     cached = { token: r.access_token, expiresAt: now() + r.expires_in * 1000 };
     return cached.token;
   };
