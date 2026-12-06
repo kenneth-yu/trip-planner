@@ -53,7 +53,7 @@ function arrivesForStay(legs: Leg[], stays: Stays, follows: (leg: Leg) => boolea
   for (const leg of legs) {
     if (leg.startMs >= stays.checkInMs && sameCity(leg.from, stays.to)) break;
     const leavesHere = sameCity(leg.from, here ?? stays.from);
-    if (leavesHere && follows(leg)) here = leg.to ?? whereAfterUnreadable(leg, here, stays);
+    if (leavesHere && (follows(leg) || leg.to === null)) here = leg.to ?? whereAfterUnreadable(leg, here, stays);
   }
   return sameCity(here, stays.to);
 }

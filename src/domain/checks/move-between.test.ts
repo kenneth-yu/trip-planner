@@ -256,3 +256,29 @@ describe("an unreadable arrival from the next stay's city, off the moving day, l
     expect(cityChanges(withItems(buildFixtureTrip(), early, taxi))).not.toContain(SHENZHEN_TO_HONG_KONG);
   });
 });
+
+describe("the way back from anywhere, for your moves and for others' (WP-116 round 5)", () => {
+  const HONG_KONG = "Asia/Hong_Kong";
+  const dayTripBackToLoWu = (change: Partial<Item> = {}) => [
+    train("Shenzhen", "Hong Kong", "2026-12-08T09:00", "2026-12-08T10:00", SHENZHEN, change),
+    train("Hong Kong", "Lo Wu", "2026-12-08T18:00", "2026-12-08T19:00", HONG_KONG, change),
+  ];
+
+  it("Kenny's booked day trip to Hong Kong and back to Lo Wu on Dec 8 does not clear Lwin's Dec 10 change", () => {
+    const forKenny = { travelerIds: [TRAVELERS.kenny], booked: true, status: "confirmed" as const };
+    expect(cityChanges(withItems(withLwin(), ...dayTripBackToLoWu(forKenny)), "lwin")).toContain(SHENZHEN_TO_HONG_KONG);
+    expect(cityChanges(withItems(withLwin(), ...dayTripBackToLoWu(forKenny), { ...directTrain(), ...forKenny }), "lwin")).not.toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("after the Lo Wu day trip, a Dec 9 taxi from Shenzhen to Futian puts you back in Shenzhen, not in Hong Kong", () => {
+    const taxi = { ...train("Shenzhen", "Futian", "2026-12-09T10:00", "2026-12-09T10:30"), title: "Taxi to Futian" };
+    expect(cityChanges(withItems(buildFixtureTrip(), ...dayTripBackToLoWu(), taxi))).toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("after the Lo Wu day trip, only a move out of Shenzhen puts you back on the way: a Dec 9 train from Guangzhou to Hong Kong does not", () => {
+    const fromGuangzhou = train("Guangzhou", "Hong Kong", "2026-12-09T10:00", "2026-12-09T12:00");
+    expect(cityChanges(withItems(buildFixtureTrip(), ...dayTripBackToLoWu(), fromGuangzhou))).toContain(SHENZHEN_TO_HONG_KONG);
+    const fromShenzhen = train("Shenzhen", "Hong Kong", "2026-12-09T10:00", "2026-12-09T11:00");
+    expect(cityChanges(withItems(buildFixtureTrip(), ...dayTripBackToLoWu(), fromShenzhen))).not.toContain(SHENZHEN_TO_HONG_KONG);
+  });
+});
