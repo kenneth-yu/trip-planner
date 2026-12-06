@@ -30,16 +30,16 @@ function flightEntry(label: string, time: string, at: string): DayEntry {
 }
 
 describe("travel day header lines", () => {
-  it("Dec 1 says NH159 to Tokyo leaves at its local time", () => {
+  it("Dec 1 says NH147 to Tokyo leaves at its local time", () => {
     const { lines, more } = linesFor(member, "2026-12-01");
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^NH159 to Tokyo · leaves \d{1,2}(:\d\d)?(am|pm)$/);
+    expect(lines[0]).toMatch(/^NH147 to Tokyo · leaves \d{1,2}(:\d\d)?(am|pm)$/);
     expect(more).toBeNull();
   });
 
   it("Dec 2 is the overnight landing, so it says lands with the arrival time", () => {
     const { lines } = linesFor(member, "2026-12-02");
-    expect(lines).toEqual(["NH159 to Tokyo · lands 5:25am"]);
+    expect(lines).toEqual(["NH147 to Tokyo · lands 5:25am"]);
   });
 
   it("a day with no flight has no lines", () => {
@@ -54,7 +54,7 @@ describe("travel day header lines", () => {
 
   it("a flight hidden from the viewer shows as Busy and never in the header line", () => {
     const hide = (agg: ReturnType<typeof buildFixtureTrip>) => {
-      const flight = fixtureItem(agg, byFlight("NH159"));
+      const flight = fixtureItem(agg, byFlight("NH147"));
       flight.visibility = "specific";
       flight.visibleToUserIds = [USERS.kenny.id];
       flight.createdBy = USERS.kenny.id;
@@ -63,19 +63,19 @@ describe("travel day header lines", () => {
     const hiddenFrom = linesFor(jacob, "2026-12-01", hide);
     expect(hiddenFrom).toEqual({ lines: [], more: null });
     expect(linesFor(jacob, "2026-12-02", hide)).toEqual({ lines: [], more: null });
-    expect(allLines(jacob, hide).some((l) => l.includes("NH159"))).toBe(false);
+    expect(allLines(jacob, hide).some((l) => l.includes("NH147"))).toBe(false);
     expect(linesFor(member, "2026-12-01", hide).lines).toHaveLength(1);
   });
 
   it("a visitor on the share link never sees a hidden flight in the header line", () => {
     const hide = (agg: ReturnType<typeof buildFixtureTrip>) => {
-      const flight = fixtureItem(agg, byFlight("NH159"));
+      const flight = fixtureItem(agg, byFlight("NH147"));
       flight.visibility = "only_me";
       flight.showAsBusy = true;
     };
     expect(linesFor(visitor, "2026-12-01", hide)).toEqual({ lines: [], more: null });
     expect(linesFor(visitor, "2026-12-02", hide)).toEqual({ lines: [], more: null });
-    expect(allLines(visitor, hide).some((l) => l.includes("NH159"))).toBe(false);
+    expect(allLines(visitor, hide).some((l) => l.includes("NH147"))).toBe(false);
     expect(linesFor(visitor, "2026-12-01").lines).toHaveLength(1);
   });
 });

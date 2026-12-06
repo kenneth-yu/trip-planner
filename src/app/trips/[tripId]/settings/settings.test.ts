@@ -61,7 +61,7 @@ async function page() {
 describe("the settings page", () => {
   beforeEach(async () => {
     const created = await testContext();
-    await created.db.insert(t.users).values({ id: VIEWER_ID, name: "Mom Feldman", email: "mom@example.com" });
+    await created.db.insert(t.users).values({ id: VIEWER_ID, name: "Mom Fenwick", email: "mom@example.com" });
     await created.db.insert(t.memberships).values({ tripId: TRIP_ID, userId: VIEWER_ID, role: "viewer" });
     world.ctx = created.ctx;
     world.requester = kenny;
@@ -73,8 +73,8 @@ describe("the settings page", () => {
     expect(html).toContain('name="name"');
     expect(html).toContain("Save name");
     expect(html).toContain("Set by your bookings.");
-    expect(html).toContain("Kenneth Yu");
-    expect(html).toContain("Jacob Feldman");
+    expect(html).toContain("Kenneth Young");
+    expect(html).toContain("Jacob Fenwick");
     expect(html).toContain("Add traveler");
     expect(html).toContain(`href="/trips/${TRIP_ID}/settings/delete"`);
   });
@@ -119,7 +119,7 @@ describe("the settings actions", () => {
   it("returns the page copy for bad names", async () => {
     expect(await renameTripAction(form({ tripId: TRIP_ID, name: " " }))).toMatchObject({ ok: false, error: "Give the trip a name." });
     expect(await addTravelerAction(form({ tripId: TRIP_ID, name: " " }))).toMatchObject({ ok: false, error: "Add a name." });
-    expect(await addTravelerAction(form({ tripId: TRIP_ID, name: "jacob feldman" }))).toMatchObject({ ok: false, error: "There is already a traveler called jacob feldman." });
+    expect(await addTravelerAction(form({ tripId: TRIP_ID, name: "jacob fenwick" }))).toMatchObject({ ok: false, error: "There is already a traveler called jacob fenwick." });
   });
 
   it("adds a traveler, and the 31st addition in a minute is told to wait", async () => {
@@ -157,8 +157,8 @@ describe("the settings actions", () => {
 
 describe("the traveler list", () => {
   const rows = [
-    { id: "a", name: "Kenneth Yu", secondary: null, unlinked: false, removable: false },
-    { id: "b", name: "Jacob Feldman", secondary: "You", unlinked: false, removable: true },
+    { id: "a", name: "Kenneth Young", secondary: null, unlinked: false, removable: false },
+    { id: "b", name: "Jacob Fenwick", secondary: "You", unlinked: false, removable: true },
     { id: "c", name: "Maya Chen", secondary: "No account yet", unlinked: true, removable: true },
   ];
 

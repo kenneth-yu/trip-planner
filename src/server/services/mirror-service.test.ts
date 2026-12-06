@@ -24,9 +24,9 @@ async function setup() {
 }
 
 async function failOneSync(ctx: Awaited<ReturnType<typeof setup>>["ctx"], google: FakeGoogleCalendar) {
-  const cx509 = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX509"));
+  const cx562 = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX562"));
   google.failNext = new GoogleApiError(503, "Backend Error");
-  await updateItem(ctx, TRIP_ID, cx509.id, kenny, { notes: "Window seats" });
+  await updateItem(ctx, TRIP_ID, cx562.id, kenny, { notes: "Window seats" });
 }
 
 describe("Google Calendar mirror", () => {
@@ -45,12 +45,12 @@ describe("Google Calendar mirror", () => {
     await enableMirror(ctx, TRIP_ID, USERS.kenny.id);
     google.calls = [];
     const view = await getTripView(ctx, TRIP_ID, kenny);
-    const cx509 = present(view.items.find((i) => i.flight?.flightNumber === "CX509"));
-    await updateItem(ctx, TRIP_ID, cx509.id, kenny, { start: fromLocal("2026-12-05T09:00", "Asia/Tokyo") });
+    const cx562 = present(view.items.find((i) => i.flight?.flightNumber === "CX562"));
+    await updateItem(ctx, TRIP_ID, cx562.id, kenny, { start: fromLocal("2026-12-05T09:00", "Asia/Tokyo") });
     const total = present(view.items.find((i) => i.title.startsWith("Stay at Total")));
     await removeItem(ctx, TRIP_ID, total.id, kenny);
     await importCalendarEvents(ctx, TRIP_ID, jacob, [{ summary: "Dim sum, Tim Ho Wan", location: "Tim Ho Wan, 9-11 Fuk Wing Street, Sham Shui Po, Hong Kong", start: { dateTime: "2026-12-11T11:00:00+08:00" }, end: { dateTime: "2026-12-11T12:30:00+08:00" } }], { source: "assistant", label: "Jacob's Claude" });
-    expect(google.calls).toEqual(["update CX509 Tokyo to Hong Kong", expect.stringMatching(/^delete /)]);
+    expect(google.calls).toEqual(["update CX562 Tokyo to Hong Kong", expect.stringMatching(/^delete /)]);
     const [entry] = await listInbox(ctx, TRIP_ID, kenny);
     await approveEntry(ctx, TRIP_ID, entry.id, kenny);
     expect(google.calls.at(-1)).toBe("insert Dim sum, Tim Ho Wan");
@@ -65,26 +65,26 @@ describe("Google Calendar mirror", () => {
     const kennyCal = [...google.calendars.values()][0];
     const summaries = [...kennyCal.events.values()].map((e) => e.summary);
     expect(summaries).toContain("Busy");
-    expect(JSON.stringify([...kennyCal.events.values()])).not.toMatch(/Ring|PLACEHOLDER|30K/);
+    expect(JSON.stringify([...kennyCal.events.values()])).not.toMatch(/Ring|PLACEHOLDER|41F/);
   });
 
   it("puts back an event someone deleted in Google, because the app is the source of truth", async () => {
     const { ctx, google } = await setup();
     await enableMirror(ctx, TRIP_ID, USERS.kenny.id);
     const cal = [...google.calendars.values()][0];
-    const [eventId, event] = present([...cal.events.entries()].find(([, e]) => e.summary.startsWith("CX509")));
+    const [eventId, event] = present([...cal.events.entries()].find(([, e]) => e.summary.startsWith("CX562")));
     cal.events.delete(eventId);
-    const cx509 = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX509"));
-    await updateItem(ctx, TRIP_ID, cx509.id, kenny, { notes: "Gate closes 40 min before" });
+    const cx562 = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX562"));
+    await updateItem(ctx, TRIP_ID, cx562.id, kenny, { notes: "Gate closes 40 min before" });
     expect([...cal.events.values()].filter((e) => e.summary === event.summary)).toHaveLength(1);
   });
 
   it("records a Google failure on the mirror and recovers on the next sync without duplicates", async () => {
     const { ctx, db, google } = await setup();
     await enableMirror(ctx, TRIP_ID, USERS.kenny.id);
-    const cx509 = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX509"));
+    const cx562 = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX562"));
     google.failNext = new GoogleApiError(503, "Backend Error");
-    await updateItem(ctx, TRIP_ID, cx509.id, kenny, { notes: "Window seats" });
+    await updateItem(ctx, TRIP_ID, cx562.id, kenny, { notes: "Window seats" });
     const [failed] = await db.select().from(t.calendarMirrors).where(eq(t.calendarMirrors.userId, USERS.kenny.id));
     expect(failed.lastError).toBe("Backend Error");
     const outcome = await syncTripMirrors(ctx, TRIP_ID);

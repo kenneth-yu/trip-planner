@@ -274,10 +274,10 @@ describe("finding an anchor across perspectives", () => {
     await env.db.insert(t.users).values({ id: USERS.lwin.id, name: USERS.lwin.name, email: USERS.lwin.email }).onConflictDoNothing();
     await env.db.insert(t.memberships).values({ tripId: TRIP_ID, userId: USERS.lwin.id, role: "editor" });
     await env.db.insert(t.travelers).values({ id: LWIN_TRAVELER, tripId: TRIP_ID, name: USERS.lwin.name, userId: USERS.lwin.id });
-    const cx712 = await quickAddItem(env.ctx, TRIP_ID, lwin, flight("CX 712", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
-    await quickAddItem(env.ctx, TRIP_ID, lwin, flight("CX 713", "HKG", "BKK", "2026-12-13T09:40", "2026-12-13T11:35"));
+    const cx736 = await quickAddItem(env.ctx, TRIP_ID, lwin, flight("CX 736", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
+    await quickAddItem(env.ctx, TRIP_ID, lwin, flight("CX 737", "HKG", "BKK", "2026-12-13T09:40", "2026-12-13T11:35"));
     await quickAddItem(env.ctx, TRIP_ID, lwin, { type: "plan", title: "Lunch, Kam's Roast Goose", city: "Hong Kong", startLocal: "2026-12-11T14:30", travelers: ["Lwin"] });
-    return { env, cx712 };
+    return { env, cx736 };
   }
 
   it("dismissing a check from your own view computes one perspective's findings", async () => {
@@ -292,10 +292,10 @@ describe("finding an anchor across perspectives", () => {
   });
 
   it("still finds, dismisses and restores a check only another traveler's perspective holds", async () => {
-    const { env, cx712 } = await withLwinsTightLunch();
+    const { env, cx736 } = await withLwinsTightLunch();
     const kennyView = await getTripView(env.ctx, TRIP_ID, kenny);
     expect((await loadChecks(env.ctx, personalView(kennyView).mine, kenny)).open.some((f) => f.kind === "tight_connection")).toBe(false);
-    const onItemPage = present((await loadChecks(env.ctx, itemPerspective(kennyView, present(kennyView.items.find((i) => i.id === cx712.id))), kenny)).open.find((f) => f.kind === "tight_connection"));
+    const onItemPage = present((await loadChecks(env.ctx, itemPerspective(kennyView, present(kennyView.items.find((i) => i.id === cx736.id))), kenny)).open.find((f) => f.kind === "tight_connection"));
     vi.mocked(allFindings).mockClear();
     await dismissCheck(env.ctx, TRIP_ID, kenny, onItemPage.anchor);
     expect(vi.mocked(allFindings).mock.calls.length).toBeLessThanOrEqual(kennyView.travelers.length);

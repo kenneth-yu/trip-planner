@@ -12,15 +12,15 @@ const ctx = { travelerIds: [TRAVELERS.kenny], homeZone: "America/New_York" };
 const planCtx = { calendarTravelers: {}, defaultTravelerIds: [TRAVELERS.kenny], homeZone: "America/New_York" };
 
 const snippets = [
-  "Flight CX509 from NRT to HKG, departs 8:50am Sat Dec 5, 2026 and lands 1:25pm.",
-  "Flight NH159 JFK to HND departs 12:55am Dec 1 lands 5:25am Dec 2",
+  "Flight CX562 from NRT to HKG, departs 8:50am Sat Dec 5, 2026 and lands 1:25pm.",
+  "Flight NH147 JFK to HND departs 12:55am Dec 1 lands 5:25am Dec 2",
   "Departs: NRT 11:59pm Dec 31, 2026",
   "Arrives: HKG 12:05am Jan 1, 2027",
   "Booking reference: PLACEHOLDER_C",
   "Confirmation number: abc",
-  "Seat 39G",
-  "Hotel: Stanford Hotel",
-  "Address: 118 Soy Street, Mong Kok, Kowloon, Hong Kong",
+  "Seat 27C",
+  "Hotel: Kestrel Hotel",
+  "Address: 42 Fife Street, Mong Kok, Kowloon, Hong Kong",
   "Check-in: Dec 5, 2026",
   "Check-in from 4:00 PM",
   "Check-out: Dec 4, 2026",

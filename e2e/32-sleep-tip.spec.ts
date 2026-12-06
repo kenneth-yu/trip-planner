@@ -17,7 +17,7 @@ test("the long flight to Tokyo has a sleep tip with Why?, and the same line is o
   const results = await new AxeBuilder({ page: kenny }).analyze();
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 
-  await kenny.getByRole("link", { name: /NH159/ }).filter({ visible: true }).first().click();
+  await kenny.getByRole("link", { name: /NH147/ }).filter({ visible: true }).first().click();
   await expect(kenny.getByText(line).first()).toBeVisible();
 });
 

@@ -1,7 +1,7 @@
 Your reservation
 
-Hotel: Stanford Hotel
-Address: 118 Soy Street, Mong Kok, Kowloon, Hong Kong
+Hotel: Kestrel Hotel
+Address: 42 Fife Street, Mong Kok, Kowloon, Hong Kong
 Check-in: Sat Dec 5, 2026
 Check-out: Sun Dec 6, 2026
 Confirmation number: PLACEHOLDER_H

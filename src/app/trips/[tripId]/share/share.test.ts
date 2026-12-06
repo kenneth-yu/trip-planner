@@ -65,7 +65,7 @@ describe("the share page", () => {
     expect(html).toContain("Editor: can add and change things.");
     expect(html).toContain("Viewer: can look, cannot change anything.");
     expect(html).toContain("Create invite link");
-    expect(html).toContain("Kenneth Yu");
+    expect(html).toContain("Kenneth Young");
     expect(html).toContain("You");
     expect(html).not.toContain("Pending invites");
     expect(html).not.toContain("No pending invites");

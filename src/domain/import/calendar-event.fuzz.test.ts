@@ -20,7 +20,7 @@ const timePart = fc.record({
 const timedPart = fc.record({ dateTime: garbageInstant, timeZone: fc.option(garbageZone, { nil: undefined }) });
 const allDayPart = fc.record({ date: garbageDate });
 const place = fc.option(fc.oneof(garbageText, fc.constantFrom("Haneda Airport", "Tokyo", "1-2-3 Ueno, Tokyo, Japan", "Springfield", "Hong Kong", "Cairo")), { nil: undefined });
-const summaryText = fc.option(fc.oneof(garbageText, fc.constantFrom("NH159 JFK → HND", "CX 509 to HKG", "Hotel Resol Ueno (Tokyo)", "Airbnb Kyoto")), { nil: undefined });
+const summaryText = fc.option(fc.oneof(garbageText, fc.constantFrom("NH147 JFK → HND", "CX 562 to HKG", "Hotel Kikyo Asakusa (Tokyo)", "Airbnb Kyoto")), { nil: undefined });
 const body = {
   id: optionalText,
   calendar: optionalText,

@@ -18,8 +18,8 @@ test("an editor sees the name as text and the four travelers, with no delete lin
   await expect(jacob.locator("input[name=name]")).toHaveCount(0);
   await expect(jacob.getByText("Tokyo and Kyoto with friends").first()).toBeVisible();
   const list = jacob.getByRole("list");
-  await expect(list.getByRole("button", { name: /Kenneth Yu/ })).toBeVisible();
-  await expect(list.getByRole("button", { name: /Jacob Feldman You/ })).toBeVisible();
+  await expect(list.getByRole("button", { name: /Kenneth Young/ })).toBeVisible();
+  await expect(list.getByRole("button", { name: /Jacob Fenwick You/ })).toBeVisible();
   await expect(list.getByRole("button", { name: /Maya Chen No account yet/ })).toBeVisible();
   await expect(list.getByRole("button", { name: /Sam Ortiz No account yet/ })).toBeVisible();
   await expect(jacob.getByRole("link", { name: "Delete this trip" })).toHaveCount(0);

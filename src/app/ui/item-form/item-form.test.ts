@@ -35,7 +35,7 @@ afterEach(() => {
 const trip = buildFixtureTrip();
 const kenny = { kind: "member" as const, userId: USERS.kenny.id, homeZone: "America/New_York" };
 const view = projectTrip(trip, kenny);
-const nh159 = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
+const nh147 = present(view.items.find((i) => i.flight?.flightNumber === "NH147"));
 
 function editForm(travelers: { id: string; name: string }[], focusField: string | null = null, kept?: KeptCodes): string {
   return renderToStaticMarkup(
@@ -43,21 +43,21 @@ function editForm(travelers: { id: string; name: string }[], focusField: string 
       tripId: view.trip.id,
       travelers,
       members: [],
-      initial: itemToFormValues(nh159, travelers, kept),
+      initial: itemToFormValues(nh147, travelers, kept),
       action: async () => ({ errors: {}, message: null, values: [] }),
       hint: async () => ({ status: "empty" as const }),
       canChangeSharing: false,
       submitLabel: "Save changes",
       backLabel: "Cancel",
-      backHref: `/trips/${view.trip.id}/items/${nh159.id}`,
-      editing: { itemId: nh159.id, title: "NH159 to Tokyo", focusField },
+      backHref: `/trips/${view.trip.id}/items/${nh147.id}`,
+      editing: { itemId: nh147.id, title: "NH147 to Tokyo", focusField },
     }),
   );
 }
 
 describe("edit form", () => {
   it("names the code it keeps instead of offering a field for it, and keeps the booking reference for a one traveler item", () => {
-    const stored = present(trip.items.find((i) => i.id === nh159.id));
+    const stored = present(trip.items.find((i) => i.id === nh147.id));
     const html = editForm(view.travelers, null, keptCodes(trip, kenny, stored));
     expect(html).toContain("Jacob&#x27;s code is kept. Only Jacob can see it.");
     expect(html).toContain(`name="code:${TRAVELERS.kenny}"`);
@@ -135,7 +135,7 @@ describe("flash cookie", () => {
     expect(parseFlash("deleted")).toBe("deleted");
     expect(parseFlash("saved")).toBe("saved");
     expect(parseFlash("")).toBeNull();
-    expect(parseFlash("NH159%20to%20Tokyo")).toBeNull();
+    expect(parseFlash("NH147%20to%20Tokyo")).toBeNull();
     expect(FLASH_COOKIE).toBe("trip-flash");
   });
 
@@ -145,7 +145,7 @@ describe("flash cookie", () => {
     const { setFlash } = await import("./set-flash");
     await setFlash("deleted", view.trip.id);
     expect(set).toHaveBeenCalledWith("trip-flash", "deleted", expect.objectContaining({ path: `/trips/${view.trip.id}`, maxAge: 60, sameSite: "lax" }));
-    expect(JSON.stringify(set.mock.calls)).not.toContain("NH159");
+    expect(JSON.stringify(set.mock.calls)).not.toContain("NH147");
     expect(FLASH_TEXT.deleted).toBe("Item deleted.");
   });
 });
@@ -222,11 +222,11 @@ describe("add form after an error, rendered first with nothing submitted and the
   });
 
   it("checks Stay and keeps the Stay fields after a tap on Stay and an error", () => {
-    expect(formType(answeredInto({ type: "stay", name: "Hotel Resol Ueno" }, [["type", "stay"], ["name", "Hotel Resol Ueno"]]), null)).toBe("stay");
-    answer.state = { errors: { place: "Add a city or address.", checkInDate: "Add a date." }, message: null, values: [["type", "stay"], ["name", "Hotel Resol Ueno"]] };
+    expect(formType(answeredInto({ type: "stay", name: "Hotel Kikyo Asakusa" }, [["type", "stay"], ["name", "Hotel Kikyo Asakusa"]]), null)).toBe("stay");
+    answer.state = { errors: { place: "Add a city or address.", checkInDate: "Add a date." }, message: null, values: [["type", "stay"], ["name", "Hotel Kikyo Asakusa"]] };
     const html = addForm();
     expect(checkedType(html)).toEqual(["stay"]);
-    expect(html).toContain('name="name" value="Hotel Resol Ueno"');
+    expect(html).toContain('name="name" value="Hotel Kikyo Asakusa"');
   });
 
   it("lets the submitted type win over memory, and a later tap win over the submitted type", () => {

@@ -19,9 +19,9 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const BOTH = [TRAVELERS.kenny, TRAVELERS.jacob];
 
 const december = buildFixtureTrip();
-const flightBase = fixtureItem(december, byFlight("CX509"));
-const stayBase = fixtureItem(december, byTitle("Stanford"));
-const planBase = fixtureItem(december, byTitle("Jantzen"));
+const flightBase = fixtureItem(december, byFlight("CX562"));
+const stayBase = fixtureItem(december, byTitle("Kestrel"));
+const planBase = fixtureItem(december, byTitle("Marlowe"));
 
 const common = { private: [], deadlines: [], visibility: "everyone" as const, visibleToUserIds: [] };
 
@@ -84,9 +84,9 @@ const mine = (items: Item[], who: Requester = kenny) => personalView(view(items,
 const gaps = (items: Item[], who: Requester = kenny): Finding[] => allFindings(mine(items, who), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "no_base_gap");
 const sentences = (items: Item[], who: Requester = kenny) => gaps(items, who).map((f) => f.sentence);
 
-const inbound = flight(1, "CX841", "JFK", "HKG", ["2027-01-15T09:00", NY], ["2027-01-16T14:00", HK]);
-const home = (leaves: string, n = 2) => flight(n, "CX845", "HKG", "JFK", [leaves, HK], ["2027-01-27T19:00", NY]);
-const hotel = (over: Partial<Item> = {}) => stay(3, "Hotel Resol", "Hong Kong", HK, "2027-01-16T15:00", "2027-01-27T11:00", over);
+const inbound = flight(1, "CX812", "JFK", "HKG", ["2027-01-15T09:00", NY], ["2027-01-16T14:00", HK]);
+const home = (leaves: string, n = 2) => flight(n, "CX816", "HKG", "JFK", [leaves, HK], ["2027-01-27T19:00", NY]);
+const hotel = (over: Partial<Item> = {}) => stay(3, "Hotel Kikyo", "Hong Kong", HK, "2027-01-16T15:00", "2027-01-27T11:00", over);
 
 describe("thresholds", () => {
   it("live in one place: a check from 3 hours, a tip from 2", () => {
@@ -126,7 +126,7 @@ describe("check-out, then a late departure", () => {
   });
 
   it("a time to the airport on the stay moves the leaving time earlier", () => {
-    expect(sentences([inbound, home("2027-01-27T22:55"), hotel({ stay: { propertyName: "Hotel Resol", kind: "hotel", timeToAirportMinutes: 60 } })])).toEqual([
+    expect(sentences([inbound, home("2027-01-27T22:55"), hotel({ stay: { propertyName: "Hotel Kikyo", kind: "hotel", timeToAirportMinutes: 60 } })])).toEqual([
       "7 hours with no room on Wed Jan 27: check-out at 11:00am, leave for the airport around 6:55pm.",
     ]);
   });
@@ -139,12 +139,12 @@ describe("arrival, then a later check-in", () => {
     ["2h59", "2027-01-16T10:31", 0],
     ["3h", "2027-01-16T10:30", 1],
   ])("%s before check-in: %i checks", (_gap, lands, checks) => {
-    const early = flight(1, "CX841", "JFK", "HKG", ["2027-01-15T09:00", NY], [lands, HK]);
+    const early = flight(1, "CX812", "JFK", "HKG", ["2027-01-15T09:00", NY], [lands, HK]);
     expect(gaps([early, home("2027-01-27T16:00"), hotel()])).toHaveLength(checks);
   });
 
   it("counts from 90 minutes after landing and says when check-in opens", () => {
-    const early = flight(1, "CX841", "JFK", "HKG", ["2027-01-15T01:00", NY], ["2027-01-16T05:25", HK]);
+    const early = flight(1, "CX812", "JFK", "HKG", ["2027-01-15T01:00", NY], ["2027-01-16T05:25", HK]);
     const [found] = gaps([early, home("2027-01-27T16:00"), hotel()]);
     expect(present(found).sentence).toBe("8 hours with no room on Sat Jan 16: land at 5:25am, check-in from 3:00pm.");
     expect(present(found).actions.fixes.map((f) => f.label)).toEqual(["Ask for an early check-in", "Add a day room or lounge", "Add a plan"]);
@@ -152,15 +152,15 @@ describe("arrival, then a later check-in", () => {
 
   it("a domestic landing is ready after 45 minutes", () => {
     const ord = flight(1, "UA200", "ORD", "JFK", ["2027-02-08T05:00", "America/Chicago"], ["2027-02-08T08:30", NY]);
-    const pines = stay(3, "Chelsea Pines", "New York", NY, "2027-02-08T15:00", "2027-02-10T11:00");
+    const pines = stay(3, "Larkspur Inn", "New York", NY, "2027-02-08T15:00", "2027-02-10T11:00");
     const back = flight(2, "UA201", "JFK", "ORD", ["2027-02-10T18:00", NY], ["2027-02-10T19:30", "America/Chicago"]);
     expect(sentences([ord, pines, back])[0]).toBe("5 hours with no room on Mon Feb 8: land at 8:30am, check-in from 3:00pm.");
   });
 });
 
 describe("two stays in the same city", () => {
-  const first = stay(3, "Hotel Resol", "Hong Kong", HK, "2027-01-16T15:00", "2027-01-20T11:00");
-  const second = stay(4, "Stanford Hotel", "Hong Kong", HK, "2027-01-20T15:00", "2027-01-27T11:00");
+  const first = stay(3, "Hotel Kikyo", "Hong Kong", HK, "2027-01-16T15:00", "2027-01-20T11:00");
+  const second = stay(4, "Kestrel Hotel", "Hong Kong", HK, "2027-01-20T15:00", "2027-01-27T11:00");
 
   it("the 11:00am to 3:00pm hotel switch is 4 hours with both asks", () => {
     const [found] = gaps([inbound, first, second, home("2027-01-27T16:00")]);
@@ -183,15 +183,15 @@ describe("two stays in the same city", () => {
   });
 
   it("stays in different cities with nothing booked between are the city change check's, not this one", () => {
-    const shenzhen = stay(4, "Mumian Hotel", "Shenzhen", SZ, "2027-01-20T15:00", "2027-01-27T11:00");
+    const shenzhen = stay(4, "Lychee Hotel", "Shenzhen", SZ, "2027-01-20T15:00", "2027-01-27T11:00");
     expect(gaps([inbound, first, shenzhen, home("2027-01-27T16:00")])).toEqual([]);
   });
 });
 
 describe("a train day", () => {
-  const hk = stay(3, "Hotel Resol", "Hong Kong", HK, "2027-01-16T15:00", "2027-01-20T11:00");
-  const sz = stay(4, "Mumian Hotel", "Shenzhen", SZ, "2027-01-20T22:00", "2027-01-26T11:00");
-  const back = flight(2, "CX845", "HKG", "JFK", ["2027-01-26T23:00", HK], ["2027-01-27T07:00", NY]);
+  const hk = stay(3, "Hotel Kikyo", "Hong Kong", HK, "2027-01-16T15:00", "2027-01-20T11:00");
+  const sz = stay(4, "Lychee Hotel", "Shenzhen", SZ, "2027-01-20T22:00", "2027-01-26T11:00");
+  const back = flight(2, "CX816", "HKG", "JFK", ["2027-01-26T23:00", HK], ["2027-01-27T07:00", NY]);
 
   it("from check-out to an hour before the train, and from an hour after it to check-in", () => {
     const rail = train(6, "Hong Kong", "Shenzhen", ["2027-01-20T17:00", HK], ["2027-01-20T17:45", SZ]);
@@ -204,7 +204,7 @@ describe("a train day", () => {
 
 describe("a long layover outside the airport", () => {
   it("land, then fly on that evening with no stay in the city", () => {
-    const land = flight(1, "CX841", "JFK", "HKG", ["2027-01-19T01:00", NY], ["2027-01-20T08:00", HK]);
+    const land = flight(1, "CX812", "JFK", "HKG", ["2027-01-19T01:00", NY], ["2027-01-20T08:00", HK]);
     const onward = flight(2, "CX400", "HKG", "TPE", ["2027-01-20T20:00", HK], ["2027-01-20T22:00", "Asia/Taipei"]);
     expect(sentences([land, onward])).toEqual(["7 hours with no room on Wed Jan 20: land at 8:00am, be at the airport by 5:00pm."]);
   });
@@ -219,7 +219,7 @@ describe("padding around travel", () => {
   });
 
   it("2 hours before a domestic flight", () => {
-    const pines = stay(3, "Chelsea Pines", "New York", NY, "2027-02-08T15:00", "2027-02-10T11:00");
+    const pines = stay(3, "Larkspur Inn", "New York", NY, "2027-02-08T15:00", "2027-02-10T11:00");
     const arrive = flight(1, "UA200", "ORD", "JFK", ["2027-02-08T12:00", "America/Chicago"], ["2027-02-08T15:00", NY]);
     const leave = (at: string) => flight(2, "UA201", "JFK", "ORD", [at, NY], ["2027-02-10T23:00", "America/Chicago"]);
     expect(gaps([arrive, pines, leave("2027-02-10T15:59")])).toEqual([]);
@@ -227,9 +227,9 @@ describe("padding around travel", () => {
   });
 
   it("1 hour before a train", () => {
-    const hk = stay(3, "Hotel Resol", "Hong Kong", HK, "2027-01-16T15:00", "2027-01-20T11:00");
-    const sz = stay(4, "Mumian Hotel", "Shenzhen", SZ, "2027-01-20T17:00", "2027-01-26T11:00");
-    const back = flight(2, "CX845", "HKG", "JFK", ["2027-01-26T23:00", HK], ["2027-01-27T07:00", NY]);
+    const hk = stay(3, "Hotel Kikyo", "Hong Kong", HK, "2027-01-16T15:00", "2027-01-20T11:00");
+    const sz = stay(4, "Lychee Hotel", "Shenzhen", SZ, "2027-01-20T17:00", "2027-01-26T11:00");
+    const back = flight(2, "CX816", "HKG", "JFK", ["2027-01-26T23:00", HK], ["2027-01-27T07:00", NY]);
     const rail = (at: string) => train(6, "Hong Kong", "Shenzhen", [at, HK], ["2027-01-20T15:30", SZ]);
     expect(gaps([inbound, hk, rail("2027-01-20T14:59"), sz, back])).toEqual([]);
     expect(sentences([inbound, hk, rail("2027-01-20T15:00"), sz, back])).toEqual(["3 hours with no room on Wed Jan 20: check-out at 11:00am, leave for the station around 2:00pm."]);
@@ -238,7 +238,7 @@ describe("padding around travel", () => {
 
 describe("overnight is the nowhere to sleep check's", () => {
   it("a check-out followed by a flight after midnight raises no no-base check", () => {
-    const late = flight(2, "CX845", "HKG", "JFK", ["2027-01-28T03:00", HK], ["2027-01-28T07:00", NY]);
+    const late = flight(2, "CX816", "HKG", "JFK", ["2027-01-28T03:00", HK], ["2027-01-28T07:00", NY]);
     const found = allFindings(mine([inbound, late, hotel()]), { nowMs: FIXTURE_TODAY_MS });
     expect(found.filter((f) => f.kind === "no_base_gap")).toEqual([]);
     expect(found.some((f) => f.kind === "nowhere_to_sleep")).toBe(true);
@@ -272,8 +272,8 @@ describe("plans", () => {
 });
 
 describe("per traveler", () => {
-  const shared = stay(3, "Hotel Resol", "Hong Kong", HK, "2027-01-16T15:00", "2027-01-20T11:00");
-  const jacobs = stay(4, "Stanford Hotel", "Hong Kong", HK, "2027-01-20T15:00", "2027-01-23T11:00", { travelerIds: [TRAVELERS.jacob] });
+  const shared = stay(3, "Hotel Kikyo", "Hong Kong", HK, "2027-01-16T15:00", "2027-01-20T11:00");
+  const jacobs = stay(4, "Kestrel Hotel", "Hong Kong", HK, "2027-01-20T15:00", "2027-01-23T11:00", { travelerIds: [TRAVELERS.jacob] });
   const kennys = stay(5, "Harbour Grand", "Hong Kong", HK, "2027-01-20T11:00", "2027-01-23T11:00", { travelerIds: [TRAVELERS.kenny] });
   const back = home("2027-01-23T16:00");
 
@@ -315,11 +315,11 @@ describe("dismissing", () => {
 describe("the December fixture", () => {
   const found = runChecks(projectTrip(buildFixtureTrip(), kenny), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "no_base_gap").map((f) => f.sentence);
 
-  it("Dec 15: check-out 11:00am, NH160 at 10:55pm from Haneda raises the check", () => {
+  it("Dec 15: check-out 11:00am, NH148 at 10:55pm from Haneda raises the check", () => {
     expect(found).toContain("Probably 8 hours with no room on Tue Dec 15: check-out at 11:00am, be at the airport by 7:55pm.");
   });
 
-  it("Dec 2: land at 5:25am, Hotel Resol from 3:00pm raises it", () => {
+  it("Dec 2: land at 5:25am, Hotel Kikyo from 3:00pm raises it", () => {
     expect(found).toContain("8 hours with no room on Wed Dec 2: land at 5:25am, check-in from 3:00pm.");
   });
 

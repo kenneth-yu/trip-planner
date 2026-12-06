@@ -27,7 +27,7 @@ const sharedHotel: CalendarEvent = {
   eventType: "default",
   start: { date: "2026-12-13" },
   end: { date: "2026-12-15" },
-  location: "Hotel Sample Ueno, 1-2-3 Ueno, Taito-ku, Tokyo 110-0005, Japan",
+  location: "Hotel Sample Ueno, 1-2-3 Ueno, Taito-ku, Tokyo 111-0032, Japan",
   description: "Check-in: Sun Dec 13 after 3:00pm\nCheck-out: Tue Dec 15\n2 nights",
 };
 
@@ -178,7 +178,7 @@ describe("the same booking from another source", () => {
   });
 
   it.each([
-    ["Hotel Resol Ueno, Taito-ku, Tokyo 110-0005, Japan", "Mitsui Garden Ueno, Taito-ku, Tokyo 110-0005, Japan"],
+    ["Hotel Kikyo Asakusa, Taito-ku, Tokyo 111-0032, Japan", "Mitsui Garden Ueno, Taito-ku, Tokyo 111-0032, Japan"],
     ["Shop 3, 12 Shanghai St, Mong Kok", "Shop 3, 500 Shanghai Street, Mong Kok"],
     ["Floor 2, 12 Shanghai St, Mong Kok", "Floor 2, 500 Shanghai Street, Mong Kok"],
     ["555 Shanghai Street, Mong Kok", "380 Shanghai Street, Mong Kok"],
@@ -188,7 +188,7 @@ describe("the same booking from another source", () => {
   });
 
   it("reads only a house number plus a street as a street", () => {
-    expect(streetOf("Hotel Resol Ueno, Taito-ku, Tokyo 110-0005, Japan")).toBeNull();
+    expect(streetOf("Hotel Kikyo Asakusa, Taito-ku, Tokyo 111-0032, Japan")).toBeNull();
     expect(streetOf("Shop 3")).toBeNull();
     expect(streetOf("Floor 2, 12 Shanghai St")).toBe("12 shanghai street");
     expect(streetOf("2/F, 380 Nathan Road")).toBe("380 nathan road");

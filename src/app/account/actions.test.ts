@@ -94,7 +94,7 @@ describe("deleting your account", () => {
 
   it("refuses a wrong confirmation on the server and changes nothing", async () => {
     const ctx = present(world.ctx);
-    for (const confirm of ["", "delet", "delete it", "Jacob Feldman"]) {
+    for (const confirm of ["", "delet", "delete it", "Jacob Fenwick"]) {
       expect(await deleteAccountAction(idle, form({ confirm }))).toEqual({ status: "mismatch", blockedBy: [] });
     }
     expect(await users(ctx)).toBe(2);

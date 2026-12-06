@@ -27,9 +27,9 @@ test("a member makes a calendar link, sees it once, and the feed holds no code, 
   expect(feed.status()).toBe(200);
   expect(feed.headers()["content-type"]).toContain("text/calendar");
   const body = await feed.text();
-  expect(body).toContain("SUMMARY:NH159 to Tokyo");
+  expect(body).toContain("SUMMARY:NH147 to Tokyo");
   expect(body).toContain("DTSTART;TZID=America/New_York:20261201T005500");
-  expect(body).not.toMatch(/PLACEHOLDER|SEAT|30K|30C|confirmation/i);
+  expect(body).not.toMatch(/PLACEHOLDER|SEAT|41F|41D|confirmation/i);
 
   await jacob.reload();
   const again = jacob.locator("section", { has: jacob.getByRole("heading", { name: "Calendar subscription" }) });

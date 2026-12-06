@@ -68,7 +68,7 @@ describe("visitor status line", () => {
 
   it("is not moved by a hidden flight", () => {
     const agg = buildFixtureTrip();
-    const base = fixtureItem(agg, byFlight("NH159"));
+    const base = fixtureItem(agg, byFlight("NH147"));
     agg.items.push({
       ...base,
       id: "item-secret-flight",

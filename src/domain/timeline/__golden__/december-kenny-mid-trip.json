@@ -168,7 +168,7 @@
     "stayId": null,
     "nights": 3,
     "stays": [
-     "Hotel Resol Ueno"
+     "Hotel Kikyo Asakusa"
     ],
     "draft": false,
     "unsure": false,
@@ -176,7 +176,7 @@
     "end": 9,
     "dates": "Wed Dec 2 to Sat Dec 5",
     "checkOut": "Sat Dec 5",
-    "label": "Tokyo, Wed Dec 2 to Sat Dec 5, 3 nights, Hotel Resol Ueno"
+    "label": "Tokyo, Wed Dec 2 to Sat Dec 5, 3 nights, Hotel Kikyo Asakusa"
    },
    {
     "key": "sleep:2026-12-05",
@@ -188,7 +188,7 @@
     "stayId": null,
     "nights": 1,
     "stays": [
-     "Stanford Hotel"
+     "Kestrel Hotel"
     ],
     "draft": false,
     "unsure": false,
@@ -196,7 +196,7 @@
     "end": 11,
     "dates": "Sat Dec 5 to Sun Dec 6",
     "checkOut": "Sun Dec 6",
-    "label": "Hong Kong, Sat Dec 5 to Sun Dec 6, 1 night, Stanford Hotel"
+    "label": "Hong Kong, Sat Dec 5 to Sun Dec 6, 1 night, Kestrel Hotel"
    },
    {
     "key": "sleep:2026-12-06",
@@ -208,7 +208,7 @@
     "stayId": null,
     "nights": 4,
     "stays": [
-     "Mumian Hotel Luohu"
+     "Lychee Hotel Luohu"
     ],
     "draft": false,
     "unsure": false,
@@ -216,7 +216,7 @@
     "end": 19,
     "dates": "Sun Dec 6 to Thu Dec 10",
     "checkOut": "Thu Dec 10",
-    "label": "Shenzhen, Sun Dec 6 to Thu Dec 10, 4 nights, Mumian Hotel Luohu"
+    "label": "Shenzhen, Sun Dec 6 to Thu Dec 10, 4 nights, Lychee Hotel Luohu"
    },
    {
     "key": "sleep:2026-12-10",
@@ -248,7 +248,7 @@
     "stayId": null,
     "nights": 2,
     "stays": [
-     "Hotel Resol Ueno"
+     "Hotel Kikyo Asakusa"
     ],
     "draft": false,
     "unsure": false,
@@ -256,7 +256,7 @@
     "end": 29,
     "dates": "Sun Dec 13 to Tue Dec 15",
     "checkOut": "Tue Dec 15",
-    "label": "Tokyo, Sun Dec 13 to Tue Dec 15, 2 nights, Hotel Resol Ueno"
+    "label": "Tokyo, Sun Dec 13 to Tue Dec 15, 2 nights, Hotel Kikyo Asakusa"
    }
   ],
   "travel": [
@@ -265,9 +265,9 @@
      "key": "dep:00000000-0000-4000-8400-000000000001",
      "itemId": "00000000-0000-4000-8400-000000000001",
      "kind": "departs",
-     "title": "NH159 to Tokyo",
+     "title": "NH147 to Tokyo",
      "time": "leaves 12:55am",
-     "headline": "NH159 departs 12:55am",
+     "headline": "NH147 departs 12:55am",
      "clocks": null,
      "clockWords": null,
      "draft": false
@@ -280,7 +280,7 @@
      "kind": "lands",
      "title": "Land in Tokyo",
      "time": "5:25am, clocks +14h",
-     "headline": "NH159 lands 5:25am",
+     "headline": "NH147 lands 5:25am",
      "clocks": "+14h",
      "clockWords": "forward 14 hours",
      "draft": false
@@ -293,9 +293,9 @@
      "key": "dep:00000000-0000-4000-8400-000000000004",
      "itemId": "00000000-0000-4000-8400-000000000004",
      "kind": "departs",
-     "title": "CX509 to Hong Kong",
+     "title": "CX562 to Hong Kong",
      "time": "leaves 8:50am",
-     "headline": "CX509 departs 8:50am",
+     "headline": "CX562 departs 8:50am",
      "clocks": null,
      "clockWords": null,
      "draft": false
@@ -306,7 +306,7 @@
      "kind": "lands",
      "title": "Land in Hong Kong",
      "time": "1:25pm, clocks −1h",
-     "headline": "CX509 lands 1:25pm",
+     "headline": "CX562 lands 1:25pm",
      "clocks": "−1h",
      "clockWords": "back 1 hour",
      "draft": false
@@ -346,9 +346,9 @@
      "key": "dep:00000000-0000-4000-8400-000000000011",
      "itemId": "00000000-0000-4000-8400-000000000011",
      "kind": "departs",
-     "title": "CX520 to Tokyo",
+     "title": "CX573 to Tokyo",
      "time": "leaves 10:30am",
-     "headline": "CX520 departs 10:30am",
+     "headline": "CX573 departs 10:30am",
      "clocks": null,
      "clockWords": null,
      "draft": false
@@ -359,7 +359,7 @@
      "kind": "lands",
      "title": "Land in Tokyo",
      "time": "3:30pm, clocks +1h",
-     "headline": "CX520 lands 3:30pm",
+     "headline": "CX573 lands 3:30pm",
      "clocks": "+1h",
      "clockWords": "forward 1 hour",
      "draft": false
@@ -371,9 +371,9 @@
      "key": "dep:00000000-0000-4000-8400-000000000013",
      "itemId": "00000000-0000-4000-8400-000000000013",
      "kind": "departs",
-     "title": "NH160 to New York",
+     "title": "NH148 to New York",
      "time": "leaves 10:55pm",
-     "headline": "NH160 departs 10:55pm",
+     "headline": "NH148 departs 10:55pm",
      "clocks": null,
      "clockWords": null,
      "draft": false
@@ -384,7 +384,7 @@
      "kind": "lands",
      "title": "Land in New York",
      "time": "9:55pm, clocks −14h",
-     "headline": "NH160 lands 9:55pm",
+     "headline": "NH148 lands 9:55pm",
      "clocks": "−14h",
      "clockWords": "back 14 hours",
      "draft": false
@@ -408,14 +408,14 @@
     {
      "key": "plan:00000000-0000-4000-8400-000000000006",
      "itemId": "00000000-0000-4000-8400-000000000006",
-     "title": "Jantzen Tailor",
+     "title": "Marlowe Tailor",
      "time": "5:00pm",
      "draft": false
     },
     {
      "key": "plan:00000000-0000-4000-8400-000000000007",
      "itemId": "00000000-0000-4000-8400-000000000007",
-     "title": "Sun Kai Tat",
+     "title": "Lucky Star Cards",
      "time": "6:45pm",
      "draft": false
     }
@@ -437,7 +437,7 @@
     "itemId": "00000000-0000-4000-8400-000000000010",
     "from": 9,
     "to": 12,
-    "title": "Stay at Total (USD) $1,183.22"
+    "title": "Stay at Total (USD) $1,276.45"
    }
   ],
   "nights": [
@@ -657,12 +657,12 @@
     "sleeping": null,
     "line": {
      "kind": "travel",
-     "text": "NH159 departs 12:55am",
+     "text": "NH147 departs 12:55am",
      "clocks": null
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Tue Dec 1, night on the plane, NH159 departs 12:55am"
+    "label": "Tue Dec 1, night on the plane, NH147 departs 12:55am"
    },
    {
     "key": "2026-12-02",
@@ -683,12 +683,12 @@
     "sleeping": "Tokyo until Sat Dec 5",
     "line": {
      "kind": "travel",
-     "text": "NH159 lands 5:25am",
+     "text": "NH147 lands 5:25am",
      "clocks": "+14h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH159 lands 5:25am, clocks forward 14 hours"
+    "label": "Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH147 lands 5:25am, clocks forward 14 hours"
    },
    {
     "key": "2026-12-03",
@@ -773,12 +773,12 @@
     "sleeping": "Hong Kong until Sun Dec 6",
     "line": {
      "kind": "travel",
-     "text": "CX509 lands 1:25pm",
+     "text": "CX562 lands 1:25pm",
      "clocks": "−1h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Sat Dec 5, sleeping in Hong Kong until Sun Dec 6, CX509 lands 1:25pm, clocks back 1 hour"
+    "label": "Sat Dec 5, sleeping in Hong Kong until Sun Dec 6, CX562 lands 1:25pm, clocks back 1 hour"
    },
    {
     "key": "2026-12-06",
@@ -1013,12 +1013,12 @@
     "sleeping": "Tokyo until Tue Dec 15",
     "line": {
      "kind": "travel",
-     "text": "CX520 lands 3:30pm",
+     "text": "CX573 lands 3:30pm",
      "clocks": "+1h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Sun Dec 13, sleeping in Tokyo until Tue Dec 15, CX520 lands 3:30pm, clocks forward 1 hour"
+    "label": "Sun Dec 13, sleeping in Tokyo until Tue Dec 15, CX573 lands 3:30pm, clocks forward 1 hour"
    },
    {
     "key": "2026-12-14",
@@ -1069,12 +1069,12 @@
     "sleeping": null,
     "line": {
      "kind": "travel",
-     "text": "NH160 lands 9:55pm",
+     "text": "NH148 lands 9:55pm",
      "clocks": "−14h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Tue Dec 15, NH160 lands 9:55pm, clocks back 14 hours"
+    "label": "Tue Dec 15, NH148 lands 9:55pm, clocks back 14 hours"
    }
   ],
   "phase": "during",
@@ -1092,8 +1092,8 @@
      "at": "2026-12-01T05:55:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000001",
      "card": {
-      "header": "NH159 ANA",
-      "label": "NH159 to Tokyo",
+      "header": "NH147 ANA",
+      "label": "NH147 to Tokyo",
       "dayKey": "2026-12-01",
       "depart": {
        "time": "12:55am",
@@ -1128,14 +1128,14 @@
      "itemId": "00000000-0000-4000-8400-000000000001",
      "time": "5:25am",
      "text": "Landed from New York",
-     "label": "NH159 to Tokyo"
+     "label": "NH147 to Tokyo"
     },
     {
      "kind": "check_in",
      "at": "2026-12-02T06:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000002",
      "time": "3:00pm",
-     "text": "Check in: Hotel Resol Ueno",
+     "text": "Check in: Hotel Kikyo Asakusa",
      "place": "Tokyo",
      "home": "1:00am NY",
      "lead": null,
@@ -1146,7 +1146,7 @@
      "at": "2026-12-02T09:30:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000003",
      "time": "6:30pm",
-     "title": "Head spa, Belle Cheveu Hiroo",
+     "title": "Head spa, Kaze Scalp Studio",
      "place": "Tokyo",
      "home": "4:30am NY",
      "itemType": "plan"
@@ -1181,7 +1181,7 @@
      "at": "2026-12-05T02:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000002",
      "time": "11:00am",
-     "text": "Check out of Hotel Resol Ueno before you leave for the airport",
+     "text": "Check out of Hotel Kikyo Asakusa before you leave for the airport",
      "place": "Tokyo",
      "home": "9:00pm Fri NY",
      "lead": "",
@@ -1192,8 +1192,8 @@
      "at": "2026-12-04T23:50:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000004",
      "card": {
-      "header": "CX509 Cathay Pacific",
-      "label": "CX509 to Hong Kong",
+      "header": "CX562 Cathay Pacific",
+      "label": "CX562 to Hong Kong",
       "dayKey": "2026-12-05",
       "depart": {
        "time": "8:50am",
@@ -1218,7 +1218,7 @@
      "at": "2026-12-05T07:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000005",
      "time": "3:00pm",
-     "text": "Check in at Stanford Hotel",
+     "text": "Check in at Kestrel Hotel",
      "place": "Hong Kong",
      "home": "2:00am NY",
      "lead": null,
@@ -1229,7 +1229,7 @@
      "at": "2026-12-05T09:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000006",
      "time": "5:00pm",
-     "title": "Jantzen Tailor",
+     "title": "Marlowe Tailor",
      "place": "Hong Kong",
      "home": "4:00am NY",
      "itemType": "plan"
@@ -1239,13 +1239,13 @@
      "at": "2026-12-05T10:45:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000007",
      "time": "6:45pm",
-     "title": "Sun Kai Tat",
+     "title": "Lucky Star Cards",
      "place": "Hong Kong",
      "home": "5:45am NY",
      "itemType": "plan"
     }
    ],
-   "summary": "Check out of Hotel Resol Ueno, fly CX509 to Hong Kong, check in at Stanford Hotel.",
+   "summary": "Check out of Hotel Kikyo Asakusa, fly CX562 to Hong Kong, check in at Kestrel Hotel.",
    "isFree": false
   },
   {
@@ -1258,7 +1258,7 @@
      "at": "2026-12-06T03:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000005",
      "time": "11:00am",
-     "text": "Check out by 11:00am: Stanford Hotel",
+     "text": "Check out by 11:00am: Kestrel Hotel",
      "place": "Hong Kong",
      "home": "10:00pm Sat NY",
      "lead": null,
@@ -1269,7 +1269,7 @@
      "at": "2026-12-06T06:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000008",
      "time": "2:00pm",
-     "text": "Check in: Mumian Hotel Luohu",
+     "text": "Check in: Lychee Hotel Luohu",
      "place": "Shenzhen",
      "home": "1:00am NY",
      "lead": null,
@@ -1313,7 +1313,7 @@
      "at": "2026-12-10T04:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000008",
      "time": "noon",
-     "text": "Check out: Mumian Hotel Luohu",
+     "text": "Check out: Lychee Hotel Luohu",
      "place": "Shenzhen",
      "home": "11:00pm Wed NY",
      "lead": null,
@@ -1335,7 +1335,7 @@
      "at": "2026-12-10T07:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000010",
      "time": "3:00pm",
-     "text": "Check in from 3:00pm: Stay at Total (USD) $1,183.22",
+     "text": "Check in from 3:00pm: Stay at Total (USD) $1,276.45",
      "place": null,
      "home": "2:00am NY",
      "lead": null,
@@ -1382,8 +1382,8 @@
      "at": "2026-12-13T02:30:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000011",
      "card": {
-      "header": "CX520 Cathay Pacific",
-      "label": "CX520 to Tokyo",
+      "header": "CX573 Cathay Pacific",
+      "label": "CX573 to Tokyo",
       "dayKey": "2026-12-13",
       "depart": {
        "time": "10:30am",
@@ -1408,7 +1408,7 @@
      "at": "2026-12-13T03:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000010",
      "time": "11:00am",
-     "text": "Check out by 11:00am: Stay at Total (USD) $1,183.22",
+     "text": "Check out by 11:00am: Stay at Total (USD) $1,276.45",
      "place": null,
      "home": "10:00pm Sat NY",
      "lead": null,
@@ -1419,14 +1419,14 @@
      "at": "2026-12-13T06:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000012",
      "time": "3:00pm",
-     "text": "Check in at Hotel Resol Ueno",
+     "text": "Check in at Hotel Kikyo Asakusa",
      "place": "Tokyo",
      "home": "1:00am NY",
      "lead": "after",
      "note": null
     }
    ],
-   "summary": "Check out of Cordis, 555 Shanghai Street, fly CX520 to Tokyo, check in at Hotel Resol Ueno.",
+   "summary": "Check out of Cordis, 555 Shanghai Street, fly CX573 to Tokyo, check in at Hotel Kikyo Asakusa.",
    "isFree": false
   },
   {
@@ -1447,7 +1447,7 @@
      "at": "2026-12-15T02:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000012",
      "time": "11:00am",
-     "text": "Check out by 11:00am: Hotel Resol Ueno",
+     "text": "Check out by 11:00am: Hotel Kikyo Asakusa",
      "place": "Tokyo",
      "home": "9:00pm Mon NY",
      "lead": null,
@@ -1458,8 +1458,8 @@
      "at": "2026-12-15T13:55:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000013",
      "card": {
-      "header": "NH160 ANA",
-      "label": "NH160 to New York",
+      "header": "NH148 ANA",
+      "label": "NH148 to New York",
       "dayKey": "2026-12-15",
       "depart": {
        "time": "10:55pm",

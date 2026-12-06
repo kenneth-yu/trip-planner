@@ -7,29 +7,29 @@ const travelers = trip.travelers;
 const places = { homeZone: "America/New_York" };
 
 describe("quick add input", () => {
-  it("enters CX509 from local times and lands on the same instants as the fixture", () => {
+  it("enters CX562 from local times and lands on the same instants as the fixture", () => {
     const p = inputToProposal(
       {
-        type: "flight", flightNumber: "CX 509", airline: "Cathay Pacific", fromAirport: "nrt", toAirport: "HKG",
+        type: "flight", flightNumber: "CX 562", airline: "Cathay Pacific", fromAirport: "nrt", toAirport: "HKG",
         departLocal: "2026-12-05T08:50", arriveLocal: "2026-12-05T13:25",
-        seats: [{ traveler: "Kenneth", seat: "39G" }],
+        seats: [{ traveler: "Kenneth", seat: "27C" }],
       },
       travelers,
       places,
     );
-    const expected = fixtureItem(trip, byFlight("CX509"));
+    const expected = fixtureItem(trip, byFlight("CX562"));
     expect([p.start, p.end]).toEqual([expected.start, expected.end]);
-    expect(p.private).toEqual([{ travelerId: TRAVELERS.kenny, seat: "39G", confirmationCode: undefined }]);
+    expect(p.private).toEqual([{ travelerId: TRAVELERS.kenny, seat: "27C", confirmationCode: undefined }]);
     expect(p.travelerIds).toEqual([TRAVELERS.kenny, TRAVELERS.jacob]);
   });
 
   it("enters a stay with default times marked estimated", () => {
     const p = inputToProposal(
-      { type: "stay", name: "Stanford Hotel", address: "118 Soy Street, Mong Kok, Kowloon, Hong Kong", checkInDate: "2026-12-05", checkInTime: "15:00", checkOutDate: "2026-12-06" },
+      { type: "stay", name: "Kestrel Hotel", address: "42 Fife Street, Mong Kok, Kowloon, Hong Kong", checkInDate: "2026-12-05", checkInTime: "15:00", checkOutDate: "2026-12-06" },
       travelers,
       places,
     );
-    const expected = fixtureItem(trip, byTitle("Stanford"));
+    const expected = fixtureItem(trip, byTitle("Kestrel"));
     expect([p.start, p.end, p.endIsEstimated]).toEqual([expected.start, expected.end, true]);
   });
 

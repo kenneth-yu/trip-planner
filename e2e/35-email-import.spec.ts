@@ -5,23 +5,23 @@ import { DECEMBER_TRIP } from "./trips";
 
 const IMPORT = `/trips/${DECEMBER_TRIP}/import`;
 
-const CX509_EMAIL = [
+const CX562_EMAIL = [
   "Your booking is confirmed",
   "",
-  "Flight CX509 from NRT to HKG, departs 8:50am Sat Dec 5, 2026 and lands 1:25pm.",
+  "Flight CX562 from NRT to HKG, departs 8:50am Sat Dec 5, 2026 and lands 1:25pm.",
   "Booking reference: PLACEHOLDER_C",
   "",
   "Thank you for flying with Example Air.",
 ].join("\n");
 
-const NH159_JSONLD = JSON.stringify({
+const NH147_JSONLD = JSON.stringify({
   "@context": "http://schema.org",
   "@type": "FlightReservation",
   reservationNumber: "PLACEHOLDER_A",
   reservationStatus: "http://schema.org/Confirmed",
   reservationFor: {
     "@type": "Flight",
-    flightNumber: "159",
+    flightNumber: "147",
     airline: { "@type": "Airline", name: "Placeholder Air", iataCode: "NH" },
     departureAirport: { "@type": "Airport", iataCode: "JFK" },
     departureTime: "2026-12-01T00:55:00-05:00",
@@ -30,7 +30,7 @@ const NH159_JSONLD = JSON.stringify({
   },
 });
 
-const NH159_EML = [
+const NH147_EML = [
   "From: Placeholder Air <bookings@example.test>",
   "To: traveler@example.test",
   "Subject: Your trip confirmation",
@@ -38,7 +38,7 @@ const NH159_EML = [
   "MIME-Version: 1.0",
   "Content-Type: text/html; charset=utf-8",
   "",
-  `<html><head><script type="application/ld+json">${NH159_JSONLD}</script></head><body><p>Thanks for booking.</p></body></html>`,
+  `<html><head><script type="application/ld+json">${NH147_JSONLD}</script></head><body><p>Thanks for booking.</p></body></html>`,
   "",
 ].join("\r\n");
 
@@ -101,14 +101,14 @@ for (const width of [320, 390, 1280]) {
   }
 }
 
-test("pasting the CX509 email lands one entry in the inbox, matched to the CX509 on the trip, with nothing from the email in the address", async ({ pageSignedInAs }) => {
+test("pasting the CX562 email lands one entry in the inbox, matched to the CX562 on the trip, with nothing from the email in the address", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", IMPORT);
-  await kenny.getByLabel("Paste a booking email or message").fill(CX509_EMAIL);
+  await kenny.getByLabel("Paste a booking email or message").fill(CX562_EMAIL);
   await kenny.getByRole("button", { name: "Find bookings" }).click();
   await expect(kenny).toHaveURL(new RegExp(`/trips/${DECEMBER_TRIP}/inbox\\?imported=1&matched=1$`));
-  expect(kenny.url()).not.toMatch(/PLACEHOLDER|CX509|Example/);
+  expect(kenny.url()).not.toMatch(/PLACEHOLDER|CX562|Example/);
   await expect(kenny.getByText("From Booking email")).toHaveCount(1);
-  await expect(kenny.getByText(/CX509/).first()).toBeVisible();
+  await expect(kenny.getByText(/CX562/).first()).toBeVisible();
   expect(await seriousViolations(kenny)).toEqual([]);
   await discardAll(kenny);
 });
@@ -122,14 +122,14 @@ test("a plain itinerary someone texted lands one flight", async ({ pageSignedInA
   await discardAll(kenny);
 });
 
-test("choosing an .eml with a JSON LD NH159 lands it in the inbox", async ({ pageSignedInAs }) => {
+test("choosing an .eml with a JSON LD NH147 lands it in the inbox", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", IMPORT);
-  await kenny.getByLabel("Or choose a file (.eml or .ics)").setInputFiles({ name: "nh159.eml", mimeType: "message/rfc822", buffer: Buffer.from(NH159_EML) });
+  await kenny.getByLabel("Or choose a file (.eml or .ics)").setInputFiles({ name: "nh147.eml", mimeType: "message/rfc822", buffer: Buffer.from(NH147_EML) });
   await kenny.getByRole("button", { name: "Import file" }).click();
   await expect(kenny).toHaveURL(new RegExp(`/trips/${DECEMBER_TRIP}/inbox\\?imported=1&matched=1$`));
-  expect(kenny.url()).not.toContain("nh159");
+  expect(kenny.url()).not.toContain("nh147");
   await expect(kenny.getByText("From Booking email")).toHaveCount(1);
-  await expect(kenny.getByText(/NH159/).first()).toBeVisible();
+  await expect(kenny.getByText(/NH147/).first()).toBeVisible();
   await discardAll(kenny);
 });
 

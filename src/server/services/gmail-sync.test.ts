@@ -35,9 +35,9 @@ const DINNER: CalendarEvent = {
 
 const DINNER_LATER: CalendarEvent = { ...DINNER, start: { dateTime: "2026-12-03T20:00:00+09:00", timeZone: "Asia/Tokyo" }, end: { dateTime: "2026-12-03T22:00:00+09:00", timeZone: "Asia/Tokyo" } };
 
-const CX509_GMAIL: CalendarEvent = {
+const CX562_GMAIL: CalendarEvent = {
   eventType: GMAIL_EVENT_TYPE,
-  summary: "Flight to Hong Kong (CX 509)",
+  summary: "Flight to Hong Kong (CX 562)",
   start: { dateTime: "2026-12-05T09:00:00+09:00", timeZone: "Asia/Tokyo" },
   end: { dateTime: "2026-12-05T13:25:00+08:00", timeZone: "Asia/Hong_Kong" },
   location: "Tokyo NRT",
@@ -138,10 +138,10 @@ describe("what happens to each event", () => {
 
   it("a flight that looks like one on the trip but differs comes in matched to it, for the importer's traveler", async () => {
     const { sync, gmail, inbox } = await world();
-    gmail.bookings = [booking("cx", "2026-11-20T00:00:00Z", CX509_GMAIL)];
+    gmail.bookings = [booking("cx", "2026-11-20T00:00:00Z", CX562_GMAIL)];
     expect(await sync()).toEqual({ kind: "checked", newBookings: 0, changes: 1 });
     const [entry] = await inbox();
-    expect(present(entry).match?.title).toBe("CX509");
+    expect(present(entry).match?.title).toBe("CX562");
     expect(present(entry).proposed.travelerIds).toEqual([TRAVELERS.kenny]);
   });
 
@@ -417,7 +417,7 @@ describe("what is kept", () => {
     const logged: unknown[][] = [];
     const spies = (["error", "warn", "info", "log"] as const).map((m) => vi.spyOn(console, m).mockImplementation((...args: unknown[]) => void logged.push(args)));
     const { ctx, sync, gmail, inbox, db } = await world();
-    gmail.bookings = [booking("google-event-id-123", "2026-11-20T00:00:00Z", DINNER), booking("google-event-id-456", "2026-11-20T00:00:00Z", CX509_GMAIL)];
+    gmail.bookings = [booking("google-event-id-123", "2026-11-20T00:00:00Z", DINNER), booking("google-event-id-456", "2026-11-20T00:00:00Z", CX562_GMAIL)];
     await sync();
     await approveEntry(ctx, TRIP_ID, present((await inbox()).find((e) => e.match === null)).id, kenny);
     gmail.bookings = [booking("google-event-id-123", "2026-11-21T00:00:00Z", null, "cancelled")];
@@ -500,7 +500,7 @@ describe("hidden items and other editors", () => {
 
   it("the activity log shows another editor no line about Gmail entries: not the import, its count, a discard or a keep", async () => {
     const made = await world();
-    made.gmail.bookings = [booking("dinner", "2026-11-20T00:00:00Z", DINNER), booking("cx509", "2026-11-20T00:00:00Z", CX509_GMAIL)];
+    made.gmail.bookings = [booking("dinner", "2026-11-20T00:00:00Z", DINNER), booking("cx562", "2026-11-20T00:00:00Z", CX562_GMAIL)];
     await made.sync();
     const entries = await made.inbox();
     await discardEntry(made.ctx, TRIP_ID, present(entries.find((e) => e.match === null)).id, kenny);

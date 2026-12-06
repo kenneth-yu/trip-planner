@@ -3,12 +3,12 @@ import { TRAVELERS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
 import { DEFAULT_CHECK_IN, DEFAULT_CHECK_OUT, type MapContext } from "../calendar-event";
 import { fromLocal } from "../../time/format";
-import flightNh159 from "./fixtures/jsonld-flight-nh159.html?raw";
+import flightNh147 from "./fixtures/jsonld-flight-nh147.html?raw";
 import twoPassengers from "./fixtures/jsonld-two-passengers.html?raw";
 import graphStayAndEvent from "./fixtures/jsonld-graph-stay-and-event.html?raw";
 import confirmedAndCancelled from "./fixtures/jsonld-confirmed-and-cancelled.html?raw";
 import oneBadBlock from "./fixtures/jsonld-one-bad-block.html?raw";
-import flightCx509 from "./fixtures/jsonld-flight-cx509.txt?raw";
+import flightCx562 from "./fixtures/jsonld-flight-cx562.txt?raw";
 import stayRepeated from "./fixtures/jsonld-stay-repeated.html?raw";
 import flightRepeated from "./fixtures/jsonld-flight-repeated.html?raw";
 import statusObject from "./fixtures/jsonld-status-object.html?raw";
@@ -41,7 +41,7 @@ function flight(overrides: Record<string, unknown> = {}, reservationFor: Record<
     reservationNumber: "PLACEHOLDER_A",
     reservationFor: {
       "@type": "Flight",
-      flightNumber: "NH159",
+      flightNumber: "NH147",
       airline: { "@type": "Airline", iataCode: "NH" },
       departureAirport: { "@type": "Airport", iataCode: "JFK" },
       departureTime: "2026-12-01T00:55:00-05:00",
@@ -61,32 +61,32 @@ function lodging(overrides: Record<string, unknown> = {}) {
     checkoutTime: "2026-12-05",
     reservationFor: {
       "@type": "LodgingBusiness",
-      name: "Hotel Resol Ueno",
-      address: { "@type": "PostalAddress", streetAddress: "7-2-9 Ueno, Taito-ku", addressLocality: "Tokyo", addressCountry: "JP" },
+      name: "Hotel Kikyo Asakusa",
+      address: { "@type": "PostalAddress", streetAddress: "2-14-3 Asakusa, Taito-ku", addressLocality: "Tokyo", addressCountry: "JP" },
     },
     ...overrides,
   };
 }
 
-const nh159Start = fromLocal("2026-12-01T00:55", "America/New_York");
-const nh159End = fromLocal("2026-12-02T05:25", "Asia/Tokyo");
+const nh147Start = fromLocal("2026-12-01T00:55", "America/New_York");
+const nh147End = fromLocal("2026-12-02T05:25", "Asia/Tokyo");
 
 describe("parseReservations: flights", () => {
-  it("reads NH159 JFK to HND with the airports' zones and the code sealed in private", () => {
-    const result = parseReservations(email(flightNh159), ctx);
+  it("reads NH147 JFK to HND with the airports' zones and the code sealed in private", () => {
+    const result = parseReservations(email(flightNh147), ctx);
     expect(result.unparsed).toEqual([]);
     expect(result.cancelled).toBe(0);
     const p = present(result.proposals[0]);
     expect(result.proposals).toHaveLength(1);
     expect(p).toMatchObject({
       type: "flight",
-      title: "NH159",
-      start: nh159Start,
-      end: nh159End,
+      title: "NH147",
+      start: nh147Start,
+      end: nh147End,
       startIsEstimated: false,
       endIsEstimated: false,
       location: null,
-      flight: { flightNumber: "NH159", fromAirport: "JFK", toAirport: "HND", airline: "ANA" },
+      flight: { flightNumber: "NH147", fromAirport: "JFK", toAirport: "HND", airline: "ANA" },
       travelerIds: [TRAVELERS.kenny],
       notes: "",
       status: "confirmed",
@@ -95,11 +95,11 @@ describe("parseReservations: flights", () => {
     });
     expect(p.start.zone).toBe("America/New_York");
     expect(p.end.zone).toBe("Asia/Tokyo");
-    expect(p.private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "30K", price: { amount: "1234.50", currency: "USD" } }]);
+    expect(p.private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "41F", price: { amount: "1234.50", currency: "USD" } }]);
   });
 
   it("never carries links, names, contact details or tickets into the result", () => {
-    const json = JSON.stringify(parseReservations(email(flightNh159), ctx));
+    const json = JSON.stringify(parseReservations(email(flightNh147), ctx));
     for (const leaked of ["modifyReservationUrl", "cancelReservationUrl", "checkinUrl", "potentialAction", "underName", "PLACEHOLDER_TOKEN", "PLACEHOLDER PASSENGER", "example.test", "555-0100", "PLACEHOLDER_TICKET", "Placeholder Air", "Placeholder Departure"]) {
       expect(json).not.toContain(leaked);
     }
@@ -110,8 +110,8 @@ describe("parseReservations: flights", () => {
     expect(result.proposals).toHaveLength(1);
     const p = present(result.proposals[0]);
     expect(p.private).toEqual([
-      { travelerId: null, confirmationCode: "PLACEHOLDER_A", seat: "30K" },
-      { travelerId: null, confirmationCode: "PLACEHOLDER_B", seat: "30C" },
+      { travelerId: null, confirmationCode: "PLACEHOLDER_A", seat: "41F" },
+      { travelerId: null, confirmationCode: "PLACEHOLDER_B", seat: "41D" },
     ]);
     expect(p.travelerIds).toEqual([TRAVELERS.kenny]);
     expect(p.status).toBe("confirmed");
@@ -124,16 +124,16 @@ describe("parseReservations: flights", () => {
   });
 
   it("keeps different flights as separate proposals in the order they appear", () => {
-    const second = flight({ reservationNumber: "PLACEHOLDER_B" }, { flightNumber: "CX509", airline: { iataCode: "CX" }, departureAirport: { iataCode: "NRT" }, departureTime: "2026-12-05T09:00:00+09:00", arrivalAirport: { iataCode: "HKG" }, arrivalTime: "2026-12-05T13:25:00+08:00" });
+    const second = flight({ reservationNumber: "PLACEHOLDER_B" }, { flightNumber: "CX562", airline: { iataCode: "CX" }, departureAirport: { iataCode: "NRT" }, departureTime: "2026-12-05T09:00:00+09:00", arrivalAirport: { iataCode: "HKG" }, arrivalTime: "2026-12-05T13:25:00+08:00" });
     const result = parseReservations(email(page(flight(), second)), ctx);
-    expect(result.proposals.map((p) => p.title)).toEqual(["NH159", "CX509"]);
+    expect(result.proposals.map((p) => p.title)).toEqual(["NH147", "CX562"]);
     expect(result.proposals.map((p) => p.private[0]?.travelerId)).toEqual([TRAVELERS.kenny, TRAVELERS.kenny]);
   });
 
   it("reads local times in each airport's zone when the email has no offset", () => {
     const p = present(parseReservations(email(page(flight({}, { departureTime: "2026-12-01T00:55:00", arrivalTime: "2026-12-02T05:25" }))), ctx).proposals[0]);
-    expect(p.start).toEqual(nh159Start);
-    expect(p.end).toEqual(nh159End);
+    expect(p.start).toEqual(nh147Start);
+    expect(p.end).toEqual(nh147End);
     expect(p.status).toBe("confirmed");
     expect(p.problems).toEqual([]);
   });
@@ -143,7 +143,7 @@ describe("parseReservations: flights", () => {
     expect(p.status).toBe("needs_review");
     expect(p.problems).toEqual(["Which airport does this flight land at?"]);
     expect(p.end.zone).toBe("America/New_York");
-    expect(p.end.at).toBe(nh159End.at);
+    expect(p.end.at).toBe(nh147End.at);
     expect(p.flight?.toAirport).toBe("ZZZ");
   });
 
@@ -165,20 +165,20 @@ describe("parseReservations: flights", () => {
   it("estimates the landing when the email has no arrival time", () => {
     const p = present(parseReservations(email(page(flight({}, { arrivalTime: undefined }))), ctx).proposals[0]);
     expect(p.endIsEstimated).toBe(true);
-    expect(p.end).toEqual({ at: nh159Start.at, zone: "Asia/Tokyo" });
+    expect(p.end).toEqual({ at: nh147Start.at, zone: "Asia/Tokyo" });
     expect(p.problems).toEqual(["When does this flight land?"]);
     expect(p.status).toBe("needs_review");
   });
 
   it("does not double the airline prefix and adds it when missing", () => {
-    expect(present(parseReservations(email(page(flight({}, { flightNumber: "NH159" }))), ctx).proposals[0]).title).toBe("NH159");
-    expect(present(parseReservations(email(page(flight({}, { flightNumber: "159" }))), ctx).proposals[0]).title).toBe("NH159");
-    expect(present(parseReservations(email(page(flight({}, { flightNumber: 159 }))), ctx).proposals[0]).title).toBe("NH159");
-    expect(present(parseReservations(email(page(flight({}, { flightNumber: "nh 159", airline: undefined }))), ctx).proposals[0]).title).toBe("NH159");
+    expect(present(parseReservations(email(page(flight({}, { flightNumber: "NH147" }))), ctx).proposals[0]).title).toBe("NH147");
+    expect(present(parseReservations(email(page(flight({}, { flightNumber: "147" }))), ctx).proposals[0]).title).toBe("NH147");
+    expect(present(parseReservations(email(page(flight({}, { flightNumber: 147 }))), ctx).proposals[0]).title).toBe("NH147");
+    expect(present(parseReservations(email(page(flight({}, { flightNumber: "nh 147", airline: undefined }))), ctx).proposals[0]).title).toBe("NH147");
   });
 
   it("reports a flight with no readable number or departure time as unread", () => {
-    for (const reservationFor of [{ flightNumber: "159", airline: undefined }, { flightNumber: undefined }, { departureTime: undefined }, { departureTime: "next Tuesday" }, { departureTime: "0001-12-01T00:55:00" }, { arrivalTime: "2999-01-01T00:00:00Z" }]) {
+    for (const reservationFor of [{ flightNumber: "147", airline: undefined }, { flightNumber: undefined }, { departureTime: undefined }, { departureTime: "next Tuesday" }, { departureTime: "0001-12-01T00:55:00" }, { arrivalTime: "2999-01-01T00:00:00Z" }]) {
       expect(parseReservations(email(page(flight({}, reservationFor))), ctx)).toEqual({ proposals: [], unparsed: [BAD_BOOKING], cancelled: 0 });
     }
   });
@@ -213,13 +213,13 @@ describe("parseReservations: stays", () => {
     const p = present(parseReservations(email(page(lodging())), ctx).proposals[0]);
     expect(p).toMatchObject({
       type: "stay",
-      title: "Hotel Resol Ueno",
+      title: "Hotel Kikyo Asakusa",
       start: fromLocal(`2026-12-02T${DEFAULT_CHECK_IN}`, "Asia/Tokyo"),
       end: fromLocal(`2026-12-05T${DEFAULT_CHECK_OUT}`, "Asia/Tokyo"),
       startIsEstimated: true,
       endIsEstimated: true,
-      location: { name: "Hotel Resol Ueno", address: "7-2-9 Ueno, Taito-ku, Tokyo, Japan", city: "Tokyo" },
-      stay: { propertyName: "Hotel Resol Ueno", kind: "hotel" },
+      location: { name: "Hotel Kikyo Asakusa", address: "2-14-3 Asakusa, Taito-ku, Tokyo, Japan", city: "Tokyo" },
+      stay: { propertyName: "Hotel Kikyo Asakusa", kind: "hotel" },
       status: "confirmed",
       problems: [],
       notes: "",
@@ -296,7 +296,7 @@ describe("parseReservations: events", () => {
       start: fromLocal("2026-12-02T18:30", "Asia/Tokyo"),
       end: fromLocal("2026-12-02T21:00", "Asia/Tokyo"),
       endIsEstimated: false,
-      location: { name: "Belle Cheveu Hiroo", address: "4-5-47 Minami-Azabu, Minato-ku, Tokyo, Japan", city: "Tokyo" },
+      location: { name: "Kaze Scalp Studio", address: "3-8-12 Ebisu, Shibuya-ku, Tokyo, Japan", city: "Tokyo" },
       status: "confirmed",
       problems: [],
     });
@@ -357,7 +357,7 @@ describe("parseReservations: cancellations", () => {
 
   it("makes one proposal and counts one cancellation for a confirmed and a cancelled booking", () => {
     const result = parseReservations(email(confirmedAndCancelled), ctx);
-    expect(result.proposals.map((p) => p.title)).toEqual(["NH159"]);
+    expect(result.proposals.map((p) => p.title)).toEqual(["NH147"]);
     expect(result.cancelled).toBe(1);
     expect(result.unparsed).toEqual([]);
     expect(JSON.stringify(result)).not.toContain("PLACEHOLDER_C");
@@ -406,7 +406,7 @@ describe("parseReservations: cancellations", () => {
 describe("parseReservations: forms of JSON LD", () => {
   it("reads @graph with an array @type, a schema.org prefixed type and a quoted, upper case script tag", () => {
     const result = parseReservations(email(graphStayAndEvent), ctx);
-    expect(result.proposals.map((p) => [p.type, p.title])).toEqual([["stay", "Hotel Resol Ueno"], ["plan", "Head spa"]]);
+    expect(result.proposals.map((p) => [p.type, p.title])).toEqual([["stay", "Hotel Kikyo Asakusa"], ["plan", "Head spa"]]);
     expect(present(result.proposals[0]).private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_H", price: { amount: "66000", currency: "JPY" } }]);
     expect(result.unparsed).toEqual([]);
   });
@@ -438,18 +438,18 @@ describe("parseReservations: forms of JSON LD", () => {
 
   it("reads the text when the html part is empty or only whitespace", () => {
     for (const html of ["", "  ", "\n\t "]) {
-      const result = parseReservations({ html, text: flightCx509, receivedAt: null }, ctx);
+      const result = parseReservations({ html, text: flightCx562, receivedAt: null }, ctx);
       expect(result.unparsed).toEqual([]);
       expect(result.proposals).toHaveLength(1);
       const p = present(result.proposals[0]);
-      expect(p).toMatchObject({ type: "flight", title: "CX509", status: "confirmed", flight: { flightNumber: "CX509", fromAirport: "NRT", toAirport: "HKG" } });
+      expect(p).toMatchObject({ type: "flight", title: "CX562", status: "confirmed", flight: { flightNumber: "CX562", fromAirport: "NRT", toAirport: "HKG" } });
       expect(p.start).toEqual(fromLocal("2026-12-05T08:50", "Asia/Tokyo"));
       expect(p.end).toEqual(fromLocal("2026-12-05T13:25", "Asia/Hong_Kong"));
     }
   });
 
   it("still prefers html with content over the text", () => {
-    expect(parseReservations({ html: page(lodging()), text: flightCx509, receivedAt: null }, ctx).proposals.map((p) => p.type)).toEqual(["stay"]);
+    expect(parseReservations({ html: page(lodging()), text: flightCx562, receivedAt: null }, ctx).proposals.map((p) => p.type)).toEqual(["stay"]);
   });
 
   it("reads a reservation repeated in two blocks once", () => {
@@ -462,16 +462,16 @@ describe("parseReservations: forms of JSON LD", () => {
   it("reads a flight repeated in two blocks as one flight with one private row", () => {
     const result = parseReservations(email(flightRepeated), ctx);
     expect(result.proposals).toHaveLength(1);
-    expect(present(result.proposals[0]).private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "30K" }]);
+    expect(present(result.proposals[0]).private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "41F" }]);
   });
 
   it("adds no second private row for the same seat when the same flight differs only in fields it does not read", () => {
-    const seat = { reservedTicket: { ticketedSeat: { seatNumber: "30K" } } };
+    const seat = { reservedTicket: { ticketedSeat: { seatNumber: "41F" } } };
     const result = parseReservations(email(page(flight({ ...seat, url: "https://example.test/a" }), flight({ ...seat, url: "https://example.test/b" }))), ctx);
     expect(result.proposals).toHaveLength(1);
-    expect(present(result.proposals[0]).private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "30K" }]);
+    expect(present(result.proposals[0]).private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "41F" }]);
     const pending = present(parseReservations(email(page(flight(seat), flight({ ...seat, reservationStatus: "ReservationPending" }))), ctx).proposals[0]);
-    expect(pending.private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "30K" }]);
+    expect(pending.private).toEqual([{ travelerId: TRAVELERS.kenny, confirmationCode: "PLACEHOLDER_A", seat: "41F" }]);
     expect(pending.problems).toEqual([NOT_CONFIRMED]);
   });
 
@@ -490,9 +490,9 @@ describe("parseReservations: forms of JSON LD", () => {
 
   it("keeps two rows for two passengers sharing one code with different seats", () => {
     const seated = (seatNumber: string) => flight({ reservedTicket: { ticketedSeat: { seatNumber } } });
-    const p = present(parseReservations(email(page(seated("30K"), seated("30J"))), twoTravelers).proposals[0]);
+    const p = present(parseReservations(email(page(seated("41F"), seated("30J"))), twoTravelers).proposals[0]);
     expect(p.private).toEqual([
-      { travelerId: null, confirmationCode: "PLACEHOLDER_A", seat: "30K" },
+      { travelerId: null, confirmationCode: "PLACEHOLDER_A", seat: "41F" },
       { travelerId: null, confirmationCode: "PLACEHOLDER_A", seat: "30J" },
     ]);
   });
@@ -603,8 +603,8 @@ describe("parseReservations: bad and oversized data", () => {
 
   it("collapses control characters and whitespace in names", () => {
     const base = lodging();
-    const node = { ...base, reservationFor: { ...base.reservationFor, name: "  Hotel \n\t Resol\u0000 Ueno " } };
-    expect(present(parseReservations(email(page(node)), ctx).proposals[0]).title).toBe("Hotel Resol Ueno");
+    const node = { ...base, reservationFor: { ...base.reservationFor, name: "  Hotel \n\t Kikyo\u0000 Asakusa " } };
+    expect(present(parseReservations(email(page(node)), ctx).proposals[0]).title).toBe("Hotel Kikyo Asakusa");
   });
 
   it("is pure: the same email gives the same result", () => {

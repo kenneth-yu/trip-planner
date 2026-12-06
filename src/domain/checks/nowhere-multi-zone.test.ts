@@ -16,7 +16,7 @@ describe("nowhere to sleep across three time zones", () => {
   const trip = buildDemoTrip({
     index: 9,
     name: "New York, Tokyo, Hong Kong",
-    travelers: ["Kenneth Yu"],
+    travelers: ["Kenneth Young"],
     members: [{ user: "kenny", role: "owner" }],
     items: [
       flight("JL5", "JFK", "HND", "2027-03-01T11:00", "2027-03-02T14:00"),

@@ -29,16 +29,16 @@ async function withLwin() {
 const flight = (n: string, from: string, to: string, depart: string, arrive: string, travelers?: string[]) => ({ type: "flight" as const, flightNumber: n, fromAirport: from, toAirport: to, departLocal: depart, arriveLocal: arrive, ...(travelers ? { travelers } : {}) });
 
 async function asiaTrip(ctx: ServiceContext) {
-  await quickAddItem(ctx, TRIP_ID, kenny, flight("CX 509", "HND", "HKG", "2026-12-10T08:50", "2026-12-10T13:25", ["Kenneth", "Jacob"]));
+  await quickAddItem(ctx, TRIP_ID, kenny, flight("CX 562", "HND", "HKG", "2026-12-10T08:50", "2026-12-10T13:25", ["Kenneth", "Jacob"]));
   await quickAddItem(ctx, TRIP_ID, kenny, flight("NH 860", "HKG", "HND", "2026-12-14T14:50", "2026-12-14T19:55", ["Kenneth", "Jacob"]));
-  await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 712", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
-  await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 713", "HKG", "BKK", "2026-12-13T09:40", "2026-12-13T11:35"));
+  await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 736", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
+  await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 737", "HKG", "BKK", "2026-12-13T09:40", "2026-12-13T11:35"));
 }
 
 describe("adding defaults: flights to you, stays and plans to the group, always visible to everyone", () => {
   it("tags a flight to the member who adds it and stores a stay for everyone with no travelers", async () => {
     const { ctx } = await withLwin();
-    const own = await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 712", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
+    const own = await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 736", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
     expect(own.travelerIds).toEqual([LWIN_TRAVELER]);
     expect(own.visibility).toBe("everyone");
     const stay = await quickAddItem(ctx, TRIP_ID, lwin, { type: "stay", name: "Cordis, 555 Shanghai Street", address: "555 Shanghai Street, Hong Kong", checkInDate: "2026-12-10", checkOutDate: "2026-12-13" });
@@ -52,7 +52,7 @@ describe("adding defaults: flights to you, stays and plans to the group, always 
     const { ctx, db } = await withLwin();
     const solo = await createTrip(ctx, { id: USERS.lwin.id, name: USERS.lwin.name }, "Bangkok first");
     const stay = await quickAddItem(ctx, solo, lwin, { type: "stay", name: "Sample Rooms Silom", address: "Bangkok", checkInDate: "2026-12-08", checkOutDate: "2026-12-11" });
-    const own = await quickAddItem(ctx, solo, lwin, flight("TG 600", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
+    const own = await quickAddItem(ctx, solo, lwin, flight("TG 628", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
     expect(stay.travelerIds).toEqual([]);
     expect(own.travelerIds).toHaveLength(1);
     await db.insert(t.memberships).values({ tripId: solo, userId: USERS.kenny.id, role: "editor" });
@@ -66,7 +66,7 @@ describe("adding defaults: flights to you, stays and plans to the group, always 
     const all = (await getTripView(ctx, TRIP_ID, lwin)).travelers.map((x) => x.id);
     const base = { startIsEstimated: false, endIsEstimated: false, location: null, notes: "", status: "confirmed" as const, problems: [], private: [], deadlines: [], travelerIds: all };
     await importProposals(ctx, TRIP_ID, lwin, [
-      { ...base, type: "flight", title: "CX 712", start: { at: "2026-12-11T03:25:00.000Z", zone: "Asia/Bangkok" }, end: { at: "2026-12-11T06:15:00.000Z", zone: "Asia/Hong_Kong" }, flight: { flightNumber: "CX 712", fromAirport: "BKK", toAirport: "HKG" } },
+      { ...base, type: "flight", title: "CX 736", start: { at: "2026-12-11T03:25:00.000Z", zone: "Asia/Bangkok" }, end: { at: "2026-12-11T06:15:00.000Z", zone: "Asia/Hong_Kong" }, flight: { flightNumber: "CX 736", fromAirport: "BKK", toAirport: "HKG" } },
       { ...base, type: "plan", title: "Temple Street", start: { at: "2026-12-12T12:00:00.000Z", zone: "Asia/Hong_Kong" }, end: { at: "2026-12-12T13:00:00.000Z", zone: "Asia/Hong_Kong" } },
     ], { source: "email", label: "Pasted email" });
     for (const entry of await listInbox(ctx, TRIP_ID, lwin)) await approveEntry(ctx, TRIP_ID, entry.id, lwin);
@@ -78,16 +78,16 @@ describe("adding defaults: flights to you, stays and plans to the group, always 
 });
 
 describe("an import approved by someone else stays the importer's", () => {
-  const cx712 = { type: "flight" as const, title: "CX 712", startIsEstimated: false, endIsEstimated: false, location: null, notes: "", status: "confirmed" as const, problems: [], deadlines: [], start: { at: "2026-12-11T03:25:00.000Z", zone: "Asia/Bangkok" }, end: { at: "2026-12-11T06:15:00.000Z", zone: "Asia/Hong_Kong" }, flight: { flightNumber: "CX 712", fromAirport: "BKK", toAirport: "HKG" } };
+  const cx736 = { type: "flight" as const, title: "CX 736", startIsEstimated: false, endIsEstimated: false, location: null, notes: "", status: "confirmed" as const, problems: [], deadlines: [], start: { at: "2026-12-11T03:25:00.000Z", zone: "Asia/Bangkok" }, end: { at: "2026-12-11T06:15:00.000Z", zone: "Asia/Hong_Kong" }, flight: { flightNumber: "CX 736", fromAirport: "BKK", toAirport: "HKG" } };
 
-  it("Lwin's assistant proposes CX 712 with a shared code, Kenny approves, and the flight and code stay Lwin's", async () => {
+  it("Lwin's assistant proposes CX 736 with a shared code, Kenny approves, and the flight and code stay Lwin's", async () => {
     const { ctx } = await withLwin();
-    await importProposals(ctx, TRIP_ID, lwin, [{ ...cx712, travelerIds: [], private: [{ travelerId: null, confirmationCode: "PLACEHOLDER_LWIN_CODE" }] }], { source: "assistant", label: "Lwin's assistant" });
+    await importProposals(ctx, TRIP_ID, lwin, [{ ...cx736, travelerIds: [], private: [{ travelerId: null, confirmationCode: "PLACEHOLDER_LWIN_CODE" }] }], { source: "assistant", label: "Lwin's assistant" });
     for (const entry of await listInbox(ctx, TRIP_ID, kenny)) await approveEntry(ctx, TRIP_ID, entry.id, kenny);
-    const forKenny = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title === "CX 712"));
+    const forKenny = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title === "CX 736"));
     expect(forKenny.travelerIds).toEqual([LWIN_TRAVELER]);
     expect(JSON.stringify(forKenny)).not.toContain("PLACEHOLDER_LWIN_CODE");
-    const forLwin = present((await getTripView(ctx, TRIP_ID, lwin)).items.find((i) => i.title === "CX 712"));
+    const forLwin = present((await getTripView(ctx, TRIP_ID, lwin)).items.find((i) => i.title === "CX 736"));
     expect(JSON.stringify(forLwin.private)).toContain("PLACEHOLDER_LWIN_CODE");
   });
 
@@ -104,9 +104,9 @@ describe("an import approved by someone else stays the importer's", () => {
   it("an importer with no traveler of their own gets a flight stored for everyone, never the approver", async () => {
     const { ctx, db } = await withLwin();
     await db.delete(t.travelers).where(eq(t.travelers.id, LWIN_TRAVELER));
-    await importProposals(ctx, TRIP_ID, lwin, [{ ...cx712, travelerIds: [], private: [] }], { source: "assistant", label: "Lwin's assistant" });
+    await importProposals(ctx, TRIP_ID, lwin, [{ ...cx736, travelerIds: [], private: [] }], { source: "assistant", label: "Lwin's assistant" });
     for (const entry of await listInbox(ctx, TRIP_ID, kenny)) await approveEntry(ctx, TRIP_ID, entry.id, kenny);
-    expect(present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title === "CX 712")).travelerIds).toEqual([]);
+    expect(present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title === "CX 736")).travelerIds).toEqual([]);
   });
 });
 
@@ -118,7 +118,7 @@ describe("view link visitors see only group items", () => {
     const personal = personalView(withNames(visitor));
     expect(personal.others).toEqual([]);
     const titles = JSON.stringify(personal.mine.items.map((i) => [i.title, i.flight?.flightNumber]));
-    expect(titles).toContain("CX712");
+    expect(titles).toContain("CX736");
     for (const name of ["Lwin", "Kenneth", "Jacob"]) expect(titles).not.toContain(name);
   });
 });
@@ -133,8 +133,8 @@ describe("checks run in your own view", () => {
     const tight = (findings: { kind: string }[]) => findings.filter((f) => f.kind === "tight_connection").length;
     expect(tight((await loadAttention(ctx, lwinView, lwin)).findings)).toBe(1);
     expect(tight((await loadAttention(ctx, kennyView, kenny)).findings)).toBe(0);
-    const cx712 = present(kennyView.items.find((i) => i.flight?.flightNumber === "CX712"));
-    expect(tight((await loadAttention(ctx, kennyView, kenny, cx712)).findings)).toBe(1);
+    const cx736 = present(kennyView.items.find((i) => i.flight?.flightNumber === "CX736"));
+    expect(tight((await loadAttention(ctx, kennyView, kenny, cx736)).findings)).toBe(1);
   });
 
   it("gives no gap warnings before someone arrives", async () => {
@@ -175,8 +175,8 @@ describe("I'm staying here", () => {
     const labels = (findings: Finding[]) => findings.filter((f) => f.kind === "nowhere_to_sleep").map((f) => f.actions.fixes.map((x) => x.label));
     const lwinsPerspective = present([...perspectives(kennyView)].find((p) => p.perspective.travelerIds.includes(LWIN_TRAVELER)));
     expect(labels(allFindings(lwinsPerspective, { nowMs: FIXTURE_TODAY_MS }))).toEqual([["Add a stay"], ["Add a stay"]]);
-    const cx712 = present(kennyView.items.find((i) => i.flight?.flightNumber === "CX712"));
-    const onLwinsPage = labels((await loadAttention(ctx, kennyView, kenny, cx712)).findings);
+    const cx736 = present(kennyView.items.find((i) => i.flight?.flightNumber === "CX736"));
+    const onLwinsPage = labels((await loadAttention(ctx, kennyView, kenny, cx736)).findings);
     expect(onLwinsPage).toEqual([["Add a stay"], ["Add a stay"]]);
     const lwinView = await getTripView(ctx, TRIP_ID, lwin);
     const own = present((await loadChecks(ctx, personalView(lwinView).mine, lwin)).open.find((f) => f.kind === "nowhere_to_sleep"));

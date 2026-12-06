@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
-import { addPlan, DECEMBER_TRIP, STANFORD_HOTEL } from "./trips";
+import { addPlan, DECEMBER_TRIP, KESTREL_HOTEL } from "./trips";
 
 const JACOB_TRAVELER = "00000000-0000-4000-8200-000000000002";
 const CODE = "PLACEHOLDER_STAY1";
@@ -9,7 +9,7 @@ test.setTimeout(120_000);
 
 test("Add confirmation code opens the edit page on the traveler's field, saves, and shows the code with Saved", async ({ pageSignedInAs }) => {
   const jacob = await pageSignedInAs("jacob", `/trips/${DECEMBER_TRIP}?day=2026-12-05`);
-  await jacob.getByRole("link", { name: /Stanford Hotel/ }).filter({ visible: true }).first().click();
+  await jacob.getByRole("link", { name: /Kestrel Hotel/ }).filter({ visible: true }).first().click();
   await expect(jacob).toHaveURL(/\/items\//);
   await expect(jacob.getByRole("link", { name: "Edit", exact: true })).toBeVisible();
   const box = await jacob.getByRole("link", { name: /^Back to / }).boundingBox();
@@ -30,11 +30,11 @@ test("Add confirmation code opens the edit page on the traveler's field, saves, 
 
 test("Cancel returns to the details page without saving or asking", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-05`);
-  await kenny.getByRole("link", { name: /Jantzen Tailor/ }).filter({ visible: true }).first().click();
+  await kenny.getByRole("link", { name: /Marlowe Tailor/ }).filter({ visible: true }).first().click();
   await expect(kenny).toHaveURL(/\/items\//);
   const details = kenny.url();
   await kenny.getByRole("link", { name: "Edit", exact: true }).click();
-  await expect(kenny.getByRole("heading", { name: "Edit Jantzen Tailor" })).toBeVisible();
+  await expect(kenny.getByRole("heading", { name: "Edit Marlowe Tailor" })).toBeVisible();
   await kenny.getByRole("link", { name: "Cancel" }).click();
   await expect(kenny).toHaveURL(details);
 });
@@ -58,14 +58,14 @@ test("Delete asks first, keeps focus on Keep, then lands on the day with Deleted
 });
 
 test("the details, edit, delete confirmation and add pages have no serious or critical axe violations", async ({ pageSignedInAs }) => {
-  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/items/${STANFORD_HOTEL}`);
+  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/items/${KESTREL_HOTEL}`);
   const serious = async () => (await new AxeBuilder({ page: kenny }).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
   await expect(kenny.getByRole("link", { name: "Edit", exact: true })).toBeVisible();
   expect(await serious()).toEqual([]);
   await kenny.getByRole("button", { name: "Delete" }).click();
   await expect(kenny.getByRole("button", { name: "Keep" })).toBeVisible();
   expect(await serious()).toEqual([]);
-  await kenny.goto(`/trips/${DECEMBER_TRIP}/items/${STANFORD_HOTEL}/edit`);
+  await kenny.goto(`/trips/${DECEMBER_TRIP}/items/${KESTREL_HOTEL}/edit`);
   await expect(kenny.getByRole("button", { name: "Save changes" })).toBeVisible();
   expect(await serious()).toEqual([]);
   await kenny.goto(`/trips/${DECEMBER_TRIP}/add`);
@@ -74,7 +74,7 @@ test("the details, edit, delete confirmation and add pages have no serious or cr
 });
 
 test("every field on the edit page has a label that attaches to its input", async ({ pageSignedInAs }) => {
-  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/items/${STANFORD_HOTEL}/edit?focus=code`);
+  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/items/${KESTREL_HOTEL}/edit?focus=code`);
   await expect(kenny.getByLabel("Name")).toBeVisible();
   await expect(kenny.getByLabel("Booking reference")).toBeVisible();
   await expect(kenny.getByRole("textbox", { name: "Kenneth" })).toBeVisible();

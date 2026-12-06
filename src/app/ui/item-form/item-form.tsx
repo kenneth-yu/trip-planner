@@ -373,7 +373,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
       {type === "flight" && (
         <>
           <Field label="Flight number" name="flightNumber" error={errors.flightNumber} note={booked ? undefined : "Optional."}>
-            <input {...control("flightNumber")} placeholder="NH 159" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+            <input {...control("flightNumber")} placeholder="NH 147" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
           </Field>
           {needsAirline && (
             <Field label="Airline" name="airline" error={errors.airline} note="Optional.">
@@ -416,7 +416,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
       {type === "stay" && (
         <>
           <Field label="Name" name="name" error={errors.name}>
-            <input {...control("name")} placeholder="Hotel Resol Ueno" autoComplete="off" autoCapitalize="words" />
+            <input {...control("name")} placeholder="Hotel Kikyo Asakusa" autoComplete="off" autoCapitalize="words" />
           </Field>
           <Field label="City or address" name="place" error={errors.place} note={zoneNote("place")} reserve>
             <input {...placeProps("place", "place", "Tokyo")} />
@@ -544,7 +544,7 @@ function ItemFormBody(props: ItemFormProps & { id: string }): React.JSX.Element 
               <legend>Seats</legend>
               {travelers.map((t) => (
                 <Field key={t.id} label={editing ? firstName(t.name) : t.name} name={`seat:${t.id}`}>
-                  <input id={`${id}-seat:${t.id}`} name={`seat:${t.id}`} defaultValue={live[`seat:${t.id}`] ?? ""} placeholder="30K" autoComplete="off" autoCapitalize="characters" spellCheck={false} inputMode="text" />
+                  <input id={`${id}-seat:${t.id}`} name={`seat:${t.id}`} defaultValue={live[`seat:${t.id}`] ?? ""} placeholder="41F" autoComplete="off" autoCapitalize="characters" spellCheck={false} inputMode="text" />
                 </Field>
               ))}
             </fieldset>

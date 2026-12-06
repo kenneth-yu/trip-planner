@@ -91,7 +91,7 @@ Stored per traveler where it differs between travelers:
 * `seat`
 * `phone`
 * `price` (amount and currency)
-* `bookingSite` (for example "Priceline trip 157 845 216 25")
+* `bookingSite` (for example "Priceline trip 000 000 000 00")
 
 Suggested shape: `ItemPrivate { itemId, travelerId (nullable), addedBy (nullable User), confirmationCode, seat, ... }`. Two travelers on the same flight are one Item with two ItemPrivate rows.
 

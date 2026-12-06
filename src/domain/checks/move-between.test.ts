@@ -17,7 +17,7 @@ const TOKYO_TO_HONG_KONG = "Nothing booked to get from Tokyo to Hong Kong on Dec
 const idAt = (t: Item["start"]) => fixtureUuid(4, Date.parse(t.at) / 60_000);
 
 function train(from: string, to: string, leaves: string, arrives: string, zone = SHENZHEN, change: Partial<Item> = {}): Item {
-  const base = fixtureItem(buildFixtureTrip(), byFlight("CX509"));
+  const base = fixtureItem(buildFixtureTrip(), byFlight("CX562"));
   const start = change.start ?? fromLocal(leaves, zone);
   return {
     ...base,
@@ -36,7 +36,7 @@ function train(from: string, to: string, leaves: string, arrives: string, zone =
 }
 
 const flight = (from: string, to: string, number: string, leaves: Item["start"], lands: Item["end"]): Item => {
-  const base = fixtureItem(buildFixtureTrip(), byFlight("CX509"));
+  const base = fixtureItem(buildFixtureTrip(), byFlight("CX562"));
   return { ...base, id: idAt(leaves), title: `Flight ${number}`, flight: { ...present(base.flight), flightNumber: number, fromAirport: from, toAirport: to }, start: leaves, end: lands, private: [], deadlines: [] };
 };
 
@@ -83,7 +83,7 @@ describe("one rule for a move between two stays (WP-116)", () => {
 
   it("a journey in two legs covers the change: Tokyo to Taipei, then Taipei to Hong Kong", () => {
     const agg = buildFixtureTrip();
-    agg.items = agg.items.filter((i) => i.flight?.flightNumber !== "CX509");
+    agg.items = agg.items.filter((i) => i.flight?.flightNumber !== "CX562");
     expect(cityChanges(agg)).toContain(TOKYO_TO_HONG_KONG);
     const legs = [
       flight("NRT", "TPE", "CI107", fromLocal("2026-12-05T08:50", "Asia/Tokyo"), fromLocal("2026-12-05T11:30", "Asia/Taipei")),

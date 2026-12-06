@@ -20,7 +20,7 @@ describe("deadlines on Nov 26, 2026 (phase 3 acceptance)", () => {
   });
 
   it("says what happens and how long until", () => {
-    expect(lines[0].sentence).toBe("Hotel Resol Ueno becomes non refundable in 2 days");
+    expect(lines[0].sentence).toBe("Hotel Kikyo Asakusa becomes non refundable in 2 days");
   });
 
   it("a viewer with deadlines turned off sees none", () => {

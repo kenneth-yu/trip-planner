@@ -11,7 +11,7 @@ const view = projectTrip(trip, owner);
 
 const stayEntries: FormEntries = [
   ["type", "stay"],
-  ["name", "Hotel Resol Ueno"],
+  ["name", "Hotel Kikyo Asakusa"],
   ["place", "Tokyo"],
   ["checkInDate", "2027-01-16"],
   ["checkOutDate", "2027-01-27"],

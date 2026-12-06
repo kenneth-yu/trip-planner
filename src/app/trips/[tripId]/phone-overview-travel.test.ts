@@ -27,8 +27,8 @@ function rowHtml(key: string): string {
 describe("the plane in Trip at a glance", () => {
   it("leads a travel line with a decorative plane", () => {
     const html = rowHtml("2026-12-01");
-    expect(html).toContain("NH159");
-    expect(html).toMatch(/<svg[^>]*aria-hidden="true"[^>]*><path[^>]*><\/path><\/svg>[^<]*NH159/);
+    expect(html).toContain("NH147");
+    expect(html).toMatch(/<svg[^>]*aria-hidden="true"[^>]*><path[^>]*><\/path><\/svg>[^<]*NH147/);
   });
 
   it("has no plane on a day without travel", () => {

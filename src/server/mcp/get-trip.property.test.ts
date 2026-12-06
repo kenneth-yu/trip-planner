@@ -15,7 +15,7 @@ import { testContext } from "../testing";
 import { createMcpServer } from "./server";
 import type { ServiceContext } from "../services/context";
 
-const VIEWER = { id: fixtureUuid(1, 3), name: "Mom Yu", email: "mom@example.com", homeZone: "America/New_York" };
+const VIEWER = { id: fixtureUuid(1, 3), name: "Mom Young", email: "mom@example.com", homeZone: "America/New_York" };
 const TextContent = z.array(z.object({ type: z.literal("text"), text: z.string() }));
 
 async function connect(ctx: ServiceContext, userId: string): Promise<Client> {

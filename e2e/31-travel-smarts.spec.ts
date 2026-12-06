@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { addPlan, DECEMBER_TRIP, readStayTime, setStayTime, STANFORD_HOTEL, type StayTime } from "./trips";
+import { addPlan, DECEMBER_TRIP, readStayTime, setStayTime, KESTREL_HOTEL, type StayTime } from "./trips";
 
 test.setTimeout(180_000);
 
@@ -83,7 +83,7 @@ test("a short connection reads under the second flight with Why?", async ({ page
   const kenny = await pageSignedInAs("kenny", "/trips/new");
   const date = daysFromToday(5);
   await withOwnTrip(kenny, "Hong Kong to Taipei, connection check", async (trip) => {
-    await addFlight(kenny, trip, { number: "CX509", date, from: "NRT", to: "HKG", departs: "08:50", arrives: "13:25" });
+    await addFlight(kenny, trip, { number: "CX562", date, from: "NRT", to: "HKG", departs: "08:50", arrives: "13:25" });
     await addFlight(kenny, trip, { number: "BR 892", date, from: "HKG", to: "TPE", departs: "14:15", arrives: "16:05" });
     await kenny.goto(`/trips/${trip}?day=${date}`);
     const line = "Tight: 50 min to change planes at HKG.";
@@ -95,9 +95,9 @@ test("a short connection reads under the second flight with Why?", async ({ page
   });
 });
 
-const RESOL_UENO_FIRST = "00000000-0000-4000-8400-000000000002";
+const KIKYO_ASAKUSA_FIRST = "00000000-0000-4000-8400-000000000002";
 
-const setCheckIn = (page: Page, time: string | StayTime) => setStayTime(page, DECEMBER_TRIP, RESOL_UENO_FIRST, "checkInTime", time);
+const setCheckIn = (page: Page, time: string | StayTime) => setStayTime(page, DECEMBER_TRIP, KIKYO_ASAKUSA_FIRST, "checkInTime", time);
 
 const weekdayHeader = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).replace(",", "");
 
@@ -105,7 +105,7 @@ async function addTokyoHotel(page: Page, tripId: string, stay: { checkIn: string
   await page.goto(`/trips/${tripId}/add`);
   await page.getByLabel("Stay", { exact: true }).check();
   await page.getByRole("group", { name: "Is it booked?" }).getByLabel("Yes", { exact: true }).check();
-  await page.locator("[name=name]").fill("Sample Hotel Ueno");
+  await page.locator("[name=name]").fill("Sample Hotel Asakusa");
   await page.locator("[name=place]").fill("Tokyo");
   await page.locator("[name=checkInDate]").fill(stay.checkIn);
   await page.locator("[name=checkOutDate]").fill(stay.checkOut);
@@ -132,7 +132,7 @@ test("from 3 hours the wait before check-in is a check, not a tip", async ({ pag
 test("tips show under flights and check ins, and Hide tips like this hides that kind with a message", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-05`);
   await expect(visible(kenny, "Be at the airport by 5:50am.")).toBeVisible();
-  const before = await readStayTime(kenny, DECEMBER_TRIP, RESOL_UENO_FIRST, "checkInTime");
+  const before = await readStayTime(kenny, DECEMBER_TRIP, KIKYO_ASAKUSA_FIRST, "checkInTime");
   try {
     await setCheckIn(kenny, "09:30");
     await bagTipFlow(kenny);
@@ -186,7 +186,7 @@ test("a view link visitor sees no tips and no travel smart buttons", async ({ pa
 });
 
 test("the stay has an About how long to the airport field that shows on its page", async ({ pageSignedInAs }) => {
-  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/items/${STANFORD_HOTEL}/edit`);
+  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}/items/${KESTREL_HOTEL}/edit`);
   await kenny.getByRole("button", { name: "More details" }).click();
   await expect(kenny.getByText("About how long to the airport?")).toBeVisible();
   await kenny.getByLabel("Hours", { exact: true }).fill("1");

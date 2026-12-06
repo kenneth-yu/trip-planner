@@ -17,7 +17,7 @@ describe("day by day", () => {
     expect(days).toHaveLength(15);
   });
 
-  it("NH159 belongs to Dec 1 and Dec 2 opens with the arrival line", () => {
+  it("NH147 belongs to Dec 1 and Dec 2 opens with the arrival line", () => {
     expect(day("2026-12-01").entries.map((e) => e.kind)).toEqual(["flight"]);
     const first = day("2026-12-02").entries[0];
     expect(first.kind).toBe("arrival");
@@ -44,8 +44,8 @@ describe("day by day", () => {
   it("stays show check in on the first day and check out on the last, estimated wording", () => {
     const dec6 = day("2026-12-06").entries.filter((e) => e.kind === "check_out" || e.kind === "check_in");
     const texts = dec6.map((e) => ("text" in e ? e.text : ""));
-    expect(texts).toContain("Check out by 11:00am: Stanford Hotel");
-    expect(texts).toContain("Check in: Mumian Hotel Luohu");
+    expect(texts).toContain("Check out by 11:00am: Kestrel Hotel");
+    expect(texts).toContain("Check in: Lychee Hotel Luohu");
   });
 
   it("head spa sits on Wed Dec 2 at 6:30pm with a NY reference", () => {
@@ -53,7 +53,7 @@ describe("day by day", () => {
     expect(spa.kind === "event" && [spa.time, spa.home]).toEqual(["6:30pm", "4:30am NY"]);
   });
 
-  it("NH160 lands on its own departure date, so Dec 15 has no arrival line", () => {
+  it("NH148 lands on its own departure date, so Dec 15 has no arrival line", () => {
     expect(day("2026-12-15").entries.some((e) => e.kind === "arrival")).toBe(false);
   });
 });
@@ -89,31 +89,31 @@ describe("change days read in travel order (WP-58)", () => {
     return trip;
   };
 
-  it("on Dec 13 the 11:00am check-out shows before the 10:30am CX520, then the Tokyo check-in", () => {
+  it("on Dec 13 the 11:00am check-out shows before the 10:30am CX573, then the Tokyo check-in", () => {
     const dec13 = day("2026-12-13");
     expect(lines(dec13).filter((l) => !l.includes("Stay at Total"))).toEqual([
       "Check out of Cordis, 555 Shanghai Street before you leave for the airport | Check-out is by 11:00am",
-      expect.stringMatching(/^flight CX ?520/),
-      "after | Check in at Hotel Resol Ueno",
+      expect.stringMatching(/^flight CX ?573/),
+      "after | Check in at Hotel Kikyo Asakusa",
     ]);
     expect(dec13.place).toBe("Hong Kong to Tokyo");
   });
 
   it("keeps the check-in time in the time column, once, when you arrive before it opens", () => {
-    expect(lines(day("2026-12-05"))).toContain("3:00pm | Check in at Stanford Hotel");
+    expect(lines(day("2026-12-05"))).toContain("3:00pm | Check in at Kestrel Hotel");
   });
 
   it("an estimated check-in on a change day still says it is an estimate", () => {
     const trip = buildFixtureTrip();
-    trip.items = trip.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, startIsEstimated: true } : i));
+    trip.items = trip.items.map((i) => (i.title === "Kestrel Hotel" ? { ...i, startIsEstimated: true } : i));
     const dec5 = present(buildDays(projectTrip(trip, { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" })).find((d) => d.key === "2026-12-05"));
-    expect(lines(dec5)).toContain("3:00pm | Check in at Stanford Hotel, usually from 3:00pm");
+    expect(lines(dec5)).toContain("3:00pm | Check in at Kestrel Hotel, usually from 3:00pm");
   });
 
   it("Dec 15: an 11:00am check-out before a 10:55pm flight keeps its time and its place, with or without a time to the airport", () => {
-    const asOnMain = ["11:00am | Check out by 11:00am: Hotel Resol Ueno", expect.stringMatching(/^flight NH ?160/)];
+    const asOnMain = ["11:00am | Check out by 11:00am: Hotel Kikyo Asakusa", expect.stringMatching(/^flight NH ?148/)];
     expect(lines(day("2026-12-15"))).toEqual(asOnMain);
-    const trip = withStay(TOKYO_AGAIN, { stay: { propertyName: "Hotel Resol Ueno", kind: "hotel", timeToAirportMinutes: 60 } });
+    const trip = withStay(TOKYO_AGAIN, { stay: { propertyName: "Hotel Kikyo Asakusa", kind: "hotel", timeToAirportMinutes: 60 } });
     const dec15 = present(buildDays(projectTrip(trip, { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" })).find((d) => d.key === "2026-12-15"));
     expect(lines(dec15)).toEqual(asOnMain);
     expect(JSON.stringify(dec15.entries)).not.toContain("6:55pm");
@@ -127,8 +127,8 @@ describe("change days read in travel order (WP-58)", () => {
   });
 
   it("a change day opens with one line built from its own entries", () => {
-    expect(day("2026-12-13").summary).toBe("Check out of Cordis, 555 Shanghai Street, fly CX520 to Tokyo, check in at Hotel Resol Ueno.");
-    expect(day("2026-12-05").summary).toBe("Check out of Hotel Resol Ueno, fly CX509 to Hong Kong, check in at Stanford Hotel.");
+    expect(day("2026-12-13").summary).toBe("Check out of Cordis, 555 Shanghai Street, fly CX573 to Tokyo, check in at Hotel Kikyo Asakusa.");
+    expect(day("2026-12-05").summary).toBe("Check out of Hotel Kikyo Asakusa, fly CX562 to Hong Kong, check in at Kestrel Hotel.");
   });
 
   it("has no summary without a check-out, a departure and a check-in in that order", () => {
@@ -144,17 +144,17 @@ describe("change days read in travel order (WP-58)", () => {
     for (const userId of [USERS.kenny.id, "user-mom"]) {
       const dec13 = present(buildDays(projectTrip(trip, { kind: "member", userId, homeZone: "America/New_York" })).find((d) => d.key === "2026-12-13"));
       expect(dec13.summary).toBeNull();
-      expect(JSON.stringify(dec13)).not.toContain("Hotel Resol Ueno");
+      expect(JSON.stringify(dec13)).not.toContain("Hotel Kikyo Asakusa");
     }
     const jacobs = present(buildDays(projectTrip(trip, { kind: "member", userId: USERS.jacob.id, homeZone: "America/New_York" })).find((d) => d.key === "2026-12-13"));
-    expect(jacobs.summary).toContain("check in at Hotel Resol Ueno");
+    expect(jacobs.summary).toContain("check in at Hotel Kikyo Asakusa");
   });
 
   it("a viewer sees the same summary line", () => {
     const trip = buildFixtureTrip();
     trip.memberships.push({ tripId: TRIP_ID, userId: "user-mom", role: "viewer" });
     const dec13 = present(buildDays(projectTrip(trip, { kind: "member", userId: "user-mom", homeZone: "America/New_York" })).find((d) => d.key === "2026-12-13"));
-    expect(dec13.summary).toBe("Check out of Cordis, 555 Shanghai Street, fly CX520 to Tokyo, check in at Hotel Resol Ueno.");
+    expect(dec13.summary).toBe("Check out of Cordis, 555 Shanghai Street, fly CX573 to Tokyo, check in at Hotel Kikyo Asakusa.");
   });
 });
 

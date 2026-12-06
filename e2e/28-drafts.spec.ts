@@ -37,7 +37,7 @@ test("a flight can be added as not booked yet, then marked as booked", async ({ 
   await page.getByRole("link", { name: "Mark as booked" }).click();
   await expect(page).toHaveURL(/booked=yes/);
   await expect(page.getByLabel("Yes", { exact: true })).toBeChecked();
-  await page.locator("[name=flightNumber]").fill("CX845");
+  await page.locator("[name=flightNumber]").fill("CX816");
   await page.locator("[name=arrives]").fill("14:00");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL(new RegExp(`/items/${id}$`));
