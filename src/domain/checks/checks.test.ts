@@ -16,6 +16,8 @@ describe("checks on the fixture trip", () => {
   it("finds exactly the expected problems", () => {
     expect(found).toEqual([
       "Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Total (USD) $1,183.22'.",
+      "8 hours with no room on Wed Dec 2: land at 5:25am, check-in from 3:00pm.",
+      "Probably 8 hours with no room on Tue Dec 15: check-out at 11:00am, be at the airport by 7:55pm.",
       "You land at Haneda on Dec 2 but fly out of Narita on Dec 5.",
       "You land at Narita on Dec 13 but fly out of Haneda on Dec 15.",
       "Nothing booked to get from Hong Kong to Shenzhen on Dec 6.",

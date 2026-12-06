@@ -69,6 +69,13 @@ describe("what is new to a person", () => {
     expect(await env.db.select().from(t.attentionSeen)).toHaveLength(once.length);
   });
 
+  it("says how many keys it newly marked, and none on a second visit, so reopening Deadlines does not refresh the page and empty the router cache", async () => {
+    const env = await testContext();
+    const before = await counts(env, kenny);
+    expect(await markAttentionSeen(env.ctx, TRIP_ID, kenny)).toBe(before.fresh);
+    expect(await markAttentionSeen(env.ctx, TRIP_ID, kenny)).toBe(0);
+  });
+
   it("stores only opaque keys: ids and anchors, never a title or a sentence", async () => {
     const env = await testContext();
     await markAttentionSeen(env.ctx, TRIP_ID, kenny);

@@ -14,6 +14,13 @@ describe("which field Edit focuses", () => {
     expect(focusFieldFor("start", transfer, null)).toBe("departs");
   });
 
+  it("end time is the check out time for a stay, ends for a plan and arrives for a flight or transfer (WP-59)", () => {
+    expect(focusFieldFor("end", stay, null)).toBe("checkOutTime");
+    expect(focusFieldFor("end", plan, null)).toBe("ends");
+    expect(focusFieldFor("end", flight, null)).toBe("arrives");
+    expect(focusFieldFor("end", transfer, null)).toBe("arrives");
+  });
+
   it("date is the check in date for a stay and date for the rest", () => {
     expect(focusFieldFor("date", stay, null)).toBe("checkInDate");
     expect(focusFieldFor("date", plan, null)).toBe("date");

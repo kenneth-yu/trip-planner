@@ -417,7 +417,7 @@ export interface PhoneCheck {
 }
 
 const NOT_ON_A_DAY: ReadonlySet<string> = new Set(["city_change_no_transport", "nowhere_to_sleep"]);
-const LAST_DAY: ReadonlySet<string> = new Set(["overlapping_stays", "likely_duplicate_stay", "stay_after_leaving"]);
+const LAST_DAY: ReadonlySet<string> = new Set(["overlapping_stays", "likely_duplicate_stay", "stay_after_leaving", "no_base_gap"]);
 
 export function phoneChecks(view: Pick<TripView, "items">, findings: { anchor: string; kind: string; sentence: string; itemIds: string[] }[]): PhoneCheck[] {
   const out: PhoneCheck[] = [];
