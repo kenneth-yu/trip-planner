@@ -1,8 +1,13 @@
 import path from "node:path";
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const eslint = new ESLint({ cwd: process.cwd() });
+const LOAD_CONFIG_AND_PLUGINS_ONCE_MS = 30_000;
+
+beforeAll(async () => {
+  await eslint.lintText("", { filePath: path.join(process.cwd(), "src/domain/time/other.ts") });
+}, LOAD_CONFIG_AND_PLUGINS_ONCE_MS);
 
 async function restrictedImports(file: string, code: string) {
   const [result] = await eslint.lintText(code, { filePath: path.join(process.cwd(), file) });

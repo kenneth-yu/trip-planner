@@ -1,8 +1,6 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { present } from "@/testing/present";
+import { makeTempDir } from "@/testing/temp-dir";
 import { getDb } from "./client";
 
 afterEach(() => {
@@ -34,13 +32,13 @@ describe("migrations at open", () => {
   });
 
   it("migrates the embedded database in process", async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), "trip-db-"));
+    const dir = makeTempDir("trip-db-");
     vi.resetModules();
-    const { createPgliteDb } = await import("./client");
+    const { openPgliteDb } = await import("./client");
     const { users } = await import("./schema");
-    const db = await createPgliteDb(dir);
+    const { db, close } = await openPgliteDb(dir);
     await expect(db.select().from(users)).resolves.toEqual([]);
-    await rm(dir, { recursive: true, force: true });
+    await close();
   }, EMBEDDED_INITDB_MS);
 
   it("refuses to open a Vercel deployment without a database url", async () => {
@@ -59,13 +57,12 @@ describe("opening the database", () => {
 
   it("opens on the next call after a failed first open, instead of keeping the failure", async () => {
     const key = present(process.env.DATA_ENCRYPTION_KEY);
-    const dir = await mkdtemp(path.join(tmpdir(), "trip-db-"));
+    const dir = makeTempDir("trip-db-");
     vi.stubEnv("DATABASE_URL", "");
     vi.stubEnv("PGLITE_DIR", dir);
     vi.stubEnv("DATA_ENCRYPTION_KEY", "");
     await expect(getDb()).rejects.toThrow(/DATA_ENCRYPTION_KEY is not set/);
     vi.stubEnv("DATA_ENCRYPTION_KEY", key);
     await expect(getDb()).resolves.toBeDefined();
-    await rm(dir, { recursive: true, force: true });
-  });
+  }, EMBEDDED_INITDB_MS);
 });
