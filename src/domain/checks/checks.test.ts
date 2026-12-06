@@ -299,28 +299,39 @@ describe("late arrival only when you cannot check in first", () => {
     ]);
   });
 
-  it("a taxi to the hotel after the head spa does not bring the warning back", () => {
-    const agg = withTransferToTokyo(buildFixtureTrip(), "Taxi to Hotel Resol Ueno", "Tokyo", tokyo("2026-12-02T21:00"), tokyo("2026-12-02T21:30"));
+  it.each([
+    ["after the head spa", "2026-12-02T21:00", "2026-12-02T21:30"],
+    ["a little after the head spa", "2026-12-02T21:05", "2026-12-02T21:40"],
+    ["leaving during the head spa", "2026-12-02T20:50", "2026-12-02T21:20"],
+  ])("a taxi to the hotel %s does not bring the warning back", (_when, from, to) => {
+    const agg = withTransferToTokyo(buildFixtureTrip(), "Taxi to Hotel Resol Ueno", "Tokyo", tokyo(from), tokyo(to));
     expect(ofKind(agg, "late_arrival")).toEqual([]);
   });
 
-  it("a train into Tokyo before the head spa counts as your arrival: quiet with 30 minutes free, a warning with less", () => {
-    const trainArrives = (at: string) => withTransferToTokyo(buildFixtureTrip(), "Train from Nikko", "Nikko", tokyo("2026-12-02T15:30"), tokyo(at));
-    expect(ofKind(trainArrives("2026-12-02T17:30"), "late_arrival")).toEqual([]);
-    expect(ofKind(trainArrives("2026-12-02T18:00"), "late_arrival")).toEqual([]);
-    expect(ofKind(trainArrives("2026-12-02T18:10"), "late_arrival")).toEqual([DECEMBER_SPA_LATE]);
+  it.each([
+    ["2026-12-02T17:30", []],
+    ["2026-12-02T18:00", []],
+    ["2026-12-02T18:10", [DECEMBER_SPA_LATE]],
+    ["2026-12-02T18:29", [DECEMBER_SPA_LATE]],
+    ["2026-12-02T18:30", [DECEMBER_SPA_LATE]],
+    ["2026-12-02T18:45", [DECEMBER_SPA_LATE]],
+  ])("a train from Nikko leaving at 3:30pm and arriving at %s, with the head spa at 6:30pm", (arrives, expected) => {
+    const agg = withTransferToTokyo(buildFixtureTrip(), "Train from Nikko", "Nikko", tokyo("2026-12-02T15:30"), tokyo(arrives));
+    expect(ofKind(agg, "late_arrival")).toEqual(expected);
   });
 
-  it("an arrival whose end is in another zone is placed on the stay's day in the stay's zone", () => {
-    const shanghai = (local: string) => fromLocal(local, "Asia/Shanghai");
-    const ferryArrives = (at: string) => withTransferToTokyo(buildFixtureTrip(), "Ferry from Shanghai", "Shanghai", shanghai("2026-12-01T23:30"), shanghai(at));
-    expect(ofKind(ferryArrives("2026-12-02T17:00"), "late_arrival")).toEqual([]);
-    expect(ofKind(ferryArrives("2026-12-02T17:10"), "late_arrival")).toEqual([DECEMBER_SPA_LATE]);
+  it("an arrival stored in a zone where it is still the day before is placed on the check-in day in the stay's zone", () => {
+    const agg = withTransferToTokyo(buildFixtureTrip(), "Car from Nikko", "Nikko", tokyo("2026-12-02T16:00"), fromLocal("2026-12-01T23:50", "America/Los_Angeles"));
+    const spa = fixtureItem(agg, byTitle("Head spa"));
+    spa.start = tokyo("2026-12-02T17:10");
+    expect(ofKind(agg, "late_arrival")).toEqual([
+      "Your head spa ends at 9:00pm and Hotel Resol Ueno asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.",
+    ]);
   });
 });
 
 describe("nothing for what is over", () => {
-  const LASTING: CheckKind[] = ["overlapping_stays", "likely_duplicate_stay", "stay_after_leaving", "nowhere_to_sleep", "city_change_no_transport", "records_disagree", "unsure_place"];
+  const LASTING: CheckKind[] = ["overlapping_stays", "likely_duplicate_stay", "stay_after_leaving", "nowhere_to_sleep", "city_change_no_transport", "records_disagree", "unsure_place", "stay_city_unknown"];
 
   it("the late arrival goes once the check-in day is over in Tokyo", () => {
     const agg = checkInDay("2026-12-02T20:00", [[SPA, "2026-12-02T20:30", "2026-12-02T22:00"]]);
@@ -429,7 +440,7 @@ describe("a stay with no readable city (WP-96)", () => {
 
   it("asks for the city, with Edit place opening the place field", () => {
     const agg = withoutCity();
-    const finding = allFindings(wholeTripView(projectTrip(agg, kenny))).find((f) => f.kind === "stay_city_unknown");
+    const finding = allFindings(wholeTripView(projectTrip(agg, kenny)), { nowMs: FIXTURE_TODAY_MS }).find((f) => f.kind === "stay_city_unknown");
     const stanford = fixtureItem(agg, byTitle("Stanford Hotel"));
     expect(finding).toMatchObject({ sentence: SENTENCE, itemIds: [stanford.id] });
     expect(finding?.actions).toEqual({ fixes: [{ kind: "link", label: "Edit place", href: `/trips/${TRIP_ID}/items/${stanford.id}/edit?focus=place` }], dismissLabel: "I know where it is" });
@@ -452,26 +463,26 @@ describe("a stay with no readable city (WP-96)", () => {
   it("stays quiet for a Not sure yet stay, such as the fixture's Stay at Total, which has no city", () => {
     const total = fixtureItem(buildFixtureTrip(), byTitle("Stay at Total"));
     expect([total.status, total.location?.city]).toEqual(["needs_review", undefined]);
-    expect(runChecks(projectTrip(buildFixtureTrip(), kenny)).filter((f) => f.kind === "stay_city_unknown")).toEqual([]);
+    expect(runChecks(projectTrip(buildFixtureTrip(), kenny), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "stay_city_unknown")).toEqual([]);
   });
 
   it("stays quiet for a stay already flagged as an unsure place, which gets that line instead", () => {
     const agg = withoutCity();
     agg.items = agg.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, flags: ["We could not tell where 118 Soy Street is."] } : i));
-    const kinds = runChecks(projectTrip(agg, kenny)).filter((f) => f.itemIds.includes(fixtureItem(agg, byTitle("Stanford Hotel")).id)).map((f) => f.kind);
+    const kinds = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.itemIds.includes(fixtureItem(agg, byTitle("Stanford Hotel")).id)).map((f) => f.kind);
     expect(kinds).toContain("unsure_place");
     expect(kinds).not.toContain("stay_city_unknown");
   });
 
   it("comes after the booking problems", () => {
-    const kinds = byImportance(runChecks(projectTrip(withoutCity(), kenny))).map((f) => f.kind);
+    const kinds = byImportance(runChecks(projectTrip(withoutCity(), kenny), { nowMs: FIXTURE_TODAY_MS })).map((f) => f.kind);
     expect(kinds.at(-1)).toBe("stay_city_unknown");
   });
 
   it("has no fix for someone who cannot edit", () => {
     const agg = withoutCity();
     const view = projectTrip(agg, kenny);
-    const finding = allFindings(wholeTripView({ ...view, permissions: { ...view.permissions, canEdit: false } })).find((f) => f.kind === "stay_city_unknown");
+    const finding = allFindings(wholeTripView({ ...view, permissions: { ...view.permissions, canEdit: false } }), { nowMs: FIXTURE_TODAY_MS }).find((f) => f.kind === "stay_city_unknown");
     expect(finding?.actions).toEqual({ fixes: [], dismissLabel: null });
   });
 });

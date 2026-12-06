@@ -12,8 +12,26 @@ async function expectNoSeriousViolations(page: Page): Promise<void> {
 
 const visible = (page: Page, text: string | RegExp) => page.getByText(text).filter({ visible: true }).first();
 
-async function addFlight(page: Page, flight: { number: string; date: string; from: string; to: string; departs: string; arrives: string }): Promise<void> {
-  await page.goto(`/trips/${DECEMBER_TRIP}/add`);
+const daysFromToday = (days: number) => new Date(Date.now() + days * 86400_000).toISOString().slice(0, 10);
+
+async function withOwnTrip(page: Page, name: string, run: (tripId: string) => Promise<void>): Promise<void> {
+  await page.goto("/trips/new");
+  await page.getByLabel("Trip name").fill(name);
+  await page.getByRole("button", { name: "Create trip" }).click();
+  await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}/);
+  const tripId = new URL(page.url()).pathname.split("/")[2] ?? "";
+  try {
+    await run(tripId);
+  } finally {
+    await page.goto(`/trips/${tripId}/settings/delete`);
+    await page.getByLabel("Type the trip name to confirm").fill(name);
+    await page.getByRole("button", { name: "Delete trip" }).click();
+    await expect(page).not.toHaveURL(new RegExp(tripId));
+  }
+}
+
+async function addFlight(page: Page, tripId: string, flight: { number: string; date: string; from: string; to: string; departs: string; arrives: string }): Promise<void> {
+  await page.goto(`/trips/${tripId}/add`);
   await page.getByLabel("Flight", { exact: true }).check();
   await page.locator("[name=flightNumber]").fill(flight.number);
   await page.locator("[name=date]").fill(flight.date);
@@ -26,46 +44,55 @@ async function addFlight(page: Page, flight: { number: string; date: string; fro
 }
 
 test("a dinner set for the morning gets a line with Why? and a one tap fix, and the change is announced after the refresh", async ({ pageSignedInAs }) => {
-  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
-  await addPlan(kenny, DECEMBER_TRIP, { title: "Dinner at Gonpachi", date: "2026-12-04", starts: "06:30", ends: "08:00" });
-  await kenny.goto(`/trips/${DECEMBER_TRIP}?day=2026-12-04`);
-  await expect(visible(kenny, "Dinner at 6:30am? Did you mean 6:30pm?")).toBeVisible();
+  const kenny = await pageSignedInAs("kenny", "/trips/new");
+  const date = daysFromToday(5);
+  await withOwnTrip(kenny, "Tokyo dinner, wrong time check", async (trip) => {
+    await addPlan(kenny, trip, { title: "Dinner at Gonpachi", date, starts: "06:30", ends: "08:00" });
+    await kenny.goto(`/trips/${trip}?day=${date}`);
+    await expect(visible(kenny, "Dinner at 6:30am? Did you mean 6:30pm?")).toBeVisible();
 
-  const why = kenny.getByRole("button", { name: "Why? Dinner at 6:30am? Did you mean 6:30pm?" }).filter({ visible: true }).first();
-  expect((await why.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await expect(why).toHaveAttribute("aria-expanded", "false");
-  await why.click();
-  await expect(why).toHaveAttribute("aria-expanded", "true");
-  await expect(visible(kenny, /Dinner at Gonpachi is set for 6:30am/)).toBeVisible();
-  await expectNoSeriousViolations(kenny);
+    const why = kenny.getByRole("button", { name: "Why? Dinner at 6:30am? Did you mean 6:30pm?" }).filter({ visible: true }).first();
+    expect((await why.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect(why).toHaveAttribute("aria-expanded", "false");
+    await why.click();
+    await expect(why).toHaveAttribute("aria-expanded", "true");
+    await expect(visible(kenny, /Dinner at Gonpachi is set for 6:30am/)).toBeVisible();
+    await expectNoSeriousViolations(kenny);
 
-  await kenny.getByRole("button", { name: "Change to 6:30pm" }).filter({ visible: true }).first().click();
-  await expect(kenny.getByRole("status").filter({ hasText: "Time changed." })).toBeVisible();
-  await expect(kenny.getByText("Dinner at 6:30am? Did you mean 6:30pm?")).toHaveCount(0);
-  await kenny.goto(`/trips/${DECEMBER_TRIP}?day=2026-12-04`);
-  await expect(visible(kenny, "6:30pm")).toBeVisible();
+    await kenny.getByRole("button", { name: "Change to 6:30pm" }).filter({ visible: true }).first().click();
+    await expect(kenny.getByRole("status").filter({ hasText: "Time changed." })).toBeVisible();
+    await expect(kenny.getByText("Dinner at 6:30am? Did you mean 6:30pm?")).toHaveCount(0);
+    await kenny.goto(`/trips/${trip}?day=${date}`);
+    await expect(visible(kenny, "6:30pm")).toBeVisible();
+  });
 });
 
 test("the same line is in Worth a look and That's right hides it", async ({ pageSignedInAs }) => {
-  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
-  await addPlan(kenny, DECEMBER_TRIP, { title: "Dinner at Ramen Street", date: "2026-12-04", starts: "05:45", ends: "07:00" });
-  await kenny.goto(`/trips/${DECEMBER_TRIP}/deadlines`);
-  const row = kenny.getByRole("listitem").filter({ hasText: "Dinner at 5:45am? Did you mean 5:45pm?" }).first();
-  await expect(row).toBeVisible();
-  await row.getByRole("button", { name: /^That's right/ }).click();
-  await expect(kenny.getByRole("status").filter({ hasText: "Marked as fine." })).toBeVisible();
+  const kenny = await pageSignedInAs("kenny", "/trips/new");
+  await withOwnTrip(kenny, "Tokyo ramen, worth a look check", async (trip) => {
+    await addPlan(kenny, trip, { title: "Dinner at Ramen Street", date: daysFromToday(5), starts: "05:45", ends: "07:00" });
+    await kenny.goto(`/trips/${trip}/deadlines`);
+    const row = kenny.getByRole("listitem").filter({ hasText: "Dinner at 5:45am? Did you mean 5:45pm?" }).first();
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: /^That's right/ }).click();
+    await expect(kenny.getByRole("status").filter({ hasText: "Marked as fine." })).toBeVisible();
+  });
 });
 
 test("a short connection reads under the second flight with Why?", async ({ pageSignedInAs }) => {
-  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
-  await addFlight(kenny, { number: "BR 892", date: "2026-12-05", from: "HKG", to: "TPE", departs: "14:15", arrives: "16:05" });
-  await kenny.goto(`/trips/${DECEMBER_TRIP}?day=2026-12-05`);
-  const line = "Tight: 50 min to change planes at HKG.";
-  await expect(visible(kenny, line)).toBeVisible();
-  const why = kenny.getByRole("button", { name: `Why? ${line}` }).filter({ visible: true }).first();
-  await why.click();
-  await expect(why).toHaveAttribute("aria-expanded", "true");
-  await expectNoSeriousViolations(kenny);
+  const kenny = await pageSignedInAs("kenny", "/trips/new");
+  const date = daysFromToday(5);
+  await withOwnTrip(kenny, "Hong Kong to Taipei, connection check", async (trip) => {
+    await addFlight(kenny, trip, { number: "CX509", date, from: "NRT", to: "HKG", departs: "08:50", arrives: "13:25" });
+    await addFlight(kenny, trip, { number: "BR 892", date, from: "HKG", to: "TPE", departs: "14:15", arrives: "16:05" });
+    await kenny.goto(`/trips/${trip}?day=${date}`);
+    const line = "Tight: 50 min to change planes at HKG.";
+    await expect(visible(kenny, line)).toBeVisible();
+    const why = kenny.getByRole("button", { name: `Why? ${line}` }).filter({ visible: true }).first();
+    await why.click();
+    await expect(why).toHaveAttribute("aria-expanded", "true");
+    await expectNoSeriousViolations(kenny);
+  });
 });
 
 test("tips show under flights and check ins, and Hide tips like this hides that kind with a message", async ({ pageSignedInAs }) => {
@@ -127,42 +154,45 @@ test("the stay has an About how long to the airport field that shows on its page
 });
 
 test("Travel tips on the account page: axe with tips on and off, and tips off hides a tip but not a warning", async ({ pageSignedInAs }) => {
-  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
-  await addPlan(kenny, DECEMBER_TRIP, { title: "Dinner at Omoide", date: "2026-12-03", starts: "05:15", ends: "06:30" });
-  const day = `/trips/${DECEMBER_TRIP}?day=2026-12-03`;
-  const tipDay = `/trips/${DECEMBER_TRIP}?day=2026-12-05`;
-  const warning = "Dinner at 5:15am? Did you mean 5:15pm?";
+  const kenny = await pageSignedInAs("kenny", "/trips/new");
+  await withOwnTrip(kenny, "Tokyo omoide, tips off check", async (trip) => {
+    const date = daysFromToday(5);
+    await addPlan(kenny, trip, { title: "Dinner at Omoide", date, starts: "05:15", ends: "06:30" });
+    const day = `/trips/${trip}?day=${date}`;
+    const tipDay = `/trips/${DECEMBER_TRIP}?day=2026-12-05`;
+    const warning = "Dinner at 5:15am? Did you mean 5:15pm?";
 
-  await kenny.goto(tipDay);
-  await expect(visible(kenny, "Be at the airport by 5:50am.")).toBeVisible();
-  await kenny.goto(day);
-  await expect(visible(kenny, warning)).toBeVisible();
+    await kenny.goto(tipDay);
+    await expect(visible(kenny, "Be at the airport by 5:50am.")).toBeVisible();
+    await kenny.goto(day);
+    await expect(visible(kenny, warning)).toBeVisible();
 
-  await kenny.goto("/account#travel-smarts");
-  const section = kenny.locator("#travel-smarts");
-  await expect(section.getByRole("heading", { name: "Travel smarts" })).toBeVisible();
-  await expect(section.getByText(/always show/)).toBeVisible();
-  await expect(section.getByRole("switch", { name: "Travel tips" })).toBeChecked();
-  await expect(section.getByRole("checkbox")).toHaveCount(3);
-  await expectNoSeriousViolations(kenny);
-  await section.getByRole("switch", { name: "Travel tips" }).uncheck();
-  await expect(section.getByRole("checkbox")).toHaveCount(0);
-  await section.getByRole("button", { name: "Save" }).click();
-  await expect(section.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-  await kenny.reload();
-  await expect(kenny.locator("#travel-smarts").getByRole("switch", { name: "Travel tips" })).not.toBeChecked();
-  await expectNoSeriousViolations(kenny);
+    await kenny.goto("/account#travel-smarts");
+    const section = kenny.locator("#travel-smarts");
+    await expect(section.getByRole("heading", { name: "Travel smarts" })).toBeVisible();
+    await expect(section.getByText(/always show/)).toBeVisible();
+    await expect(section.getByRole("switch", { name: "Travel tips" })).toBeChecked();
+    await expect(section.getByRole("checkbox")).toHaveCount(3);
+    await expectNoSeriousViolations(kenny);
+    await section.getByRole("switch", { name: "Travel tips" }).uncheck();
+    await expect(section.getByRole("checkbox")).toHaveCount(0);
+    await section.getByRole("button", { name: "Save" }).click();
+    await expect(section.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    await kenny.reload();
+    await expect(kenny.locator("#travel-smarts").getByRole("switch", { name: "Travel tips" })).not.toBeChecked();
+    await expectNoSeriousViolations(kenny);
 
-  await kenny.goto(tipDay);
-  await expect(kenny.getByText("Be at the airport by 5:50am.")).toHaveCount(0);
-  await kenny.goto(day);
-  await expect(visible(kenny, warning)).toBeVisible();
+    await kenny.goto(tipDay);
+    await expect(kenny.getByText("Be at the airport by 5:50am.")).toHaveCount(0);
+    await kenny.goto(day);
+    await expect(visible(kenny, warning)).toBeVisible();
 
-  await kenny.goto("/account#travel-smarts");
-  await kenny.locator("#travel-smarts").getByRole("switch", { name: "Travel tips" }).check();
-  await expect(kenny.locator("#travel-smarts").getByRole("checkbox")).toHaveCount(3);
-  await kenny.locator("#travel-smarts").getByRole("button", { name: "Save" }).click();
-  await expect(kenny.locator("#travel-smarts").getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-  await kenny.goto(tipDay);
-  await expect(visible(kenny, "Be at the airport by 5:50am.")).toBeVisible();
+    await kenny.goto("/account#travel-smarts");
+    await kenny.locator("#travel-smarts").getByRole("switch", { name: "Travel tips" }).check();
+    await expect(kenny.locator("#travel-smarts").getByRole("checkbox")).toHaveCount(3);
+    await kenny.locator("#travel-smarts").getByRole("button", { name: "Save" }).click();
+    await expect(kenny.locator("#travel-smarts").getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    await kenny.goto(tipDay);
+    await expect(visible(kenny, "Be at the airport by 5:50am.")).toBeVisible();
+  });
 });

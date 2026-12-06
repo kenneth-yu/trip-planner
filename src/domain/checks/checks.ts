@@ -307,7 +307,7 @@ function couldCheckInFirst(view: TripView, stay: VisibleItem, checkInDay: string
   const lateStartMs = instantMs(firstLate.start);
   const intoStayCity = (m: VisibleItem) => (city === null ? m.end.zone === stay.start.zone : cityAfter(m) === city);
   const arrivals = view.items
-    .filter((m) => (m.type === "flight" || m.type === "transfer") && intoStayCity(m) && dayIn(stay.start.zone, instantMs(m.end)) === checkInDay && doneMs(m) < lateStartMs)
+    .filter((m) => (m.type === "flight" || m.type === "transfer") && intoStayCity(m) && dayIn(stay.start.zone, instantMs(m.end)) === checkInDay && instantMs(m.start) < lateStartMs)
     .map(doneMs);
   let freeFromMs = Math.max(instantMs(stay.start), ...arrivals);
   const busy = view.items.filter((i) => i.type !== "stay" && instantMs(i.start) < lateStartMs && doneMs(i) > freeFromMs).sort(byStart);
@@ -502,6 +502,7 @@ const OVER_AT: Record<CheckKind, OverAt | null> = {
   unsure_place: null,
   wrong_time: itEnds,
   risky_connection: nextStarts,
+  stay_city_unknown: null,
 };
 
 function isOver(f: Finding, items: Map<string, VisibleItem>, nowMs: number): boolean {
