@@ -56,6 +56,38 @@ Each measurement now also records `referenceMs`, the median time of a fixed CPU 
 
 These are slower than they look necessary because every time conversion goes through Luxon. Making them faster is welcome; lowering a budget needs a new measurement here.
 
+### buildTripGrid over its budget after change days (WP-93, Dec 5)
+
+`buildTripGrid/december` failed on four hosted runs on Dec 5 (#163's 6a7560c at 34.7 ms, then 2c75505 at 36.5, 7de6e32 at 35.0 and 4ef3b62 at 36.7 ms, against 33 ms). It was a real regression on top of runner noise. `runChecks/december` kept its level across those commits (median 17.6 ms on the runs without #163, 18.3 ms with it), so it serves as the runner's speed in the same run. Over 24 hosted runs of the perf workflow on Dec 5, 12 without the change day work of #163 and 12 with it:
+
+| Per run, divided by `runChecks/december` | Without #163 (median, range) | With #163 (median, range) |
+|---|---|---|
+| buildTripGrid/december | 1.43 (1.39 to 1.65) | 1.56 (1.47 to 1.62) |
+| buildDays/december | 0.54 (0.53 to 0.64) | 0.66 (0.62 to 0.68) |
+| buildTripGrid minus buildDays | 0.89 (0.86 to 1.00) | 0.90 (0.85 to 0.96) |
+
+`buildTripGrid` calls `buildDays`, and #163 made `buildDays` about 22 percent slower: `inTravelOrder` looks, for every day, at every stay and every move, and each look converts times to local dates and resolves the stay's city again. The rest of the grid did not change, and #165 (dismissed nights, the plan as a required argument) moved nothing: the perf test already measured `sleepPlan` inside `buildTripGrid` through its default argument. On the slowest runners the grid already measured 31.4 to 32.7 ms before #163, within 1 ms of the budget, so the 9 percent pushed every slow runner over.
+
+Profiling the December grid showed where the time went: 44 percent in `itemCity` resolving an address-only stay through city-timezones (`resolvePlace`), once per day per stay, and most of the rest in `localDateKey` and `instantMs` converting the same instants again for every day. The fix keeps the budget and the output:
+
+- `buildDays`, `buildTripGrid` and `nightStatuses` (which `sleepPlan` and the nowhere to sleep check use) each make one set of lookups per call (`lookups()`, `src/domain/time/lookups.ts`) and pass it down, so within that call `localDateKey`, `instantMs` and the city of an address-only item are worked out once per distinct text. Nothing is kept once the call returns; see the Decisions table in ARCHITECTURE.md. `nightStatuses` also works out each stay's nights once, not once per night.
+- `travelOn` works out a flight's clock change only on the day it lands.
+- Working out each stay's nights once in `sleepSpans` is main's code (WP-96, #175), not this change; WP-93 had made the same change, and the merge kept main's version, which also adds the blocks for stays with no city.
+
+`src/domain/timeline/trip-grid.golden.test.ts` holds the grid, day strip, phone overview, days and sleep plan as main's own code produced them (main's `days.ts`, `trip-grid.ts` and `format.ts`), for the December trip (Kenny, Jacob, and Kenny mid trip), the December trip with an address-only stay only Kenny can see (as Kenny and as Jacob, so the two differ, and Jacob's never names it), and the three demo trips. It checks a second call gives the same answer as the first.
+
+Per call, on one WSL2 machine at a load average under 1, main and this change alternating, five fresh processes each. Cold is the first call in a fresh process after `projectTrip`, as on a server's first request for a trip; warm is the harness median of the calls after it in the same process. Every call starts with nothing remembered, so warm means only that the JIT and Luxon are warm. `buildTripGrid` includes `sleepPlan`, as in the perf test:
+
+| Measure | Main, cold | This change, cold | Main, warm | This change, warm |
+|---|---|---|---|---|
+| buildTripGrid/december | 68.0 to 78.1 ms | 24.8 to 26.9 ms | 28.2 to 29.5 ms | 6.3 to 6.8 ms |
+| buildDays/december | 35.4 to 38.0 ms | 13.1 to 15.3 ms | 13.1 to 14.2 ms | 3.6 to 3.9 ms |
+| runChecks/december | 49.3 to 62.4 ms | 36.2 to 42.7 ms | 19.5 to 20.2 ms | 11.1 to 11.4 ms |
+
+`runChecks` gains only through `nightStatuses`; its other checks are unchanged. The first load JavaScript of `/trips/[tripId]` is 151,073 B on main and on this change (budget 151,200 B), and the add and edit pages are unchanged at 171,093 B.
+
+No number in `perf/budgets.json` changed. The hosted medians after this change should be measured before any budget is lowered.
+
 ## MCP get_trip
 
 Median of 21 calls after 8 warm up calls, under the same 12 s wall clock cap. In memory goes through the official MCP client over an in memory transport (service and projection, no network). HTTP is a JSON-RPC `tools/call` with a bearer token against the built app's `/api/mcp`, which adds the proxy, token lookup, a fresh MCP server per request and serialisation. Re-baselined on the hosted runner (perf run on #51): 2 times the median, rounded up to 10 ms.
