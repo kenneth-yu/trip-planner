@@ -5,11 +5,11 @@ import { TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { jacob, kenny, testContext } from "../testing";
 import { present } from "@/testing/present";
 import { decryptSecret } from "../auth/tokens";
-import { FakeGmailBookings, GMAIL_EVENT_TYPE, GoogleAuthorizationError } from "../google/calendar-api";
+import { EventLimitExceeded, FakeGmailBookings, GMAIL_EVENT_TYPE, GoogleApiError, GoogleAuthorizationError } from "../google/calendar-api";
 import { syncGmailTrip } from "./gmail-sync";
 import { AccessDenied } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
-import { checkGmailNow, connectGmailSync, disconnectGmailSync, gmailSyncPausedOn, gmailSyncStatus, runDailyGmailSync, stopGmailSync, turnOnGmailSync } from "./gmail-sync-service";
+import { checkGmailNow, connectGmailSync, disconnectGmailSync, firstGmailCheck, gmailSyncPausedOn, gmailSyncStatus, runDailyGmailSync, stopGmailSync, turnOnGmailSync } from "./gmail-sync-service";
 import { changeRole, removeMember } from "./sharing-service";
 import { deleteAccount, deleteTrip } from "./deletion-service";
 import { createTrip, quickAddItem } from "./trip-service";
@@ -249,6 +249,41 @@ describe("stopping and disconnecting", () => {
     expect(await syncGmailTrip(ctx, TRIP_ID, USERS.jacob.id, { since: null })).toEqual({ kind: "off" });
     expect(gmail.requests).toEqual([]);
     expect(await rowsFor(db, USERS.jacob.id)).toEqual(NOTHING);
+  });
+});
+
+describe("the first check after connecting", () => {
+  it("is on when it reads, and says unreachable when Google can't be reached", async () => {
+    const { ctx, gmail } = await world();
+    gmail.bookings = [DINNER];
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    expect(await firstGmailCheck(ctx, TRIP_ID, kenny)).toBe("on");
+    gmail.failNext = new GoogleApiError(503, "Google Calendar GET could not be reached: TimeoutError");
+    expect(await firstGmailCheck(ctx, TRIP_ID, kenny)).toBe("unreachable");
+  });
+
+  it("says too_many when Gmail has more than 500 bookings in the dates", async () => {
+    const { ctx, gmail } = await world();
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    gmail.failNext = new EventLimitExceeded(500);
+    expect(await firstGmailCheck(ctx, TRIP_ID, kenny)).toBe("too_many");
+  });
+
+  it("stops at its time limit and says unreachable, so the redirect still lands", async () => {
+    const { ctx, gmail } = await world();
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    expect(await firstGmailCheck(ctx, TRIP_ID, kenny, AbortSignal.abort())).toBe("unreachable");
+    expect(gmail.requests).toEqual([]);
+  });
+
+  it("an error that is not Google's, such as the database, says the check didn't finish, logged by name only", async () => {
+    const { ctx, gmail } = await world();
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    gmail.failNext = new TypeError("PLACEHOLDER_DB_DETAIL");
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await firstGmailCheck(ctx, TRIP_ID, kenny)).toBe("unfinished");
+    expect(JSON.stringify(errors.mock.calls)).not.toContain("PLACEHOLDER");
+    errors.mockRestore();
   });
 });
 

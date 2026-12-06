@@ -2,7 +2,7 @@ import { DateTime } from "@/domain/time/luxon";
 import { formatClockExact, formatShortDate } from "@/domain/time/format";
 import { GMAIL_COPY, waitingText } from "./copy";
 
-export type ConnectProblem = "declined" | "expired" | "failed" | "unreachable" | "too_many";
+export type ConnectProblem = "declined" | "expired" | "failed" | "unreachable" | "too_many" | "unfinished";
 
 const CONNECT_PROBLEMS: Record<ConnectProblem, string> = {
   declined: "Google was not connected, so Gmail sync is off.",
@@ -10,6 +10,7 @@ const CONNECT_PROBLEMS: Record<ConnectProblem, string> = {
   failed: "Google did not answer. Try again in a few minutes.",
   unreachable: GMAIL_COPY.unreachable,
   too_many: GMAIL_COPY.tooMany,
+  unfinished: GMAIL_COPY.firstCheckUnfinished,
 };
 
 export function connectProblemText(value: unknown): string | null {

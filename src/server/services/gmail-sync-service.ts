@@ -120,13 +120,29 @@ export async function gmailSyncPausedOn(ctx: ServiceContext, tripId: string, use
   return row?.state === "reconnect";
 }
 
-export async function checkGmailNow(ctx: ServiceContext, tripId: string, requester: Requester): Promise<SyncOutcome> {
+export async function checkGmailNow(ctx: ServiceContext, tripId: string, requester: Requester, budget?: AbortSignal): Promise<SyncOutcome> {
   const userId = memberOf(requester);
   await requireEditor(ctx, tripId, requester);
-  return syncGmailTrip(ctx, tripId, userId, { since: null });
+  return syncGmailTrip(ctx, tripId, userId, { since: null, budget });
 }
 
 const RETRY_LATER: ReadonlySet<SyncOutcome["kind"]> = new Set(["unreachable", "unavailable"]);
+
+export const FIRST_CHECK_MS = 20_000;
+
+export type FirstCheck = "on" | "unreachable" | "too_many" | "unfinished";
+
+export async function firstGmailCheck(ctx: ServiceContext, tripId: string, requester: Requester, budget: AbortSignal = AbortSignal.timeout(FIRST_CHECK_MS)): Promise<FirstCheck> {
+  try {
+    const outcome = await checkGmailNow(ctx, tripId, requester, budget);
+    if (RETRY_LATER.has(outcome.kind)) return "unreachable";
+    return outcome.kind === "too_many" ? "too_many" : "on";
+  } catch (e) {
+    if (!(e instanceof Error)) throw e;
+    console.error(`Gmail sync first check failed: ${e.name}`);
+    return "unfinished";
+  }
+}
 const FAILED: ReadonlySet<SyncOutcome["kind"]> = new Set(["unreachable", "unavailable", "too_many"]);
 
 export async function syncOnOpen(ctx: ServiceContext, tripId: string, userId: string): Promise<SyncOutcome | null> {

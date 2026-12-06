@@ -192,6 +192,7 @@ async function editorOrDropped(ctx: ServiceContext, tripId: string, userId: stri
 
 async function readBookings(ctx: ServiceContext, sealed: string, userId: string, range: { timeMin: string; timeMax: string; updatedMin?: string }, budget?: AbortSignal): Promise<GmailBooking[] | SyncOutcome> {
   if (!ctx.gmail) return { kind: "unavailable" };
+  if (budget?.aborted) return { kind: "unreachable" };
   const token = openToken(sealed);
   if (token === null) {
     await pauseGmailSync(ctx, userId);

@@ -6,25 +6,14 @@ import { GoogleAuthorizationError } from "@/server/google/calendar-api";
 import { FAKE_ACCESS_TOKEN, FAKE_CODE, fakeGoogleActive, fakeRefreshTokenFor, IMPORT_CALLBACK_PATH, importIsRateLimited, importOAuthConfig, importPagePath } from "@/server/google/import-guard";
 import { exchangeImportCode, exchangeSyncCode, IMPORT_COOKIE, IMPORT_FLOW_COOKIE, IMPORT_FLOW_PATH, IMPORT_SEEN_COOKIE, IMPORT_SEEN_MAX_AGE_S, ImportConsentMissing, modeOf, openImportFlow, openImportState, sealImportToken } from "@/server/google/import-oauth";
 import type { GoogleOAuthConfig } from "@/server/google/oauth";
-import { checkGmailNow, connectGmailSync } from "@/server/services/gmail-sync-service";
+import { connectGmailSync, firstGmailCheck } from "@/server/services/gmail-sync-service";
 import { loadTripPage } from "@/server/web";
 import { AccessDenied } from "@/domain/visibility/project";
 import type { ConnectProblem } from "@/app/trips/[tripId]/import/gmail/messages";
 
-type Outcome = { kind: "connected"; sealed: ReturnType<typeof sealImportToken> } | { kind: "declined" | "expired" | "failed" };
+export const maxDuration = 60;
 
-async function firstCheck(tripId: string): Promise<"on" | ConnectProblem> {
-  try {
-    const { ctx, requester } = await loadTripPage(tripId);
-    const outcome = await checkGmailNow(ctx, tripId, requester);
-    return outcome.kind === "unreachable" || outcome.kind === "unavailable" ? "unreachable" : outcome.kind === "too_many" ? "too_many" : "on";
-  } catch (e) {
-    unstable_rethrow(e);
-    if (!(e instanceof Error)) throw e;
-    console.error(`Gmail sync first check failed: ${e.name}`);
-    return "unreachable";
-  }
-}
+type Outcome = { kind: "connected"; sealed: ReturnType<typeof sealImportToken> } | { kind: "declined" | "expired" | "failed" };
 
 async function connectSync(cfg: GoogleOAuthConfig, tripId: string, code: string, verifier: string): Promise<"on" | ConnectProblem> {
   try {
@@ -32,6 +21,7 @@ async function connectSync(cfg: GoogleOAuthConfig, tripId: string, code: string,
     const refreshToken = fake ?? (await exchangeSyncCode(cfg, code, verifier)).refreshToken;
     const { ctx, requester } = await loadTripPage(tripId);
     await connectGmailSync(ctx, tripId, requester, refreshToken);
+    return await firstGmailCheck(ctx, tripId, requester);
   } catch (e) {
     unstable_rethrow(e);
     if (e instanceof ImportConsentMissing) return "declined";
@@ -41,7 +31,6 @@ async function connectSync(cfg: GoogleOAuthConfig, tripId: string, code: string,
     console.error(`Gmail sync connect failed: ${e.name}`);
     return "failed";
   }
-  return firstCheck(tripId);
 }
 
 export async function GET(request: Request) {

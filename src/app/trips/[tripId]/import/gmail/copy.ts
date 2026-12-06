@@ -15,6 +15,7 @@ export const GMAIL_COPY = {
   disconnected: "Gmail sync is off on all your trips, and Seecha no longer has access.",
   revokeUnconfirmed: "Gmail sync is off and nothing is kept, but Google didn't confirm. You can also remove Seecha in your Google account.",
   pausedInbox: "Gmail sync is paused.",
+  firstCheckUnfinished: "Gmail sync is on, but the first check didn't finish. Seecha will try again next time you open the trip.",
 } as const;
 
 export function waitingText(waiting: number): string {
