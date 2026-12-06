@@ -39,11 +39,15 @@ const knownSame = (a: string | null, b: string | null) => a !== null && b !== nu
 function reachedBy(stay: VisibleItem, moves: VisibleItem[]): number {
   const [start, end] = [instantMs(stay.start), instantMs(stay.end)];
   const city = itemCity(stay);
+  const during = (ms: number) => ms > start && ms < end;
   const arrivals = moves
     .filter((m) => knownSame(cityAfter(m), city) && cityBefore(m) !== null && !knownSame(cityBefore(m), city))
-    .map((m) => instantMs(m.end))
-    .filter((ms) => ms > start && ms < end);
-  return Math.max(start, ...arrivals);
+    .map((m) => ({ at: instantMs(m.end), arrives: true }));
+  const departures = moves
+    .filter((m) => knownSame(cityBefore(m), city) && cityAfter(m) !== null && !knownSame(cityAfter(m), city))
+    .map((m) => ({ at: instantMs(m.start), arrives: false }));
+  const [first] = [...arrivals, ...departures].filter((e) => during(e.at)).sort((a, b) => a.at - b.at);
+  return first?.arrives ? first.at : start;
 }
 
 function spanOf(item: VisibleItem, moves: VisibleItem[]): Span | null {

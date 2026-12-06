@@ -130,6 +130,30 @@ describe("a move outside the gap clears the city change but never the gap (WP-99
     expect(shown).toContain(DEC_6_GAP);
   });
 
+  const dayTrip = (agg: TripAggregate): TripAggregate => {
+    const out = trainFor(agg);
+    const guangzhou = { name: "Guangzhou", city: "Guangzhou" };
+    const shenzhen = { name: "Shenzhen", city: "Shenzhen" };
+    const legs: Item[] = [
+      { ...out, id: "00000000-0000-4000-8000-000000000994", title: "Train to Guangzhou", start: fromLocal("2026-12-07T10:00", SZ), end: fromLocal("2026-12-07T10:45", SZ), transfer: { mode: "train", fromPlace: shenzhen, toPlace: guangzhou } },
+      { ...out, id: "00000000-0000-4000-8000-000000000995", title: "Train back to Shenzhen", start: fromLocal("2026-12-07T17:00", SZ), end: fromLocal("2026-12-07T17:45", SZ), transfer: { mode: "train", fromPlace: guangzhou, toPlace: shenzhen } },
+    ];
+    return { ...agg, items: [...agg.items, ...legs] };
+  };
+  const onDec7 = (shown: string[]) => shown.filter((s) => s.includes("Dec 7"));
+
+  it("a day trip from Shenzhen to Guangzhou and back on Dec 7 does not move the Mumian base: the Dec 6 gap shows and Dec 7 has no line", () => {
+    const shown = sentences(dayTrip(buildFixtureTrip()));
+    expect(shown.some((s) => s === DEC_6_MOVE || s === DEC_6_GAP)).toBe(true);
+    expect(onDec7(shown)).toEqual([]);
+  });
+
+  it("the day trip plus a 12:00 train on Dec 6: no Dec 6 gap and no Dec 7 line", () => {
+    const shown = sentences(dayTrip(withTrain({})));
+    expect(shown.filter((s) => s.includes("Dec 6") && (s.includes("no room") || s.startsWith("Nothing booked")))).toEqual([]);
+    expect(onDec7(shown)).toEqual([]);
+  });
+
   it("a Shenzhen to Guangzhou train on Dec 7 clears both city changes, and the Dec 6 gap still shows", () => {
     const agg = withTrain({
       title: "Train to Guangzhou",
