@@ -1,4 +1,4 @@
-import { parseVerdict, REQUIRED_CHECKS, requiredReviewers } from "./merge-gate-lib.mjs";
+import { latestVerdict, REQUIRED_CHECKS, requiredReviewers, trustedComments } from "./merge-gate-lib.mjs";
 
 export const GATE_MARKER = "<!-- merge-gate -->";
 export const ACTIVE_WINDOW_MS = 3 * 60 * 1000;
@@ -114,13 +114,16 @@ export function summarizeChecks(rollup) {
   return { required, failingOther, overall };
 }
 
-export function summarizeVerdicts(comments, headSha, paths, context = {}) {
+export function summarizeVerdicts(comments, headSha, paths, reviewerLogin, context = {}) {
   const needed = new Set(requiredReviewers(paths, context));
+  const trusted = trustedComments(
+    (comments ?? []).map((c) => ({ author: c.author?.login, body: c.body ?? "", createdAt: c.createdAt })),
+    reviewerLogin,
+  );
   const latest = new Map();
-  for (const comment of comments ?? []) {
-    const verdict = parseVerdict(comment.body ?? "");
-    if (!verdict) continue;
-    latest.set(verdict.reviewer, { ...verdict, at: comment.createdAt ?? "" });
+  for (const role of ROLE_ORDER) {
+    const found = latestVerdict(trusted, role);
+    if (found) latest.set(role, { ...found.verdict, at: found.comment.createdAt });
   }
   return ROLE_ORDER.filter((role) => needed.has(role) || latest.has(role)).map((role) => {
     const verdict = latest.get(role);

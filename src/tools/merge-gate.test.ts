@@ -17,6 +17,7 @@ interface Comment {
   author: string;
   authorType: string;
   body: string;
+  createdAt: string;
   updatedAt: string;
 }
 
@@ -27,7 +28,8 @@ interface Commit {
 
 const greenRuns: Run[] = REQUIRED_CHECKS.map((name: string, index: number) => ({ id: 100 + index, name, status: "completed", conclusion: "success", appSlug: "github-actions" }));
 
-const say = (minute: number, body: string, author = ME, authorType = "User"): Comment => ({ author, authorType, body, updatedAt: T(minute) });
+const say = (minute: number, body: string, author = ME, authorType = "User"): Comment => ({ author, authorType, body, createdAt: T(minute), updatedAt: T(minute) });
+const editedAt = (comment: Comment, minute: number): Comment => ({ ...comment, updatedAt: T(minute) });
 
 const sha = (letter: string) => letter.repeat(40);
 const at = (letter: string) => ` at ${sha(letter)}`;
@@ -189,9 +191,22 @@ describe("merge gate", () => {
       expect(evaluate(pull({ comments })).reasons).toEqual(["No QA review verdict on the pull request."]);
     });
 
-    it("orders verdicts by edit time, so a send back edited in after an approval is the latest", () => {
-      const edited = [...reviews, { ...say(5, "## QA review\n\nVerdict: send back"), updatedAt: T(40) }];
-      expect(evaluate(pull({ comments: edited })).reasons[0]).toMatch(/latest QA verdict is not positive/);
+    it("orders verdicts by creation time, so editing an older verdict never makes it the latest", () => {
+      const edited = [...reviews, editedAt(say(5, `## QA review\n\nVerdict: send back${at("a")}`), 40)];
+      expect(evaluate(pull({ comments: edited })).ok).toBe(true);
+    });
+
+    it("keeps a newer send back as the latest when an older positive verdict is edited after it", () => {
+      const comments = [editedAt(reviews[0], 40), say(20, `## QA review\n\nVerdict: send back${at("a")}`), reviews[1], reviews[2]];
+      expect(evaluate(pull({ comments })).reasons).toEqual([`The latest QA verdict is not positive ("send back at ${sha("a")}").`]);
+    });
+
+    it("reads the latest verdict's current text, so editing it from send back to approve passes", () => {
+      const sentBack = say(20, `## QA review\n\nVerdict: send back${at("a")}`);
+      const before = [reviews[0], sentBack, reviews[1], reviews[2]];
+      expect(evaluate(pull({ comments: before })).ok).toBe(false);
+      const approved = { ...editedAt(sentBack, 40), body: `## QA review\n\nVerdict: approve${at("a")}` };
+      expect(evaluate(pull({ comments: [reviews[0], approved, reviews[1], reviews[2]] })).ok).toBe(true);
     });
   });
 
@@ -503,7 +518,7 @@ describe("merge gate", () => {
 
     it("refuses a verdict on an earlier commit when code was pushed after it, whatever the dates say", () => {
       const commits = [commit("b"), commit("a", [sha("b")])];
-      const stale = reviews.map((c) => ({ ...c, body: c.body.replace(at("a"), at("b")), updatedAt: T(50) }));
+      const stale = reviews.map((c) => ({ ...c, body: c.body.replace(at("a"), at("b")), createdAt: T(50), updatedAt: T(50) }));
       const { reasons } = evaluate(pull({ commits, comments: stale }));
       expect(reasons).toHaveLength(3);
       expect(reasons[0]).toMatch(/QA verdict is older than the head: it reviewed bbbbbbb and code was pushed after it/);
@@ -745,6 +760,61 @@ describe("merge gate", () => {
       const comments = [...withChanges, say(23, "QA: Applied all\nSecurity: Applied all")];
       expect(evaluate(pull({ comments, lastCodePushedAt: null })).ok).toBe(true);
     });
+
+    describe("when the engineer replies, pushes more code and replies again", () => {
+      const architect = say(31, `## Architect review\n\nVerdict: approve${at("b")}`);
+      const commits = chain("a", "b");
+      const pushedAt = Date.parse(T(25));
+      const stale = [
+        "The QA verdict is older than the head: code was pushed after the Applied/Declined reply.",
+        "The Security verdict is older than the head: code was pushed after the Applied/Declined reply.",
+      ];
+
+      it("counts the latest reply, posted after the last push", () => {
+        const comments = [withChanges[0], withChanges[1], say(15, "QA: Applied 1.\nSecurity: Applied 1."), say(30, "QA: Applied 1 and 2.\nSecurity: Applied 1 and 2."), architect];
+        expect(evaluate(pull({ comments, commits, lastCodePushedAt: pushedAt })).ok).toBe(true);
+      });
+
+      it("still blocks when the only reply came before the last push", () => {
+        const comments = [withChanges[0], withChanges[1], say(15, "QA: Applied 1.\nSecurity: Applied 1."), architect];
+        expect(evaluate(pull({ comments, commits, lastCodePushedAt: pushedAt })).reasons).toEqual(stale);
+      });
+
+      it("ignores a later reply from an untrusted author", () => {
+        const comments = [withChanges[0], withChanges[1], say(15, "QA: Applied 1.\nSecurity: Applied 1."), say(30, "QA: Applied all.\nSecurity: Applied all.", "someone-else"), say(30, "QA: Applied all.\nSecurity: Applied all.", ME, "Bot"), architect];
+        expect(evaluate(pull({ comments, commits, lastCodePushedAt: pushedAt })).reasons).toEqual(stale);
+      });
+
+      it("counts a later reply that says Declined", () => {
+        const comments = [withChanges[0], withChanges[1], say(15, "QA: Applied 1.\nSecurity: Applied 1."), say(30, "QA: Declined 1 and 2.\nSecurity: Declined 1."), architect];
+        expect(evaluate(pull({ comments, commits, lastCodePushedAt: pushedAt })).ok).toBe(true);
+      });
+
+      it("keeps a reply posted before the push stale when it is edited after the push", () => {
+        const comments = [withChanges[0], withChanges[1], editedAt(say(15, "QA: Applied 1.\nSecurity: Applied 1."), 40), architect];
+        expect(evaluate(pull({ comments, commits, lastCodePushedAt: pushedAt })).reasons).toEqual(stale);
+      });
+
+      it("stays blocked when two replies came before the push and the older one is edited after it", () => {
+        const comments = [withChanges[0], withChanges[1], editedAt(say(15, "QA: Applied 1.\nSecurity: Applied 1."), 40), say(18, "QA: Applied 2.\nSecurity: Applied 2."), architect];
+        expect(evaluate(pull({ comments, commits, lastCodePushedAt: pushedAt })).reasons).toEqual(stale);
+      });
+    });
+
+    describe("when one role posts two verdicts with a reply between them", () => {
+      const first = say(10, `## QA review\n\nVerdict: approve with changes${at("a")}`);
+      const reply = say(12, "QA: Applied 1.");
+      const second = say(14, `## QA review\n\nVerdict: approve with changes${at("a")}`);
+      const others = [reviews[1], reviews[2]];
+
+      it("does not count the reply to the earlier verdict", () => {
+        expect(evaluate(pull({ comments: [first, reply, second, ...others] })).reasons).toEqual([`The latest QA verdict asks for changes ("approve with changes at ${sha("a")}") and no reply naming QA with Applied or Declined follows it. ${REPLY_FORMAT}`]);
+      });
+
+      it("counts a reply after the latest verdict", () => {
+        expect(evaluate(pull({ comments: [first, reply, second, say(16, "QA: Applied 2."), ...others] })).ok).toBe(true);
+      });
+    });
   });
 
   describe("failing closed on missing data", () => {
@@ -752,7 +822,7 @@ describe("merge gate", () => {
     const base = () => ({
       pr: { head: { sha: "a".repeat(40), ref: "wp/x", repo: { full_name: REPO } }, state: "open", base: { ref: "main" }, draft: false, changed_files: 1, commits: 1, labels: [{ name: "perf" }], body: "Semver: patch" },
       files: [{ filename: "src/a.ts" }],
-      comments: [{ user: { login: ME, type: "User" }, updated_at: T(1), body: "hello" }],
+      comments: [{ user: { login: ME, type: "User" }, created_at: T(1), updated_at: T(1), body: "hello" }],
       commits: [{ sha: sha("a"), parents: [{ sha: "p" }] }],
       checkRuns: [{ id: 1, name: "test", status: "completed", conclusion: "success", app: { slug: "github-actions" } }],
       checkRunsTotal: 1,
@@ -784,8 +854,9 @@ describe("merge gate", () => {
       ["a file without a name", (r: Record<string, unknown>) => (r.files = [{}])],
       ["a truncated commit list", (r: Record<string, unknown>) => (r.pr = { ...base().pr, commits: 400 })],
       ["comments that could not be read", (r: Record<string, unknown>) => (r.comments = null)],
-      ["a comment without an author", (r: Record<string, unknown>) => (r.comments = [{ updated_at: T(1), body: "x" }])],
-      ["a comment without an edit time", (r: Record<string, unknown>) => (r.comments = [{ user: { login: ME }, body: "x" }])],
+      ["a comment without an author", (r: Record<string, unknown>) => (r.comments = [{ created_at: T(1), updated_at: T(1), body: "x" }])],
+      ["a comment without a creation time", (r: Record<string, unknown>) => (r.comments = [{ user: { login: ME }, updated_at: T(1), body: "x" }])],
+      ["a comment whose creation time is not a time", (r: Record<string, unknown>) => (r.comments = [{ user: { login: ME }, created_at: "soon", updated_at: T(1), body: "x" }])],
       ["check runs cut short", (r: Record<string, unknown>) => (r.checkRunsTotal = 40)],
       ["check runs that could not be read", (r: Record<string, unknown>) => (r.checkRuns = undefined)],
       ["no compare result", (r: Record<string, unknown>) => (r.compare = undefined)],
