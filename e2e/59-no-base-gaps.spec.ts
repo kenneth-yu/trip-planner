@@ -5,9 +5,6 @@ import { expect, signInAs, test } from "./fixtures";
 test.setTimeout(180_000);
 test.describe.configure({ mode: "serial" });
 
-// This spec builds its own trip with the owner's two shapes (land early, then check in at 3:00pm;
-// check out at an estimated 11:00am, then NH160 at 10:55pm), so nothing another spec leaves on the
-// December trip can change what it sees.
 const DAY_MS = 86400_000;
 const dayOffset = (days: number) => new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
 const header = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).replace(",", "");
@@ -59,7 +56,6 @@ async function addHotel(page: Page): Promise<void> {
   await page.locator("[name=place]").fill("Tokyo");
   await page.locator("[name=checkInDate]").fill(LAND);
   await page.locator("[name=checkOutDate]").fill(LEAVE);
-  // The check-in time is real (the hotel says 3:00pm); the check-out time is left at its estimate.
   await page.locator("[name=checkInTime]").fill("14:00");
   await page.locator("[name=checkInTime]").fill("15:00");
   await page.getByRole("button", { name: "Add stay" }).click();

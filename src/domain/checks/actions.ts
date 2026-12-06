@@ -191,7 +191,6 @@ export function noBaseActions(canEdit: boolean, tripId: string, gap: NoBaseFixTa
   const { before, after } = gap;
   const out = before.type === "stay" ? before : null;
   const into = after.type === "stay" ? after : null;
-  // One fix per time field: an estimated time is set first; a real one can be asked to move.
   const times = [
     ...(out ? [{ estimated: out.endIsEstimated, fix: { kind: "link" as const, label: out.endIsEstimated ? "Set the real check-out time" : "Ask for a late check-out", href: editHref(tripId, out.id, "end") } }] : []),
     ...(into ? [{ estimated: into.startIsEstimated, fix: { kind: "link" as const, label: into.startIsEstimated ? "Set the real check-in time" : "Ask for an early check-in", href: editHref(tripId, into.id, "start") } }] : []),

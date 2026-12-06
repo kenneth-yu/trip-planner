@@ -13,14 +13,12 @@ export interface StayTime {
 
 const ESTIMATED_NOTE = "Estimated. Change it if you know.";
 
-/** Reads a stay's check-in or check-out time from its Edit form, and whether it is only the estimate. */
 export async function readStayTime(page: Page, tripId: string, itemId: string, field: StayTimeField): Promise<StayTime> {
   await page.goto(`/trips/${tripId}/items/${itemId}/edit`);
   const input = page.locator(`[name=${field}]`);
   return { value: await input.inputValue(), estimated: (await input.locator("..").getByText(ESTIMATED_NOTE).count()) > 0 };
 }
 
-/** Saves a time through the Edit form. Passing what readStayTime returned puts it back exactly: an estimate is restored by clearing the field, since typing the same time would make it real. */
 export async function setStayTime(page: Page, tripId: string, itemId: string, field: StayTimeField, time: string | StayTime): Promise<void> {
   const target = typeof time === "string" ? { value: time, estimated: false } : time;
   await page.goto(`/trips/${tripId}/items/${itemId}/edit`);
