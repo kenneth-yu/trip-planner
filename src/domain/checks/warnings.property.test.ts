@@ -133,21 +133,26 @@ describe("warnings make sense (WP-98)", () => {
       generated: shapedTripArb,
       viewer: fc.constantFrom(...VIEWERS),
       pick: fc.nat(),
-      goesTo: fc.constantFrom("elsewhere", "next stay's city", "previous stay's city"),
+      goesTo: fc.constantFrom("elsewhere", "an unreadable place", "an unreadable place", "next stay's city", "previous stay's city"),
       withoutMoves: fc.boolean(),
     });
 
-    it("a round trip out of a stay's city and back during the stay changes no city change, to anywhere or to a neighbouring stay's city", () => {
+    it("a round trip out of a stay's city and back during the stay changes no city change, to anywhere, somewhere unreadable or a neighbouring stay's city", () => {
       fc.assert(
         fc.property(roundTrips, ({ generated, viewer, pick, goesTo, withoutMoves }) => {
-          const agg = withoutMoves ? { ...generated, items: generated.items.filter((i) => !isMoveItem(i)) } : generated;
+          const unreadable = goesTo === "an unreadable place";
+          const agg = withoutMoves && !unreadable ? { ...generated, items: generated.items.filter((i) => !isMoveItem(i)) } : generated;
           const visible = projectTrip(agg, viewer).items;
           const stays = visible.filter((i) => i.type === "stay" && itemCity(i) !== null).sort((a, b) => instantMs(a.start) - instantMs(b.start));
           const moves = visible.filter(isMoveItem);
+          const dayAfterCheckIn = (s: Pick<VisibleItem, "start">) => DateTime.fromISO(localDateKey(s.start), { zone: s.start.zone }).plus({ days: 1 });
+          const baseMs = (s: Pick<VisibleItem, "start">) => (unreadable ? dayAfterCheckIn(s).set({ hour: 11 }).toMillis() : instantMs(s.start));
           const quiet = (s: VisibleItem) => {
-            const [from, to] = [instantMs(s.start) + HOUR, instantMs(s.start) + 3.5 * HOUR];
+            const [from, to] = [baseMs(s) + HOUR, baseMs(s) + 3.5 * HOUR];
             const city = itemCity(s);
+            const awayFromMovingDays = !unreadable || localDateKey(s.end) > dayAfterCheckIn(s).toISODate();
             return (
+              awayFromMovingDays &&
               instantMs(s.end) - instantMs(s.start) > 4 * HOUR &&
               moves.every((m) => !sameCity(cityAfter(m), city) || instantMs(m.end) <= from) &&
               moves.every((m) => !sameCity(cityBefore(m), city) || instantMs(m.start) >= to)
@@ -155,7 +160,8 @@ describe("warnings make sense (WP-98)", () => {
           };
           const neighbourOf = (s: VisibleItem) => {
             const at = stays.indexOf(s);
-            const side = goesTo === "next stay's city" ? stays.slice(at + 1) : [...stays.slice(0, at)].reverse();
+            const side = goesTo === "previous stay's city" ? [...stays.slice(0, at)].reverse() : stays.slice(at + 1);
+            if (unreadable) return side.some((t) => differentCities(itemCity(t), itemCity(s))) ? "Kowloon" : undefined;
             return goesTo === "elsewhere" ? "Guangzhou" : side.map((t) => itemCity(t)).find((c) => differentCities(c, itemCity(s)));
           };
           const candidates = stays.filter((s) => quiet(s) && neighbourOf(s) !== undefined);
@@ -164,7 +170,7 @@ describe("warnings make sense (WP-98)", () => {
           const city = present(itemCity(visibleStay));
           const destination = present(neighbourOf(visibleStay));
           const stay = present(agg.items.find((i) => i.id === visibleStay.id));
-          const time = (hours: number) => ({ at: new Date(instantMs(stay.start) + hours * HOUR).toISOString(), zone: stay.start.zone });
+          const time = (hours: number) => ({ at: new Date(baseMs(stay) + hours * HOUR).toISOString(), zone: stay.start.zone });
           const leg = (id: number, from: string, to: string, leaves: number): Item => ({
             ...stay,
             id: `00000000-0000-4000-8400-00000000${id}`,

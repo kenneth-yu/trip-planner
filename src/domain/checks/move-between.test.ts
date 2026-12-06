@@ -202,3 +202,38 @@ describe("a transfer's own place text is read before giving up (WP-116 round 2)"
     expect(shown.some((s) => s.includes("no room on Sun Dec 6"))).toBe(false);
   });
 });
+
+describe("a move to somewhere unreadable leaves you where you were (WP-116 round 3)", () => {
+  const TOKYO = "Asia/Tokyo";
+  const HONG_KONG = "Asia/Hong_Kong";
+  const HONG_KONG_TO_TOKYO = "Nothing booked to get from Hong Kong to Tokyo on Dec 13.";
+  const taxi = (from: string, to: string, leaves: string, arrives: string, zone: string) => ({ ...train(from, to, leaves, arrives, zone), title: `Taxi to ${to}`, transfer: { mode: "car" as const, fromPlace: { city: from }, toPlace: { city: to } } });
+
+  it("a taxi from Tokyo to Asakusa and back on Dec 3 does not hide the booked Dec 5 flight to Hong Kong", () => {
+    const trip = [taxi("Tokyo", "Asakusa", "2026-12-03T10:00", "2026-12-03T10:30", TOKYO), taxi("Asakusa", "Tokyo", "2026-12-03T18:00", "2026-12-03T18:30", TOKYO)];
+    expect(cityChanges(withItems(buildFixtureTrip(), ...trip))).not.toContain(TOKYO_TO_HONG_KONG);
+  });
+
+  it("a taxi from Hong Kong to Kowloon and back on Dec 11 does not hide the booked Dec 13 flight to Tokyo", () => {
+    const trip = [taxi("Hong Kong", "Kowloon", "2026-12-11T10:00", "2026-12-11T10:30", HONG_KONG), taxi("Kowloon", "Hong Kong", "2026-12-11T18:00", "2026-12-11T18:30", HONG_KONG)];
+    expect(cityChanges(withItems(buildFixtureTrip(), ...trip))).not.toContain(HONG_KONG_TO_TOKYO);
+  });
+
+  it("a one-way taxi from Hong Kong to Kowloon on Dec 12 does not hide the booked Dec 13 flight to Tokyo", () => {
+    expect(cityChanges(withItems(buildFixtureTrip(), taxi("Hong Kong", "Kowloon", "2026-12-12T10:00", "2026-12-12T10:30", HONG_KONG)))).not.toContain(HONG_KONG_TO_TOKYO);
+  });
+
+  it("flights out to and back from an airport code we don't know do not hide the booked Dec 13 flight to Tokyo", () => {
+    const out = flight("HKG", "QQA", "ZZ1", fromLocal("2026-12-11T09:00", HONG_KONG), fromLocal("2026-12-11T10:00", HONG_KONG));
+    const back = flight("QQA", "HKG", "ZZ2", fromLocal("2026-12-11T18:00", HONG_KONG), fromLocal("2026-12-11T19:00", HONG_KONG));
+    expect(cityChanges(withItems(buildFixtureTrip(), out, back))).not.toContain(HONG_KONG_TO_TOKYO);
+  });
+});
+
+describe("following stops at a move out of the next stay's city from its check-in time (WP-116 round 3)", () => {
+  it("a train out of Hong Kong leaving exactly at the 2:00pm Cordis check-in means you were already there, so a later train in does not cover Dec 10", () => {
+    const out = train("Hong Kong", "Shenzhen", "2026-12-10T14:00", "2026-12-10T14:45", "Asia/Hong_Kong");
+    const back = train("Shenzhen", "Hong Kong", "2026-12-10T18:00", "2026-12-10T18:45");
+    expect(cityChanges(withItems(buildFixtureTrip(), out, back))).toContain(SHENZHEN_TO_HONG_KONG);
+  });
+});

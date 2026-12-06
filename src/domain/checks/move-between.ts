@@ -46,7 +46,7 @@ function arrivesForStay(legs: Leg[], stays: Stays, follows: (leg: Leg) => boolea
   let here: string | null = stays.from;
   for (const leg of legs) {
     if (leg.startMs >= stays.checkInMs && sameCity(leg.from, stays.to)) break;
-    if (sameCity(leg.from, here) && follows(leg)) here = leg.to;
+    if (sameCity(leg.from, here) && follows(leg)) here = leg.to ?? here;
   }
   return sameCity(here, stays.to);
 }
