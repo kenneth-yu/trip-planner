@@ -88,7 +88,7 @@ function sweep(numbers: number[], perPull: Options[], listing = numbers) {
   return { result, calls: harness.calls() };
 }
 
-const verdict = (word: string, name: string, head: string) => ({ user: { login: "kenneth-yu", type: "User" }, updated_at: "2026-11-27T10:05:00Z", body: `## ${name} review\n\nVerdict: ${word} at ${head}` });
+const verdict = (word: string, name: string, head: string) => ({ user: { login: "kenneth-yu", type: "User" }, created_at: "2026-11-27T10:05:00Z", updated_at: "2026-11-27T10:05:00Z", body: `## ${name} review\n\nVerdict: ${word} at ${head}` });
 
 describe("merge-gate.mjs against a fake GitHub", () => {
   it("merges a passing pull request with its head sha pinned, then starts the release and main workflows", () => {
@@ -459,8 +459,8 @@ describe("merge-gate.mjs against a fake GitHub", () => {
   it("finds its own comment by author and marker, and edits it in place", () => {
     const harness = makeHarness({ pullRefs: [7] });
     const mine = [
-      { id: 11, body: "<!-- merge-gate -->\nforged by someone", user: { login: "someone-else", type: "User" }, updated_at: "2026-11-27T10:00:00Z" },
-      { id: 12, body: "<!-- merge-gate -->\nold text", user: { login: "github-actions[bot]", type: "Bot" }, updated_at: "2026-11-27T10:00:00Z" },
+      { id: 11, body: "<!-- merge-gate -->\nforged by someone", user: { login: "someone-else", type: "User" }, created_at: "2026-11-27T10:00:00Z", updated_at: "2026-11-27T10:00:00Z" },
+      { id: 12, body: "<!-- merge-gate -->\nold text", user: { login: "github-actions[bot]", type: "Bot" }, created_at: "2026-11-27T10:00:00Z", updated_at: "2026-11-27T10:00:00Z" },
     ];
     const routes = routesFor({ number: 7, checkRunsTotal: 40, comments: mine });
     harness.setRoutes([{ match: "pulls?state=open", out: listed(7) }, ...routes]);
@@ -473,7 +473,7 @@ describe("merge-gate.mjs against a fake GitHub", () => {
 
 const OWNER = { login: "kenneth-yu", type: "User" };
 const noRuns: Route = { match: `${REPO_BASE}/commits/`, out: lines([{ total: 0, runs: [] }]) };
-const verdictComment = (id: number, reviewer: string, word: string, sha: string) => ({ id, body: `## ${reviewer} review\n\nVerdict: ${word} at ${sha}\n`, user: OWNER, updated_at: "2026-11-27T10:05:00Z" });
+const verdictComment = (id: number, reviewer: string, word: string, sha: string) => ({ id, body: `## ${reviewer} review\n\nVerdict: ${word} at ${sha}\n`, user: OWNER, created_at: "2026-11-27T10:05:00Z", updated_at: "2026-11-27T10:05:00Z" });
 
 describe("updating approved pull requests that are behind main, one at a time", () => {
   const approved = (number: number, extra: Partial<Options> = {}): Options => ({ number, behindBy: 2, ...extra });
