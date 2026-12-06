@@ -14,9 +14,10 @@ describe("the Travel tips section of the account page", () => {
     expect(html).toContain("Travel smarts");
     expect(html).toContain("> Travel tips</label>");
     expect(html).toContain('role="switch"');
-    expect(html.match(/name="kind"/g)).toHaveLength(3);
+    expect(html.match(/name="kind"/g)).toHaveLength(4);
     expect(html).toContain("Sleep on long flights");
     expect(html).toContain("Storing bags around check-in and check-out");
+    expect(html).toContain("Back-to-back bookings at one hotel");
     expect(html).toContain("always show");
     expect(html).toContain("answer it with its dismiss button");
     expect(html).not.toContain("Border crossings");
@@ -39,7 +40,7 @@ describe("the Travel tips section of the account page", () => {
     expect(render(true, [])).toMatch(/<fieldset>/);
     const off = render(false, ["bags"]);
     expect(off).toMatch(/<fieldset hidden="">/);
-    expect(off.match(/name="kind"/g)).toHaveLength(3);
+    expect(off.match(/name="kind"/g)).toHaveLength(4);
   });
 
   it("has a status region that is empty until saved", () => {

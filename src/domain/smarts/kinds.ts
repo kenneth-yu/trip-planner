@@ -1,8 +1,8 @@
-export const TIP_KINDS = ["airport", "bags", "sleep", "arrival", "border"] as const;
+export const TIP_KINDS = ["airport", "bags", "sleep", "arrival", "border", "same_room"] as const;
 
 export type TipKind = (typeof TIP_KINDS)[number];
 
-export const LISTED_TIP_KINDS = ["airport", "bags", "sleep"] as const;
+export const LISTED_TIP_KINDS = ["airport", "bags", "sleep", "same_room"] as const;
 
 export const TIP_KIND_LABELS: Record<TipKind, string> = {
   airport: "When to leave for the airport",
@@ -10,6 +10,7 @@ export const TIP_KIND_LABELS: Record<TipKind, string> = {
   sleep: "Sleep on long flights",
   arrival: "Plans right after a long flight",
   border: "Border crossings",
+  same_room: "Back-to-back bookings at one hotel",
 };
 
 export const TIP_KIND_NAMES: Record<TipKind, string> = {
@@ -18,6 +19,7 @@ export const TIP_KIND_NAMES: Record<TipKind, string> = {
   sleep: "Sleep",
   arrival: "Arrival day",
   border: "Border crossing",
+  same_room: "Back-to-back booking",
 };
 
 export function kindsOffAfterSave(currentOff: readonly TipKind[], shown: readonly string[]): TipKind[] {
