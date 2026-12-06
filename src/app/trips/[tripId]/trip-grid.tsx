@@ -48,7 +48,8 @@ export function TripGridView({ grid, dayHref, itemHref, selectedKey, checkHref }
               <b>{s.where}</b>
               <span className={styles.srOnly}>{`, ${s.dates}, `}</span>
               <span>
-                {s.nights} night{s.nights === 1 ? "" : "s"}, {s.stays.join(" and ")}
+                {s.nights} night{s.nights === 1 ? "" : "s"}
+                {s.city && `, ${s.stays.join(" and ")}`}
               </span>
             </a>
           </div>

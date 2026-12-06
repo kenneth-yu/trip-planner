@@ -153,3 +153,7 @@
     position: static;
   }
 }
+
+.neutral {
+  --city: var(--muted);
+}

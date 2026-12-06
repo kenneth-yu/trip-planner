@@ -35,6 +35,11 @@ describe("resolving a place to a time zone", () => {
       expect(keptCity({ city: "Tokyo" }, { address: "12 Some Road, South Korea" })).toEqual({ address: "12 Some Road, South Korea" });
     });
 
+    it("drops the old city when the new address names another city in the same time zone", () => {
+      expect(keptCity({ city: "Tokyo" }, { address: "245-2 Kurumayacho, Nakagyo-ku, Kyoto, Japan" })).toEqual({ address: "245-2 Kurumayacho, Nakagyo-ku, Kyoto, Japan" });
+      expect(keptCity({ city: "Tokyo" }, { address: "1-1-1 Namba, Chuo-ku, Osaka, Japan" })).toEqual({ address: "1-1-1 Namba, Chuo-ku, Osaka, Japan" });
+    });
+
     it("drops the old city when the new address cannot be read", () => {
       expect(keptCity({ city: "Tokyo" }, { address: "12 Nowhere Lane" })).toEqual({ address: "12 Nowhere Lane" });
     });

@@ -403,6 +403,13 @@ describe("editing a place keeps a city that still applies (WP-96)", () => {
     expect((await titled(ctx, kenny, "Hotel Resol Ueno")).location?.city).toBe("Tokyo");
   });
 
+  it("never stamps Tokyo on a Kyoto address sent with no city", async () => {
+    const { ctx } = await testContext();
+    const hotel = await titled(ctx, kenny, "Hotel Resol Ueno");
+    await updateItem(ctx, TRIP_ID, hotel.id, kenny, { location: { name: "Hotel Resol Ueno", address: "245-2 Kurumayacho, Nakagyo-ku, Kyoto, Japan" } });
+    expect((await titled(ctx, kenny, "Hotel Resol Ueno")).location?.city).toBeUndefined();
+  });
+
   it("leaves the city empty when the new address is in another time zone", async () => {
     const { ctx } = await testContext();
     const hotel = await titled(ctx, kenny, "Hotel Resol Ueno");

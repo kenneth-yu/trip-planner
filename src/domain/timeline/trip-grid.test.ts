@@ -7,7 +7,7 @@ import { DateTime } from "../time/luxon";
 import { fromLocal, localDateKey } from "../time/format";
 import { mapCalendarEvent, type CalendarEvent } from "../import/calendar-event";
 import type { Item } from "../types";
-import { buildTripGrid, dayStrip, drawnOnOverview, firstClause, halfDays, phoneChecks, phoneOverview, pickDay, spanText, tripSpan, upNext } from "./trip-grid";
+import { buildTripGrid, CITY_TONES, dayStrip, drawnOnOverview, firstClause, halfDays, NO_CITY_TONE, phoneChecks, phoneOverview, pickDay, spanText, toneOf, tripSpan, upNext } from "./trip-grid";
 
 const NY = "America/New_York";
 const now = new Date(FIXTURE_TODAY).getTime();
@@ -83,10 +83,10 @@ describe("trip grid on the fixture trip", () => {
       expect(row("2026-12-10").sleeping).toBe("Hong Kong until Sun Dec 13");
       expect(row("2026-12-10").label).toMatch(/^Thu Dec 10, sleeping in Hong Kong until Sun Dec 13, /);
       expect(row("2026-12-13").bar).toEqual([
-        { cityIndex: 1, first: false, last: true },
-        { cityIndex: 0, first: true, last: false },
+        { tone: 1, first: false, last: true },
+        { tone: 0, first: true, last: false },
       ]);
-      expect(row("2026-12-15").bar).toEqual([{ cityIndex: 0, first: false, last: true }, null]);
+      expect(row("2026-12-15").bar).toEqual([{ tone: 0, first: false, last: true }, null]);
       expect(row("2026-12-01").bar).toEqual([null, null]);
     });
   });
@@ -421,14 +421,17 @@ describe("stays whose place is an address only (WP-96)", () => {
 
     it("is labelled with the stay's name, has no city colour and points at the stay", () => {
       expect(stanford).toMatchObject({ city: null, cityIndex: null, where: "Stanford Hotel", nights: 1, stayId: "00000000-0000-4000-8400-000000000005" });
-      expect(stanford.label).toBe("Sat Dec 5 to Sun Dec 6, 1 night, Stanford Hotel");
+      expect(stanford.label).toBe("Stanford Hotel, Sat Dec 5 to Sun Dec 6, 1 night");
       expect(g.nights[g.days.findIndex((d) => d.key === "2026-12-05")]).toBeNull();
     });
 
     it("shows on the phone overview and the day strip", () => {
       const row = present(phoneOverview(g, [], "2026-12-01").rows.find((r) => r.key === "2026-12-05"));
       expect(row).toMatchObject({ night: "city", city: "Stanford Hotel", cityIndex: null, sleeping: "Stanford Hotel until Sun Dec 6" });
-      expect(dayStrip(g).find((d) => d.key === "2026-12-05")).toMatchObject({ city: "Stanford Hotel", cityIndex: null });
+      expect(row.bar).toEqual([{ tone: 0, first: false, last: true }, { tone: NO_CITY_TONE, first: true, last: false }]);
+      const next = present(phoneOverview(g, [], "2026-12-01").rows.find((r) => r.key === "2026-12-06"));
+      expect(next.bar[0]).toEqual({ tone: NO_CITY_TONE, first: false, last: true });
+      expect(dayStrip(g).find((d) => d.key === "2026-12-05")).toMatchObject({ city: "Stanford Hotel", tone: NO_CITY_TONE });
     });
 
     it("joins a neighbouring run only when it is the same stay", () => {
@@ -438,5 +441,13 @@ describe("stays whose place is an address only (WP-96)", () => {
       expect(next.sleep.filter((s) => s.city === null).map((s) => [s.where, g.days[s.from].day, s.nights])).toEqual([["Stanford Hotel", "5", 1], ["Mumian Hotel Luohu", "6", 4]]);
       expect(next.sleep.map((s) => s.where)).toEqual(["Tokyo", "Stanford Hotel", "Mumian Hotel Luohu", "Hong Kong", "Tokyo"]);
     });
+  });
+});
+
+describe("tones for the phone's city bars", () => {
+  it("wrap the city palette and give a stay with no city the tone after it", () => {
+    expect([0, 4, 5, 7].map((cityIndex) => toneOf({ cityIndex }))).toEqual([0, 4, 0, 2]);
+    expect(toneOf({ cityIndex: null })).toBe(NO_CITY_TONE);
+    expect(NO_CITY_TONE).toBe(CITY_TONES);
   });
 });

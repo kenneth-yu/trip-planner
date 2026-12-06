@@ -176,7 +176,7 @@
 .noCity {
   --city: var(--bubble);
   --on-city: var(--text);
-  border: 1px solid var(--rule);
+  border: 1px solid var(--muted);
 }
 
 .unsure {

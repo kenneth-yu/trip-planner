@@ -178,8 +178,8 @@ export function keptCity<T extends { name?: string; address?: string; city?: str
   const old = resolvePlace({ city: before.city });
   const text = [after.address, after.name].filter(Boolean).join(", ");
   const now = text ? resolvePlace({ address: text }) : null;
-  const sameZone = old.status !== "unknown" && now !== null && now.status !== "unknown" && now.zone === old.zone;
-  return sameZone ? { ...after, city: before.city } : after;
+  const noCitySameZone = old.status !== "unknown" && now !== null && now.status !== "unknown" && now.city === null && now.zone === old.zone;
+  return noCitySameZone ? { ...after, city: before.city } : after;
 }
 
 export interface PlaceContext {

@@ -33,6 +33,13 @@ export interface SleepSpan {
   draft: boolean;
 }
 
+export const CITY_TONES = 5;
+export const NO_CITY_TONE = CITY_TONES;
+
+export function toneOf(span: Pick<SleepSpan, "cityIndex">): number {
+  return span.cityIndex === null ? NO_CITY_TONE : span.cityIndex % CITY_TONES;
+}
+
 export interface HalfDays {
   start: number;
   end: number;
@@ -44,8 +51,10 @@ export function halfDays(checkInDay: number, checkOutDay: number, dayCount: numb
 
 const dayLabel = (key: string) => DateTime.fromISO(key).toFormat("ccc LLL d", { locale: "en-US" });
 
-function sleepingLine(span: Pick<SleepSpan, "city" | "dates" | "nights" | "stays">): string {
-  return [span.city, span.dates, `${span.nights} ${span.nights === 1 ? "night" : "nights"}`, span.stays.join(" and ")].filter(Boolean).join(", ");
+const nightsText = (span: Pick<SleepSpan, "nights">) => `${span.nights} ${span.nights === 1 ? "night" : "nights"}`;
+
+function sleepingLine(span: Pick<SleepSpan, "city" | "where" | "dates" | "nights" | "stays">): string {
+  return [span.where, span.dates, nightsText(span), ...(span.city ? [span.stays.join(" and ")] : [])].join(", ");
 }
 
 export interface TravelEntry {
@@ -114,12 +123,12 @@ function nightKeys(stay: VisibleItem): string[] {
 }
 
 function sleepSpans(stays: VisibleItem[], keys: string[], cities: string[]): SleepSpan[] {
-  const covers = (key: string) => (s: VisibleItem) => nightKeys(s).includes(key);
-  const byNight = keys.map((key) => stays.find((s) => itemCity(s) && covers(key)(s)) ?? stays.find(covers(key)) ?? null);
+  const placed = stays.map((stay) => ({ stay, nights: new Set(nightKeys(stay)), city: itemCity(stay) }));
+  const byNight = keys.map((key) => placed.find((p) => p.city && p.nights.has(key)) ?? placed.find((p) => p.nights.has(key)) ?? null);
   const runs: Omit<SleepSpan, "start" | "end" | "dates" | "checkOut" | "label">[] = [];
-  byNight.forEach((stay, i) => {
-    if (!stay) return;
-    const city = itemCity(stay);
+  byNight.forEach((night, i) => {
+    if (!night) return;
+    const { stay, city } = night;
     const name = stay.stay?.propertyName ?? stay.title;
     const stayId = city ? null : stay.id;
     const last = runs.at(-1);
@@ -342,7 +351,7 @@ export interface StripDay {
   weekday: string;
   day: string;
   month: string | null;
-  cityIndex: number | null;
+  tone: number | null;
   city: string | null;
   busy: boolean;
   needsAttention: boolean;
@@ -357,7 +366,7 @@ export function dayStrip(grid: TripGrid): StripDay[] {
       weekday: d.weekday,
       day: d.day,
       month: d.month,
-      cityIndex: night ? night.cityIndex : null,
+      tone: night ? toneOf(night) : null,
       city: night ? night.where : null,
       busy: grid.plans[i].length > 0 || grid.travel[i].some((t) => t.kind !== "missing" && t.kind !== "other"),
       needsAttention: grid.travel[i].some((t) => t.kind === "missing") || grid.unsure.some((u) => u.from <= i && i < u.to),
@@ -449,10 +458,11 @@ export interface OverviewRow {
   label: string;
 }
 
-export type BarHalf = { cityIndex: number; first: boolean; last: boolean } | null;
+export type BarHalf = { tone: number; first: boolean; last: boolean } | null;
 
-function barHalves(cities: (number | null)[]): BarHalf[] {
-  return cities.map((cityIndex, i) => (cityIndex === null ? null : { cityIndex, first: cities[i - 1] !== cityIndex, last: cities[i + 1] !== cityIndex }));
+function barHalves(spans: (SleepSpan | null)[]): BarHalf[] {
+  const runs = spans.map((span) => (span ? (span.cityIndex ?? span.key) : null));
+  return spans.map((span, i) => (span ? { tone: toneOf(span), first: runs[i - 1] !== runs[i], last: runs[i + 1] !== runs[i] } : null));
 }
 
 export type OverviewPhase = "before" | "during" | "after";
@@ -494,7 +504,7 @@ function candidatesFor(grid: TripGrid, i: number, checks: PhoneCheck[], gapAncho
 export function phoneOverview(grid: TripGrid, checks: PhoneCheck[], todayKey: string, gapAnchors: Record<string, string> = {}): PhoneOverview {
   const lastIndex = grid.days.length - 1;
   const nightOf = (i: number) => grid.sleep.find((s) => s.from <= i && i < s.to) ?? null;
-  const halves = barHalves(grid.days.flatMap((_, i) => [nightOf(i - 1)?.cityIndex ?? null, nightOf(i)?.cityIndex ?? null]));
+  const halves = barHalves(grid.days.flatMap((_, i) => [nightOf(i - 1), nightOf(i)]));
   const rows = grid.days.map((d, i): OverviewRow => {
     const span = nightOf(i);
     const morning = nightOf(i - 1);

@@ -254,7 +254,7 @@ describe("a stay with no readable city (WP-96)", () => {
     const finding = allFindings(wholeTripView(projectTrip(agg, kenny))).find((f) => f.kind === "stay_city_unknown");
     const stanford = fixtureItem(agg, byTitle("Stanford Hotel"));
     expect(finding).toMatchObject({ sentence: SENTENCE, itemIds: [stanford.id] });
-    expect(finding?.actions).toEqual({ fixes: [{ kind: "link", label: "Edit place", href: `/trips/${TRIP_ID}/items/${stanford.id}/edit?focus=place` }], dismissLabel: "Leave it as is" });
+    expect(finding?.actions).toEqual({ fixes: [{ kind: "link", label: "Edit place", href: `/trips/${TRIP_ID}/items/${stanford.id}/edit?focus=place` }], dismissLabel: "I know where it is" });
   });
 
   it("says nothing for Hong Kong stays whose place is an address only", () => {
@@ -269,6 +269,25 @@ describe("a stay with no readable city (WP-96)", () => {
     expect(sentences(agg).join(" ")).not.toContain("Stanford");
     const jacob: Requester = { kind: "member", userId: USERS.jacob.id, homeZone: NY };
     expect(sentences(agg, jacob)).toContain(SENTENCE);
+  });
+
+  it("stays quiet for a Not sure yet stay, such as the fixture's Stay at Total, which has no city", () => {
+    const total = fixtureItem(buildFixtureTrip(), byTitle("Stay at Total"));
+    expect([total.status, total.location?.city]).toEqual(["needs_review", undefined]);
+    expect(runChecks(projectTrip(buildFixtureTrip(), kenny)).filter((f) => f.kind === "stay_city_unknown")).toEqual([]);
+  });
+
+  it("stays quiet for a stay already flagged as an unsure place, which gets that line instead", () => {
+    const agg = withoutCity();
+    agg.items = agg.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, flags: ["We could not tell where 118 Soy Street is."] } : i));
+    const kinds = runChecks(projectTrip(agg, kenny)).filter((f) => f.itemIds.includes(fixtureItem(agg, byTitle("Stanford Hotel")).id)).map((f) => f.kind);
+    expect(kinds).toContain("unsure_place");
+    expect(kinds).not.toContain("stay_city_unknown");
+  });
+
+  it("comes after the booking problems", () => {
+    const kinds = byImportance(runChecks(projectTrip(withoutCity(), kenny))).map((f) => f.kind);
+    expect(kinds.at(-1)).toBe("stay_city_unknown");
   });
 
   it("has no fix for someone who cannot edit", () => {

@@ -439,7 +439,6 @@ export const CHECKS: ((view: PersonalTripView) => Finding[])[] = [
 const PRIORITY: CheckKind[] = [
   "records_disagree",
   "unsure_place",
-  "stay_city_unknown",
   "likely_duplicate_stay",
   "stay_after_leaving",
   "overlapping_stays",
@@ -452,6 +451,7 @@ const PRIORITY: CheckKind[] = [
   "plan_outside_places",
   "airport_switch",
   "busy_overlap",
+  "stay_city_unknown",
 ];
 
 export function byImportance<T extends Pick<Finding, "kind">>(findings: T[]): T[] {
