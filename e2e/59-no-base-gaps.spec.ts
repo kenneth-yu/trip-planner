@@ -18,6 +18,7 @@ const OUT_DAY_TEXT = `Probably 8 hours with no room on ${header(LEAVE)}: check-o
 const OUT_DAY = new RegExp(`^${escape(OUT_DAY_TEXT)}`);
 const IN_DAY = new RegExp(`^${escape(`8 hours with no room on ${header(LAND)}: land at 5:25am, check-in from 3:00pm.`)}`);
 const AIRPORT_TIP = "Be at the airport by 7:55pm.";
+const airportTip = (page: Page) => page.getByRole("note", { name: "Tip" }).filter({ hasText: AIRPORT_TIP });
 
 let trip = "";
 const deadlines = () => `${trip}/deadlines`;
@@ -142,7 +143,8 @@ test("one window, one line: the day of the flight home has neither the Store you
   const kenny = await pageSignedInAs("kenny", `${trip}?day=${LEAVE}`);
   await expect(kenny.getByText(/Check-out|Check out/).filter({ visible: true }).first()).toBeVisible();
   await expect(kenny.getByText(/hours between check-out and leaving/)).toHaveCount(0);
-  await expect(kenny.getByText(AIRPORT_TIP)).toHaveCount(0);
+  await expect(kenny.getByText(/NH ?160/).filter({ visible: true }).first()).toBeVisible();
+  await expect(airportTip(kenny)).toHaveCount(0);
 });
 
 test("I have a plan for it hides the check for the trip, leaves the Worth a look count, Undo brings it back, and while it is hidden the airport tip is back", async ({ pageSignedInAs }) => {
@@ -164,7 +166,7 @@ test("I have a plan for it hides the check for the trip, leaves the Worth a look
   await check(kenny, OUT_DAY).getByRole("button", { name: /^I have a plan for it/ }).click();
   await expect.poll(() => worthALook(kenny)).toBe(before - 1);
   await kenny.goto(`${trip}?day=${LEAVE}`);
-  await expect(kenny.getByText(AIRPORT_TIP).filter({ visible: true }).first()).toBeVisible();
+  await expect(airportTip(kenny).filter({ visible: true }).first()).toBeVisible();
   await kenny.goto(deadlines());
   await kenny.getByText(/^Hidden \(\d+\)$/).click();
   const entry = kenny.getByRole("listitem").filter({ hasText: OUT_DAY_TEXT });
