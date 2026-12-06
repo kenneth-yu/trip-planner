@@ -14,7 +14,7 @@ const NEW_FORMS: Record<string, string[]> = {
   "Stanford Hotel": ["118 Soy Street, Mong Kok, Kowloon, Hong Kong SAR", "Stanford Hotel, Soy Street, Mong Kok, Hong Kong"],
   "Mumian Hotel Luohu": ["No.1001 Baoan South Road, Luohu District, Shenzhen, China 518001", "Luohu District, Shenzhen, Guangdong"],
   "Cordis, 555 Shanghai Street": ["555 Shanghai Street, Mong Kok, Kowloon, Hong Kong", "Cordis, 555 Shanghai Street, Hong Kong SAR"],
-  "Stay at Total (USD) $1,183.22": ["Queen beds, 4Rms beside MTR"],
+  "Stay at Total (USD) $1,183.22": ["Bright 2BR flat near MTR"],
 };
 
 const STAYS = buildFixtureTrip().items.filter((i) => i.type === "stay");

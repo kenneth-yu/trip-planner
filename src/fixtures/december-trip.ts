@@ -47,7 +47,7 @@ const FixtureItem = z.discriminatedUnion("type", [
     private: z.array(z.object({ traveler: TravelerKey, seat: z.string().optional(), confirmationCode: z.string().optional() })).optional(),
     ...Common,
   }),
-  z.object({ type: z.literal("stay"), title: z.string(), city: z.string().nullable(), kind: z.enum(["hotel", "rental", "other"]).optional(), lateArrivalCutoff: z.string().optional(), ...Common }),
+  z.object({ type: z.literal("stay"), title: z.string(), city: z.string().nullable(), kind: z.enum(["hotel", "rental", "other"]), lateArrivalCutoff: z.string().optional(), ...Common }),
   z.object({ type: z.literal("plan"), title: z.string(), city: z.string().nullable(), ...Common }),
 ]);
 type FixtureItem = z.infer<typeof FixtureItem>;
@@ -89,7 +89,7 @@ function toItem(raw: unknown, i: number): Item {
     flight: f.type === "flight" ? { flightNumber: f.flightNumber, airline: f.airline, fromAirport: f.from, toAirport: f.to } : undefined,
     stay:
       f.type === "stay"
-        ? { propertyName: title, kind: f.kind ?? (/airbnb/i.test(title) ? "rental" : /hotel/i.test(title) ? "hotel" : "other"), lateArrivalCutoff: f.lateArrivalCutoff }
+        ? { propertyName: title, kind: f.kind, lateArrivalCutoff: f.lateArrivalCutoff }
         : undefined,
     travelerIds: f.travelers.map((t) => TRAVELERS[t]),
     visibility: "everyone",

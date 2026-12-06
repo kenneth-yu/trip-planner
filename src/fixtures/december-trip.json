@@ -104,7 +104,7 @@
     {
       "calendar": "kenny primary (from Gmail)",
       "eventType": "fromGmail",
-      "summary": "Stay at Queen beds, 4Rms beside MTR grand 14ppls 2 bathrm",
+      "summary": "Stay at Bright 2BR flat near MTR",
       "start": { "date": "2026-12-10" },
       "end": { "date": "2026-12-14" },
       "location": "",
@@ -154,7 +154,7 @@
         "private": [ { "traveler": "kenny", "seat": "30K", "confirmationCode": "PLACEHOLDER_A" },
                      { "traveler": "jacob", "seat": "30C", "confirmationCode": "PLACEHOLDER_B" } ] },
 
-      { "type": "stay", "title": "Hotel Resol Ueno", "city": "Tokyo",
+      { "type": "stay", "title": "Hotel Resol Ueno", "city": "Tokyo", "kind": "hotel",
         "start": { "local": "2026-12-02T15:00", "zone": "Asia/Tokyo" },
         "end": { "local": "2026-12-05T11:00", "zone": "Asia/Tokyo" },
         "travelers": ["kenny", "jacob"],
@@ -173,7 +173,7 @@
         "travelers": ["kenny", "jacob"],
         "importConflict": { "field": "start", "values": ["08:50", "09:00"] } },
 
-      { "type": "stay", "title": "Stanford Hotel", "city": "Hong Kong",
+      { "type": "stay", "title": "Stanford Hotel", "city": "Hong Kong", "kind": "hotel",
         "start": { "local": "2026-12-05T15:00", "zone": "Asia/Hong_Kong" },
         "end": { "local": "2026-12-06T11:00", "zone": "Asia/Hong_Kong", "estimated": true },
         "travelers": ["kenny", "jacob"] },
@@ -188,7 +188,7 @@
         "end": { "local": "2026-12-05T19:45", "zone": "Asia/Hong_Kong" },
         "travelers": ["kenny", "jacob"] },
 
-      { "type": "stay", "title": "Mumian Hotel Luohu", "city": "Shenzhen",
+      { "type": "stay", "title": "Mumian Hotel Luohu", "city": "Shenzhen", "kind": "hotel",
         "start": { "local": "2026-12-06T14:00", "zone": "Asia/Shanghai" },
         "end": { "local": "2026-12-10T12:00", "zone": "Asia/Shanghai" },
         "travelers": ["kenny", "jacob"],
@@ -199,9 +199,9 @@
         "end": { "local": "2026-12-13T11:00", "zone": "Asia/Hong_Kong" },
         "travelers": ["kenny", "jacob"],
         "deadlines": [ { "kind": "partial_refund", "local": "2026-12-03T14:00", "zone": "Asia/Hong_Kong", "consequence": "Only a partial refund before this, none after" } ],
-        "note": "The Gmail event 'Stay at Queen beds, 4Rms beside MTR...' should match and merge into this item." },
+        "note": "The Gmail event 'Stay at Bright 2BR flat near MTR' should match and merge into this item." },
 
-      { "type": "stay", "title": "Stay at Total (USD) $1,183.22", "city": null,
+      { "type": "stay", "title": "Stay at Total (USD) $1,183.22", "city": null, "kind": "other",
         "start": { "local": "2026-12-10T15:00", "zone": "Asia/Hong_Kong", "estimated": true },
         "end": { "local": "2026-12-13T11:00", "zone": "Asia/Hong_Kong", "estimated": true },
         "travelers": ["kenny"],
@@ -213,7 +213,7 @@
         "end": { "local": "2026-12-13T15:30", "zone": "Asia/Tokyo" },
         "travelers": ["kenny", "jacob"] },
 
-      { "type": "stay", "title": "Hotel Resol Ueno", "city": "Tokyo",
+      { "type": "stay", "title": "Hotel Resol Ueno", "city": "Tokyo", "kind": "hotel",
         "start": { "local": "2026-12-13T15:00", "zone": "Asia/Tokyo" },
         "end": { "local": "2026-12-15T11:00", "zone": "Asia/Tokyo", "estimated": true },
         "travelers": ["kenny", "jacob"] },

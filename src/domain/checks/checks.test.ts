@@ -158,9 +158,9 @@ describe("the same booking, two records", () => {
     agg.items.push({
       ...airbnb,
       id: "gmail-copy",
-      title: "Stay at Queen beds, 4Rms beside MTR",
-      stay: { propertyName: "Stay at Queen beds, 4Rms beside MTR", kind: "other" },
-      location: { name: "Stay at Queen beds", city: "Hong Kong", address },
+      title: "Stay at Bright 2BR flat near MTR",
+      stay: { propertyName: "Stay at Bright 2BR flat near MTR", kind: "other" },
+      location: { name: "Stay at Bright 2BR flat", city: "Hong Kong", address },
       startIsEstimated: true,
       endIsEstimated: true,
       deadlines: [],
@@ -175,7 +175,7 @@ describe("the same booking, two records", () => {
     const same = found.filter((f) => f.kind === "likely_duplicate_stay");
     expect(same.map((f) => f.sentence)).toEqual(["These look like the same booking: Cordis, 555 Shanghai Street."]);
     expect(same[0]?.actions).toEqual({
-      fixes: [{ kind: "apply", label: "Keep Cordis, 555 Shanghai Street", done: "Deleted Stay at Queen beds, 4Rms beside MTR.", op: { type: "delete", itemId: "gmail-copy" } }],
+      fixes: [{ kind: "apply", label: "Keep Cordis, 555 Shanghai Street", done: "Deleted Stay at Bright 2BR flat near MTR.", op: { type: "delete", itemId: "gmail-copy" } }],
       dismissLabel: "They're different",
     });
     expect(found.filter((f) => f.kind === "overlapping_stays" && f.itemIds.includes(airbnb.id) && f.itemIds.includes("gmail-copy"))).toEqual([]);
@@ -185,7 +185,7 @@ describe("the same booking, two records", () => {
     const { agg } = withGmailCopy("12 Austin Road, Kowloon");
     const found = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS });
     expect(found.filter((f) => f.kind === "likely_duplicate_stay")).toEqual([]);
-    expect(found.map((f) => f.sentence)).toContain("Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Queen beds, 4Rms beside MTR'.");
+    expect(found.map((f) => f.sentence)).toContain("Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Bright 2BR flat near MTR'.");
   });
 });
 
