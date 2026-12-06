@@ -22,7 +22,8 @@ const VIEWER = { id: "00000000-0000-4000-8100-000000000c02", name: "Mom Feldman"
 const viewer: Requester = { kind: "member", userId: VIEWER.id, homeZone: "America/New_York" };
 const linkVisitor: Requester = { kind: "link", homeZone: "UTC" };
 const RESOL_UENO_FIRST = "00000000-0000-4000-8400-000000000002";
-const BAGS = "8 hours between check-out and leaving. Store your bags?";
+const RESOL_UENO_LAST = "00000000-0000-4000-8400-000000000012";
+const BAGS = "2 hours between check-out and leaving. Store your bags?";
 
 type World = Awaited<ReturnType<typeof setup>>;
 
@@ -30,6 +31,7 @@ async function setup() {
   const world = await testContext();
   await world.db.insert(t.users).values({ id: VIEWER.id, name: VIEWER.name, email: "mom@example.com" });
   await world.db.insert(t.memberships).values({ tripId: TRIP_ID, userId: VIEWER.id, role: "viewer" });
+  await world.db.update(t.items).set({ endAt: new Date(fromLocal("2026-12-15T17:00", "Asia/Tokyo").at) }).where(eq(t.items.id, RESOL_UENO_LAST));
   return world;
 }
 
@@ -81,10 +83,10 @@ describe("dismissing a tip", () => {
     await dismissFlag(world.ctx, await viewOf(world, kenny), kenny, tip.anchor);
     expect((await tipsOf(world, kenny)).map((x) => x.line)).not.toContain(BAGS);
     const stay = present((await viewOf(world, kenny)).items.find((i) => i.id === tip.itemId));
-    await updateItem(world.ctx, TRIP_ID, stay.id, kenny, { end: fromLocal(`${stay.end.at.slice(0, 10)}T10:00`, stay.end.zone) });
+    await updateItem(world.ctx, TRIP_ID, stay.id, kenny, { end: fromLocal(`${stay.end.at.slice(0, 10)}T17:30`, stay.end.zone) });
     const back = present((await tipsOf(world, kenny)).find((x) => x.kind === "bags" && x.row === "check_out" && x.itemId === stay.id));
     expect(back.anchor).not.toBe(tip.anchor);
-    expect(back.line).toBe("9 hours between check-out and leaving. Store your bags?");
+    expect(back.line).toBe("2 hours between check-out and leaving. Store your bags?");
   });
 
   it("stores only an opaque anchor: no ids, times or words", async () => {
@@ -240,7 +242,7 @@ describe("the Hidden group", () => {
     const tip = await bagsTip(world, kenny);
     await dismissFlag(world.ctx, await viewOf(world, kenny), kenny, tip.anchor);
     const stay = present((await viewOf(world, kenny)).items.find((i) => i.id === tip.itemId));
-    await updateItem(world.ctx, TRIP_ID, stay.id, kenny, { end: fromLocal(`${stay.end.at.slice(0, 10)}T10:00`, stay.end.zone) });
+    await updateItem(world.ctx, TRIP_ID, stay.id, kenny, { end: fromLocal(`${stay.end.at.slice(0, 10)}T17:30`, stay.end.zone) });
     expect(await listHiddenFlags(world.ctx, await viewOf(world, kenny), kenny)).toEqual([]);
   });
 });
