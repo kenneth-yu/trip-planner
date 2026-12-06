@@ -81,6 +81,13 @@ describe("the night before a flight is spent in the departure city (WP-100)", ()
     expect(nowhere(agg)).toEqual([]);
   });
 
+  it("with only a red-eye that lands the evening before, nothing earlier and no stay, that night is still in its departure city", () => {
+    const agg = trip({ leaves: "2026-12-16T00:00", lands: ["2026-12-15T22:00", NY] });
+    agg.items = agg.items.filter(isNh160);
+    expect(nightStatuses(mine(agg))).toEqual([{ night: "2026-12-15", city: "Tokyo", zone: TOKYO, state: "open" }]);
+    expect(nowhere(agg)).toEqual(["Nowhere booked for the night of Dec 15 in Tokyo."]);
+  });
+
   it("a flight that lands the evening it leaves is slept off where it lands", () => {
     const onward = (nh160: Item): Item[] => [
       {

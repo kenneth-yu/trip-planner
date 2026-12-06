@@ -1,6 +1,6 @@
 import { DateTime } from "../time/luxon";
 import type { TripView, VisibleItem } from "../visibility/project";
-import { cityAfter, cityBefore, itemCity, whereAt } from "../time/days";
+import { cityAfter, cityBefore, itemCity, whereAt, type Whereabouts } from "../time/days";
 import { flightCities } from "../time/flight-card";
 import { formatClock, formatDayHeader, formatShortDate, fromLocal, instantMs, localDateKey, toLocal } from "../time/format";
 import { lookups, type Lookups } from "../time/lookups";
@@ -216,6 +216,13 @@ function groundAround(flying: VisibleItem | undefined, night: string, look: Look
   return null;
 }
 
+function beforeFirstArrival(where: Whereabouts, items: VisibleItem[], flights: VisibleItem[], bedTime: number, look: Lookups): { city: string | null; zone: Zone } | null {
+  if (where.kind !== "ground" || where.city !== null) return null;
+  if (items.some((i) => (i.type === "flight" || i.type === "transfer") && look.ms(i.end) <= bedTime)) return null;
+  const next = flights.find((f) => look.ms(f.start) > bedTime);
+  return next ? { city: flightCities(next).from, zone: next.start.zone } : null;
+}
+
 export function nightStatuses(view: Pick<TripView, "items" | "homeZone">): NightStatus[] {
   const look = lookups();
   const items = [...view.items].sort(byStart);
@@ -234,7 +241,7 @@ export function nightStatuses(view: Pick<TripView, "items" | "homeZone">): Night
     const zone = landed ? landed.end.zone : firstLanding.start.zone;
     const bedTime = DateTime.fromISO(`${night}T23:30`, { zone }).toMillis();
     const where = whereAt(bedTime, items, view.homeZone, look);
-    const ground = groundAround(flights.find((f) => look.ms(f.start) <= bedTime && bedTime < look.ms(f.end)), night, look);
+    const ground = groundAround(flights.find((f) => look.ms(f.start) <= bedTime && bedTime < look.ms(f.end)), night, look) ?? beforeFirstArrival(where, items, flights, bedTime, look);
     const covered = stayNights.some((n) => n.includes(night));
     if (ground) out.push({ night, ...ground, state: covered ? "covered" : "open" });
     else out.push({ night, city: where.city, zone: where.kind === "air" ? zone : where.zone, state: covered ? "covered" : where.kind === "air" ? "air" : "open" });
