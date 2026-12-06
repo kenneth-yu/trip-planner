@@ -6,6 +6,7 @@ import { exitMs, isDomesticFlight, leadMs, minutesMs } from "../timeline/travel-
 import type { TripView, VisibleItem } from "../visibility/project";
 import { TIP_KINDS, type TipKind } from "./kinds";
 import { sleepWindow } from "./sleep-window";
+import { NO_BASE_CHECK_HOURS, NO_BASE_TIP_HOURS } from "../checks/no-base";
 
 export { TIP_KINDS, type TipKind };
 
@@ -20,7 +21,7 @@ export interface SmartTip {
 }
 
 const HOUR = 3600_000;
-const GAP_HOURS = 2;
+const tipOnly = (wait: number) => wait >= NO_BASE_TIP_HOURS * HOUR && wait < NO_BASE_CHECK_HOURS * HOUR;
 
 const sharesTraveler = (a: VisibleItem, b: VisibleItem) => !a.travelerIds.length || !b.travelerIds.length || a.travelerIds.some((t) => b.travelerIds.includes(t));
 const sameCity = (a: string | null, b: string | null) => a !== null && b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -106,7 +107,7 @@ export function bagTips(view: TripView): SmartTip[] {
     if (arriving) {
       const ready = instantMs(arriving.end) + exitMs(arriving);
       const wait = checkInMs(stay) - ready;
-      if (wait >= GAP_HOURS * HOUR) {
+      if (tipOnly(wait)) {
         const readyLocal = DateTime.fromMillis(ready, { zone: stay.start.zone });
         const hours = wholeHours(wait);
         const checkIn = toLocal(stay.start);
@@ -129,7 +130,7 @@ export function bagTips(view: TripView): SmartTip[] {
       const toAirport = typeof minutes === "number" && minutes > 0 ? minutesMs(minutes) : 0;
       const leave = instantMs(departing.start) - leadMs(departing) - toAirport;
       const wait = leave - instantMs(stay.end);
-      if (wait >= GAP_HOURS * HOUR) {
+      if (tipOnly(wait)) {
         const hours = wholeHours(wait);
         const leaveLocal = DateTime.fromMillis(leave, { zone: stay.end.zone });
         const checkOut = toLocal(stay.end);

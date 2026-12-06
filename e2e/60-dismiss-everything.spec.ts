@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { DECEMBER_TRIP } from "./trips";
+import { DECEMBER_TRIP, readStayTime, setStayTime, type StayTime } from "./trips";
 
 test.setTimeout(240_000);
 
@@ -35,16 +35,23 @@ async function addFlight(page: Page, tripUrl: string, flight: { number: string; 
   await expect(page).toHaveURL(/added=/);
 }
 
-async function setCheckOut(page: Page, time: string): Promise<void> {
-  await page.goto(`/trips/${DECEMBER_TRIP}/items/${RESOL_UENO_LAST}/edit`);
-  await page.locator("[name=checkOutTime]").fill(time);
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
-}
+const setCheckOut = (page: Page, time: string | StayTime) => setStayTime(page, DECEMBER_TRIP, RESOL_UENO_LAST, "checkOutTime", time);
 
 test("Got it hides the Dec 15 Store your bags? tip for Kenny only, Undo and Show again bring it back, and a new check-out time brings it back too", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", day15);
   const jacob = await pageSignedInAs("jacob", day15);
+  const before = await readStayTime(kenny, DECEMBER_TRIP, RESOL_UENO_LAST, "checkOutTime");
+  try {
+    await setCheckOut(kenny, "17:00");
+    await kenny.goto(day15);
+    await bagsTipFlow(kenny, jacob);
+  } finally {
+    await setCheckOut(kenny, before);
+  }
+});
+
+async function bagsTipFlow(kenny: Page, jacob: Page): Promise<void> {
+  await jacob.reload();
   await expect(bagsTip(kenny)).toBeVisible();
 
   const gotIt = bagsTip(kenny).getByRole("button", { name: /^Got it: \d+ hours between check-out and leaving/ });
@@ -82,16 +89,10 @@ test("Got it hides the Dec 15 Store your bags? tip for Kenny only, Undo and Show
 
   await bagsTip(kenny).getByRole("button", { name: /^Got it:/ }).click();
   await expect(hidden).toBeVisible();
-  await kenny.goto(`/trips/${DECEMBER_TRIP}/items/${RESOL_UENO_LAST}/edit`);
-  const before = await kenny.locator("[name=checkOutTime]").inputValue();
-  try {
-    await setCheckOut(kenny, "10:00");
-    await kenny.goto(day15);
-    await expect(bagsTip(kenny)).toBeVisible();
-  } finally {
-    await setCheckOut(kenny, before);
-  }
-});
+  await setCheckOut(kenny, "17:30");
+  await kenny.goto(day15);
+  await expect(bagsTip(kenny)).toBeVisible();
+}
 
 test("a Where you'll sleep hint and warning dismiss the same way, and leave after 10 seconds", async ({ pageSignedInAs, browser }) => {
   const name = "Hong Kong, dismissed";
