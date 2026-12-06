@@ -47,7 +47,7 @@ describe("trip grid on the fixture trip", () => {
       const airbnb = span("Hong Kong", "2026-12-10");
       expect([airbnb.start, airbnb.end]).toEqual([mid("2026-12-10"), mid("2026-12-13")]);
       expect(airbnb.dates).toBe("Thu Dec 10 to Sun Dec 13");
-      expect(airbnb.label).toBe("Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Airbnb, 528 Nathan Road");
+      expect(airbnb.label).toBe("Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Cordis, 555 Shanghai Street");
     });
 
     it("a 1 night stay covers half of each of its two days", () => {
@@ -369,7 +369,7 @@ describe("Sleeping in, with a Gmail stay in place of the Airbnb (the owner's sha
   const gmailStay: CalendarEvent = { summary: "Stay at Two bedroom flat beside MTR (Hong Kong)", eventType: "fromGmail", start: { date: "2026-12-10" }, end: { date: "2026-12-14" } };
   const sleepWith = (event: CalendarEvent) => {
     const agg = buildFixtureTrip();
-    const airbnb = present(agg.items.find((i) => i.title.startsWith("Airbnb")));
+    const airbnb = present(agg.items.find((i) => i.title.startsWith("Cordis")));
     const { proposed } = mapCalendarEvent(event, { travelerIds: airbnb.travelerIds, homeZone: NY });
     const stay: Item = { ...airbnb, title: proposed.title, start: proposed.start, end: proposed.end, startIsEstimated: true, endIsEstimated: true, location: proposed.location, stay: proposed.stay, status: "confirmed" };
     agg.items = agg.items.filter((i) => !i.title.startsWith("Stay at Total")).map((i) => (i.id === airbnb.id ? stay : i));
@@ -395,7 +395,7 @@ describe("Sleeping in, with a Gmail stay in place of the Airbnb (the owner's sha
 describe("stays whose place is an address only (WP-96)", () => {
   const ADDRESSES: Record<string, string> = {
     "Stanford Hotel": "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong",
-    "Airbnb, 528 Nathan Road": "Onward Building, 528 Nathan Road, Kowloon, Hong Kong",
+    "Cordis, 555 Shanghai Street": "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong",
   };
   const withPlaces = (place: (item: Item) => Item["location"]) => {
     const agg = buildFixtureTrip();

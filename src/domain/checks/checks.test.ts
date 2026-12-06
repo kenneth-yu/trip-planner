@@ -17,7 +17,7 @@ describe("checks on the fixture trip", () => {
 
   it("finds exactly the expected problems", () => {
     expect(found).toEqual([
-      "Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Total (USD) $1,183.22'.",
+      "Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Total (USD) $1,183.22'.",
       "8 hours with no room on Wed Dec 2: land at 5:25am, check-in from 3:00pm.",
       "Probably 8 hours with no room on Tue Dec 15: check-out at 11:00am, be at the airport by 7:55pm.",
       "You land at Haneda on Dec 2 but fly out of Narita on Dec 5.",
@@ -31,7 +31,7 @@ describe("checks on the fixture trip", () => {
     const agg = buildFixtureTrip();
     const first = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS })[0];
     expect(runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS, dismissedKeys: new Set([first.key]) })).toHaveLength(found.length - 1);
-    fixtureItem(agg, byTitle("Airbnb")).updatedAt = "2026-11-27T00:00:00.000Z";
+    fixtureItem(agg, byTitle("Cordis")).updatedAt = "2026-11-27T00:00:00.000Z";
     expect(runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS, dismissedKeys: new Set([first.key]) })).toHaveLength(found.length);
   });
 
@@ -103,7 +103,7 @@ describe("a stay that outlasts its city", () => {
   const phantomNight = () => {
     const agg = buildFixtureTrip();
     agg.items = agg.items.filter((i) => !i.title.startsWith("Stay at Total"));
-    const airbnb = fixtureItem(agg, byTitle("Airbnb"));
+    const airbnb = fixtureItem(agg, byTitle("Cordis"));
     airbnb.end = fromLocal("2026-12-14T11:00", "Asia/Hong_Kong");
     airbnb.endIsEstimated = true;
     return { agg, airbnb };
@@ -113,10 +113,10 @@ describe("a stay that outlasts its city", () => {
     const { agg, airbnb } = phantomNight();
     const found = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS });
     const past = found.filter((f) => f.kind === "stay_after_leaving");
-    expect(past.map((f) => f.sentence)).toEqual(["Airbnb, 528 Nathan Road runs to Mon Dec 14, but you fly to Tokyo on Sun Dec 13."]);
+    expect(past.map((f) => f.sentence)).toEqual(["Cordis, 555 Shanghai Street runs to Mon Dec 14, but you fly to Tokyo on Sun Dec 13."]);
     expect(past[0]?.actions.dismissLabel).toBe("That's right");
     expect(past[0]?.actions.fixes).toEqual([
-      { kind: "apply", label: "End it on Dec 13", done: "Airbnb, 528 Nathan Road now ends Dec 13.", op: { type: "checkOut", itemId: airbnb.id, end: fromLocal("2026-12-13T11:00", "Asia/Hong_Kong") } },
+      { kind: "apply", label: "End it on Dec 13", done: "Cordis, 555 Shanghai Street now ends Dec 13.", op: { type: "checkOut", itemId: airbnb.id, end: fromLocal("2026-12-13T11:00", "Asia/Hong_Kong") } },
     ]);
   });
 
@@ -131,7 +131,7 @@ describe("a stay that outlasts its city", () => {
     const view = projectTrip(agg, kenny);
     const past = runChecks(view, { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "stay_after_leaving").map((f) => f.key);
     const found = runChecks(view, { nowMs: FIXTURE_TODAY_MS, dismissedKeys: new Set(past) });
-    expect(found.map((f) => f.sentence)).toContain("Two stays overlap Dec 13 to 14: Airbnb, 528 Nathan Road and 'Hotel Resol Ueno'.");
+    expect(found.map((f) => f.sentence)).toContain("Two stays overlap Dec 13 to 14: Cordis, 555 Shanghai Street and 'Hotel Resol Ueno'.");
     expect(allFindings(wholeTripView(view), { nowMs: FIXTURE_TODAY_MS, dismissedKeys: new Set(past) }).filter((f) => f.kind === "stay_after_leaving")).toHaveLength(1);
   });
 
@@ -153,8 +153,8 @@ describe("a stay that outlasts its city", () => {
 describe("the same booking, two records", () => {
   const withGmailCopy = (address: string) => {
     const agg = buildFixtureTrip();
-    const airbnb = fixtureItem(agg, byTitle("Airbnb"));
-    airbnb.location = { name: airbnb.title, city: "Hong Kong", address: "Onward Building, 528 Nathan Road, Kowloon, Hong Kong" };
+    const airbnb = fixtureItem(agg, byTitle("Cordis"));
+    airbnb.location = { name: airbnb.title, city: "Hong Kong", address: "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong" };
     agg.items.push({
       ...airbnb,
       id: "gmail-copy",
@@ -170,12 +170,12 @@ describe("the same booking, two records", () => {
   };
 
   it("reads as one booking with Keep for the fuller record, Undo-able delete of the other, and They're different", () => {
-    const { agg, airbnb } = withGmailCopy("528 Nathan Rd, Kowloon");
+    const { agg, airbnb } = withGmailCopy("555 Shanghai St, Mong Kok");
     const found = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS });
     const same = found.filter((f) => f.kind === "likely_duplicate_stay");
-    expect(same.map((f) => f.sentence)).toEqual(["These look like the same booking: Airbnb, 528 Nathan Road."]);
+    expect(same.map((f) => f.sentence)).toEqual(["These look like the same booking: Cordis, 555 Shanghai Street."]);
     expect(same[0]?.actions).toEqual({
-      fixes: [{ kind: "apply", label: "Keep Airbnb, 528 Nathan Road", done: "Deleted Stay at Queen beds, 4Rms beside MTR.", op: { type: "delete", itemId: "gmail-copy" } }],
+      fixes: [{ kind: "apply", label: "Keep Cordis, 555 Shanghai Street", done: "Deleted Stay at Queen beds, 4Rms beside MTR.", op: { type: "delete", itemId: "gmail-copy" } }],
       dismissLabel: "They're different",
     });
     expect(found.filter((f) => f.kind === "overlapping_stays" && f.itemIds.includes(airbnb.id) && f.itemIds.includes("gmail-copy"))).toEqual([]);
@@ -185,7 +185,7 @@ describe("the same booking, two records", () => {
     const { agg } = withGmailCopy("12 Austin Road, Kowloon");
     const found = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS });
     expect(found.filter((f) => f.kind === "likely_duplicate_stay")).toEqual([]);
-    expect(found.map((f) => f.sentence)).toContain("Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Queen beds, 4Rms beside MTR'.");
+    expect(found.map((f) => f.sentence)).toContain("Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Queen beds, 4Rms beside MTR'.");
   });
 });
 
@@ -217,24 +217,24 @@ describe("a shared street is not the same booking on its own", () => {
   });
 
   it.each([
-    ["Shop 3, 12 Nathan Rd, Kowloon", "Shop 3, 500 Nathan Road, Kowloon"],
-    ["Floor 2, 12 Nathan Rd, Kowloon", "Floor 2, 500 Nathan Road, Kowloon"],
-    ["528 Nathan Road, Kowloon", "380 Nathan Road, Kowloon"],
+    ["Shop 3, 12 Shanghai St, Mong Kok", "Shop 3, 500 Shanghai Street, Mong Kok"],
+    ["Floor 2, 12 Shanghai St, Mong Kok", "Floor 2, 500 Shanghai Street, Mong Kok"],
+    ["555 Shanghai Street, Mong Kok", "380 Shanghai Street, Mong Kok"],
   ])("%s and %s are an overlap, not one booking", (a, b) => {
-    expect(kinds(twoStays("Airbnb", "Hong Kong", [a, b], "Eaton HK"))).toEqual(["overlapping_stays"]);
+    expect(kinds(twoStays("Cordis", "Hong Kong", [a, b], "Eaton HK"))).toEqual(["overlapping_stays"]);
   });
 
   it("the same house number and street is", () => {
-    expect(kinds(twoStays("Airbnb", "Hong Kong", ["Shop 3, 528 Nathan Road, Kowloon", "Floor 2, 528 Nathan Rd., Kowloon"], "Eaton HK"))).toEqual(["likely_duplicate_stay"]);
+    expect(kinds(twoStays("Cordis", "Hong Kong", ["Shop 3, 555 Shanghai Street, Mong Kok", "Floor 2, 555 Shanghai St., Mong Kok"], "Eaton HK"))).toEqual(["likely_duplicate_stay"]);
   });
 });
 
 describe("They're different", () => {
   it("brings back the overlap once the same-booking line is dismissed", () => {
     const agg = buildFixtureTrip();
-    const airbnb = fixtureItem(agg, byTitle("Airbnb"));
-    agg.items.push({ ...airbnb, id: "gmail-copy", title: "Flat 528", stay: { propertyName: "Flat 528", kind: "rental" }, location: { name: "Flat 528", city: "Hong Kong", address: "528 Nathan Road, Kowloon" }, createdAt: "2026-12-01T00:00:00.000Z" });
-    airbnb.location = { name: airbnb.title, city: "Hong Kong", address: "Onward Building, 528 Nathan Rd, Kowloon" };
+    const airbnb = fixtureItem(agg, byTitle("Cordis"));
+    agg.items.push({ ...airbnb, id: "gmail-copy", title: "Flat 555", stay: { propertyName: "Flat 555", kind: "rental" }, location: { name: "Flat 555", city: "Hong Kong", address: "555 Shanghai Street, Mong Kok" }, createdAt: "2026-12-01T00:00:00.000Z" });
+    airbnb.location = { name: airbnb.title, city: "Hong Kong", address: "Cordis Hong Kong, 555 Shanghai St, Mong Kok" };
     const view = projectTrip(agg, kenny);
     const pair = (f: { itemIds: string[] }) => f.itemIds.includes(airbnb.id) && f.itemIds.includes("gmail-copy");
     const open = runChecks(view, { nowMs: FIXTURE_TODAY_MS }).filter(pair);

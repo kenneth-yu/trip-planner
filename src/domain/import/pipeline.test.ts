@@ -62,7 +62,7 @@ describe("importing the fixture's two calendars into an empty trip (phase 2 acce
     expect(dl("Hotel Resol Ueno")).toEqual(["free_cancellation 2026-11-28T23:59 Asia/Tokyo parsed"]);
     expect(dl("Head spa")).toEqual(["change 2026-11-29T10:00 Asia/Tokyo parsed"]);
     expect(dl("Mumian")).toEqual(["free_cancellation 2026-12-05T00:00 Asia/Shanghai parsed"]);
-    expect(dl("Airbnb")).toEqual(["partial_refund 2026-12-03T14:00 Asia/Hong_Kong parsed"]);
+    expect(dl("Cordis")).toEqual(["partial_refund 2026-12-03T14:00 Asia/Hong_Kong parsed"]);
   });
 
   it("stays read check in times and the late arrival cutoff", () => {

@@ -166,22 +166,22 @@ describe("two records for one booking that disagree on dates", () => {
 
 describe("the same booking from another source", () => {
   const existing = (address: string) => {
-    const airbnb = present(projectTrip(buildFixtureTrip(), { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" }).items.find((i) => i.title.startsWith("Airbnb")));
+    const airbnb = present(projectTrip(buildFixtureTrip(), { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" }).items.find((i) => i.title.startsWith("Cordis")));
     return { ...airbnb, id: "flat", title: "Flat at 9 Sample Road", stay: { propertyName: "Flat at 9 Sample Road", kind: "rental" as const }, location: { name: "Flat at 9 Sample Road", city: "Hong Kong", address } };
   };
 
   it("matches on the street address after normalising, building names dropped", () => {
-    expect(streetOf("Onward Building, 528 Nathan Road, Kowloon, Hong Kong")).toBe("528 nathan road");
-    expect(streetOf("528 Nathan Rd., Kowloon")).toBe("528 nathan road");
-    const [entry] = planCalendarImport([{ ...gmailStay, location: "528 Nathan Rd, Kowloon, Hong Kong" }], [existing("Onward Building, 528 Nathan Road, Kowloon, Hong Kong")], { calendarTravelers: {}, defaultTravelerIds: ["traveler-a"], homeZone: "America/New_York" });
+    expect(streetOf("Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong")).toBe("555 shanghai street");
+    expect(streetOf("555 Shanghai St., Mong Kok")).toBe("555 shanghai street");
+    const [entry] = planCalendarImport([{ ...gmailStay, location: "555 Shanghai St, Mong Kok, Hong Kong" }], [existing("Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong")], { calendarTravelers: {}, defaultTravelerIds: ["traveler-a"], homeZone: "America/New_York" });
     expect(present(entry).match).toMatchObject({ itemId: "flat", strength: "strong" });
   });
 
   it.each([
     ["Hotel Resol Ueno, Taito-ku, Tokyo 110-0005, Japan", "Mitsui Garden Ueno, Taito-ku, Tokyo 110-0005, Japan"],
-    ["Shop 3, 12 Nathan Rd, Kowloon", "Shop 3, 500 Nathan Road, Kowloon"],
-    ["Floor 2, 12 Nathan Rd, Kowloon", "Floor 2, 500 Nathan Road, Kowloon"],
-    ["528 Nathan Road, Kowloon", "380 Nathan Road, Kowloon"],
+    ["Shop 3, 12 Shanghai St, Mong Kok", "Shop 3, 500 Shanghai Street, Mong Kok"],
+    ["Floor 2, 12 Shanghai St, Mong Kok", "Floor 2, 500 Shanghai Street, Mong Kok"],
+    ["555 Shanghai Street, Mong Kok", "380 Shanghai Street, Mong Kok"],
   ])("%s and %s are not the same booking", (have, incoming) => {
     const [entry] = planCalendarImport([{ ...gmailStay, location: incoming }], [existing(have)], { calendarTravelers: {}, defaultTravelerIds: ["traveler-a"], homeZone: "America/New_York" });
     expect(present(entry).match).toBeNull();
@@ -190,14 +190,14 @@ describe("the same booking from another source", () => {
   it("reads only a house number plus a street as a street", () => {
     expect(streetOf("Hotel Resol Ueno, Taito-ku, Tokyo 110-0005, Japan")).toBeNull();
     expect(streetOf("Shop 3")).toBeNull();
-    expect(streetOf("Floor 2, 12 Nathan Rd")).toBe("12 nathan road");
+    expect(streetOf("Floor 2, 12 Shanghai St")).toBe("12 shanghai street");
     expect(streetOf("2/F, 380 Nathan Road")).toBe("380 nathan road");
     expect(streetOf("New York, NY 10001")).toBeNull();
     expect(streetOf("Hauptstraße 5, 10115 Berlin")).toBe("5 hauptstraße");
   });
 
   it("a different street is not the same booking", () => {
-    const [entry] = planCalendarImport([{ ...gmailStay, location: "12 Austin Road, Tsim Sha Tsui" }], [existing("Onward Building, 528 Nathan Road, Kowloon, Hong Kong")], { calendarTravelers: {}, defaultTravelerIds: ["traveler-a"], homeZone: "America/New_York" });
+    const [entry] = planCalendarImport([{ ...gmailStay, location: "12 Austin Road, Tsim Sha Tsui" }], [existing("Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong")], { calendarTravelers: {}, defaultTravelerIds: ["traveler-a"], homeZone: "America/New_York" });
     expect(present(entry).match).toBeNull();
   });
 });

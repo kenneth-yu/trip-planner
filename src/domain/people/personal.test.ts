@@ -72,7 +72,7 @@ const toHongKong = flight("CX 509", "HND", "HKG", ["2026-12-10T08:50", TYO], ["2
 const lwinIn = flight("CX 712", "BKK", "HKG", ["2026-12-11T10:25", BKK], ["2026-12-11T14:15", HK], [L]);
 const lwinOut = flight("CX 713", "HKG", "BKK", ["2026-12-13T09:40", HK], ["2026-12-13T11:35", BKK], [L]);
 const home = flight("NH 160", "HKG", "JFK", ["2026-12-15T10:55", HK], ["2026-12-15T14:55", NY], [K, J]);
-const airbnb = item("stay", "Airbnb, 528 Nathan Road", ["2026-12-10T15:00", HK], ["2026-12-15T08:00", HK], [K, J], { stay: { propertyName: "Airbnb, 528 Nathan Road", kind: "rental" } });
+const airbnb = item("stay", "Cordis, 555 Shanghai Street", ["2026-12-10T15:00", HK], ["2026-12-15T08:00", HK], [K, J], { stay: { propertyName: "Cordis, 555 Shanghai Street", kind: "rental" } });
 const dimSum = item("plan", "Dim sum, Tim Ho Wan", ["2026-12-11T12:00", HK], ["2026-12-11T13:00", HK], [K, J]);
 const tailor = item("plan", "Tailor fitting, Jantzen", ["2026-12-11T09:40", HK], ["2026-12-11T10:40", HK], [J]);
 const dinner = item("plan", "Dinner, Mott 32", ["2026-12-11T19:30", HK], ["2026-12-11T21:00", HK], []);
@@ -127,7 +127,7 @@ describe("a lone flight's direction comes from place", () => {
 
   it("shows the Staying at row on his landing day, and Kenny and Jacob's later plans stay theirs", () => {
     const personal = personalView(view(lateJoiner, L));
-    expect(present(stayingRow(personal))).toMatchObject({ dayKey: "2026-12-11", title: "Staying at Airbnb, 528 Nathan Road" });
+    expect(present(stayingRow(personal))).toMatchObject({ dayKey: "2026-12-11", title: "Staying at Cordis, 555 Shanghai Street" });
     expect(ids(personal.others)).toContain(hike.title);
     expect(ids(personal.mine.items)).not.toContain(hike.title);
     expect(ids(personal.mine.items)).toContain(dinner.title);
@@ -298,7 +298,7 @@ describe("others' lines", () => {
 describe("your first day, into a stay already under way", () => {
   it("adds one Staying at row after your landing", () => {
     const row = present(stayingRow(personalView(view(ALL, L))));
-    expect(row).toMatchObject({ dayKey: "2026-12-11", title: "Staying at Airbnb, 528 Nathan Road", place: "Hong Kong", itemId: airbnb.id });
+    expect(row).toMatchObject({ dayKey: "2026-12-11", title: "Staying at Cordis, 555 Shanghai Street", place: "Hong Kong", itemId: airbnb.id });
     const personal = personalView(view(ALL, L));
     const dec11 = present(buildDays(personal.mine, { others: { lines: otherLines(personal), staying: row } }).find((d) => d.key === "2026-12-11"));
     const kinds = dec11.entries.map((e) => (e.kind === "staying" ? "staying" : e.kind));
@@ -317,7 +317,7 @@ describe("nights and the I'm staying here fix", () => {
     const lwin = personalView(v);
     const findings = nowhereToSleep(lwin.mine);
     expect(findings.map((f) => f.sentence)).toEqual(["Nowhere booked for the night of Dec 11 in Hong Kong.", "Nowhere booked for the night of Dec 12 in Hong Kong."]);
-    expect(findings[0].actions.fixes.map((f) => f.label)).toEqual(["I'm staying here: Airbnb, 528 Nathan Road", "Add a stay"]);
+    expect(findings[0].actions.fixes.map((f) => f.label)).toEqual(["I'm staying here: Cordis, 555 Shanghai Street", "Add a stay"]);
     expect(findings[0].actions.fixes[0]).toMatchObject({ kind: "apply", op: { type: "joinStay", itemId: narrow.id, travelerId: L } });
     expect(findings[0].actions.dismissLabel).toBe("I have somewhere");
   });
@@ -335,7 +335,7 @@ describe("nights and the I'm staying here fix", () => {
     const findings = nowhereToSleep(lwinsNights);
     expect(findings.map((f) => f.sentence)).toEqual(["Nowhere booked for the night of Dec 11 in Hong Kong.", "Nowhere booked for the night of Dec 12 in Hong Kong."]);
     for (const f of findings) expect(f.actions.fixes.map((x) => x.label)).toEqual(["Add a stay"]);
-    expect(nowhereToSleep(viewFor(v, [L])).flatMap((f) => f.actions.fixes.map((x) => x.label))).not.toContain("I'm staying here: Airbnb, 528 Nathan Road");
+    expect(nowhereToSleep(viewFor(v, [L])).flatMap((f) => f.actions.fixes.map((x) => x.label))).not.toContain("I'm staying here: Cordis, 555 Shanghai Street");
   });
 });
 

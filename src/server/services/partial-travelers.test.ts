@@ -41,7 +41,7 @@ describe("adding defaults: flights to you, stays and plans to the group, always 
     const own = await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 712", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
     expect(own.travelerIds).toEqual([LWIN_TRAVELER]);
     expect(own.visibility).toBe("everyone");
-    const stay = await quickAddItem(ctx, TRIP_ID, lwin, { type: "stay", name: "Airbnb, 528 Nathan Road", address: "528 Nathan Road, Hong Kong", checkInDate: "2026-12-10", checkOutDate: "2026-12-13" });
+    const stay = await quickAddItem(ctx, TRIP_ID, lwin, { type: "stay", name: "Cordis, 555 Shanghai Street", address: "555 Shanghai Street, Hong Kong", checkInDate: "2026-12-10", checkOutDate: "2026-12-13" });
     expect(stay.travelerIds).toEqual([]);
     expect(stay.visibility).toBe("everyone");
     const named = await quickAddItem(ctx, TRIP_ID, kenny, { type: "plan", title: "Hiking, Dragon's Back", city: "Hong Kong", startLocal: "2026-12-12T10:00", travelers: ["Kenneth", "Jacob"] });
@@ -150,14 +150,14 @@ describe("I'm staying here", () => {
   it("adds you to a stay you can see, with Undo", async () => {
     const { ctx, db } = await withLwin();
     await asiaTrip(ctx);
-    const stay = await quickAddItem(ctx, TRIP_ID, kenny, { type: "stay", name: "Airbnb, 528 Nathan Road", address: "Hong Kong", checkInDate: "2026-12-11", checkOutDate: "2026-12-14", travelers: ["Kenneth", "Jacob"] });
+    const stay = await quickAddItem(ctx, TRIP_ID, kenny, { type: "stay", name: "Cordis, 555 Shanghai Street", address: "Hong Kong", checkInDate: "2026-12-11", checkOutDate: "2026-12-14", travelers: ["Kenneth", "Jacob"] });
     await db.update(t.activity).set({ at: new Date("2026-11-30T00:00:00Z") }).where(eq(t.activity.itemId, stay.id));
     const view = await getTripView(ctx, TRIP_ID, lwin);
     const mine = personalView(view).mine;
     const found = present((await loadChecks(ctx, mine, lwin)).open.find((f) => f.kind === "nowhere_to_sleep"));
-    expect(found.actions.fixes[0]).toMatchObject({ kind: "apply", label: "I'm staying here: Airbnb, 528 Nathan Road" });
+    expect(found.actions.fixes[0]).toMatchObject({ kind: "apply", label: "I'm staying here: Cordis, 555 Shanghai Street" });
     const applied = await applyCheckFix(ctx, view, lwin, found.anchor, 0);
-    expect(applied.done).toBe("You're staying at Airbnb, 528 Nathan Road now.");
+    expect(applied.done).toBe("You're staying at Cordis, 555 Shanghai Street now.");
     const after = present((await getTripView(ctx, TRIP_ID, lwin)).items.find((i) => i.id === stay.id));
     expect(after.travelerIds).toEqual([]);
     expect(personalView(await getTripView(ctx, TRIP_ID, lwin)).mine.items.some((i) => i.id === stay.id)).toBe(true);
@@ -170,7 +170,7 @@ describe("I'm staying here", () => {
   it("is offered only in your own view, never on someone else's nights or item page", async () => {
     const { ctx } = await withLwin();
     await asiaTrip(ctx);
-    const stay = await quickAddItem(ctx, TRIP_ID, kenny, { type: "stay", name: "Airbnb, 528 Nathan Road", address: "Hong Kong", checkInDate: "2026-12-11", checkOutDate: "2026-12-14", travelers: ["Kenneth", "Jacob"] });
+    const stay = await quickAddItem(ctx, TRIP_ID, kenny, { type: "stay", name: "Cordis, 555 Shanghai Street", address: "Hong Kong", checkInDate: "2026-12-11", checkOutDate: "2026-12-14", travelers: ["Kenneth", "Jacob"] });
     const kennyView = await getTripView(ctx, TRIP_ID, kenny);
     const labels = (findings: Finding[]) => findings.filter((f) => f.kind === "nowhere_to_sleep").map((f) => f.actions.fixes.map((x) => x.label));
     const lwinsPerspective = present([...perspectives(kennyView)].find((p) => p.perspective.travelerIds.includes(LWIN_TRAVELER)));

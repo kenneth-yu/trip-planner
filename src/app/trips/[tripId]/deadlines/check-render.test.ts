@@ -12,7 +12,7 @@ vi.mock("./actions", () => ({
 }));
 vi.mock("../smart-actions", () => ({ applyFixAction: vi.fn(), undoFixAction: vi.fn(), hideTipKindAction: vi.fn(), flagAction: vi.fn() }));
 
-const SENTENCE = "Two stays overlap Dec 10 to 13: Airbnb 528 Nathan Road and 'Stay at Total (USD) $1,183.22'.";
+const SENTENCE = "Two stays overlap Dec 10 to 13: Cordis 555 Shanghai Street and 'Stay at Total (USD) $1,183.22'.";
 const TRIP = "00000000-0000-4000-8300-000000000001";
 
 function data(canEdit: boolean): Attention {
@@ -26,7 +26,7 @@ function data(canEdit: boolean): Attention {
     actions: {
       fixes: [
         { kind: "apply" as const, label: "Delete Stay at Total (USD) $1,183.22", done: "Deleted.", op: { type: "delete" as const, itemId: "b" } },
-        { kind: "apply" as const, label: "Delete Airbnb", done: "Deleted.", op: { type: "delete" as const, itemId: "a" } },
+        { kind: "apply" as const, label: "Delete Cordis", done: "Deleted.", op: { type: "delete" as const, itemId: "a" } },
       ],
       dismissLabel: "Both are right",
     },
@@ -50,7 +50,7 @@ describe("check controls as rendered", () => {
   it("editors get the question, each fix and the worded dismiss, and Show again on each dismissed one", () => {
     const out = html(true);
     expect(out).toContain("Is one a duplicate?");
-    expect(out).toContain("Delete Airbnb");
+    expect(out).toContain("Delete Cordis");
     expect(out).toContain("Both are right");
     expect(out).not.toContain("This is fine");
     expect(out).toContain("Show again");
@@ -60,7 +60,7 @@ describe("check controls as rendered", () => {
   it("viewers get no controls, but still see the check and the folded list", () => {
     const out = html(false);
     expect(out).not.toContain("Both are right");
-    expect(out).not.toContain("Delete Airbnb");
+    expect(out).not.toContain("Delete Cordis");
     expect(out).not.toContain("Show again");
     expect(out).not.toContain("Undo");
     expect(out).toContain("Two stays overlap Dec 10 to 13");
@@ -71,10 +71,10 @@ describe("check controls as rendered", () => {
 
   it("the accessible name holds the first eight words and nothing after them", () => {
     const label = `Both are right: ${startOf(SENTENCE)}`;
-    expect(label).toBe("Both are right: Two stays overlap Dec 10 to 13: Airbnb");
+    expect(label).toBe("Both are right: Two stays overlap Dec 10 to 13: Cordis");
     const out = html(true);
     expect(out).toContain(`aria-label="${label}"`);
-    expect(out).not.toContain("aria-label=\"Both are right: Two stays overlap Dec 10 to 13: Airbnb 528");
+    expect(out).not.toContain("aria-label=\"Both are right: Two stays overlap Dec 10 to 13: Cordis 555");
   });
 
   it("the page never prints a finding key", () => {

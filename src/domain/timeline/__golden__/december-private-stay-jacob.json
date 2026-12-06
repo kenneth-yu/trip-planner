@@ -228,7 +228,7 @@
     "stayId": null,
     "nights": 3,
     "stays": [
-     "Airbnb, 528 Nathan Road"
+     "Cordis, 555 Shanghai Street"
     ],
     "draft": false,
     "unsure": false,
@@ -236,7 +236,7 @@
     "end": 25,
     "dates": "Thu Dec 10 to Sun Dec 13",
     "checkOut": "Sun Dec 13",
-    "label": "Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Airbnb, 528 Nathan Road"
+    "label": "Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Cordis, 555 Shanghai Street"
    },
    {
     "key": "sleep:2026-12-13",
@@ -1324,7 +1324,7 @@
      "at": "2026-12-10T06:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000009",
      "time": "2:00pm",
-     "text": "Check in: Airbnb, 528 Nathan Road",
+     "text": "Check in: Cordis, 555 Shanghai Street",
      "place": "Hong Kong",
      "home": "1:00am NY",
      "lead": null,
@@ -1371,7 +1371,7 @@
      "at": "2026-12-13T03:00:00.000Z",
      "itemId": "00000000-0000-4000-8400-000000000009",
      "time": "11:00am",
-     "text": "Check out of Airbnb, 528 Nathan Road before you leave for the airport",
+     "text": "Check out of Cordis, 555 Shanghai Street before you leave for the airport",
      "place": "Hong Kong",
      "home": "10:00pm Sat NY",
      "lead": "",
@@ -1426,7 +1426,7 @@
      "note": null
     }
    ],
-   "summary": "Check out of Airbnb, 528 Nathan Road, fly CX520 to Tokyo, check in at Hotel Resol Ueno.",
+   "summary": "Check out of Cordis, 555 Shanghai Street, fly CX520 to Tokyo, check in at Hotel Resol Ueno.",
    "isFree": false
   },
   {

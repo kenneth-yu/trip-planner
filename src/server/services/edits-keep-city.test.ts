@@ -13,7 +13,7 @@ const NEW_FORMS: Record<string, string[]> = {
   "Hotel Resol Ueno": ["7-2-9 Ueno, Taito-ku, Japan", "Hotel Resol Ueno, 7-2-9 Ueno, Taito-ku, Tokyo 110-0005"],
   "Stanford Hotel": ["118 Soy Street, Mong Kok, Kowloon, Hong Kong SAR", "Stanford Hotel, Soy Street, Mong Kok, Hong Kong"],
   "Mumian Hotel Luohu": ["No.1001 Baoan South Road, Luohu District, Shenzhen, China 518001", "Luohu District, Shenzhen, Guangdong"],
-  "Airbnb, 528 Nathan Road": ["555 Shanghai Street, Mong Kok, Kowloon, Hong Kong", "Cordis, 555 Shanghai Street, Hong Kong SAR"],
+  "Cordis, 555 Shanghai Street": ["555 Shanghai Street, Mong Kok, Kowloon, Hong Kong", "Cordis, 555 Shanghai Street, Hong Kong SAR"],
   "Stay at Total (USD) $1,183.22": ["Queen beds, 4Rms beside MTR"],
 };
 

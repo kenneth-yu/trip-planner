@@ -254,7 +254,7 @@ describe("the same stay booking from another calendar", () => {
     page.requester = null;
   });
 
-  const copy: CalendarEvent = { calendar: "kenny primary", summary: "Airbnb, 528 Nathan Road (Hong Kong)", eventType: "default", start: { date: "2026-12-10" }, end: { date: "2026-12-14" }, location: "", description: "" };
+  const copy: CalendarEvent = { calendar: "kenny primary", summary: "Cordis, 555 Shanghai Street (Hong Kong)", eventType: "default", start: { date: "2026-12-10" }, end: { date: "2026-12-14" }, location: "", description: "" };
 
   it("reads as the same booking, offers to keep the fuller one already on the trip, and leaves the check-out unticked", async () => {
     const env = await testContext();
@@ -266,7 +266,7 @@ describe("the same stay booking from another calendar", () => {
     expect(present(entry).match?.keepIsFuller).toBe(true);
     const lines = changeLines("stay", present(present(entry).match).differences);
     expect(lines.map((l) => [l.label, l.was, l.now, l.used])).toEqual([["Check out", "Dec 13 11:00am", "Dec 14 11:00am", false]]);
-    const before = present((await getTripView(env.ctx, TRIP_ID, kenny)).items.find((i) => i.title.startsWith("Airbnb")));
+    const before = present((await getTripView(env.ctx, TRIP_ID, kenny)).items.find((i) => i.title.startsWith("Cordis")));
     const result = await decideEntry(form(present(entry).id, "keep"));
     expect(result).toEqual({ kind: "done", outcome: { text: `Kept ${before.title} as it is.`, role: "status" } });
     expect(present((await getTripView(env.ctx, TRIP_ID, kenny)).items.find((i) => i.id === before.id))).toEqual(before);

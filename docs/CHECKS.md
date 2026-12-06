@@ -10,15 +10,15 @@ Checks run per viewer, using only the items that viewer can see (see `SHARING.md
 
 **Overlapping stays**
 Two stays for the same traveler overlap by at least one night.
-"Two stays overlap Dec 10 to 13: Airbnb 528 Nathan Road and 'Stay at Total (USD) $1,183.22'." Then the question: "Is one a duplicate?"
+"Two stays overlap Dec 10 to 13: Cordis 555 Shanghai Street and 'Stay at Total (USD) $1,183.22'." Then the question: "Is one a duplicate?"
 
 **Same booking, two records** (`likely_duplicate_stay`)
 Two stays in the same city whose nights overlap and that share a strong signal (the same full street address, house number plus street name, after normalising; the same confirmation code; or the same normalised property name) are one booking, not two. A shared street, postcode, district, unit or floor on its own is not a signal.
-"These look like the same booking: Airbnb, 528 Nathan Road." The overlap line is not shown for that pair while this line is open; after "They're different" the overlap comes back. The record offered to keep is the one with fuller details (booked first, then exact times, address and code).
+"These look like the same booking: Cordis, 555 Shanghai Street." The overlap line is not shown for that pair while this line is open; after "They're different" the overlap comes back. The record offered to keep is the one with fuller details (booked first, then exact times, address and code).
 
 **A stay that outlasts its city** (`stay_after_leaving`)
 A stay continues past the start of a flight or transfer that leaves its city, on an earlier day than its check-out, and nothing brings the traveler back before the stay ends. Usually a calendar end date read one day late.
-"Airbnb, 528 Nathan Road runs to Mon Dec 14, but you fly to Tokyo on Sun Dec 13." While it shows, the overlap for the same nights is not listed again (one fact, one place); marking it right brings the overlap back.
+"Cordis, 555 Shanghai Street runs to Mon Dec 14, but you fly to Tokyo on Sun Dec 13." While it shows, the overlap for the same nights is not listed again (one fact, one place); marking it right brings the overlap back.
 
 **Night with nowhere to sleep**
 A night where the traveler is on the ground with no stay covering it.

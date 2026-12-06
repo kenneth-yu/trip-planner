@@ -118,7 +118,7 @@ describe("a move booked for others covers the city change (WP-101)", () => {
       "Nothing booked to get from Shenzhen to Hong Kong on Dec 10.",
     ];
     const golden = {
-      kenny: ["Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Total (USD) $1,183.22'.", ...both],
+      kenny: ["Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Total (USD) $1,183.22'.", ...both],
       jacob: both,
     };
     for (const agg of [buildFixtureTrip(), withLwin()]) {

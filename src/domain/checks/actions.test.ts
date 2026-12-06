@@ -226,11 +226,11 @@ describe("who gets actions", () => {
 
   it("a stay hidden from this person never shows up in a delete label", () => {
     const agg = buildFixtureTrip();
-    const airbnb = fixtureItem(agg, byTitle("Airbnb"));
+    const airbnb = fixtureItem(agg, byTitle("Cordis"));
     airbnb.visibility = "only_me";
     airbnb.createdBy = USERS.jacob.id;
     const found = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS });
-    expect(JSON.stringify(found)).not.toContain("Airbnb");
+    expect(JSON.stringify(found)).not.toContain("Cordis");
   });
 });
 
@@ -245,7 +245,7 @@ describe("what the page gets", () => {
   });
 
   it("long titles are cut to fit a button and short ones are kept whole", () => {
-    expect(shortTitle("Airbnb, 528 Nathan Road")).toBe("Airbnb, 528 Nathan Road");
+    expect(shortTitle("Cordis, 555 Shanghai Street")).toBe("Cordis, 555 Shanghai Street");
     const cut = shortTitle("A very long hotel name that goes on and on and on");
     expect(cut.length).toBeLessThanOrEqual(MAX_LABEL_TITLE);
     expect(cut.endsWith("…")).toBe(true);
