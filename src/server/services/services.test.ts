@@ -1,6 +1,6 @@
 import { present } from "@/testing/present";
 import { describe, expect, it } from "vitest";
-import { fixture, TRAVELERS, TRIP_ID } from "@/fixtures/december-trip";
+import { fixture, TRAVELERS, TRIP_ID, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { AccessDenied } from "@/domain/visibility/project";
 import { runChecks } from "@/domain/checks/checks";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
@@ -261,7 +261,7 @@ describe("checks with the inbox", () => {
     const { ctx } = await testContext();
     await importCalendarEvents(ctx, TRIP_ID, kenny, [events[4]], { source: "google_calendar", label: "Gmail", travelerIds: [TRAVELERS.kenny] });
     const view = await getTripView(ctx, TRIP_ID, kenny);
-    const sentences = runChecks(view, { extra: await disagreementFindings(ctx, TRIP_ID, kenny) }).map((f) => f.sentence);
+    const sentences = runChecks(view, { nowMs: FIXTURE_TODAY_MS, extra: await disagreementFindings(ctx, TRIP_ID, kenny) }).map((f) => f.sentence);
     expect(sentences).toContain("Two records for CX509 disagree on departure: 8:50am and 9:00am.");
   });
 

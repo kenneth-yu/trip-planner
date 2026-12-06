@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildFixtureTrip, byFlight, fixtureItem, USERS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, byFlight, fixtureItem, USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { runChecks } from "@/domain/checks/checks";
 import { riskyConnections } from "@/domain/smarts/connections";
 import { projectTrip } from "@/domain/visibility/project";
@@ -38,7 +38,7 @@ describe("no check, undo or error copy carries a confirmation code", () => {
     agg.items.push(twin);
     for (const userId of [USERS.kenny.id, USERS.jacob.id]) {
       const view = projectTrip(agg, { kind: "member", userId, homeZone: "America/New_York" } satisfies Requester);
-      const text = JSON.stringify([runChecks(view), riskyConnections(view)]);
+      const text = JSON.stringify([runChecks(view, { nowMs: FIXTURE_TODAY_MS }), riskyConnections(view)]);
       for (const code of ["PLACEHOLDER_A", "PLACEHOLDER_B", "PLACEHOLDER_CX", "PLACEHOLDER_REF"]) expect(text).not.toContain(code);
     }
   });

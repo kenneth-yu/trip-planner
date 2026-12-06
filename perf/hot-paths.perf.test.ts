@@ -1,6 +1,6 @@
 import { describe, it } from "vitest";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
-import { buildFixtureTrip, fixture, TRAVELERS, USERS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, fixture, TRAVELERS, USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { buildDemoTrip, PACKED_TRIP } from "@/fixtures/demo-trips";
 import { runChecks } from "@/domain/checks/checks";
 import { planCalendarImport } from "@/domain/import/pipeline";
@@ -39,7 +39,7 @@ describe.each(trips)("hot paths on the $label trip", ({ label, agg }) => {
   run("projectTrip", () => projectTrip(agg, owner));
   run("buildTripGrid", () => buildTripGrid(view, NOW, sleepPlan(view)));
   run("buildDays", () => buildDays(view));
-  run("runChecks", () => runChecks(view));
+  run("runChecks", () => runChecks(view, { nowMs: FIXTURE_TODAY_MS }));
   run("planCalendarImport", () =>
     planCalendarImport(fixture.calendarEvents, view.items, {
       calendarTravelers: { "kenny primary": [TRAVELERS.kenny], "shared China": [TRAVELERS.kenny, TRAVELERS.jacob] },

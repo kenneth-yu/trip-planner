@@ -1,7 +1,7 @@
 import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { describe, expect, it } from "vitest";
 import { present } from "@/testing/present";
-import { buildFixtureTrip, FIXTURE_TODAY, USERS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, FIXTURE_TODAY, USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { buildDemoTrip, EMPTY_TRIP, PACKED_TRIP, SPARSE_TRIP } from "@/fixtures/demo-trips";
 import { runChecks, byImportance } from "@/domain/checks/checks";
 import { buildDeadlineLines, withDone } from "@/domain/deadlines/deadlines";
@@ -18,7 +18,7 @@ const now = new Date(FIXTURE_TODAY).getTime();
 
 function stateOf(agg: TripAggregate, at = now) {
   const view = projectTrip(agg, kenny);
-  const open: OpenCheck[] = byImportance(runChecks(view)).map((f) => ({ ...f, anchor: anchorOf(view.trip.id, f.key) }));
+  const open: OpenCheck[] = byImportance(runChecks(view, { nowMs: FIXTURE_TODAY_MS })).map((f) => ({ ...f, anchor: anchorOf(view.trip.id, f.key) }));
   const start = view.items.length ? Math.min(...view.items.map((i) => instantMs(i.start))) : null;
   return { view, open, start, at };
 }
