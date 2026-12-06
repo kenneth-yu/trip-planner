@@ -5,7 +5,7 @@ import { caseOf, changeLines, disagreementLegend, fieldLabel, fixFieldFor } from
 const time = (at: string) => ({ at, zone: "Asia/Tokyo" });
 const start: Difference = { field: "start", values: ["8:50am", "9:00am"], options: [time("2026-12-04T23:50:00.000Z"), time("2026-12-05T00:00:00.000Z")] };
 const airport: Difference = { field: "toAirport", values: ["HKG", "SZX"], options: ["HKG", "SZX"] };
-const match = (strength: "strong" | "possible") => ({ itemId: "x", strength, title: "CX509", differences: [], keepIsFuller: true });
+const match = (strength: "strong" | "possible") => ({ itemId: "x", strength, title: "CX562", differences: [], keepIsFuller: true });
 
 describe("which suggestion an entry gets", () => {
   it.each([

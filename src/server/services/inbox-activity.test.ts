@@ -19,14 +19,14 @@ beforeAll(() => {
 });
 
 const events: CalendarEvent[] = fixture.calendarEvents;
-const CX509_FROM_GMAIL = 4;
+const CX562_FROM_GMAIL = 4;
 
 async function hiddenFlightWorld() {
   const env = await testContext();
   const view = await getTripView(env.ctx, TRIP_ID, kenny);
-  const flight = present(view.items.find((i) => i.flight?.flightNumber === "CX509"));
+  const flight = present(view.items.find((i) => i.flight?.flightNumber === "CX562"));
   await env.db.update(t.items).set({ visibility: "only_me", createdBy: USERS.jacob.id }).where(eq(t.items.id, flight.id));
-  await importCalendarEvents(env.ctx, TRIP_ID, jacob, [events[CX509_FROM_GMAIL]], { source: "google_calendar", label: "Jacob's calendar" });
+  await importCalendarEvents(env.ctx, TRIP_ID, jacob, [events[CX562_FROM_GMAIL]], { source: "google_calendar", label: "Jacob's calendar" });
   return { ...env, flight };
 }
 
@@ -77,7 +77,7 @@ describe("inbox decisions on an item hidden from someone", () => {
     const env = await testContext();
     await env.db.insert(t.users).values({ id: VIEWER, name: "Casey Park", email: "casey@example.test" });
     await env.db.insert(t.memberships).values({ tripId: TRIP_ID, userId: VIEWER, role: "viewer" });
-    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[CX509_FROM_GMAIL]], { source: "google_calendar", label: "x" });
+    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[CX562_FROM_GMAIL]], { source: "google_calendar", label: "x" });
     const [entry] = await listInbox(env.ctx, TRIP_ID, kenny);
     await keepEntry(env.ctx, TRIP_ID, entry.id, kenny);
     expect((await listActivityLines(env.ctx, TRIP_ID, kenny)).lines.some((l) => l.kind === "kept")).toBe(true);
@@ -89,11 +89,11 @@ describe("inbox decisions on an item hidden from someone", () => {
 describe("Undo with a Keep in between", () => {
   it("the undone line says it undid the update, not the keep", async () => {
     const env = await testContext();
-    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[CX509_FROM_GMAIL]], { source: "google_calendar", label: "first" });
+    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[CX562_FROM_GMAIL]], { source: "google_calendar", label: "first" });
     const [first] = await listInbox(env.ctx, TRIP_ID, kenny);
     const update = await updateEntry(env.ctx, TRIP_ID, first.id, kenny, { keep: { start: 1 } });
     tick();
-    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[CX509_FROM_GMAIL]], { source: "google_calendar", label: "second" });
+    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[CX562_FROM_GMAIL]], { source: "google_calendar", label: "second" });
     const [second] = await listInbox(env.ctx, TRIP_ID, kenny);
     await keepEntry(env.ctx, TRIP_ID, second.id, kenny);
     tick();
@@ -107,8 +107,8 @@ describe("Undo after two updates from one batch", () => {
   it("uses the row of its own update", async () => {
     const env = await testContext();
     const view = await getTripView(env.ctx, TRIP_ID, kenny);
-    const flight = present(view.items.find((i) => i.flight?.flightNumber === "CX509"));
-    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[CX509_FROM_GMAIL]], { source: "google_calendar", label: "one batch" });
+    const flight = present(view.items.find((i) => i.flight?.flightNumber === "CX562"));
+    await importCalendarEvents(env.ctx, TRIP_ID, kenny, [events[CX562_FROM_GMAIL]], { source: "google_calendar", label: "one batch" });
     const [original] = await listInbox(env.ctx, TRIP_ID, kenny);
     const [stored] = await env.db.select().from(t.importedItems).where(eq(t.importedItems.id, original.id));
     const sibling = "00000000-0000-4000-8000-0000000000b2";

@@ -85,7 +85,7 @@ test("the first row shown names the city it sleeps in, even when the stay began 
   await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}/);
   const trip = new URL(page.url()).pathname;
   try {
-    await addFlight(page, trip, { number: "CX845", date: newYorkDate(-4), from: "JFK", to: "HKG", departs: "09:00", arrives: "14:00" });
+    await addFlight(page, trip, { number: "CX816", date: newYorkDate(-4), from: "JFK", to: "HKG", departs: "09:00", arrives: "14:00" });
     await addStay(page, trip, { name: "Harbour Rooms", checkIn: newYorkDate(-3), checkOut: newYorkDate(3) });
     await addFlight(page, trip, { number: "CX846", date: newYorkDate(3), from: "HKG", to: "JFK", departs: "16:00", arrives: "18:30" });
     await page.goto(trip);

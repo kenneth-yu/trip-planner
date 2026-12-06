@@ -10,11 +10,11 @@ import { getTripView, keptCodesOn, updateItem } from "./trip-service";
 import type { ServiceContext } from "./context";
 
 const NEW_FORMS: Record<string, string[]> = {
-  "Hotel Resol Ueno": ["7-2-9 Ueno, Taito-ku, Japan", "Hotel Resol Ueno, 7-2-9 Ueno, Taito-ku, Tokyo 110-0005"],
-  "Stanford Hotel": ["118 Soy Street, Mong Kok, Kowloon, Hong Kong SAR", "Stanford Hotel, Soy Street, Mong Kok, Hong Kong"],
-  "Mumian Hotel Luohu": ["No.1001 Baoan South Road, Luohu District, Shenzhen, China 518001", "Luohu District, Shenzhen, Guangdong"],
+  "Hotel Kikyo Asakusa": ["2-14-3 Asakusa, Taito-ku, Japan", "Hotel Kikyo Asakusa, 2-14-3 Asakusa, Taito-ku, Tokyo 111-0032"],
+  "Kestrel Hotel": ["42 Fife Street, Mong Kok, Kowloon, Hong Kong SAR", "Kestrel Hotel, Fife Street, Mong Kok, Hong Kong"],
+  "Lychee Hotel Luohu": ["No.88 Jianshe Road, Luohu District, Shenzhen, China 518010", "Luohu District, Shenzhen, Guangdong"],
   "Cordis, 555 Shanghai Street": ["555 Shanghai Street, Mong Kok, Kowloon, Hong Kong", "Cordis, 555 Shanghai Street, Hong Kong SAR"],
-  "Stay at Total (USD) $1,183.22": ["Bright 2BR flat near MTR"],
+  "Stay at Total (USD) $1,276.45": ["Bright 2BR flat near MTR"],
 };
 
 const STAYS = buildFixtureTrip().items.filter((i) => i.type === "stay");

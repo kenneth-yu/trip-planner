@@ -107,11 +107,11 @@ describe("accepting invites", () => {
     expect(agg.memberships.find((m) => m.userId === newcomer.id)?.role).toBe("editor");
     expect(agg.travelers).toHaveLength(2);
     expect(agg.travelers.find((x) => x.id === TRAVELERS.jacob)?.userId).toBe(newcomer.id);
-    const nh159 = present(agg.items.find((i) => i.flight?.flightNumber === "NH159"));
-    expect(nh159.travelerIds).toContain(TRAVELERS.jacob);
+    const nh147 = present(agg.items.find((i) => i.flight?.flightNumber === "NH147"));
+    expect(nh147.travelerIds).toContain(TRAVELERS.jacob);
     const view = projectTrip(agg, newcomerRequester);
     expect(view.permissions.canEdit).toBe(true);
-    expect(present(view.items.find((i) => i.flight?.flightNumber === "NH159")).private.length).toBeGreaterThan(0);
+    expect(present(view.items.find((i) => i.flight?.flightNumber === "NH147")).private.length).toBeGreaterThan(0);
   });
 
   it("creates exactly one traveler named from the person when no traveler was chosen", async () => {

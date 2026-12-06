@@ -45,10 +45,10 @@ describe("a draft flight whose arrival is an estimate", () => {
   });
 
   it("marking it booked needs a real arrival time, and then the estimate is gone", () => {
-    const missing = submit(item, { booked: "yes", flightNumber: "NH159" });
+    const missing = submit(item, { booked: "yes", flightNumber: "NH147" });
     expect(missing.parsed.ok).toBe(false);
     if (!missing.parsed.ok) expect(missing.parsed.errors.arrives).toBe(MESSAGES.time);
-    const real = submit(item, { booked: "yes", flightNumber: "NH159", arrives: "05:25" });
+    const real = submit(item, { booked: "yes", flightNumber: "NH147", arrives: "05:25" });
     expect(real.parsed.ok && real.parsed.endEstimated).toBe(false);
     expect(real.patch?.endIsEstimated).toBe(false);
     expect(real.patch?.booked).toBe(true);
@@ -78,7 +78,7 @@ describe("how long a flight takes, typed by a person", () => {
 
 describe("what a draft leaves out when it is added", () => {
   it("drops seats typed before Not yet was chosen", () => {
-    const r = parseItemForm([["type", "flight"], ["booked", "no"], ["from", "JFK"], ["to", "HKG"], ["date", "2027-01-15"], ["departs", "09:00"], ["hours", "16"], ["seat:t1", "30K"]]);
+    const r = parseItemForm([["type", "flight"], ["booked", "no"], ["from", "JFK"], ["to", "HKG"], ["date", "2027-01-15"], ["departs", "09:00"], ["hours", "16"], ["seat:t1", "41F"]]);
     expect(r.ok && r.input.type === "flight" && r.input.seats).toBeFalsy();
   });
 });
@@ -88,7 +88,7 @@ describe("what the form and the server agree Not yet drops", () => {
     [{ travelerId: null, confirmationCode: "ABC123" }],
     [{ travelerId: null, bookingReference: "REF9" }],
     [{ travelerId: null, price: { amount: "10", currency: "USD" } }],
-    [{ travelerId: null, seat: "30K" }],
+    [{ travelerId: null, seat: "41F" }],
     [{ travelerId: null, bookingSite: "airline.example" }],
   ];
 
@@ -107,7 +107,7 @@ describe("what the form and the server agree Not yet drops", () => {
 });
 
 describe("switching a booked item to Not yet", () => {
-  const withCode: ItemPrivate[] = [{ travelerId: flight.travelerIds[0] ?? null, confirmationCode: "ABC123", seat: "30K" }];
+  const withCode: ItemPrivate[] = [{ travelerId: flight.travelerIds[0] ?? null, confirmationCode: "ABC123", seat: "41F" }];
   const booked: VisibleItem = { ...flight, private: withCode };
 
   it("asks first, because it removes the code, seats and price", () => {

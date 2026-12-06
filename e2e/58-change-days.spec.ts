@@ -5,7 +5,7 @@ import { DECEMBER_TRIP } from "./trips";
 
 const CHANGE_DAY = "2026-12-13";
 const HALF_PX = 8;
-const SUMMARY = "Check out of Cordis, 555 Shanghai Street, fly CX520 to Tokyo, check in at Hotel Resol Ueno.";
+const SUMMARY = "Check out of Cordis, 555 Shanghai Street, fly CX573 to Tokyo, check in at Hotel Kikyo Asakusa.";
 
 async function open(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: width < 1000 ? 844 : 900 });
@@ -29,8 +29,8 @@ async function readsInTravelOrder(page: Page): Promise<void> {
   const rows = await day.locator("ul > li").allInnerTexts();
   const at = (pattern: RegExp) => rows.findIndex((r) => pattern.test(r));
   const checkOut = at(/^Check out of Cordis, 555 Shanghai Street before you leave for the airport\s+Check-out is by 11:00am$/);
-  const flight = at(/CX ?520/);
-  const checkIn = at(/Check in at Hotel Resol Ueno$/);
+  const flight = at(/CX ?573/);
+  const checkIn = at(/Check in at Hotel Kikyo Asakusa$/);
   expect(checkOut).toBeGreaterThanOrEqual(0);
   expect(flight).toBeGreaterThan(checkOut);
   expect(checkIn).toBeGreaterThan(flight);
@@ -44,13 +44,13 @@ async function noSeriousAxe(page: Page): Promise<void> {
 test.describe("WP-58: a change day reads check out, travel, check in", () => {
   test.setTimeout(120_000);
 
-  test("at 1280 the grid hands Hong Kong to Tokyo at the middle of Dec 13, and the day lists check-out, CX520, then check-in", async ({ pageSignedInAs }) => {
+  test("at 1280 the grid hands Hong Kong to Tokyo at the middle of Dec 13, and the day lists check-out, CX573, then check-in", async ({ pageSignedInAs }) => {
     const page = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}`);
     await open(page, 1280);
     const head = await box(page.locator(`a[href="?day=${CHANGE_DAY}"]`).filter({ hasText: /^Sun\s*13$/ }).filter({ visible: true }));
     const middle = head.x + head.width / 2;
     const hongKong = page.getByRole("link", { name: /^Hong Kong\s*, Thu Dec 10 to Sun Dec 13,\s*3 nights, Cordis, 555 Shanghai Street$/ });
-    const tokyo = page.getByRole("link", { name: /^Tokyo\s*, Sun Dec 13 to Tue Dec 15,\s*2 nights, Hotel Resol Ueno$/ });
+    const tokyo = page.getByRole("link", { name: /^Tokyo\s*, Sun Dec 13 to Tue Dec 15,\s*2 nights, Hotel Kikyo Asakusa$/ });
     await expect(hongKong).toBeVisible();
     await expect(hongKong).toHaveAttribute("title", "Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Cordis, 555 Shanghai Street");
     await expect(hongKong).toContainText("3 nights, Cordis, 555 Shanghai Street");

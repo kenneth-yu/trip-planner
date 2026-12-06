@@ -5,7 +5,7 @@ import { DECEMBER_TRIP, readStayTime, setStayTime, type StayTime } from "./trips
 
 test.setTimeout(240_000);
 
-const RESOL_UENO_LAST = "00000000-0000-4000-8400-000000000012";
+const KIKYO_ASAKUSA_LAST = "00000000-0000-4000-8400-000000000012";
 const BAGS = /hours between check-out and leaving\. Store your bags\?/;
 const day15 = `/trips/${DECEMBER_TRIP}?day=2026-12-15`;
 
@@ -35,12 +35,12 @@ async function addFlight(page: Page, tripUrl: string, flight: { number: string; 
   await expect(page).toHaveURL(/added=/);
 }
 
-const setCheckOut = (page: Page, time: string | StayTime) => setStayTime(page, DECEMBER_TRIP, RESOL_UENO_LAST, "checkOutTime", time);
+const setCheckOut = (page: Page, time: string | StayTime) => setStayTime(page, DECEMBER_TRIP, KIKYO_ASAKUSA_LAST, "checkOutTime", time);
 
 test("Got it hides the Dec 15 Store your bags? tip for Kenny only, Undo and Show again bring it back, and a new check-out time brings it back too", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", day15);
   const jacob = await pageSignedInAs("jacob", day15);
-  const before = await readStayTime(kenny, DECEMBER_TRIP, RESOL_UENO_LAST, "checkOutTime");
+  const before = await readStayTime(kenny, DECEMBER_TRIP, KIKYO_ASAKUSA_LAST, "checkOutTime");
   try {
     await setCheckOut(kenny, "17:00");
     await kenny.goto(day15);
@@ -102,7 +102,7 @@ test("a Where you'll sleep hint and warning dismiss the same way, and leave afte
   await expect(kenny).toHaveURL(/\/trips\/[0-9a-f-]{36}/);
   const trip = new URL(kenny.url()).pathname;
   try {
-    await addFlight(kenny, trip, { number: "CX845", date: "2027-01-15", from: "JFK", to: "HKG", departs: "09:00", arrives: "14:00" });
+    await addFlight(kenny, trip, { number: "CX816", date: "2027-01-15", from: "JFK", to: "HKG", departs: "09:00", arrives: "14:00" });
     await addFlight(kenny, trip, { number: "CX846", date: "2027-01-27", from: "HKG", to: "JFK", departs: "16:00", arrives: "18:30" });
     await kenny.goto(trip);
     const hint = "Not Fri Jan 15: you're on the plane.";

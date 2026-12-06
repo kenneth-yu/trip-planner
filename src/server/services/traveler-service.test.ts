@@ -15,7 +15,7 @@ import { NotFound, updateItem } from "./trip-service";
 import { removeMember } from "./sharing-service";
 import { addTraveler, getTravelerSettings, linkTraveler, removeTraveler, renameTraveler, renameTrip } from "./traveler-service";
 
-const VIEWER = { id: "00000000-0000-4000-8100-000000000b01", name: "Mom Feldman" };
+const VIEWER = { id: "00000000-0000-4000-8100-000000000b01", name: "Mom Fenwick" };
 const STRANGER = { id: "00000000-0000-4000-8100-000000000b02", name: "Pat Stranger" };
 const NEWCOMER = { id: "00000000-0000-4000-8100-000000000b03", name: "Maya Chen" };
 const asMember = (userId: string): Requester => ({ kind: "member", userId, homeZone: "America/New_York" });
@@ -157,7 +157,7 @@ describe("adding and renaming travelers", () => {
     const maya = await freshTraveler(world);
     const item = await planFor(world, [maya]);
     await renameTraveler(world.ctx, TRIP_ID, kenny, maya, "Maya Chen");
-    await expect(renameTraveler(world.ctx, TRIP_ID, kenny, maya, "jacob feldman")).rejects.toThrow(InputProblem);
+    await expect(renameTraveler(world.ctx, TRIP_ID, kenny, maya, "jacob fenwick")).rejects.toThrow(InputProblem);
     await renameTraveler(world.ctx, TRIP_ID, kenny, maya, "Maya C. Chen");
     const agg = present(await loadTripAggregate(world.db, TRIP_ID));
     expect(agg.travelers.find((x) => x.id === maya)?.name).toBe("Maya C. Chen");
@@ -242,7 +242,7 @@ describe("linking a traveler to a member", () => {
     const world = await setup();
     await world.db.update(t.travelers).set({ name: "Jake" }).where(eq(t.travelers.id, TRAVELERS.jacob));
     const asKenny = await getTravelerSettings(world.ctx, TRIP_ID, kenny);
-    expect(asKenny.travelers.map((x) => x.relation)).toEqual([{ kind: "you" }, { kind: "account", accountName: "Jacob Feldman" }]);
+    expect(asKenny.travelers.map((x) => x.relation)).toEqual([{ kind: "you" }, { kind: "account", accountName: "Jacob Fenwick" }]);
     const asJacob = await getTravelerSettings(world.ctx, TRIP_ID, jacob);
     expect(asJacob.travelers.map((x) => x.relation)).toEqual([{ kind: "matched" }, { kind: "you" }]);
     expect(asJacob.canRename).toBe(false);
@@ -273,16 +273,16 @@ describe("removing a traveler", () => {
     expect(present(await loadTripAggregate(world.db, TRIP_ID)).travelers.map((x) => x.id)).toContain(maya);
   });
 
-  it("refuses over a seat on NH159 and says so with the flight", async () => {
+  it("refuses over a seat on NH147 and says so with the flight", async () => {
     const world = await setup();
     const agg = present(await loadTripAggregate(world.db, TRIP_ID));
-    const nh159 = present(agg.items.find((i) => i.flight?.flightNumber === "NH159"));
+    const nh147 = present(agg.items.find((i) => i.flight?.flightNumber === "NH147"));
     const outcome = await removeTraveler(world.ctx, TRIP_ID, jacob, TRAVELERS.kenny);
     expect(outcome.status).toBe("refused");
     if (outcome.status !== "refused") return;
-    expect(outcome.visible.some((v) => v.id === nh159.id && v.hasSeat)).toBe(true);
-    const only = outcome.visible.filter((v) => v.id === nh159.id);
-    expect(removalRefusal("Kenny Yu", only)).toEqual([{ text: "Kenny's seat is on " }, { item: { id: nh159.id, label: "NH159" } }, { text: ". Remove it from that flight first." }]);
+    expect(outcome.visible.some((v) => v.id === nh147.id && v.hasSeat)).toBe(true);
+    const only = outcome.visible.filter((v) => v.id === nh147.id);
+    expect(removalRefusal("Kenny Young", only)).toEqual([{ text: "Kenny's seat is on " }, { item: { id: nh147.id, label: "NH147" } }, { text: ". Remove it from that flight first." }]);
   });
 
   it("a traveler only on an item hidden from the requester gets no title, no count, nothing", async () => {

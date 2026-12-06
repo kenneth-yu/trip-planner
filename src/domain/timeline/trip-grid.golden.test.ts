@@ -15,7 +15,7 @@ const PRIVATE_ADDRESS = "88 Tung Choi Street, Mong Kok, Kowloon, Hong Kong";
 
 function withPrivateStay(): TripAggregate {
   const agg = buildFixtureTrip();
-  const base = fixtureItem(agg, (i) => i.type === "stay" && i.title === "Mumian Hotel Luohu");
+  const base = fixtureItem(agg, (i) => i.type === "stay" && i.title === "Lychee Hotel Luohu");
   const stay: Item = {
     ...base,
     id: fixtureUuid(9, 1),

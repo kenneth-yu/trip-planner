@@ -8,10 +8,10 @@ const CALENDAR = [
   "VERSION:2.0",
   "PRODID:-//e2e//EN",
   "BEGIN:VEVENT",
-  "UID:e2e-41-cx509@example.test",
+  "UID:e2e-41-cx562@example.test",
   "DTSTART;TZID=Asia/Tokyo:20261205T090000",
   "DTEND;TZID=Asia/Hong_Kong:20261205T132500",
-  "SUMMARY:CX509 Tokyo Narita to Hong Kong",
+  "SUMMARY:CX562 Tokyo Narita to Hong Kong",
   "LOCATION:Narita International Airport (NRT)",
   "END:VEVENT",
   "END:VCALENDAR",
@@ -62,7 +62,7 @@ test("Edit first opens the prefilled form with the type to choose, and Cancel cl
   await kenny.getByRole("button", { name: "Edit first" }).click();
   await expect(kenny.getByRole("group", { name: "This is a:" })).toBeVisible();
   await expect(kenny.getByRole("radio", { name: "Flight" })).toBeFocused();
-  await expect(kenny.getByLabel("Flight number")).toHaveValue("CX509");
+  await expect(kenny.getByLabel("Flight number")).toHaveValue("CX562");
   const results = await new AxeBuilder({ page: kenny }).analyze();
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
   await kenny.getByRole("button", { name: "Cancel" }).click();

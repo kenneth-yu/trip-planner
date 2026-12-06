@@ -138,7 +138,7 @@ describe("what a visitor gets", () => {
     const { ctx } = await setup();
     const token = tokenOf((await enableViewLink(ctx, TRIP_ID, kenny)).url);
     const out = JSON.stringify(await loadViewLinkTrip(ctx, token, "Europe/London"));
-    for (const secret of ["PLACEHOLDER_", "30K", "30C", USERS.kenny.id, USERS.jacob.id, USERS.kenny.email, USERS.jacob.email, "tpv_", "createdBy\":\"0", "visibleToUserIds\":[\"0"]) {
+    for (const secret of ["PLACEHOLDER_", "41F", "41D", USERS.kenny.id, USERS.jacob.id, USERS.kenny.email, USERS.jacob.email, "tpv_", "createdBy\":\"0", "visibleToUserIds\":[\"0"]) {
       expect(out).not.toContain(secret);
     }
     const view = await loadViewLinkTrip(ctx, token, "Europe/London");

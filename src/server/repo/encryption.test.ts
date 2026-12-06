@@ -14,7 +14,7 @@ import { listActivity } from "./activity-repo";
 import { loadTripAggregate } from "./trip-repo";
 
 const events: CalendarEvent[] = fixture.calendarEvents;
-const SECRETS = ["PLACEHOLDER_A", "PLACEHOLDER_B", "30K", "30C", "QX7Y2Z", "555-0100", "412.50", "DEMO-REF-9", "ZZTOP99", "12A", "212 555 0100"];
+const SECRETS = ["PLACEHOLDER_A", "PLACEHOLDER_B", "41F", "41D", "QX7Y2Z", "555-0100", "412.50", "DEMO-REF-9", "ZZTOP99", "12A", "212 555 0100"];
 
 function withoutCiphertext(key: string, value: unknown): unknown {
   return key === "sealed" ? "ciphertext" : value;
@@ -63,8 +63,8 @@ async function exercise() {
     },
   );
   const view = await getTripView(ctx, TRIP_ID, kenny);
-  const nh159 = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
-  await updateItem(ctx, TRIP_ID, nh159.id, kenny, { travelerIds: [TRAVELERS.kenny] });
+  const nh147 = present(view.items.find((i) => i.flight?.flightNumber === "NH147"));
+  await updateItem(ctx, TRIP_ID, nh147.id, kenny, { travelerIds: [TRAVELERS.kenny] });
   await importCalendarEvents(ctx, TRIP_ID, jacob, [events[1]], { source: "google_calendar", label: "Jacob", travelerIds: [TRAVELERS.jacob] });
   const [entry] = await listInbox(ctx, TRIP_ID, kenny);
   await mergeEntry(ctx, TRIP_ID, present(entry).id, kenny);
@@ -87,7 +87,7 @@ async function exercise() {
     [{ ...events[0], description: "Free cancellation until sometime. Confirmation: ZZTOP99 seat 12A." }],
     { source: "google_calendar", label: "Jacob again" },
   );
-  return { ...env, nh159 };
+  return { ...env, nh147 };
 }
 
 describe("sensitive data is sealed at rest", () => {
@@ -132,28 +132,28 @@ describe("sensitive data is sealed at rest", () => {
     expect(tailor.private).toEqual([
       { travelerId: null, confirmationCode: "QX7Y2Z", bookingReference: "DEMO-REF-9", phone: "555-0100", price: { amount: "412.50", currency: "HKD" } },
     ]);
-    const nh159 = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
-    expect(nh159.private.map((p) => [p.travelerId, p.seat])).toEqual([
-      [TRAVELERS.kenny, "30K"],
-      [TRAVELERS.jacob, "30C"],
+    const nh147 = present(view.items.find((i) => i.flight?.flightNumber === "NH147"));
+    expect(nh147.private.map((p) => [p.travelerId, p.seat])).toEqual([
+      [TRAVELERS.kenny, "41F"],
+      [TRAVELERS.jacob, "41D"],
     ]);
     const aggregate = present(await loadTripAggregate(db, TRIP_ID));
-    expect(aggregate.items.find((i) => i.id === nh159.id)?.private).toEqual([
-      { travelerId: TRAVELERS.kenny, addedBy: USERS.kenny.id, seat: "30K", confirmationCode: "PLACEHOLDER_A" },
-      { travelerId: TRAVELERS.jacob, addedBy: USERS.kenny.id, seat: "30C", confirmationCode: "PLACEHOLDER_B" },
+    expect(aggregate.items.find((i) => i.id === nh147.id)?.private).toEqual([
+      { travelerId: TRAVELERS.kenny, addedBy: USERS.kenny.id, seat: "41F", confirmationCode: "PLACEHOLDER_A" },
+      { travelerId: TRAVELERS.jacob, addedBy: USERS.kenny.id, seat: "41D", confirmationCode: "PLACEHOLDER_B" },
     ]);
   });
 
   it("activity snapshots and inbox proposals open back to the original values", async () => {
-    const { ctx, db, nh159 } = await exercise();
+    const { ctx, db, nh147 } = await exercise();
     const log = await listActivity(db, TRIP_ID);
     const merged = present(log.find((a) => a.action === "merged"));
-    expect(merged.itemId).toBe(nh159.id);
-    expect(JSON.stringify(merged.after)).toContain("30C");
-    expect(merged.before).toMatchObject({ title: "NH159" });
+    expect(merged.itemId).toBe(nh147.id);
+    expect(JSON.stringify(merged.after)).toContain("41D");
+    expect(merged.before).toMatchObject({ title: "NH147" });
     expect(log.map((a) => a.action)).toContain("created");
     await importCalendarEvents(ctx, TRIP_ID, kenny, [events[3]], { source: "ics", label: "file" });
-    const entry = present((await listInbox(ctx, TRIP_ID, kenny)).find((e) => e.proposed.title === "Head spa, Belle Cheveu Hiroo"));
+    const entry = present((await listInbox(ctx, TRIP_ID, kenny)).find((e) => e.proposed.title === "Head spa, Kaze Scalp Studio"));
     expect(entry.proposed.type).toBe("plan");
   });
 

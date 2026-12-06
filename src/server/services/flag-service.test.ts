@@ -18,11 +18,11 @@ import { removeMember } from "./sharing-service";
 import { loadTipsForPage } from "./smarts-service";
 import { getTripView, quickAddItem, removeItem, updateItem } from "./trip-service";
 
-const VIEWER = { id: "00000000-0000-4000-8100-000000000c02", name: "Mom Feldman" };
+const VIEWER = { id: "00000000-0000-4000-8100-000000000c02", name: "Mom Fenwick" };
 const viewer: Requester = { kind: "member", userId: VIEWER.id, homeZone: "America/New_York" };
 const linkVisitor: Requester = { kind: "link", homeZone: "UTC" };
-const RESOL_UENO_FIRST = "00000000-0000-4000-8400-000000000002";
-const RESOL_UENO_LAST = "00000000-0000-4000-8400-000000000012";
+const KIKYO_ASAKUSA_FIRST = "00000000-0000-4000-8400-000000000002";
+const KIKYO_ASAKUSA_LAST = "00000000-0000-4000-8400-000000000012";
 const BAGS = "2 hours between check-out and leaving. Store your bags?";
 
 type World = Awaited<ReturnType<typeof setup>>;
@@ -31,7 +31,7 @@ async function setup() {
   const world = await testContext();
   await world.db.insert(t.users).values({ id: VIEWER.id, name: VIEWER.name, email: "mom@example.com" });
   await world.db.insert(t.memberships).values({ tripId: TRIP_ID, userId: VIEWER.id, role: "viewer" });
-  await world.db.update(t.items).set({ endAt: new Date(fromLocal("2026-12-15T17:00", "Asia/Tokyo").at) }).where(eq(t.items.id, RESOL_UENO_LAST));
+  await world.db.update(t.items).set({ endAt: new Date(fromLocal("2026-12-15T17:00", "Asia/Tokyo").at) }).where(eq(t.items.id, KIKYO_ASAKUSA_LAST));
   return world;
 }
 
@@ -137,7 +137,7 @@ describe("I have somewhere on a Nowhere booked night", () => {
 
   it("takes each dismissed night out of the panel, and with every night dismissed the panel goes; Show again brings it back", async () => {
     const world = await setup();
-    await removeItem(world.ctx, TRIP_ID, RESOL_UENO_FIRST, kenny);
+    await removeItem(world.ctx, TRIP_ID, KIKYO_ASAKUSA_FIRST, kenny);
     const before = await planOf(world);
     const open = await nowhere(world);
     expect(open.length).toBeGreaterThan(1);
@@ -160,7 +160,7 @@ describe("I have somewhere on a Nowhere booked night", () => {
 
   it("reaches the view link grid too: with every night answered a visitor's grid has no bed to find", async () => {
     const world = await setup();
-    await removeItem(world.ctx, TRIP_ID, RESOL_UENO_FIRST, kenny);
+    await removeItem(world.ctx, TRIP_ID, KIKYO_ASAKUSA_FIRST, kenny);
     const visitorView = await viewOf(world, linkVisitor);
     const beds = async () => present(buildTripGrid(visitorView, world.ctx.now().getTime(), await loadVisitorSleepPlan(world.ctx, visitorView))).nights.filter((n) => n === "bed");
     expect((await beds()).length).toBeGreaterThan(0);
@@ -170,7 +170,7 @@ describe("I have somewhere on a Nowhere booked night", () => {
 
   it("keys each night on the visitor's own view, so an answer that depends on a stay hidden from them changes nothing they see", async () => {
     const world = await setup();
-    await removeItem(world.ctx, TRIP_ID, RESOL_UENO_FIRST, kenny);
+    await removeItem(world.ctx, TRIP_ID, KIKYO_ASAKUSA_FIRST, kenny);
     const visitorView = await viewOf(world, linkVisitor);
     const before = await loadVisitorSleepPlan(world.ctx, visitorView);
     const kennyBefore = await planOf(world);
@@ -185,7 +185,7 @@ describe("I have somewhere on a Nowhere booked night", () => {
 
   it("is the trip's answer, so a viewer's panel follows it too", async () => {
     const world = await setup();
-    await removeItem(world.ctx, TRIP_ID, RESOL_UENO_FIRST, kenny);
+    await removeItem(world.ctx, TRIP_ID, KIKYO_ASAKUSA_FIRST, kenny);
     expect((await loadSleepPlan(world.ctx, await viewOf(world, viewer), viewer)).summary).not.toBeNull();
     for (const f of await nowhere(world)) await dismissCheck(world.ctx, TRIP_ID, kenny, f.anchor);
     expect((await loadSleepPlan(world.ctx, await viewOf(world, viewer), viewer)).summary).toBeNull();
@@ -195,7 +195,7 @@ describe("I have somewhere on a Nowhere booked night", () => {
 describe("dismissing a sleep warning", () => {
   it("a viewer hides their own warning; the editors keep theirs", async () => {
     const world = await setup();
-    await removeItem(world.ctx, TRIP_ID, RESOL_UENO_FIRST, kenny);
+    await removeItem(world.ctx, TRIP_ID, KIKYO_ASAKUSA_FIRST, kenny);
     const mine = await sleepWarnings(world, viewer);
     const early = present(mine.find((w) => w.kind === "arrive_early"));
     await dismissFlag(world.ctx, await viewOf(world, viewer), viewer, flagAnchor(TRIP_ID, early.key));
@@ -207,7 +207,7 @@ describe("dismissing a sleep warning", () => {
 
   it("the hint about a night on the plane dismisses the same way", async () => {
     const world = await setup();
-    await removeItem(world.ctx, TRIP_ID, RESOL_UENO_FIRST, kenny);
+    await removeItem(world.ctx, TRIP_ID, KIKYO_ASAKUSA_FIRST, kenny);
     const plane = present((await sleepWarnings(world, kenny)).find((w) => w.kind === "on_plane"));
     await dismissFlag(world.ctx, await viewOf(world, kenny), kenny, flagAnchor(TRIP_ID, plane.key));
     expect((await sleepWarnings(world, kenny)).map((w) => w.kind)).not.toContain("on_plane");

@@ -67,7 +67,7 @@ test("Add a train or bus on the way to Shenzhen opens Add transfer from Hong Kon
 
 test("Add a stay on the Dec 6 night opens Add with Stay, the city and Dec 6 to 7 filled", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-06`);
-  await kenny.locator("main a[href*=\"/items/\"]").filter({ hasText: /Mumian Hotel/, visible: true }).first().click();
+  await kenny.locator("main a[href*=\"/items/\"]").filter({ hasText: /Lychee Hotel/, visible: true }).first().click();
   await kenny.getByRole("button", { name: "Delete" }).click();
   await kenny.getByRole("button", { name: "Delete" }).click();
   await expect(kenny).toHaveURL(new RegExp(`/trips/${DECEMBER_TRIP}\\?day=`));
@@ -85,8 +85,8 @@ test("Add a stay on the Dec 6 night opens Add with Stay, the city and Dec 6 to 7
     await expect(kenny.locator("[name=checkOutDate]")).toHaveValue("2026-12-07");
   } finally {
     await kenny.goto(`/trips/${DECEMBER_TRIP}/activity`);
-    await kenny.getByRole("button", { name: "Undo: You deleted Mumian Hotel Luohu" }).first().click();
-    await expect(kenny.getByRole("main").getByRole("status")).toContainText("Mumian Hotel Luohu is back on");
+    await kenny.getByRole("button", { name: "Undo: You deleted Lychee Hotel Luohu" }).first().click();
+    await expect(kenny.getByRole("main").getByRole("status")).toContainText("Lychee Hotel Luohu is back on");
   }
 });
 

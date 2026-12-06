@@ -5,8 +5,8 @@ import { addAllText, addedOutcome, decidedOutcome, discardedOutcome, ENTRY_GONE,
 
 const flight = {
   type: "flight",
-  title: "CX509",
-  flight: { flightNumber: "CX509", fromAirport: "NRT", toAirport: "HKG" },
+  title: "CX562",
+  flight: { flightNumber: "CX562", fromAirport: "NRT", toAirport: "HKG" },
 } as const satisfies Pick<ProposedItem, "type" | "title" | "flight">;
 
 const entry = (state: DecidedEntry["state"], by: string | null = "Jacob", intoVisible = true): DecidedEntry => ({
@@ -18,15 +18,15 @@ const entry = (state: DecidedEntry["state"], by: string | null = "Jacob", intoVi
 
 describe("what a tap says when the entry was already decided", () => {
   const table: [Tapped, DecidedEntry["state"], string, "status" | "alert"][] = [
-    ["add", "approved", "Jacob already added CX509 to Hong Kong.", "status"],
-    ["merge", "merged", "Jacob already merged CX509 to Hong Kong.", "status"],
-    ["discard", "discarded", "Jacob already discarded CX509 to Hong Kong.", "status"],
-    ["add", "discarded", "Jacob discarded CX509 to Hong Kong, so it was not added. Add it again from its source if you need it.", "alert"],
-    ["merge", "discarded", "Jacob discarded CX509 to Hong Kong, so it was not added. Add it again from its source if you need it.", "alert"],
-    ["add", "merged", "Jacob merged CX509 to Hong Kong into an item already on the trip, so it was not added twice.", "status"],
-    ["merge", "approved", "Jacob added CX509 to Hong Kong as its own item, so nothing was merged. Check the trip for a duplicate.", "alert"],
-    ["discard", "approved", "Jacob already added CX509 to Hong Kong. To remove it, open it on the trip and delete it.", "alert"],
-    ["discard", "merged", "Jacob already added CX509 to Hong Kong. To remove it, open it on the trip and delete it.", "alert"],
+    ["add", "approved", "Jacob already added CX562 to Hong Kong.", "status"],
+    ["merge", "merged", "Jacob already merged CX562 to Hong Kong.", "status"],
+    ["discard", "discarded", "Jacob already discarded CX562 to Hong Kong.", "status"],
+    ["add", "discarded", "Jacob discarded CX562 to Hong Kong, so it was not added. Add it again from its source if you need it.", "alert"],
+    ["merge", "discarded", "Jacob discarded CX562 to Hong Kong, so it was not added. Add it again from its source if you need it.", "alert"],
+    ["add", "merged", "Jacob merged CX562 to Hong Kong into an item already on the trip, so it was not added twice.", "status"],
+    ["merge", "approved", "Jacob added CX562 to Hong Kong as its own item, so nothing was merged. Check the trip for a duplicate.", "alert"],
+    ["discard", "approved", "Jacob already added CX562 to Hong Kong. To remove it, open it on the trip and delete it.", "alert"],
+    ["discard", "merged", "Jacob already added CX562 to Hong Kong. To remove it, open it on the trip and delete it.", "alert"],
   ];
 
   it.each(table)("%s on an entry that is now %s", (tapped, state, text, role) => {
@@ -34,15 +34,15 @@ describe("what a tap says when the entry was already decided", () => {
   });
 
   it("does not mention an item already on the trip when the merge target is hidden from the reader", () => {
-    expect(decidedOutcome("add", entry("merged", "Jacob", false)).text).toBe("Jacob merged CX509 to Hong Kong, so it was not added twice.");
+    expect(decidedOutcome("add", entry("merged", "Jacob", false)).text).toBe("Jacob merged CX562 to Hong Kong, so it was not added twice.");
   });
 
   it("says You for a double tap", () => {
-    expect(decidedOutcome("add", entry("approved", "You")).text).toBe("You already added CX509 to Hong Kong.");
+    expect(decidedOutcome("add", entry("approved", "You")).text).toBe("You already added CX562 to Hong Kong.");
   });
 
   it("says Someone on the trip when the decider is no longer a member", () => {
-    expect(decidedOutcome("add", entry("approved", null)).text).toBe("Someone on the trip already added CX509 to Hong Kong.");
+    expect(decidedOutcome("add", entry("approved", null)).text).toBe("Someone on the trip already added CX562 to Hong Kong.");
   });
 
   it("never shows an engine error", () => {
@@ -52,21 +52,21 @@ describe("what a tap says when the entry was already decided", () => {
 
 describe("labels", () => {
   it("names a flight by its destination city and anything else by its title", () => {
-    expect(entryLabel(flight)).toBe("CX509 to Hong Kong");
+    expect(entryLabel(flight)).toBe("CX562 to Hong Kong");
     expect(entryLabel({ type: "plan", title: "Dim sum" })).toBe("Dim sum");
     expect(entryLabel({ type: "flight", title: "XX1", flight: { flightNumber: "XX1", fromAirport: "QQQ", toAirport: "QQQ" } })).toBe("XX1");
   });
 
   it("announces a plain decision", () => {
-    expect(addedOutcome(flight).text).toBe("Added CX509 to Hong Kong.");
-    expect(mergedOutcome(flight, "CX509").text).toBe("Merged CX509 to Hong Kong into CX509.");
-    expect(discardedOutcome(flight).text).toBe("Discarded CX509 to Hong Kong.");
+    expect(addedOutcome(flight).text).toBe("Added CX562 to Hong Kong.");
+    expect(mergedOutcome(flight, "CX562").text).toBe("Merged CX562 to Hong Kong into CX562.");
+    expect(discardedOutcome(flight).text).toBe("Discarded CX562 to Hong Kong.");
     expect(ENTRY_GONE).toEqual({ text: "That item is no longer in the inbox.", role: "status" });
   });
 
   it("says what happened to a removed traveler without naming them", () => {
-    expect(savedWithoutRemovedTraveler(flight, null)).toEqual({ text: "Added CX509 to Hong Kong without the removed traveler.", role: "status" });
-    expect(savedWithoutRemovedTraveler(flight, "CX509")).toEqual({ text: "Merged CX509 to Hong Kong into CX509 without the removed traveler.", role: "status" });
+    expect(savedWithoutRemovedTraveler(flight, null)).toEqual({ text: "Added CX562 to Hong Kong without the removed traveler.", role: "status" });
+    expect(savedWithoutRemovedTraveler(flight, "CX562")).toEqual({ text: "Merged CX562 to Hong Kong into CX562 without the removed traveler.", role: "status" });
   });
 });
 

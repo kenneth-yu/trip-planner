@@ -18,11 +18,11 @@ export function fuzzParams(numRuns = 300): fc.Parameters<unknown> {
 export const garbageText = fc.oneof(
   fc.string({ unit: "binary", maxLength: 80 }),
   fc.string({ unit: "grapheme", maxLength: 80 }),
-  fc.constantFrom("", " ", "\u0000", "‮", "\ud83d", "NH159", "CX 509", "(JFK)", "JFK → HND", "→", "<script>", "${x}", "__proto__", "constructor", "ＮＨ１５９", "İstanbul (IST)", "a".repeat(20000)),
+  fc.constantFrom("", " ", "\u0000", "‮", "\ud83d", "NH147", "CX 562", "(JFK)", "JFK → HND", "→", "<script>", "${x}", "__proto__", "constructor", "ＮＨ１４７", "İstanbul (IST)", "a".repeat(20000)),
 );
 
 export const hugeText = fc.integer({ min: 5000, max: 60000 }).chain((n) =>
-  fc.constantFrom("NH159 ", "free cancellation until ", "JFK HND ", "Check in 3pm ", "é ").map((chunk) => chunk.repeat(Math.ceil(n / chunk.length))),
+  fc.constantFrom("NH147 ", "free cancellation until ", "JFK HND ", "Check in 3pm ", "é ").map((chunk) => chunk.repeat(Math.ceil(n / chunk.length))),
 );
 
 export const garbageZone = fc.oneof(

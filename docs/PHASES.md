@@ -43,7 +43,7 @@ Each phase ends with working software someone can use. A phase is done when ever
 * Activity log with undo for item changes
 
 **Done when**
-* Importing the fixture's two calendars produces: the NH159 records merged as one flight with two travelers, the CX509 time difference shown for a decision, the "$1,183.22" stay flagged as overlapping, and the deadlines from descriptions proposed
+* Importing the fixture's two calendars produces: the NH147 records merged as one flight with two travelers, the CX562 time difference shown for a decision, the "$1,276.45" stay flagged as overlapping, and the deadlines from descriptions proposed
 * No existing item changes without an approval in the inbox
 
 ## Phase 3: Deadlines and checks
@@ -53,7 +53,7 @@ Each phase ends with working software someone can use. A phase is done when ever
 * Calendar subscription feed per member, respecting visibility
 
 **Done when**
-* On the fixture, with "today" set to Nov 26, 2026: the Resol Ueno (Nov 28) and head spa (Nov 29, 10am Tokyo, shown also as Nov 28, 8pm New York) deadlines show in the warning color; the Airbnb (Dec 3) and Mumian (Dec 5) deadlines show plainly
+* On the fixture, with "today" set to Nov 26, 2026: the Kikyo Asakusa (Nov 28) and head spa (Nov 29, 10am Tokyo, shown also as Nov 28, 8pm New York) deadlines show in the warning color; the Airbnb (Dec 3) and Lychee (Dec 5) deadlines show plainly
 * The overlap, airport switch, disagreeing records and missing transfer checks all appear
 * A viewer with deadlines turned off sees none of the above
 

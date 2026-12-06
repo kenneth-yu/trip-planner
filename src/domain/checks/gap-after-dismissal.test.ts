@@ -19,11 +19,11 @@ const checks = (agg: TripAggregate, dismissed: string[] = []): Finding[] =>
 const sentences = (agg: TripAggregate, dismissed: string[] = []) => checks(agg, dismissed).map((f) => f.sentence);
 const keyOf = (agg: TripAggregate, sentence: string, dismissed: string[] = []) => present(checks(agg, dismissed).find((f) => f.sentence === sentence)).key;
 
-function withStays(change: (stanford: Item, mumian: Item) => [Item, Item]): TripAggregate {
+function withStays(change: (kestrel: Item, lychee: Item) => [Item, Item]): TripAggregate {
   const agg = buildFixtureTrip();
-  const stanford = fixtureItem(agg, byTitle("Stanford"));
-  const mumian = fixtureItem(agg, byTitle("Mumian"));
-  const [s, m] = change(stanford, mumian);
+  const kestrel = fixtureItem(agg, byTitle("Kestrel"));
+  const lychee = fixtureItem(agg, byTitle("Lychee"));
+  const [s, m] = change(kestrel, lychee);
   agg.items = agg.items.map((i) => (i.id === s.id ? s : i.id === m.id ? m : i));
   return agg;
 }
@@ -120,7 +120,7 @@ describe("a move outside the gap clears the city change but never the gap (WP-99
     const shown = sentences(agg);
     expect(shown).not.toContain(DEC_6_MOVE);
     expect(shown.some((s) => s.includes("no room on Sun Dec 6"))).toBe(false);
-    const windows = noBaseWindows(wholeTripView(projectTrip(agg, kenny))).filter((w) => w.before.title.startsWith("Stanford"));
+    const windows = noBaseWindows(wholeTripView(projectTrip(agg, kenny))).filter((w) => w.before.title.startsWith("Kestrel"));
     expect(windows.map((w) => [w.after.title, (w.toMs - w.fromMs) / 60_000, isNoBaseCheck(w)])).toEqual([["Train to Shenzhen", 150, false]]);
   });
 
@@ -142,7 +142,7 @@ describe("a move outside the gap clears the city change but never the gap (WP-99
   };
   const onDec7 = (shown: string[]) => shown.filter((s) => s.includes("Dec 7"));
 
-  it("a day trip from Shenzhen to Guangzhou and back on Dec 7 does not move the Mumian base: the Dec 6 gap shows and Dec 7 has no line", () => {
+  it("a day trip from Shenzhen to Guangzhou and back on Dec 7 does not move the Lychee base: the Dec 6 gap shows and Dec 7 has no line", () => {
     const shown = sentences(dayTrip(buildFixtureTrip()));
     expect(shown.some((s) => s === DEC_6_MOVE || s === DEC_6_GAP)).toBe(true);
     expect(onDec7(shown)).toEqual([]);
@@ -191,9 +191,9 @@ describe("liveFindings", () => {
 });
 
 function trainFor(agg: TripAggregate): Item {
-  const stanford = fixtureItem(agg, byTitle("Stanford"));
+  const kestrel = fixtureItem(agg, byTitle("Kestrel"));
   return {
-    ...stanford,
+    ...kestrel,
     id: "00000000-0000-4000-8000-000000000991",
     type: "transfer",
     title: "Train to Shenzhen",

@@ -18,7 +18,7 @@ test("a new trip says nothing has changed, then an added flight shows with Undo 
   expect(await seriousProblems(page)).toEqual([]);
 
   await page.goto(`/trips/${trip}/add`);
-  await page.locator("[name=flightNumber]").fill("NH159");
+  await page.locator("[name=flightNumber]").fill("NH147");
   await page.locator("[name=date]").fill("2026-12-01");
   await page.locator("[name=from]").fill("JFK");
   await page.locator("[name=to]").fill("HND");
@@ -42,6 +42,6 @@ test("a new trip says nothing has changed, then an added flight shows with Undo 
 test("the December log shows the owner no codes or seats", async ({ page, signIn }) => {
   await signIn("kenny", `/trips/00000000-0000-4000-8300-000000000001/activity`);
   const html = await page.content();
-  for (const secret of ["PLACEHOLDER_", "30K", "30C"]) expect(html).not.toContain(secret);
+  for (const secret of ["PLACEHOLDER_", "41F", "41D"]) expect(html).not.toContain(secret);
   expect(await seriousProblems(page)).toEqual([]);
 });

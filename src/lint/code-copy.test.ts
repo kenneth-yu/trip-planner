@@ -32,7 +32,7 @@ describe("no check, undo or error copy carries a confirmation code", () => {
 
   it("checks and connection sentences on a trip full of codes never contain one", () => {
     const agg = buildFixtureTrip();
-    const cx = fixtureItem(agg, byFlight("CX509"));
+    const cx = fixtureItem(agg, byFlight("CX562"));
     cx.private = [{ travelerId: null, confirmationCode: "PLACEHOLDER_CX", bookingReference: "PLACEHOLDER_REF" }];
     const twin = { ...structuredClone(cx), id: "item-twin" };
     agg.items.push(twin);
@@ -44,6 +44,6 @@ describe("no check, undo or error copy carries a confirmation code", () => {
   });
 
   it("Undo refusals say nothing about the item's codes", () => {
-    for (const reason of ["changed", "cannot_edit", "missing"] as const) expect(new UndoRefused(reason, "NH159", null).message).not.toMatch(/PLACEHOLDER|code/i);
+    for (const reason of ["changed", "cannot_edit", "missing"] as const) expect(new UndoRefused(reason, "NH147", null).message).not.toMatch(/PLACEHOLDER|code/i);
   });
 });

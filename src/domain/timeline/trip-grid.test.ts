@@ -51,9 +51,9 @@ describe("trip grid on the fixture trip", () => {
     });
 
     it("a 1 night stay covers half of each of its two days", () => {
-      const stanford = span("Hong Kong", "2026-12-05");
-      expect([stanford.start, stanford.end]).toEqual([mid("2026-12-05"), mid("2026-12-06")]);
-      expect(stanford.label).toBe("Hong Kong, Sat Dec 5 to Sun Dec 6, 1 night, Stanford Hotel");
+      const kestrel = span("Hong Kong", "2026-12-05");
+      expect([kestrel.start, kestrel.end]).toEqual([mid("2026-12-05"), mid("2026-12-06")]);
+      expect(kestrel.label).toBe("Hong Kong, Sat Dec 5 to Sun Dec 6, 1 night, Kestrel Hotel");
     });
 
     it("a stay ending on the trip's last day still draws its morning half", () => {
@@ -93,14 +93,14 @@ describe("trip grid on the fixture trip", () => {
 
   it("lists travel on the day it happens, with local times", () => {
     const at = (key: string) => grid.travel[col(key)].map((t) => [t.title, t.time]);
-    expect(at("2026-12-01")).toEqual([["NH159 to Tokyo", "leaves 12:55am"]]);
+    expect(at("2026-12-01")).toEqual([["NH147 to Tokyo", "leaves 12:55am"]]);
     expect(at("2026-12-02")).toEqual([["Land in Tokyo", "5:25am, clocks +14h"]]);
     expect(at("2026-12-05")).toEqual([
-      ["CX509 to Hong Kong", "leaves 8:50am"],
+      ["CX562 to Hong Kong", "leaves 8:50am"],
       ["Land in Hong Kong", "1:25pm, clocks \u22121h"],
     ]);
     expect(at("2026-12-15")).toEqual([
-      ["NH160 to New York", "leaves 10:55pm"],
+      ["NH148 to New York", "leaves 10:55pm"],
       ["Land in New York", "9:55pm, clocks \u221214h"],
     ]);
   });
@@ -115,11 +115,11 @@ describe("trip grid on the fixture trip", () => {
 
   it("puts plans in their day, in time order", () => {
     expect(grid.plans[col("2026-12-02")].map((p) => `${p.time} ${p.title}`)).toEqual(["6:30pm Head spa"]);
-    expect(grid.plans[col("2026-12-05")].map((p) => `${p.time} ${p.title}`)).toEqual(["5:00pm Jantzen Tailor", "6:45pm Sun Kai Tat"]);
+    expect(grid.plans[col("2026-12-05")].map((p) => `${p.time} ${p.title}`)).toEqual(["5:00pm Marlowe Tailor", "6:45pm Lucky Star Cards"]);
   });
 
   it("keeps the unclear stay apart, over its nights", () => {
-    expect(grid.unsure.map((u) => [u.title, grid.days[u.from].day, u.to - u.from])).toEqual([["Stay at Total (USD) $1,183.22", "10", 3]]);
+    expect(grid.unsure.map((u) => [u.title, grid.days[u.from].day, u.to - u.from])).toEqual([["Stay at Total (USD) $1,276.45", "10", 3]]);
   });
 
   it("shows a hidden item only as Busy", () => {
@@ -244,8 +244,8 @@ describe("day strip for phones", () => {
 describe("up next", () => {
   it("before the trip: the first things to happen, with how long until", () => {
     expect(upNext(view, now).map((e) => `${e.date} ${e.time} ${e.title} (${e.inHowLong})`)).toEqual([
-      "Tue Dec 1 12:55am NH159 to Tokyo (in 5 days)",
-      "Wed Dec 2 3:00pm Check in: Hotel Resol Ueno (in 6 days)",
+      "Tue Dec 1 12:55am NH147 to Tokyo (in 5 days)",
+      "Wed Dec 2 3:00pm Check in: Hotel Kikyo Asakusa (in 6 days)",
       "Wed Dec 2 6:30pm Head spa (in 6 days)",
     ]);
   });
@@ -255,12 +255,12 @@ describe("up next", () => {
     const entries = upNext(view, now, 10);
     expect(entries.length).toBeGreaterThan(3);
     for (const e of entries) expect(ids.has(e.itemId)).toBe(true);
-    expect(entries[0].itemId).toBe(present(view.items.find((i) => i.flight?.flightNumber === "NH159")).id);
+    expect(entries[0].itemId).toBe(present(view.items.find((i) => i.flight?.flightNumber === "NH147")).id);
   });
 
   it("during the trip: what comes next from now", () => {
     const fri = DateTime.fromISO("2026-12-05T16:00", { zone: "Asia/Hong_Kong" }).toMillis();
-    expect(upNext(view, fri).map((e) => `${e.time} ${e.title}`)).toEqual(["5:00pm Jantzen Tailor", "6:45pm Sun Kai Tat", "11:00am Check out: Stanford Hotel"]);
+    expect(upNext(view, fri).map((e) => `${e.time} ${e.title}`)).toEqual(["5:00pm Marlowe Tailor", "6:45pm Lucky Star Cards", "11:00am Check out: Kestrel Hotel"]);
   });
 
   it("after the trip: nothing", () => {
@@ -289,13 +289,13 @@ describe("the phone overview", () => {
   });
 
   it("puts the flight and its clock change on the travel days", () => {
-    expect(row("2026-12-01").line).toEqual({ kind: "travel", text: "NH159 departs 12:55am", clocks: null });
-    expect(row("2026-12-02").line).toEqual({ kind: "travel", text: "NH159 lands 5:25am", clocks: "+14h" });
-    expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH159 lands 5:25am, clocks forward 14 hours");
+    expect(row("2026-12-01").line).toEqual({ kind: "travel", text: "NH147 departs 12:55am", clocks: null });
+    expect(row("2026-12-02").line).toEqual({ kind: "travel", text: "NH147 lands 5:25am", clocks: "+14h" });
+    expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH147 lands 5:25am, clocks forward 14 hours");
   });
 
   it("shows a flight that leaves and lands on one day once, with its clocks, and counts nothing else", () => {
-    expect(row("2026-12-05").line).toEqual({ kind: "travel", text: "CX509 lands 1:25pm", clocks: "\u22121h" });
+    expect(row("2026-12-05").line).toEqual({ kind: "travel", text: "CX562 lands 1:25pm", clocks: "\u22121h" });
     expect(row("2026-12-05").more).toBe(0);
   });
 
@@ -394,7 +394,7 @@ describe("Sleeping in, with a Gmail stay in place of the Airbnb (the owner's sha
 
 describe("stays whose place is an address only (WP-96)", () => {
   const ADDRESSES: Record<string, string> = {
-    "Stanford Hotel": "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong",
+    "Kestrel Hotel": "Kestrel Hotel, 42 Fife Street, Mong Kok, Kowloon, Hong Kong",
     "Cordis, 555 Shanghai Street": "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong",
   };
   const withPlaces = (place: (item: Item) => Item["location"]) => {
@@ -416,30 +416,30 @@ describe("stays whose place is an address only (WP-96)", () => {
   });
 
   describe("a stay with no readable city still fills its nights", () => {
-    const g = gridOf(withPlaces((i) => ({ name: i.title, address: i.title === "Stanford Hotel" ? "118 Soy Street" : ADDRESSES[i.title] })));
-    const stanford = present(nightOf(g, "2026-12-05"));
+    const g = gridOf(withPlaces((i) => ({ name: i.title, address: i.title === "Kestrel Hotel" ? "42 Fife Street" : ADDRESSES[i.title] })));
+    const kestrel = present(nightOf(g, "2026-12-05"));
 
     it("is labelled with the stay's name, has no city colour and points at the stay", () => {
-      expect(stanford).toMatchObject({ city: null, cityIndex: null, where: "Stanford Hotel", nights: 1, stayId: "00000000-0000-4000-8400-000000000005" });
-      expect(stanford.label).toBe("Stanford Hotel, Sat Dec 5 to Sun Dec 6, 1 night");
+      expect(kestrel).toMatchObject({ city: null, cityIndex: null, where: "Kestrel Hotel", nights: 1, stayId: "00000000-0000-4000-8400-000000000005" });
+      expect(kestrel.label).toBe("Kestrel Hotel, Sat Dec 5 to Sun Dec 6, 1 night");
       expect(g.nights[g.days.findIndex((d) => d.key === "2026-12-05")]).toBeNull();
     });
 
     it("shows on the phone overview and the day strip", () => {
       const row = present(phoneOverview(g, [], "2026-12-01").rows.find((r) => r.key === "2026-12-05"));
-      expect(row).toMatchObject({ night: "city", city: "Stanford Hotel", cityIndex: null, sleeping: "Stanford Hotel until Sun Dec 6" });
+      expect(row).toMatchObject({ night: "city", city: "Kestrel Hotel", cityIndex: null, sleeping: "Kestrel Hotel until Sun Dec 6" });
       expect(row.bar).toEqual([{ tone: 0, first: false, last: true }, { tone: NO_CITY_TONE, first: true, last: false }]);
       const next = present(phoneOverview(g, [], "2026-12-01").rows.find((r) => r.key === "2026-12-06"));
       expect(next.bar[0]).toEqual({ tone: NO_CITY_TONE, first: false, last: true });
-      expect(dayStrip(g).find((d) => d.key === "2026-12-05")).toMatchObject({ city: "Stanford Hotel", tone: NO_CITY_TONE });
+      expect(dayStrip(g).find((d) => d.key === "2026-12-05")).toMatchObject({ city: "Kestrel Hotel", tone: NO_CITY_TONE });
     });
 
     it("joins a neighbouring run only when it is the same stay", () => {
       const agg = buildFixtureTrip();
-      agg.items = agg.items.map((i) => (i.title === "Stanford Hotel" || i.title === "Mumian Hotel Luohu" ? { ...i, location: { name: i.title, address: "118 Soy Street" } } : i));
+      agg.items = agg.items.map((i) => (i.title === "Kestrel Hotel" || i.title === "Lychee Hotel Luohu" ? { ...i, location: { name: i.title, address: "42 Fife Street" } } : i));
       const next = gridOf(agg);
-      expect(next.sleep.filter((s) => s.city === null).map((s) => [s.where, g.days[s.from].day, s.nights])).toEqual([["Stanford Hotel", "5", 1], ["Mumian Hotel Luohu", "6", 4]]);
-      expect(next.sleep.map((s) => s.where)).toEqual(["Tokyo", "Stanford Hotel", "Mumian Hotel Luohu", "Hong Kong", "Tokyo"]);
+      expect(next.sleep.filter((s) => s.city === null).map((s) => [s.where, g.days[s.from].day, s.nights])).toEqual([["Kestrel Hotel", "5", 1], ["Lychee Hotel Luohu", "6", 4]]);
+      expect(next.sleep.map((s) => s.where)).toEqual(["Tokyo", "Kestrel Hotel", "Lychee Hotel Luohu", "Hong Kong", "Tokyo"]);
     });
   });
 });

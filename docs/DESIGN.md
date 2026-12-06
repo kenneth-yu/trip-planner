@@ -79,7 +79,7 @@ Each component lists what it shows and why.
 
 ### Day header
 * Date ("Sat Dec 5") and where you are ("Tokyo to Hong Kong" on travel days, "Tokyo" otherwise).
-* On a day a flight leaves or lands, one line per flight under them, led by a plane icon: "NH159 to Tokyo · leaves 12:55am", or "· lands 5:25am" on the day it only lands. Two lines at most, then "and 1 more flight".
+* On a day a flight leaves or lands, one line per flight under them, led by a plane icon: "NH147 to Tokyo · leaves 12:55am", or "· lands 5:25am" on the day it only lands. Two lines at most, then "and 1 more flight".
 * Why: you navigate by date, the place tells you which local time applies, and the flight line says at a glance that this is a travel day.
 
 ### Event row
@@ -121,7 +121,7 @@ Each component lists what it shows and why.
 * Why: people read a trip by day. Every label fits in its own cell and nothing floats.
 
 ### Deadline line
-* One sentence: "Hotel Resol Ueno becomes non refundable in 2 days" with the exact time beneath: "Sat 11:59pm Tokyo (9:59am Sat New York)".
+* One sentence: "Hotel Kikyo Asakusa becomes non refundable in 2 days" with the exact time beneath: "Sat 11:59pm Tokyo (9:59am Sat New York)".
 * Warning color only within 3 days.
 * Why: people need to know what happens and how long they have.
 
@@ -130,7 +130,7 @@ Each component lists what it shows and why.
 * Why: a tip like "Store your bags?" must stop the eye without looking like a problem.
 
 ### Check line
-* One sentence describing the problem and what to do: "Two stays overlap Dec 10 to 13. Check whether the $1,183.22 booking is a second reservation."
+* One sentence describing the problem and what to do: "Two stays overlap Dec 10 to 13. Check whether the $1,276.45 booking is a second reservation."
 * A fix that is one tap or opens the right form ready to go, and a dismiss worded as the true answer ("Both are right", "I told them") so it stops showing. Never a generic "This is fine".
 
 ## Copy

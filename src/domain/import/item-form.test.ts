@@ -12,16 +12,16 @@ import type { ProposedItem } from "./proposal";
 const trip = buildFixtureTrip();
 const places = { homeZone: "America/New_York" };
 
-const nh159: FormEntries = [
+const nh147: FormEntries = [
   ["type", "flight"],
-  ["flightNumber", "NH 159"],
+  ["flightNumber", "NH 147"],
   ["date", "2026-12-01"],
   ["from", "JFK"],
   ["to", "Tokyo Haneda HND"],
   ["departs", "00:55"],
   ["arrives", "5:25am"],
-  [`seat:${TRAVELERS.kenny}`, "30K"],
-  [`seat:${TRAVELERS.jacob}`, "30C"],
+  [`seat:${TRAVELERS.kenny}`, "41F"],
+  [`seat:${TRAVELERS.jacob}`, "41D"],
   ["confirmationCode", "PLACEHOLDER_A"],
 ];
 
@@ -32,37 +32,37 @@ function failure(entries: FormEntries) {
 }
 
 describe("quick add form to ItemInput", () => {
-  it("enters NH159 with two seats and lands on the fixture instants", () => {
-    const r = parseItemForm(nh159);
+  it("enters NH147 with two seats and lands on the fixture instants", () => {
+    const r = parseItemForm(nh147);
     if (!r.ok) throw new Error(JSON.stringify(r.errors));
     expect(r.input).toMatchObject({
       type: "flight",
-      flightNumber: "NH 159",
+      flightNumber: "NH 147",
       airline: "ANA",
       fromAirport: "JFK",
       toAirport: "HND",
       departLocal: "2026-12-01T00:55",
       arriveLocal: "2026-12-02T05:25",
       seats: [
-        { traveler: TRAVELERS.kenny, seat: "30K" },
-        { traveler: TRAVELERS.jacob, seat: "30C" },
+        { traveler: TRAVELERS.kenny, seat: "41F" },
+        { traveler: TRAVELERS.jacob, seat: "41D" },
       ],
     });
     const p = inputToProposal(r.input, trip.travelers, places);
-    const expected = fixtureItem(trip, byFlight("NH159"));
+    const expected = fixtureItem(trip, byFlight("NH147"));
     expect([p.start, p.end]).toEqual([expected.start, expected.end]);
     expect(r.sharing).toEqual({ visibility: "everyone", visibleToUserIds: [], showAsBusy: false, booked: true });
   });
 
   it("accepts a city with one airport and an airport code in parentheses", () => {
-    const r = parseItemForm([...nh159.filter(([k]) => k !== "to"), ["to", "Tokyo (HND)"]]);
+    const r = parseItemForm([...nh147.filter(([k]) => k !== "to"), ["to", "Tokyo (HND)"]]);
     expect(r.ok).toBe(true);
   });
 
-  it("enters Hotel Resol Ueno with default times marked estimated", () => {
+  it("enters Hotel Kikyo Asakusa with default times marked estimated", () => {
     const r = parseItemForm([
       ["type", "stay"],
-      ["name", "Hotel Resol Ueno"],
+      ["name", "Hotel Kikyo Asakusa"],
       ["place", "Tokyo"],
       ["checkInDate", "2026-12-13"],
       ["checkInTime", "15:00"],
@@ -71,7 +71,7 @@ describe("quick add form to ItemInput", () => {
     ]);
     if (!r.ok) throw new Error(JSON.stringify(r.errors));
     const p = inputToProposal(r.input, trip.travelers, places);
-    const expected = fixtureItem(trip, (i) => i.title === "Hotel Resol Ueno" && i.start.at.startsWith("2026-12-13"));
+    const expected = fixtureItem(trip, (i) => i.title === "Hotel Kikyo Asakusa" && i.start.at.startsWith("2026-12-13"));
     expect([p.start, p.end]).toEqual([expected.start, expected.end]);
     expect([p.startIsEstimated, p.endIsEstimated]).toEqual([true, true]);
   });
@@ -79,7 +79,7 @@ describe("quick add form to ItemInput", () => {
   it("keeps a check in time the person changed", () => {
     const r = parseItemForm([
       ["type", "stay"],
-      ["name", "Hotel Resol Ueno"],
+      ["name", "Hotel Kikyo Asakusa"],
       ["place", "Tokyo"],
       ["checkInDate", "2026-12-02"],
       ["checkInTime", "15:00"],
@@ -121,7 +121,7 @@ describe("quick add form to ItemInput", () => {
     expect(r.input).toMatchObject({ type: "transfer", mode: "train", fromCity: "Hong Kong", toCity: "Shenzhen", endLocal: "2026-12-06T12:15" });
     const p = inputToProposal(r.input, trip.travelers, places);
     expect([p.start.zone, p.end.zone]).toEqual(["Asia/Hong_Kong", "Asia/Shanghai"]);
-    expect(fixtureItem(trip, byTitle("Hotel Resol")).start.zone).toBe("Asia/Tokyo");
+    expect(fixtureItem(trip, byTitle("Hotel Kikyo")).start.zone).toBe("Asia/Tokyo");
   });
 
   it("rolls a plan that ends after midnight to the next day", () => {
@@ -140,23 +140,23 @@ describe("quick add form to ItemInput", () => {
   it("puts a street address in the address field and a bare city in the city field", () => {
     const r = parseItemForm([
       ["type", "stay"],
-      ["name", "Stanford Hotel"],
-      ["place", "118 Soy Street, Mong Kok, Kowloon, Hong Kong"],
+      ["name", "Kestrel Hotel"],
+      ["place", "42 Fife Street, Mong Kok, Kowloon, Hong Kong"],
       ["checkInDate", "2026-12-05"],
       ["checkInTime", "15:00"],
       ["checkOutDate", "2026-12-06"],
       ["checkOutTime", "11:00"],
     ]);
     if (!r.ok) throw new Error(JSON.stringify(r.errors));
-    expect(r.input).toMatchObject({ address: "118 Soy Street, Mong Kok, Kowloon, Hong Kong" });
+    expect(r.input).toMatchObject({ address: "42 Fife Street, Mong Kok, Kowloon, Hong Kong" });
     expect("city" in r.input).toBe(false);
   });
 
   it("collects confirmation code, phone, price, notes and a cancellation deadline", () => {
     const r = parseItemForm([
-      ...nh159,
+      ...nh147,
       ["phone", "+81 3 0000 0000"],
-      ["price", "$1,183.22"],
+      ["price", "$1,276.45"],
       ["notes", "Window seat"],
       ["deadlineDate", "2026-11-28"],
     ]);
@@ -164,22 +164,22 @@ describe("quick add form to ItemInput", () => {
     expect(r.input).toMatchObject({
       confirmationCode: "PLACEHOLDER_A",
       phone: "+81 3 0000 0000",
-      price: { amount: "1183.22", currency: "USD" },
+      price: { amount: "1276.45", currency: "USD" },
       notes: "Window seat",
       deadlines: [{ kind: "free_cancellation", local: "2026-11-28T23:59" }],
     });
   });
 
   it("reads prices with a currency code", () => {
-    const yen = parseItemForm([...nh159, ["price", "JPY 45000"]]);
-    const euro = parseItemForm([...nh159, ["price", "€240"]]);
+    const yen = parseItemForm([...nh147, ["price", "JPY 45000"]]);
+    const euro = parseItemForm([...nh147, ["price", "€240"]]);
     expect(yen.ok && yen.input.price).toEqual({ amount: "45000", currency: "JPY" });
     expect(euro.ok && euro.input.price).toEqual({ amount: "240", currency: "EUR" });
   });
 });
 
 describe("quick add form errors", () => {
-  const without = (name: string) => nh159.filter(([k]) => k !== name);
+  const without = (name: string) => nh147.filter(([k]) => k !== name);
   const with_ = (name: string, value: string): FormEntries => [...without(name), [name, value]];
 
   it("asks for the flight number, and for one that looks right", () => {
@@ -220,7 +220,7 @@ describe("quick add form errors", () => {
   it("says when check out is before check in", () => {
     const r = failure([
       ["type", "stay"],
-      ["name", "Hotel Resol Ueno"],
+      ["name", "Hotel Kikyo Asakusa"],
       ["place", "Tokyo"],
       ["checkInDate", "2026-12-05"],
       ["checkOutDate", "2026-12-02"],
@@ -229,14 +229,14 @@ describe("quick add form errors", () => {
   });
 
   it("asks for at least one person when Pick people has nobody", () => {
-    const r = failure([...nh159, ["visibility", "specific"]]);
+    const r = failure([...nh147, ["visibility", "specific"]]);
     expect(r.errors.person).toBe(MESSAGES.people);
   });
 
   it("drops people who are not on the trip", () => {
-    const r = parseItemForm([...nh159, ["visibility", "specific"], ["person", "someone-else"]], { memberIds: [USERS.kenny.id, USERS.jacob.id] });
+    const r = parseItemForm([...nh147, ["visibility", "specific"], ["person", "someone-else"]], { memberIds: [USERS.kenny.id, USERS.jacob.id] });
     expect(r.ok).toBe(false);
-    const ok = parseItemForm([...nh159, ["visibility", "specific"], ["person", USERS.jacob.id], ["person", "someone-else"]], { memberIds: [USERS.kenny.id, USERS.jacob.id] });
+    const ok = parseItemForm([...nh147, ["visibility", "specific"], ["person", USERS.jacob.id], ["person", "someone-else"]], { memberIds: [USERS.kenny.id, USERS.jacob.id] });
     expect(ok.ok && ok.sharing.visibleToUserIds).toEqual([USERS.jacob.id]);
   });
 
@@ -254,23 +254,23 @@ describe("quick add form errors", () => {
   });
 
   it("rejects a bad price", () => {
-    expect(failure([...nh159, ["price", "a lot"]]).errors.price).toBe(MESSAGES.price);
+    expect(failure([...nh147, ["price", "a lot"]]).errors.price).toBe(MESSAGES.price);
   });
 });
 
 describe("who can see an item", () => {
   it("only me, with show as busy", () => {
-    const r = parseItemForm([...nh159, ["visibility", "only_me"], ["showAsBusy", "on"]]);
+    const r = parseItemForm([...nh147, ["visibility", "only_me"], ["showAsBusy", "on"]]);
     expect(r.ok && r.sharing).toEqual({ visibility: "only_me", visibleToUserIds: [], showAsBusy: true, booked: true });
   });
 
   it("ignores show as busy for everyone", () => {
-    const r = parseItemForm([...nh159, ["showAsBusy", "on"]]);
+    const r = parseItemForm([...nh147, ["showAsBusy", "on"]]);
     expect(r.ok && r.sharing.showAsBusy).toBe(false);
   });
 
   it("pick people", () => {
-    const r = parseItemForm([...nh159, ["visibility", "specific"], ["person", USERS.jacob.id]]);
+    const r = parseItemForm([...nh147, ["visibility", "specific"], ["person", USERS.jacob.id]]);
     expect(r.ok && r.sharing).toEqual({ visibility: "specific", visibleToUserIds: [USERS.jacob.id], showAsBusy: false, booked: true });
   });
 });
@@ -292,7 +292,7 @@ describe("times and airlines", () => {
   });
 
   it("derives the airline from the flight number when it knows the carrier", () => {
-    expect(airlineFor("CX 509")).toBe("Cathay Pacific");
+    expect(airlineFor("CX 562")).toBe("Cathay Pacific");
     expect(airlineFor("ZZ 1")).toBeNull();
   });
 });
@@ -392,7 +392,7 @@ describe("plan end", () => {
 
 describe("limits and ids", () => {
   it("says a too long value is too long, on its own field", () => {
-    expect(failure([...nh159.filter(([k]) => k !== "confirmationCode"), ["confirmationCode", "X".repeat(61)]]).errors.confirmationCode).toBe(MESSAGES.tooLong);
+    expect(failure([...nh147.filter(([k]) => k !== "confirmationCode"), ["confirmationCode", "X".repeat(61)]]).errors.confirmationCode).toBe(MESSAGES.tooLong);
     expect(failure([["type", "stay"], ["name", "N".repeat(201)], ["place", "Tokyo"], ["checkInDate", "2026-12-02"], ["checkOutDate", "2026-12-05"]]).errors.name).toBe(MESSAGES.tooLong);
   });
 
@@ -446,9 +446,9 @@ describe("itemToFormValues round trip", () => {
   }
 
   it.each([
-    ["NH159", view.items.find((i) => i.flight?.flightNumber === "NH159")],
-    ["CX509", view.items.find((i) => i.flight?.flightNumber === "CX509")],
-    ["Hotel Resol Ueno", view.items.find((i) => i.title === "Hotel Resol Ueno")],
+    ["NH147", view.items.find((i) => i.flight?.flightNumber === "NH147")],
+    ["CX562", view.items.find((i) => i.flight?.flightNumber === "CX562")],
+    ["Hotel Kikyo Asakusa", view.items.find((i) => i.title === "Hotel Kikyo Asakusa")],
     ["a plan", dinner],
     ["a transfer", nozomi],
   ])("%s comes back from its own form values with no change", (_, found) => {
@@ -467,8 +467,8 @@ describe("itemToFormValues round trip", () => {
   });
 
   it("keeps an arrival in its own zone, not the home zone", () => {
-    const nh159Item = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
-    const values = itemToFormValues(nh159Item, view.travelers);
+    const nh147Item = present(view.items.find((i) => i.flight?.flightNumber === "NH147"));
+    const values = itemToFormValues(nh147Item, view.travelers);
     expect(values.fields).toMatchObject({ date: "2026-12-01", departs: "00:55", arrives: "05:25", to: "HND" });
   });
 
@@ -485,7 +485,7 @@ describe("itemToFormValues round trip", () => {
   });
 
   it("offers a code field per traveler for two travelers and one field for one", () => {
-    const flight = present(projectTrip(trip, owner).items.find((i) => i.flight?.flightNumber === "NH159"));
+    const flight = present(projectTrip(trip, owner).items.find((i) => i.flight?.flightNumber === "NH147"));
     const both = { ...flight, private: present(trip.items.find((i) => i.id === flight.id)).private };
     expect(Object.keys(itemToFormValues(both, view.travelers).fields).filter((k) => k.startsWith("code:"))).toHaveLength(2);
     const single = itemToFormValues(flight, view.travelers.slice(0, 1));
@@ -494,7 +494,7 @@ describe("itemToFormValues round trip", () => {
   });
 
   it("rejects seats and codes for travelers who are not on the item and too long values", () => {
-    const item = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
+    const item = present(view.items.find((i) => i.flight?.flightNumber === "NH147"));
     const base = entriesOfValues(itemToFormValues(item, view.travelers));
     expect(parseEditForm([...base, ["seat:not-a-traveler", "1A"]], { travelerIds: item.travelerIds, previous: [] }).ok).toBe(false);
     const tooLong = base.map(([k, v]): [string, string] => (k === `seat:${TRAVELERS.kenny}` ? [k, "x".repeat(21)] : [k, v]));
@@ -503,7 +503,7 @@ describe("itemToFormValues round trip", () => {
   });
 
   it("saves codes, booking references and seats in capitals", () => {
-    const item = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
+    const item = present(view.items.find((i) => i.flight?.flightNumber === "NH147"));
     const base = entriesOfValues(itemToFormValues(item, view.travelers)).filter(([k]) => !k.startsWith("code:") && !k.startsWith("seat:"));
     const parsed = parseEditForm([...base, [`code:${TRAVELERS.kenny}`, "ab12cd"], [`seat:${TRAVELERS.kenny}`, "14b"], ["bookingReference", "ref9"]], { travelerIds: item.travelerIds, previous: [] });
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
@@ -514,7 +514,7 @@ describe("itemToFormValues round trip", () => {
   });
 
   it("keeps a code typed for one traveler as that traveler's own, and shares only a code typed for everyone", () => {
-    const item = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
+    const item = present(view.items.find((i) => i.flight?.flightNumber === "NH147"));
     const base = entriesOfValues(itemToFormValues(item, view.travelers)).filter(([k]) => !k.startsWith("code:"));
     const one = parseEditForm([...base, [`code:${TRAVELERS.kenny}`, "ONE111"]], { travelerIds: item.travelerIds, previous: [] });
     const both = parseEditForm([...base, [`code:${TRAVELERS.kenny}`, "BOTH22"], [`code:${TRAVELERS.jacob}`, "BOTH22"]], { travelerIds: item.travelerIds, previous: [] });
@@ -524,7 +524,7 @@ describe("itemToFormValues round trip", () => {
   });
 
   it("stores unusual codes and prices as text", () => {
-    const item = present(view.items.find((i) => i.title === "Hotel Resol Ueno"));
+    const item = present(view.items.find((i) => i.title === "Hotel Kikyo Asakusa"));
     const base = entriesOfValues(itemToFormValues(item, view.travelers)).filter(([k]) => !k.startsWith("code:"));
     const entries: FormEntries = [...base, [`code:${TRAVELERS.kenny}`, "<script>1</script> é"], ["price", "$1,200.00"], ["bookingReference", "ab 12"]];
     const parsed = parseEditForm(entries, { travelerIds: item.travelerIds, previous: [] });

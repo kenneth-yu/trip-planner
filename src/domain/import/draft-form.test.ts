@@ -103,7 +103,7 @@ describe("editing a draft", () => {
   it("marking it booked is a patch of its own, and a draft ignores seats and codes typed earlier", () => {
     const entries: FormEntries = [...Object.entries(itemToFormValues(item, []).fields).map(([k, v]): [string, string] => [k, v]), ["type", "flight"]];
     const asDraft = entries.map(([k, v]): [string, string] => (k === "booked" ? [k, "no"] : [k, v]));
-    const parsed = parseEditForm([...asDraft, [`seat:${item.travelerIds[0]}`, "30K"]], { travelerIds: item.travelerIds, previous: [] });
+    const parsed = parseEditForm([...asDraft, [`seat:${item.travelerIds[0]}`, "41F"]], { travelerIds: item.travelerIds, previous: [] });
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.booked).toBe(false);

@@ -23,36 +23,36 @@ const MARKER = "PLACEHOLDER_MARKER";
 const anyDates = { from: "", to: "" };
 const stranger: Requester = { kind: "member", userId: "00000000-0000-4000-8100-0000000000fe", homeZone: "UTC" };
 
-const CX509 = [
+const CX562 = [
   "Your booking is confirmed",
   "",
-  "Flight CX509 from NRT to HKG, departs 8:50am Sat Dec 5, 2026 and lands 1:25pm.",
+  "Flight CX562 from NRT to HKG, departs 8:50am Sat Dec 5, 2026 and lands 1:25pm.",
   "Booking reference: PLACEHOLDER_C",
   "",
   `The lounge cat ${MARKER} naps by the window all afternoon.`,
 ].join("\n");
 
-const CX509_YEARLESS = "Flight CX509 from NRT to HKG, departs 8:50am Sat Dec 5 and lands 1:25pm.";
+const CX562_YEARLESS = "Flight CX562 from NRT to HKG, departs 8:50am Sat Dec 5 and lands 1:25pm.";
 
-const RAW_CX509 = [
+const RAW_CX562 = [
   "From: Example Air <bookings@example.test>",
   "To: traveler@example.test",
   "Subject: Your booking",
   "Date: Mon, 02 Nov 2026 09:00:00 -0500",
   "Content-Type: text/plain; charset=utf-8",
   "",
-  CX509_YEARLESS,
+  CX562_YEARLESS,
   "",
 ].join("\r\n");
 
-const NH159_JSONLD = JSON.stringify({
+const NH147_JSONLD = JSON.stringify({
   "@context": "http://schema.org",
   "@type": "FlightReservation",
   reservationNumber: "PLACEHOLDER_A",
   reservationStatus: "http://schema.org/Confirmed",
   reservationFor: {
     "@type": "Flight",
-    flightNumber: "159",
+    flightNumber: "147",
     airline: { "@type": "Airline", name: "Placeholder Air", iataCode: "NH" },
     departureAirport: { "@type": "Airport", iataCode: "JFK" },
     departureTime: "2026-12-01T00:55:00-05:00",
@@ -61,7 +61,7 @@ const NH159_JSONLD = JSON.stringify({
   },
 });
 
-const NH159_EML = new TextEncoder().encode(
+const NH147_EML = new TextEncoder().encode(
   [
     "From: Placeholder Air <bookings@example.test>",
     "To: traveler@example.test",
@@ -70,7 +70,7 @@ const NH159_EML = new TextEncoder().encode(
     "MIME-Version: 1.0",
     "Content-Type: text/html; charset=utf-8",
     "",
-    `<html><head><script type="application/ld+json">${NH159_JSONLD}</script></head><body><p>Thanks for booking. ${MARKER} sits in the footer.</p></body></html>`,
+    `<html><head><script type="application/ld+json">${NH147_JSONLD}</script></head><body><p>Thanks for booking. ${MARKER} sits in the footer.</p></body></html>`,
     "",
   ].join("\r\n"),
 );
@@ -94,42 +94,42 @@ async function written(db: Awaited<ReturnType<typeof testContext>>["db"]) {
 describe("pasting a booking email", () => {
   it("lands one inbox entry for an editor, as a booking email", async () => {
     const { ctx } = await testContext({ withItems: false });
-    const outcome = await importEmailText(ctx, TRIP_ID, kenny, CX509);
+    const outcome = await importEmailText(ctx, TRIP_ID, kenny, CX562);
     expect(outcome).toEqual({ waiting: 1, matched: 0 });
     const inbox = await listInbox(ctx, TRIP_ID, kenny);
     expect(inbox).toHaveLength(1);
     expect(inbox[0]).toMatchObject({ source: "email", label: "Booking email" });
-    expect(inbox[0].proposed).toMatchObject({ type: "flight", title: "CX509" });
+    expect(inbox[0].proposed).toMatchObject({ type: "flight", title: "CX562" });
   });
 
-  it("counts a match with the CX509 already on the December trip", async () => {
+  it("counts a match with the CX562 already on the December trip", async () => {
     const { ctx } = await testContext();
-    expect(await importEmailText(ctx, TRIP_ID, kenny, CX509)).toEqual({ waiting: 1, matched: 1 });
+    expect(await importEmailText(ctx, TRIP_ID, kenny, CX562)).toEqual({ waiting: 1, matched: 1 });
   });
 
   it("refuses a viewer and a stranger, and writes nothing", async () => {
     const { ctx, db } = await testContext({ withItems: false });
     await asViewer(db);
-    await expect(importEmailText(ctx, TRIP_ID, jacob, CX509)).rejects.toThrow(AccessDenied);
-    await expect(importEmailText(ctx, TRIP_ID, stranger, CX509)).rejects.toThrow(AccessDenied);
-    await expect(importEmailText(ctx, TRIP_ID, { kind: "link", homeZone: "UTC" }, CX509)).rejects.toThrow(NotFound);
+    await expect(importEmailText(ctx, TRIP_ID, jacob, CX562)).rejects.toThrow(AccessDenied);
+    await expect(importEmailText(ctx, TRIP_ID, stranger, CX562)).rejects.toThrow(AccessDenied);
+    await expect(importEmailText(ctx, TRIP_ID, { kind: "link", homeZone: "UTC" }, CX562)).rejects.toThrow(NotFound);
     expect(await written(db)).toEqual({ batches: [], items: [], activity: [] });
     expect(await db.query.rateLimits.findMany()).toEqual([]);
   });
 
   it("refuses the 21st import in 15 minutes and writes nothing for it", async () => {
     const { ctx, db } = await testContext({ withItems: false });
-    for (let i = 0; i < 20; i++) await importEmailText(ctx, TRIP_ID, kenny, CX509);
+    for (let i = 0; i < 20; i++) await importEmailText(ctx, TRIP_ID, kenny, CX562);
     expect(await db.query.importBatches.findMany()).toHaveLength(20);
-    await expect(importEmailText(ctx, TRIP_ID, kenny, CX509)).rejects.toThrow(TooManyEmailImports);
-    await expect(importEmailFile(ctx, TRIP_ID, kenny, chosen(NH159_EML), anyDates)).rejects.toThrow(TooManyEmailImports);
+    await expect(importEmailText(ctx, TRIP_ID, kenny, CX562)).rejects.toThrow(TooManyEmailImports);
+    await expect(importEmailFile(ctx, TRIP_ID, kenny, chosen(NH147_EML), anyDates)).rejects.toThrow(TooManyEmailImports);
     expect(await db.query.importBatches.findMany()).toHaveLength(20);
   }, 60_000);
 
   it("refuses to run without its rate rule, and writes nothing", async () => {
     const { ctx, db } = await testContext({ withItems: false });
-    await expect(importEmailText(ctx, TRIP_ID, kenny, CX509, { rules: {} })).rejects.toThrow(EmailImportUnavailable);
-    await expect(importEmailFile(ctx, TRIP_ID, kenny, chosen(NH159_EML), anyDates, { rules: {} })).rejects.toThrow(EmailImportUnavailable);
+    await expect(importEmailText(ctx, TRIP_ID, kenny, CX562, { rules: {} })).rejects.toThrow(EmailImportUnavailable);
+    await expect(importEmailFile(ctx, TRIP_ID, kenny, chosen(NH147_EML), anyDates, { rules: {} })).rejects.toThrow(EmailImportUnavailable);
     expect(await written(db)).toEqual({ batches: [], items: [], activity: [] });
     expect(emailImportAvailable()).toBe(true);
     expect(emailImportAvailable({})).toBe(false);
@@ -145,7 +145,7 @@ describe("pasting a booking email", () => {
   it("writes no batch for a cancellation", async () => {
     const { ctx, db } = await testContext();
     const before = await db.query.activity.findMany();
-    await expect(importEmailText(ctx, TRIP_ID, kenny, "Flight NH159 departs on Dec 1, 2026.\nYour booking NH159 has been cancelled.")).rejects.toThrow(NoBookingsFound);
+    await expect(importEmailText(ctx, TRIP_ID, kenny, "Flight NH147 departs on Dec 1, 2026.\nYour booking NH147 has been cancelled.")).rejects.toThrow(NoBookingsFound);
     expect(await db.query.importBatches.findMany()).toEqual([]);
     expect(await db.query.importedItems.findMany()).toEqual([]);
     expect(await db.query.activity.findMany()).toEqual(before);
@@ -160,8 +160,8 @@ describe("pasting a booking email", () => {
 
   it("seals only the proposal: no sentence of the email that was not extracted is in any row or in activity", async () => {
     const { ctx, db } = await testContext({ withItems: false });
-    await importEmailText(ctx, TRIP_ID, kenny, CX509);
-    await importEmailFile(ctx, TRIP_ID, kenny, chosen(NH159_EML), anyDates);
+    await importEmailText(ctx, TRIP_ID, kenny, CX562);
+    await importEmailFile(ctx, TRIP_ID, kenny, chosen(NH147_EML), anyDates);
     const { batches, items, activity } = await written(db);
     expect(items).toHaveLength(2);
     for (const row of items) {
@@ -172,14 +172,14 @@ describe("pasting a booking email", () => {
       expect(JSON.stringify(payload)).not.toContain("example.test");
       expect(JSON.stringify(row)).not.toContain(MARKER);
     }
-    expect(JSON.stringify([batches, activity])).not.toMatch(/PLACEHOLDER|lounge|example\.test|CX509|NH159/);
+    expect(JSON.stringify([batches, activity])).not.toMatch(/PLACEHOLDER|lounge|example\.test|CX562|NH147/);
     expect(batches.map((b) => b.label)).toEqual(["Booking email", "Booking email"]);
   });
 
   it("keeps the extracted booking and its code only while the entry waits: approving or discarding settles it like any import", async () => {
     const { ctx, db } = await testContext({ withItems: false });
-    await importEmailText(ctx, TRIP_ID, kenny, CX509);
-    await importEmailFile(ctx, TRIP_ID, kenny, chosen(NH159_EML), anyDates);
+    await importEmailText(ctx, TRIP_ID, kenny, CX562);
+    await importEmailFile(ctx, TRIP_ID, kenny, chosen(NH147_EML), anyDates);
     const [first, second] = await listInbox(ctx, TRIP_ID, kenny);
     const pending = await db.query.importedItems.findMany();
     expect(pending.map((row) => JSON.stringify(openJson(present(row.sealed), importPayloadSchema, "import", row.id))).join()).toMatch(/PLACEHOLDER_C|PLACEHOLDER_A/);
@@ -196,7 +196,7 @@ describe("pasting a booking email", () => {
 
   it("reads a pasted raw message through its headers, so its Date sets the year of a date written without one", async () => {
     const { ctx } = await testContext({ withItems: false, overrides: { now: () => new Date("2027-03-01T12:00:00Z") } });
-    await importEmailText(ctx, TRIP_ID, kenny, RAW_CX509);
+    await importEmailText(ctx, TRIP_ID, kenny, RAW_CX562);
     const [entry] = await listInbox(ctx, TRIP_ID, kenny);
     expect(entry.proposed.start.at.slice(0, 4)).toBe("2026");
     expect(JSON.stringify(entry)).not.toContain("traveler@example.test");
@@ -204,7 +204,7 @@ describe("pasting a booking email", () => {
 
   it("dates a headerless paste by the time of the import", async () => {
     const { ctx } = await testContext({ withItems: false, overrides: { now: () => new Date("2027-03-01T12:00:00Z") } });
-    await importEmailText(ctx, TRIP_ID, kenny, CX509_YEARLESS);
+    await importEmailText(ctx, TRIP_ID, kenny, CX562_YEARLESS);
     const [entry] = await listInbox(ctx, TRIP_ID, kenny);
     expect(entry.proposed.start.at.slice(0, 4)).toBe("2027");
   });
@@ -218,12 +218,12 @@ describe("pasting a booking email", () => {
 });
 
 describe("choosing a file", () => {
-  it("reads an .eml with a JSON LD NH159 into one inbox entry", async () => {
+  it("reads an .eml with a JSON LD NH147 into one inbox entry", async () => {
     const { ctx } = await testContext({ withItems: false });
-    expect(await importEmailFile(ctx, TRIP_ID, kenny, chosen(NH159_EML), anyDates)).toEqual({ kind: "email", outcome: { waiting: 1, matched: 0 } });
+    expect(await importEmailFile(ctx, TRIP_ID, kenny, chosen(NH147_EML), anyDates)).toEqual({ kind: "email", outcome: { waiting: 1, matched: 0 } });
     const [entry] = await listInbox(ctx, TRIP_ID, kenny);
     expect(entry).toMatchObject({ source: "email", label: "Booking email" });
-    expect(entry.proposed).toMatchObject({ type: "flight", title: "NH159" });
+    expect(entry.proposed).toMatchObject({ type: "flight", title: "NH147" });
   });
 
   it("hands a calendar file to the .ics import, with its dates and without spending the email rule", async () => {
@@ -259,9 +259,9 @@ describe("choosing a file", () => {
 
 describe("telling the kinds apart", () => {
   it.each([
-    ["a raw message", RAW_CX509, true],
+    ["a raw message", RAW_CX562, true],
     ["a Gmail show original that starts with Delivered-To and folded Received lines", "Delivered-To: a@example.test\nReceived: by 2002:a05\n        with SMTP id x\nSubject: Trip\n\nBody", true],
-    ["the CX509 text, whose first line is not a header", CX509, false],
+    ["the CX562 text, whose first line is not a header", CX562, false],
     ["a message with label lines but no mail headers", "Flight: CX 524\nRef: PLACEHOLDER2\n\nSee you", false],
     ["header lines with no blank line after them", "From: a@example.test\nSubject: Trip", false],
     ["a header line with a space in its name", "Booking reference: X\nFrom: a@example.test\n\nBody", false],
@@ -273,7 +273,7 @@ describe("telling the kinds apart", () => {
   it("knows a calendar file by its first line, ignoring a byte order mark and case", () => {
     expect(looksLikeCalendar(CALENDAR)).toBe(true);
     expect(looksLikeCalendar(new TextEncoder().encode("﻿\r\nbegin:vcalendar\r\n"))).toBe(true);
-    expect(looksLikeCalendar(NH159_EML)).toBe(false);
+    expect(looksLikeCalendar(NH147_EML)).toBe(false);
     expect(looksLikeCalendar(new TextEncoder().encode("Subject: BEGIN:VCALENDAR"))).toBe(false);
   });
 });

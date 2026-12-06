@@ -24,8 +24,8 @@ import type { ServiceContext } from "./context";
 
 const TextContent = z.array(z.object({ type: z.literal("text"), text: z.string() }));
 
-async function nh159Id(ctx: ServiceContext): Promise<string> {
-  return present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "NH159")).id;
+async function nh147Id(ctx: ServiceContext): Promise<string> {
+  return present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "NH147")).id;
 }
 
 async function getTripText(ctx: ServiceContext, userId: string): Promise<string> {
@@ -54,13 +54,13 @@ describe("WP-69: codes travel only to their owner", () => {
   it("the assistant's get_trip never carries someone else's code", async () => {
     const { ctx } = await testContext();
     const out = await getTripText(ctx, USERS.jacob.id);
-    expect(out).toContain("NH159");
+    expect(out).toContain("NH147");
     expect(out).not.toContain("PLACEHOLDER_A");
   });
 
   it("the activity log does not say booking details changed when only someone else's code changed, and Undo cannot revert it", async () => {
     const { ctx } = await testContext();
-    const id = await nh159Id(ctx);
+    const id = await nh147Id(ctx);
     const stored = present((await requireAggregate(ctx.db, TRIP_ID)).items.find((i) => i.id === id));
     await updateItem(ctx, TRIP_ID, id, kenny, { private: stored.private.map((p) => (p.travelerId === TRAVELERS.kenny ? { ...p, addedBy: undefined, confirmationCode: "PLACEHOLDER_NEW" } : { ...p, addedBy: undefined })) });
     const jacobs = await listActivityLines(ctx, TRIP_ID, jacob);
@@ -81,8 +81,8 @@ describe("WP-69: codes travel only to their owner", () => {
 
   it("a no-account traveler's code is seen by the member who added it and passes to the owner when that member deletes their account, while the member's own code is deleted", async () => {
     const { ctx } = await testContext();
-    const maya = await addTraveler(ctx, TRIP_ID, jacob, "Maya Yu");
-    const id = await nh159Id(ctx);
+    const maya = await addTraveler(ctx, TRIP_ID, jacob, "Maya Young");
+    const id = await nh147Id(ctx);
     const stored = present((await requireAggregate(ctx.db, TRIP_ID)).items.find((i) => i.id === id));
     await updateItem(ctx, TRIP_ID, id, jacob, {
       travelerIds: [...stored.travelerIds, maya.id],
@@ -100,8 +100,8 @@ describe("WP-69: codes travel only to their owner", () => {
 
   it("a member removed from the trip takes their own code with them, and the owner gets only the codes they added for travelers with no account", async () => {
     const { ctx } = await testContext();
-    const maya = await addTraveler(ctx, TRIP_ID, jacob, "Maya Yu");
-    const id = await nh159Id(ctx);
+    const maya = await addTraveler(ctx, TRIP_ID, jacob, "Maya Young");
+    const id = await nh147Id(ctx);
     const stored = present((await requireAggregate(ctx.db, TRIP_ID)).items.find((i) => i.id === id));
     const jacobRow = present(stored.private.find((p) => p.travelerId === TRAVELERS.jacob));
     await updateItem(ctx, TRIP_ID, id, jacob, {
@@ -119,8 +119,8 @@ describe("WP-69: codes travel only to their owner", () => {
 
   async function renameThenUndoAfter(leave: (ctx: ServiceContext) => Promise<unknown>) {
     const { ctx } = await testContext();
-    const id = await nh159Id(ctx);
-    await updateItem(ctx, TRIP_ID, id, kenny, { title: "NH159 renamed" });
+    const id = await nh147Id(ctx);
+    await updateItem(ctx, TRIP_ID, id, kenny, { title: "NH147 renamed" });
     await leave(ctx);
     const rename = present((await listActivityLines(ctx, TRIP_ID, kenny)).lines.find((l) => l.itemId === id && l.kind === "updated"));
     await undoActivity(ctx, TRIP_ID, kenny, rename.id);

@@ -110,7 +110,7 @@ test("Lwin, on part of the trip, is one line in Kenneth's day and his own day la
     const lwinLeaves = newYorkDate(14);
     const leave = newYorkDate(16);
 
-    await addFlight(kenny, trip, { number: "CX 509", date: arrive, from: "HND", to: "HKG", departs: "08:50", arrives: "13:25", alsoTick: ["Jacob"] });
+    await addFlight(kenny, trip, { number: "CX 562", date: arrive, from: "HND", to: "HKG", departs: "08:50", arrives: "13:25", alsoTick: ["Jacob"] });
     await addFlight(kenny, trip, { number: "CX 548", date: leave, from: "HKG", to: "HND", departs: "10:00", arrives: "15:00", alsoTick: ["Jacob"] });
     await addStay(kenny, trip, "Cordis, 555 Shanghai Street", arrive, leave);
 
@@ -121,7 +121,7 @@ test("Lwin, on part of the trip, is one line in Kenneth's day and his own day la
     await expect(lwinWho.getByLabel("Lwin", { exact: true })).toBeChecked();
     expect(await seriousProblems(lwin)).toEqual([]);
     await lwinWho.getByLabel("Lwin", { exact: true }).uncheck();
-    await lwin.locator("[name=flightNumber]").fill("CX 712");
+    await lwin.locator("[name=flightNumber]").fill("CX 736");
     await lwin.locator("[name=date]").fill(lwinLands);
     await lwin.locator("[name=from]").fill("BKK");
     await lwin.locator("[name=to]").fill("HKG");
@@ -132,8 +132,8 @@ test("Lwin, on part of the trip, is one line in Kenneth's day and his own day la
     await lwin.getByRole("group", { name: "Who's flying" }).getByLabel("Lwin", { exact: true }).check();
     await lwin.getByRole("button", { name: "Add flight" }).click();
     await expect(lwin).toHaveURL(/added=/);
-    await expect(lwin.getByRole("status").filter({ hasText: "Added CX712. Everyone on the trip can see it." })).toBeVisible();
-    await addFlight(lwin, trip, { number: "CX 713", date: lwinLeaves, from: "HKG", to: "BKK", departs: "09:40", arrives: "11:35" });
+    await expect(lwin.getByRole("status").filter({ hasText: "Added CX736. Everyone on the trip can see it." })).toBeVisible();
+    await addFlight(lwin, trip, { number: "CX 737", date: lwinLeaves, from: "HKG", to: "BKK", departs: "09:40", arrives: "11:35" });
     await addFlight(jacob, trip, { number: "CX 101", date: newYorkDate(13), from: "HKG", to: "TPE", departs: "18:00", arrives: "19:55", onlyMe: true });
 
     for (const colorScheme of ["light", "dark"] as const) {
@@ -141,7 +141,7 @@ test("Lwin, on part of the trip, is one line in Kenneth's day and his own day la
         await kenny.setViewportSize(size);
         await kenny.emulateMedia({ colorScheme });
         await kenny.goto(`${trip}?day=${lwinLands}`);
-        const line = kenny.getByRole("link", { name: /2:15pm\s*Lwin lands from Bangkok · CX712/ }).filter({ visible: true });
+        const line = kenny.getByRole("link", { name: /2:15pm\s*Lwin lands from Bangkok · CX736/ }).filter({ visible: true });
         await expect(line).toHaveCount(1);
         const box = await line.boundingBox();
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -160,7 +160,7 @@ test("Lwin, on part of the trip, is one line in Kenneth's day and his own day la
     await kenny.goto(`${trip}?day=${lwinLands}`);
     await kenny.getByRole("link", { name: /Lwin lands from Bangkok/ }).filter({ visible: true }).click();
     await expect(kenny).toHaveURL(/\/items\/[0-9a-f-]{36}$/);
-    await expect(kenny.getByRole("heading", { name: /CX712/ })).toBeVisible();
+    await expect(kenny.getByRole("heading", { name: /CX736/ })).toBeVisible();
     await expect(kenny.getByText("Lwin's flight")).toBeVisible();
     expect(await seriousProblems(kenny)).toEqual([]);
 
@@ -168,7 +168,7 @@ test("Lwin, on part of the trip, is one line in Kenneth's day and his own day la
     const kennyPage = await kenny.content();
     expect(kennyPage).not.toContain("CX101");
     expect(kennyPage).not.toContain("Taipei");
-    await expect(kenny.getByRole("link", { name: /Lwin flies to Bangkok · CX713/ }).first()).toBeAttached();
+    await expect(kenny.getByRole("link", { name: /Lwin flies to Bangkok · CX737/ }).first()).toBeAttached();
 
     await jacob.goto(`${trip}?day=${arrive}`);
     await expect(jacob.getByText("Check in").filter({ visible: true }).first()).toBeVisible();

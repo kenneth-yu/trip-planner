@@ -47,8 +47,8 @@ describe("the fixture calendars exported as .ics give the same inbox as the Goog
   });
 
   it("keeps the whole description and location text, commas and line breaks included", () => {
-    const hotel = viaIcs.find((e) => e.summary?.startsWith("Hotel Resol Ueno"));
-    expect(hotel?.location).toContain("7-2-9 Ueno, Taito-ku");
+    const hotel = viaIcs.find((e) => e.summary?.startsWith("Hotel Kikyo Asakusa"));
+    expect(hotel?.location).toContain("2-14-3 Asakusa, Taito-ku");
     expect(hotel?.description).toContain("Free cancellation until Sat Nov 28, 11:59pm.");
   });
 });

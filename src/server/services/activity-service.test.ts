@@ -25,24 +25,24 @@ async function setup() {
   await env.db.insert(t.users).values({ id: viewer.kind === "member" ? viewer.userId : "", name: "Casey Park", email: "casey@example.test" });
   await env.db.insert(t.memberships).values({ tripId: TRIP_ID, userId: viewer.kind === "member" ? viewer.userId : "", role: "viewer" });
   const view = await getTripView(env.ctx, TRIP_ID, kenny);
-  const flight = present(view.items.find((i) => i.flight?.flightNumber === "CX509"));
-  const stay = present(view.items.find((i) => i.title === "Hotel Resol Ueno"));
+  const flight = present(view.items.find((i) => i.flight?.flightNumber === "CX562"));
+  const stay = present(view.items.find((i) => i.title === "Hotel Kikyo Asakusa"));
   return { ...env, flight, stay };
 }
 
-const plan = { type: "plan", title: "Jantzen Tailor", city: "Hong Kong", startLocal: "2026-12-05T17:00", endLocal: "2026-12-05T18:30" } as const;
+const plan = { type: "plan", title: "Marlowe Tailor", city: "Hong Kong", startLocal: "2026-12-05T17:00", endLocal: "2026-12-05T18:30" } as const;
 
 describe("activity lines", () => {
   it("names who did what, with You for the signed in person, newest first", async () => {
     const { ctx, flight } = await setup();
     tick();
-    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX509 to Hong Kong" });
+    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX562 to Hong Kong" });
     tick();
     await quickAddItem(ctx, TRIP_ID, jacob, plan);
     const { lines } = await listActivityLines(ctx, TRIP_ID, kenny);
     expect(lines.slice(0, 2).map((l) => [l.kind, l.by, l.title])).toEqual([
-      ["created", "Jacob", "Jantzen Tailor"],
-      ["updated", "You", "CX509 to Hong Kong"],
+      ["created", "Jacob", "Marlowe Tailor"],
+      ["updated", "You", "CX562 to Hong Kong"],
     ]);
     expect(lines[1].changed).toEqual(["title"]);
   });
@@ -78,7 +78,7 @@ describe("activity lines", () => {
   it("carries no email, user id, token or value in any line, for anyone", async () => {
     const { ctx, flight } = await setup();
     tick();
-    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX509 to Hong Kong", notes: "Gate code NOTE_CANARY" });
+    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX562 to Hong Kong", notes: "Gate code NOTE_CANARY" });
     for (const who of [kenny, jacob, viewer]) {
       const out = JSON.stringify(await listActivityLines(ctx, TRIP_ID, who));
       for (const secret of [USERS.kenny.id, USERS.jacob.id, USERS.kenny.email, "NOTE_CANARY", "tpa_", "tpv_"]) expect(out).not.toContain(secret);
@@ -88,7 +88,7 @@ describe("activity lines", () => {
   it("refuses a view link and a non member, and shows a viewer no undo", async () => {
     const { ctx, flight } = await setup();
     tick();
-    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX509 to Hong Kong" });
+    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX562 to Hong Kong" });
     await expect(listActivityLines(ctx, TRIP_ID, link)).rejects.toThrow(AccessDenied);
     await expect(listActivityLines(ctx, TRIP_ID, stranger)).rejects.toThrow(AccessDenied);
     expect((await listActivityLines(ctx, TRIP_ID, viewer)).lines.some((l) => l.canUndo)).toBe(false);
@@ -136,7 +136,7 @@ describe("activity lines", () => {
       spy.mockRestore();
     }
     expect(logged.some((l) => l.includes("activity snapshot unreadable"))).toBe(true);
-    expect(logged.join(" ")).not.toMatch(/nonsense|CX509/);
+    expect(logged.join(" ")).not.toMatch(/nonsense|CX562/);
   });
 
   it("says who an undo undid, from the entry it reverted", async () => {
@@ -173,7 +173,7 @@ describe("undo", () => {
   it("puts an edited item back and is itself undoable", async () => {
     const { ctx, flight } = await setup();
     tick();
-    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX509 to Hong Kong" });
+    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX562 to Hong Kong" });
     const edit = present((await listActivityLines(ctx, TRIP_ID, kenny)).lines.find((l) => l.kind === "updated"));
     expect(edit.canUndo).toBe(true);
     tick();
@@ -184,7 +184,7 @@ describe("undo", () => {
     expect(after.find((l) => l.id === edit.id)?.canUndo).toBe(false);
     tick();
     await undoActivity(ctx, TRIP_ID, kenny, after[0].id);
-    expect(present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.id === flight.id)).title).toBe("CX509 to Hong Kong");
+    expect(present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.id === flight.id)).title).toBe("CX562 to Hong Kong");
   });
 
   it("brings a deleted item back with its private rows and deadlines", async () => {
@@ -196,7 +196,7 @@ describe("undo", () => {
     expect(gone).toMatchObject({ by: "You", itemId: null, canUndo: true });
     tick();
     const result = await undoActivity(ctx, TRIP_ID, jacob, gone.id);
-    expect(result).toMatchObject({ kind: "deleted", title: "Hotel Resol Ueno" });
+    expect(result).toMatchObject({ kind: "deleted", title: "Hotel Kikyo Asakusa" });
     const back = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.id === stay.id));
     expect(back.deadlines).toHaveLength(stay.deadlines.length);
     expect(back.private).toEqual(stay.private);
@@ -284,7 +284,7 @@ describe("undo", () => {
   it("is refused for a viewer, a link, a non member and an item the person cannot see, with nothing changed", async () => {
     const { ctx, flight } = await setup();
     tick();
-    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX509 to Hong Kong" });
+    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX562 to Hong Kong" });
     const entry = present((await listActivityLines(ctx, TRIP_ID, kenny)).lines.find((l) => l.kind === "updated"));
     for (const who of [viewer, link, stranger]) await expect(undoActivity(ctx, TRIP_ID, who, entry.id)).rejects.toThrow();
     tick();
@@ -293,7 +293,7 @@ describe("undo", () => {
     await updateItem(ctx, TRIP_ID, secret.id, jacob, { title: "Surprise 2" });
     const hidden = present((await listActivityLines(ctx, TRIP_ID, jacob)).lines.find((l) => l.kind === "updated" && l.title === "Surprise 2"));
     await expect(undoActivity(ctx, TRIP_ID, kenny, hidden.id)).rejects.toThrow();
-    expect(present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.id === flight.id)).title).toBe("CX509 to Hong Kong");
+    expect(present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.id === flight.id)).title).toBe("CX562 to Hong Kong");
   });
 
   it("refuses an id that is not an entry of this trip with the same answer as a bad id", async () => {

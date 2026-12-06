@@ -12,7 +12,7 @@ vi.mock("./actions", () => ({
 }));
 vi.mock("../smart-actions", () => ({ applyFixAction: vi.fn(), undoFixAction: vi.fn(), hideTipKindAction: vi.fn(), flagAction: vi.fn() }));
 
-const SENTENCE = "Two stays overlap Dec 10 to 13: Cordis 555 Shanghai Street and 'Stay at Total (USD) $1,183.22'.";
+const SENTENCE = "Two stays overlap Dec 10 to 13: Cordis 555 Shanghai Street and 'Stay at Total (USD) $1,276.45'.";
 const TRIP = "00000000-0000-4000-8300-000000000001";
 
 function data(canEdit: boolean): Attention {
@@ -25,7 +25,7 @@ function data(canEdit: boolean): Attention {
     anchor: "0123456789abcdef",
     actions: {
       fixes: [
-        { kind: "apply" as const, label: "Delete Stay at Total (USD) $1,183.22", done: "Deleted.", op: { type: "delete" as const, itemId: "b" } },
+        { kind: "apply" as const, label: "Delete Stay at Total (USD) $1,276.45", done: "Deleted.", op: { type: "delete" as const, itemId: "b" } },
         { kind: "apply" as const, label: "Delete Cordis", done: "Deleted.", op: { type: "delete" as const, itemId: "a" } },
       ],
       dismissLabel: "Both are right",

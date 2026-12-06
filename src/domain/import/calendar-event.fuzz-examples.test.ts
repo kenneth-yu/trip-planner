@@ -51,7 +51,7 @@ describe("calendar event cases found by fuzzing, kept as examples", () => {
 
   it("a flight whose calendar zone is not a real zone gets a real zone and a problem", () => {
     const p = mapCalendarEvent(
-      { summary: "NH159 flight", description: "NH159", start: { dateTime: "2026-12-02T00:55:00", timeZone: "Mars/Olympus" }, end: { dateTime: "2026-12-02T05:25:00" } },
+      { summary: "NH147 flight", description: "NH147", start: { dateTime: "2026-12-02T00:55:00", timeZone: "Mars/Olympus" }, end: { dateTime: "2026-12-02T05:25:00" } },
       ctx,
     ).proposed;
     expect(isValidZone(p.start.zone)).toBe(true);
@@ -67,7 +67,7 @@ describe("calendar event cases found by fuzzing, kept as examples", () => {
 
   it("times that end before they start are flagged for review in every kind of event", () => {
     const timedBack = mapCalendarEvent(timed("2026-12-05T21:00:00+09:00", "2026-12-05T19:00:00+09:00"), ctx).proposed;
-    const allDayBack = mapCalendarEvent({ summary: "Hotel Resol Ueno (Tokyo)", start: { date: "2026-12-06" }, end: { date: "2026-12-02" } }, ctx).proposed;
+    const allDayBack = mapCalendarEvent({ summary: "Hotel Kikyo Asakusa (Tokyo)", start: { date: "2026-12-06" }, end: { date: "2026-12-02" } }, ctx).proposed;
     for (const p of [timedBack, allDayBack]) {
       expect(p.status).toBe("needs_review");
       expect(p.problems.join(" ")).toContain("before it starts");
