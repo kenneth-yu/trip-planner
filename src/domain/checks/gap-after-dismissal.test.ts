@@ -154,7 +154,7 @@ describe("a move outside the gap clears the city change but never the gap (WP-99
     expect(onDec7(shown)).toEqual([]);
   });
 
-  it("a Shenzhen to Guangzhou train on Dec 7 clears both city changes, and the Dec 6 gap still shows", () => {
+  it("a Shenzhen to Guangzhou train on Dec 7 clears neither city change, so the Dec 6 gap stays held under the open change (WP-116)", () => {
     const agg = withTrain({
       title: "Train to Guangzhou",
       start: fromLocal("2026-12-07T10:00", SZ),
@@ -162,8 +162,9 @@ describe("a move outside the gap clears the city change but never the gap (WP-99
       transfer: { mode: "train", fromPlace: { name: "Shenzhen", city: "Shenzhen" }, toPlace: { name: "Guangzhou", city: "Guangzhou" } },
     });
     const shown = sentences(agg);
-    expect(shown.filter((s) => s.startsWith("Nothing booked to get from"))).toEqual([]);
-    expect(shown).toContain(DEC_6_GAP);
+    expect(shown.filter((s) => s.startsWith("Nothing booked to get from"))).toEqual([DEC_6_MOVE, "Nothing booked to get from Shenzhen to Hong Kong on Dec 10."]);
+    expect(shown).not.toContain(DEC_6_GAP);
+    expect(sentences(agg, [keyOf(agg, DEC_6_MOVE)])).toContain(DEC_6_GAP);
   });
 });
 

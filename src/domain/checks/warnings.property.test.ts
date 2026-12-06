@@ -6,6 +6,8 @@ import { present } from "@/testing/present";
 import { buildFixtureTrip, FIXTURE_TODAY_MS, USERS } from "@/fixtures/december-trip";
 import { DateTime } from "../time/luxon";
 import { instantMs, localDateKey } from "../time/format";
+import { cityAfter, cityBefore, itemCity } from "../time/days";
+import { differentCities, sameCity } from "../time/places";
 import { projectTrip, type VisibleItem } from "../visibility/project";
 import type { Item, Requester, TripAggregate } from "../types";
 import { wholeTripView } from "../people/personal";
@@ -13,6 +15,7 @@ import { CHECK_KINDS, FLIGHT_EXIT_MS, liveFindings, runChecks, type CheckKind, t
 
 const OWNER: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: USERS.kenny.homeZone };
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 
 const doneMs = (i: Pick<VisibleItem, "type" | "end">) => instantMs(i.end) + (i.type === "flight" ? FLIGHT_EXIT_MS : 0);
 const checkInDayEnds = (stay: VisibleItem) => DateTime.fromISO(localDateKey(stay.start), { zone: stay.start.zone }).plus({ days: 1 }).toMillis();
@@ -118,6 +121,76 @@ describe("warnings make sense (WP-98)", () => {
     );
     const december = dismissals(projectTrip(buildFixtureTrip(), OWNER), FIXTURE_TODAY_MS);
     expect(december.map((f) => f.sentence)).toEqual(["Probably 3 hours with no room on Sun Dec 6: check-out at 11:00am, check-in from 2:00pm."]);
+  });
+
+  describe("metamorphic: city change (WP-116)", () => {
+    const cityChangeKeys = (agg: TripAggregate, viewer: Requester) =>
+      runChecks(projectTrip(agg, viewer), { nowMs: FIXTURE_TODAY_MS })
+        .filter((f) => f.kind === "city_change_no_transport")
+        .map((f) => f.key);
+    const isMoveItem = (i: Pick<Item, "type">) => i.type === "flight" || i.type === "transfer";
+    const roundTrips = fc.record({
+      generated: shapedTripArb,
+      viewer: fc.constantFrom(...VIEWERS),
+      pick: fc.nat(),
+      goesTo: fc.constantFrom("elsewhere", "an unreadable place", "an unreadable place", "next stay's city", "previous stay's city", "next stay's city, back to somewhere unreadable"),
+      withoutMoves: fc.boolean(),
+    });
+
+    it("a round trip out of a stay's city and back during the stay changes no city change, to anywhere, somewhere unreadable or a neighbouring stay's city, and back from there to somewhere unreadable", () => {
+      fc.assert(
+        fc.property(roundTrips, ({ generated, viewer, pick, goesTo, withoutMoves }) => {
+          const unreadable = goesTo === "an unreadable place";
+          const backUnreadable = goesTo === "next stay's city, back to somewhere unreadable";
+          const agg = withoutMoves && !unreadable ? { ...generated, items: generated.items.filter((i) => !isMoveItem(i)) } : generated;
+          const visible = projectTrip(agg, viewer).items;
+          const stays = visible.filter((i) => i.type === "stay" && itemCity(i) !== null).sort((a, b) => instantMs(a.start) - instantMs(b.start));
+          const moves = visible.filter(isMoveItem);
+          const dayAfterCheckIn = (s: Pick<VisibleItem, "start">) => DateTime.fromISO(localDateKey(s.start), { zone: s.start.zone }).plus({ days: 1 });
+          const baseMs = (s: Pick<VisibleItem, "start">) => (unreadable || backUnreadable ? dayAfterCheckIn(s).set({ hour: 11 }).toMillis() : instantMs(s.start));
+          const quiet = (s: VisibleItem) => {
+            const [from, to] = [baseMs(s) + HOUR, baseMs(s) + 3.5 * HOUR];
+            const city = itemCity(s);
+            const awayFromMovingDays = !(unreadable || backUnreadable) || localDateKey(s.end) > dayAfterCheckIn(s).toISODate();
+            return (
+              awayFromMovingDays &&
+              instantMs(s.end) - instantMs(s.start) > 4 * HOUR &&
+              moves.every((m) => !sameCity(cityAfter(m), city) || instantMs(m.end) <= from) &&
+              moves.every((m) => !sameCity(cityBefore(m), city) || instantMs(m.start) >= to)
+            );
+          };
+          const neighbourOf = (s: VisibleItem) => {
+            const at = stays.indexOf(s);
+            const side = goesTo === "previous stay's city" ? [...stays.slice(0, at)].reverse() : stays.slice(at + 1);
+            if (unreadable) return side.some((t) => differentCities(itemCity(t), itemCity(s))) ? "Kowloon" : undefined;
+            return goesTo === "elsewhere" ? "Guangzhou" : side.map((t) => itemCity(t)).find((c) => differentCities(c, itemCity(s)));
+          };
+          const candidates = stays.filter((s) => quiet(s) && neighbourOf(s) !== undefined);
+          fc.pre(candidates.length > 0);
+          const visibleStay = present(candidates[pick % candidates.length]);
+          const city = present(itemCity(visibleStay));
+          const destination = present(neighbourOf(visibleStay));
+          const stay = present(agg.items.find((i) => i.id === visibleStay.id));
+          const time = (hours: number) => ({ at: new Date(baseMs(stay) + hours * HOUR).toISOString(), zone: stay.start.zone });
+          const leg = (id: number, from: string, to: string, leaves: number): Item => ({
+            ...stay,
+            id: `00000000-0000-4000-8400-00000000${id}`,
+            type: "transfer",
+            title: `Train to ${to}`,
+            start: time(leaves),
+            end: time(leaves + 1),
+            stay: undefined,
+            location: null,
+            transfer: { mode: "train", fromPlace: { city: from }, toPlace: { city: to } },
+            deadlines: [],
+            private: [],
+          });
+          const roundTrip = { ...agg, items: [...agg.items, leg(9901, city, destination, 1), leg(9902, destination, backUnreadable ? "Lo Wu" : city, 2.5)] };
+          expect(cityChangeKeys(roundTrip, viewer)).toEqual(cityChangeKeys(agg, viewer));
+        }),
+        fcParams(120),
+      );
+    }, 20_000);
   });
 
   describe("metamorphic: late arrival", () => {

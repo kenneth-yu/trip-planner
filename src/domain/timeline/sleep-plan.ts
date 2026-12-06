@@ -4,7 +4,7 @@ import type { TripView, VisibleItem } from "../visibility/project";
 import { nightStatuses, type NightStatus } from "../checks/checks";
 import { flightCities } from "../time/flight-card";
 import { formatClockExact, instantMs, localDateKey, toLocal } from "../time/format";
-import { airportByCode } from "../time/places";
+import { airportByCode, sameCity } from "../time/places";
 import { exitMs, leadMs, USUAL_CHECK_IN, USUAL_CHECK_OUT } from "./travel-times";
 
 const HOUR = 3600_000;
@@ -120,7 +120,7 @@ function groupOpenNights(statuses: NightStatus[], landingDate: string): NightSta
   const groups: NightStatus[][] = [];
   for (const n of open) {
     const last = groups.at(-1)?.at(-1);
-    const continues = last !== undefined && last.city === n.city && DateTime.fromISO(last.night).plus({ days: 1 }).toISODate() === n.night;
+    const continues = last !== undefined && sameCity(last.city, n.city) && DateTime.fromISO(last.night).plus({ days: 1 }).toISODate() === n.night;
     if (continues) groups.at(-1)?.push(n);
     else groups.push([n]);
   }
@@ -137,7 +137,7 @@ function buildStretch(group: NightStatus[], legs: Leg[], homeZone: Zone, statuse
   const first = group[0].night;
   const last = group[group.length - 1].night;
   const arrival = legs
-    .filter((l) => instantMs(l.end) <= bedMs(first, zone) && destinationCity(l) === city)
+    .filter((l) => instantMs(l.end) <= bedMs(first, zone) && sameCity(destinationCity(l), city))
     .sort((a, b) => instantMs(b.end) - instantMs(a.end))[0];
   const departure = legs.filter((l) => instantMs(l.start) >= bedMs(last, zone)).sort(byStart)[0];
   const arrivesHere = arrival !== undefined && localDateKey(arrival.end) === first;

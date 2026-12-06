@@ -3,6 +3,7 @@ import type { ItemType } from "../types";
 import { formatClock, instantMs, localDateKey, toLocal } from "../time/format";
 import { flightCities } from "../time/flight-card";
 import { cityAfter, cityBefore, itemCity, whereAt } from "../time/days";
+import { sameCity } from "../time/places";
 import { firstName } from "./first-name";
 
 export interface Presence {
@@ -45,10 +46,6 @@ export function presenceOf(items: VisibleItem[], travelerId: string): Presence {
   if (!first || !last) return WHOLE_TRIP;
   if (flights.length > 1) return { from: instantMs(first.end), to: instantMs(last.start), flights: true };
   return inbound(first, items) ? { from: instantMs(first.end), to: null, flights: true } : { from: null, to: instantMs(first.start), flights: true };
-}
-
-function sameCity(a: string | null, b: string | null): boolean {
-  return a !== null && b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
 function leaning(lands: boolean, leaves: boolean): boolean | null {
@@ -199,7 +196,7 @@ function flightLine(item: VisibleItem, mine: TripView, names: { text: string; ma
   const fromCity = from ?? item.flight?.fromAirport ?? "";
   const toCity = to ?? item.flight?.toAirport ?? "";
   const here = whereAt(instantMs(item.start), mine.items, mine.homeZone);
-  const leavesYourCity = from !== null && here.kind === "ground" && here.city === from;
+  const leavesYourCity = here.kind === "ground" && sameCity(here.city, from);
   const at = leavesYourCity ? item.start : item.end;
   const time = formatClock(toLocal(at));
   const base = { key: `other:${item.id}`, itemId: item.id, dayKey: localDateKey(at), at: at.at, time, names: names.text };

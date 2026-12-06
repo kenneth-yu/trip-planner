@@ -35,12 +35,24 @@ for (const a of z.array(RawAirport).parse(rawAirports)) {
     longitude: a.longitude ?? null,
   };
   byIata.set(airport.iata, airport);
-  const cityKey = normalize(airport.city);
-  byCity.set(cityKey, [...(byCity.get(cityKey) ?? []), airport]);
+  const key = cityKey(airport.city);
+  byCity.set(key, [...(byCity.get(key) ?? []), airport]);
 }
 
-function normalize(s: string): string {
-  return s.trim().toLowerCase().replace(/\s+/g, " ");
+function cityKey(s: string): string {
+  return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+type CityName = string | null | undefined;
+
+const knownCity = (city: CityName): city is string => typeof city === "string" && cityKey(city) !== "";
+
+export function sameCity(a: CityName, b: CityName): boolean {
+  return knownCity(a) && knownCity(b) && cityKey(a) === cityKey(b);
+}
+
+export function differentCities(a: CityName, b: CityName): boolean {
+  return knownCity(a) && knownCity(b) && cityKey(a) !== cityKey(b);
 }
 
 export function airportByCode(code: string): Airport | null {
@@ -52,32 +64,32 @@ export function airportZone(code: string): Zone | null {
 }
 
 export function cityZone(city: string): Zone | null {
-  const list = byCity.get(normalize(city));
+  const list = byCity.get(cityKey(city));
   if (!list?.length) return null;
   const zones = new Set(list.map((a) => a.zone));
   return zones.size === 1 ? list[0].zone : null;
 }
 
 export function airportsInCity(city: string): Airport[] {
-  return byCity.get(normalize(city)) ?? [];
+  return byCity.get(cityKey(city)) ?? [];
 }
 
 export function airportShortName(airport: Airport): string {
-  const cityWords = new Set(normalize(airport.city).split(" "));
+  const cityWords = new Set(cityKey(airport.city).split(" "));
   const words = airport.name
     .replace(/[()]/g, " ")
     .split(/\s+/)
     .filter(Boolean)
     .filter((w) => !/^(international|intl|airport|airfield)$/i.test(w))
-    .filter((w) => !cityWords.has(w.toLowerCase()));
+    .filter((w) => !cityWords.has(cityKey(w)));
   return words.length === 1 ? words[0] : airport.iata;
 }
 
 export function airportByName(fragment: string): Airport | null {
-  const f = normalize(fragment);
+  const f = cityKey(fragment);
   if (f.length < 4 || byCity.has(f)) return null;
   const matches = [...byIata.values()].filter((a) =>
-    normalize(a.name).split(/[^a-z']+/).includes(f),
+    cityKey(a.name).split(/[^a-z']+/).includes(f),
   );
   return matches.length === 1 ? matches[0] : null;
 }

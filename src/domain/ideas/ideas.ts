@@ -1,7 +1,7 @@
 import { itemCity, whereAt, type Day } from "../time/days";
 import { formatClock, formatShortDate, instantMs, localDateKey } from "../time/format";
 import { DateTime } from "../time/luxon";
-import { cityZone } from "../time/places";
+import { cityZone, sameCity } from "../time/places";
 import { resolvePlace } from "../time/resolve-place";
 import type { Location, Requester, Visibility, Zone } from "../types";
 import type { TripView } from "../visibility/project";
@@ -196,7 +196,7 @@ export interface FreeTime {
 }
 
 function cityZoneOf(view: TripView, city: string, atMs: number): Zone {
-  return cityZone(city) ?? whereAt(atMs, view.items.filter((item) => itemCity(item) === city), view.homeZone).zone;
+  return cityZone(city) ?? whereAt(atMs, view.items.filter((item) => sameCity(itemCity(item), city)), view.homeZone).zone;
 }
 
 export function freeTime(view: TripView, days: Day[], city: string, onlyDay?: string): FreeTime[] {

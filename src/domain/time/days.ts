@@ -1,10 +1,11 @@
 import { DateTime } from "./luxon";
 import type { BusyBlock, TripView, VisibleItem } from "../visibility/project";
-import type { Zone } from "../types";
+import type { Location, Zone } from "../types";
 import { buildFlightCard, flightCities, flightLabel, type FlightCard } from "./flight-card";
 import { formatClock, formatDayHeader, homeReference, toLocal } from "./format";
 import { direct, lookups, type Lookups } from "./lookups";
 import { leadMs, minutesMs } from "../timeline/travel-times";
+import { sameCity } from "./places";
 
 export interface Whereabouts {
   kind: "air" | "ground";
@@ -19,15 +20,30 @@ export function itemCity(item: VisibleItem, look: Lookups = direct): string | nu
   return text ? look.placeCity(text) : null;
 }
 
+export const isMove = (item: VisibleItem) => item.type === "flight" || item.type === "transfer";
+
+function readPlaceCity(place: Location | undefined, look: Lookups): string | null {
+  if (!place) return null;
+  const typed = place.city ? look.placeCity(place.city) : null;
+  if (typed) return typed;
+  const text = [place.address, place.name].filter(Boolean).join(", ");
+  return text ? look.placeCity(text) : null;
+}
+
+export function moveEnds(item: VisibleItem, look: Lookups = direct): { from: string | null; to: string | null } {
+  if (item.type === "flight") return flightCities(item);
+  return { from: readPlaceCity(item.transfer?.fromPlace, look), to: readPlaceCity(item.transfer?.toPlace, look) };
+}
+
 export function cityAfter(item: VisibleItem, look: Lookups = direct): string | null {
   if (item.type === "flight") return flightCities(item).to;
-  if (item.type === "transfer") return item.transfer?.toPlace?.city ?? itemCity(item, look);
+  if (item.type === "transfer") return readPlaceCity(item.transfer?.toPlace, look) ?? item.transfer?.toPlace?.city ?? itemCity(item, look);
   return itemCity(item, look);
 }
 
 export function cityBefore(item: VisibleItem, look: Lookups = direct): string | null {
   if (item.type === "flight") return flightCities(item).from;
-  if (item.type === "transfer") return item.transfer?.fromPlace?.city ?? itemCity(item, look);
+  if (item.type === "transfer") return readPlaceCity(item.transfer?.fromPlace, look) ?? item.transfer?.fromPlace?.city ?? itemCity(item, look);
   return itemCity(item, look);
 }
 
@@ -151,8 +167,6 @@ function busyEntry(b: BusyBlock, look: Lookups): { day: string; entry: DayEntry 
   return { day: look.dateKey(b.start), entry: { kind: "busy", at: b.start.at, key: b.key, time: formatClock(toLocal(b.start)) } };
 }
 
-const sameCity = (a: string | null, b: string | null) => a !== null && b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
-const isMove = (item: VisibleItem) => item.type === "flight" || item.type === "transfer";
 
 function departurePhrase(departure: VisibleItem): string {
   if (departure.type !== "flight") return departure.title;

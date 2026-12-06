@@ -1,6 +1,7 @@
 import { DateTime } from "../time/luxon";
 import { itemCity } from "../time/days";
 import { flightCities } from "../time/flight-card";
+import { sameCity } from "../time/places";
 import { formatClock, instantMs, localDateKey, toLocal } from "../time/format";
 import { exitMs, isDomesticFlight, leadMs, minutesMs } from "../timeline/travel-times";
 import type { TripView, VisibleItem } from "../visibility/project";
@@ -24,7 +25,6 @@ const HOUR = 3600_000;
 const tipOnly = (wait: number) => wait >= NO_BASE_TIP_HOURS * HOUR && wait < NO_BASE_CHECK_HOURS * HOUR;
 
 const sharesTraveler = (a: VisibleItem, b: VisibleItem) => !a.travelerIds.length || !b.travelerIds.length || a.travelerIds.some((t) => b.travelerIds.includes(t));
-const sameCity = (a: string | null, b: string | null) => a !== null && b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
 const stayName = (stay: VisibleItem) => stay.stay?.propertyName ?? stay.title;
 
 function tipKey(kind: TipKind, row: SmartTip["row"], items: Pick<VisibleItem, "id" | "updatedAt">[]): string {
