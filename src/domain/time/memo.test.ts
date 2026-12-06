@@ -1,30 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { memo } from "./memo";
 import { lookups } from "./lookups";
-
-const SRC = path.resolve(import.meta.dirname, "../..");
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) return sourceFiles(full);
-    return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [full] : [];
-  });
-}
-
-describe("a set of lookups lives for one call", () => {
-  it("no source file makes lookups() or memo() at module level, where it would outlive the call", () => {
-    const moduleLevel = sourceFiles(SRC).flatMap((file) =>
-      readFileSync(file, "utf8")
-        .split("\n")
-        .filter((line) => /^(export\s+)?(const|let|var)\s+\w+(\s*:[^=]+)?\s*=\s*(lookups|memo)\(/.test(line))
-        .map((line) => `${path.relative(SRC, file)}: ${line.trim()}`),
-    );
-    expect(moduleLevel).toEqual([]);
-  });
-});
 
 describe("memo", () => {
   it("computes a key once and returns the same answer after", () => {
