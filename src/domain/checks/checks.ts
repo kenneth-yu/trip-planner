@@ -305,9 +305,11 @@ const dayIn = (zone: Zone, ms: number) => DateTime.fromMillis(ms, { zone }).toIS
 function couldCheckInFirst(view: TripView, stay: VisibleItem, checkInDay: string, firstLate: VisibleItem): boolean {
   const city = itemCity(stay);
   const lateStartMs = instantMs(firstLate.start);
-  const intoStayCity = (m: VisibleItem) => (city === null ? m.end.zone === stay.start.zone : cityAfter(m) === city);
+  const knownOrigin = (m: VisibleItem) => (m.type === "transfer" ? (m.transfer?.fromPlace?.city ?? null) : cityBefore(m));
+  const fromElsewhere = (m: VisibleItem) =>
+    city === null ? m.end.zone === stay.start.zone && m.start.zone !== stay.start.zone : cityAfter(m) === city && knownOrigin(m) !== city;
   const arrivals = view.items
-    .filter((m) => (m.type === "flight" || m.type === "transfer") && intoStayCity(m) && dayIn(stay.start.zone, instantMs(m.end)) === checkInDay && instantMs(m.start) < lateStartMs)
+    .filter((m) => (m.type === "flight" || m.type === "transfer") && fromElsewhere(m) && dayIn(stay.start.zone, instantMs(m.end)) === checkInDay && instantMs(m.start) < lateStartMs)
     .map(doneMs);
   let freeFromMs = Math.max(instantMs(stay.start), ...arrivals);
   const busy = view.items.filter((i) => i.type !== "stay" && instantMs(i.start) < lateStartMs && doneMs(i) > freeFromMs).sort(byStart);

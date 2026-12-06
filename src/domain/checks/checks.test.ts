@@ -320,6 +320,40 @@ describe("late arrival only when you cannot check in first", () => {
     expect(ofKind(agg, "late_arrival")).toEqual(expected);
   });
 
+  it.each([
+    ["2026-12-02T18:00", "2026-12-02T18:25"],
+    ["2026-12-02T17:50", "2026-12-02T18:10"],
+  ])("a taxi within Tokyo from %s to %s before the head spa is not an arrival: you were free from 3:00pm", (from, to) => {
+    const agg = withTransferToTokyo(buildFixtureTrip(), "Taxi to the head spa", "Tokyo", tokyo(from), tokyo(to));
+    expect(ofKind(agg, "late_arrival")).toEqual([]);
+  });
+
+  it("a journey into Tokyo with no known start counts as an arrival, so a late arrival is never missed", () => {
+    const agg = withTransferToTokyo(buildFixtureTrip(), "Car", "Tokyo", tokyo("2026-12-02T18:00"), tokyo("2026-12-02T18:25"));
+    const car = fixtureItem(agg, (i) => i.title === "Car");
+    car.transfer = { mode: "car", toPlace: { name: "Hotel Resol Ueno", city: "Tokyo" } };
+    expect(ofKind(agg, "late_arrival")).toEqual([DECEMBER_SPA_LATE]);
+  });
+
+  describe("when the stay's city is unknown, by zone", () => {
+    const placeless = (start: ReturnType<typeof fromLocal>, end: ReturnType<typeof fromLocal>) => {
+      const agg = buildFixtureTrip();
+      const resol = fixtureItem(agg, byTitle("Hotel Resol Ueno"));
+      resol.location = null;
+      const spa = fixtureItem(agg, byTitle("Head spa"));
+      agg.items.push({ ...spa, id: "placeless-transfer", type: "transfer", title: "Taxi", deadlines: [], private: [], location: null, transfer: { mode: "car" }, start, end });
+      return agg;
+    };
+
+    it("a transfer that starts and ends in the stay's zone is not an arrival", () => {
+      expect(ofKind(placeless(tokyo("2026-12-02T18:00"), tokyo("2026-12-02T18:25")), "late_arrival")).toEqual([]);
+    });
+
+    it("a transfer from another zone into the stay's zone is", () => {
+      expect(ofKind(placeless(fromLocal("2026-12-02T15:00", "Asia/Shanghai"), tokyo("2026-12-02T18:25")), "late_arrival")).toEqual([DECEMBER_SPA_LATE]);
+    });
+  });
+
   it("an arrival stored in a zone where it is still the day before is placed on the check-in day in the stay's zone", () => {
     const agg = withTransferToTokyo(buildFixtureTrip(), "Car from Nikko", "Nikko", tokyo("2026-12-02T16:00"), fromLocal("2026-12-01T23:50", "America/Los_Angeles"));
     const spa = fixtureItem(agg, byTitle("Head spa"));
