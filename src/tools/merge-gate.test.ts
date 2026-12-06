@@ -745,6 +745,31 @@ describe("merge gate", () => {
       const comments = [...withChanges, say(23, "QA: Applied all\nSecurity: Applied all")];
       expect(evaluate(pull({ comments, lastCodePushedAt: null })).ok).toBe(true);
     });
+
+    describe("when the engineer replies, pushes more code and replies again", () => {
+      const architect = say(31, `## Architect review\n\nVerdict: approve${at("b")}`);
+      const commits = chain("a", "b");
+      const pushedAt = Date.parse(T(25));
+      const stale = [
+        "The QA verdict is older than the head: code was pushed after the Applied/Declined reply.",
+        "The Security verdict is older than the head: code was pushed after the Applied/Declined reply.",
+      ];
+
+      it("counts the latest reply, posted after the last push", () => {
+        const comments = [withChanges[0], withChanges[1], say(15, "QA: Applied 1.\nSecurity: Applied 1."), say(30, "QA: Applied 1 and 2.\nSecurity: Applied 1 and 2."), architect];
+        expect(evaluate(pull({ comments, commits, lastCodePushedAt: pushedAt })).ok).toBe(true);
+      });
+
+      it("still blocks when the only reply came before the last push", () => {
+        const comments = [withChanges[0], withChanges[1], say(15, "QA: Applied 1.\nSecurity: Applied 1."), architect];
+        expect(evaluate(pull({ comments, commits, lastCodePushedAt: pushedAt })).reasons).toEqual(stale);
+      });
+
+      it("ignores a later reply from an untrusted author", () => {
+        const comments = [withChanges[0], withChanges[1], say(15, "QA: Applied 1.\nSecurity: Applied 1."), say(30, "QA: Applied all.\nSecurity: Applied all.", "someone-else"), say(30, "QA: Applied all.\nSecurity: Applied all.", ME, "Bot"), architect];
+        expect(evaluate(pull({ comments, commits, lastCodePushedAt: pushedAt })).reasons).toEqual(stale);
+      });
+    });
   });
 
   describe("failing closed on missing data", () => {

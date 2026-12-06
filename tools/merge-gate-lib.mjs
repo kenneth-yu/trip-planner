@@ -293,7 +293,7 @@ function reasonsForVerdicts(input, reviewers) {
       if (codeAfter.length > 0) reasons.push(`The ${reviewer.label} verdict is older than the head: it reviewed ${verdict.reviewedSha.slice(0, 7)} and code was pushed after it, or a merge changed the pull request's own diff.`);
       continue;
     }
-    const reply = trusted.find((c) => c.time > comment.time && isReplyTo(reviewer.key, c.body));
+    const reply = trusted.findLast((c) => c.time > comment.time && isReplyTo(reviewer.key, c.body));
     if (!reply) {
       reasons.push(`The latest ${reviewer.label} verdict asks for changes ("${verdict.text}") and no reply naming ${reviewer.label} with Applied or Declined follows it. ${REPLY_FORMAT}`);
       continue;
