@@ -167,6 +167,23 @@ describe("two back-to-back bookings at the same hotel (WP-121)", () => {
     expect(roomTips(view(othersOnly)).map((t) => t.itemIds)).toEqual([[id(3), id(4)]]);
   });
 
+  it.each([
+    ["08:00, before check-out", "2026-12-15T08:00", "2026-12-15T09:15"],
+    ["16:00, after check-in opens", "2026-12-15T16:00", "2026-12-15T17:15"],
+  ])("a flight out of the city at %s on the check-out day is a move, with no move back that day", (_name, leaves, lands) => {
+    const toOsaka = flight(6, "SX11", "HND", "ITM", [leaves, TOKYO], [lands, TOKYO]);
+    const items = [inbound, first(), toOsaka, extraNight("Hotel Kappa Ueno", { location: null }), home];
+    expect(roomTips(view(items))).toEqual([]);
+    expect(texts(view(items))).not.toContain(ROW);
+  });
+
+  it("a first stay with no city and a next stay in a known city merge across a taxi within that city", () => {
+    const taxi: Item = { ...flight(6, "Taxi", "HND", "HND", ["2026-12-15T12:00", TOKYO], ["2026-12-15T12:30", TOKYO]), type: "transfer", flight: undefined, location: null, transfer: { mode: "car", fromPlace: { city: "Tokyo" }, toPlace: { city: "Tokyo" } } };
+    const items = [inbound, first({ location: null }), taxi, extraNight(), home];
+    expect(roomTips(view(items)).map((t) => t.itemIds)).toEqual([[id(3), id(4)]]);
+    expect(texts(view(items))).toEqual([ROW]);
+  });
+
   it("a local transfer within the city between the bookings is not a move away", () => {
     const taxi: Item = { ...flight(6, "Taxi", "HND", "HND", ["2026-12-15T12:00", TOKYO], ["2026-12-15T12:30", TOKYO]), type: "transfer", flight: undefined, location: null, transfer: { mode: "car", fromPlace: { city: "Tokyo" }, toPlace: { city: "Tokyo" } } };
     const items = [inbound, first(), taxi, extraNight(), home];
@@ -249,6 +266,19 @@ describe("two back-to-back bookings at the same hotel (WP-121)", () => {
       expect(outputs(view(hide(items, hiddenId, false)), false)).toEqual(outputs(removed, false));
       const both = outputs(view(hide(items, hiddenId, false), jacob), false);
       expect(both.tips.map((t) => t.itemIds)).toEqual(expect.arrayContaining([[id(3), id(4)]]));
+    });
+
+    it.each([false, true])("a flight out of the city hidden from the viewer is as if it were deleted (shown as busy: %s)", (showAsBusy) => {
+      const toOsaka = flight(6, "SX11", "HND", "ITM", ["2026-12-15T12:00", TOKYO], ["2026-12-15T13:15", TOKYO]);
+      const items = [inbound, first(), toOsaka, extraNight("Hotel Kappa Ueno", { location: null }), home];
+      const deleted = view(items.filter((i) => i.id !== toOsaka.id));
+      expect(texts(deleted)).toEqual([ROW]);
+      expect(roomTips(deleted)).toHaveLength(1);
+      expect(texts(view(items))).not.toContain(ROW);
+      const hidden = view(hide(items, toOsaka.id, showAsBusy));
+      expect(hidden.items.map((i) => i.id)).not.toContain(toOsaka.id);
+      expect(outputs(hidden, showAsBusy)).toEqual(outputs(deleted, showAsBusy));
+      expect(texts(view(hide(items, toOsaka.id, showAsBusy), jacob))).not.toContain(ROW);
     });
 
     it.each(shapes)("%s, shown as busy: only the Busy entry and its busy overlap differ", (_name, items, hiddenId) => {

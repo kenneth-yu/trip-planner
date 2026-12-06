@@ -276,11 +276,14 @@ function sameTravelers(a: VisibleItem, b: VisibleItem, scope: HandoverScope): bo
 
 function movesAway(a: VisibleItem, b: VisibleItem, moves: VisibleItem[], look: Lookups): boolean {
   const here = itemCity(a, look) ?? itemCity(b, look);
-  const [fromMs, toMs] = [look.ms(a.end), look.ms(b.start)];
-  return moves.some((m) => {
+  const day = look.dateKey(a.end);
+  const onDay = (ms: number) => DateTime.fromMillis(ms, { zone: a.end.zone }).toISODate() === day;
+  const shared = moves.filter((m) => sharesTraveler(m, a) && sharesTraveler(m, b));
+  const comesBack = (afterMs: number) => shared.some((r) => look.ms(r.start) > afterMs && onDay(look.ms(r.end)) && sameCity(cityAfter(r, look), here));
+  return shared.some((m) => {
     const startMs = look.ms(m.start);
-    if (startMs < fromMs || startMs > toMs || !sharesTraveler(m, a) || !sharesTraveler(m, b)) return false;
-    return !differentCities(cityBefore(m, look), here) && !sameCity(cityAfter(m, look), here);
+    if (!onDay(startMs) || startMs >= look.ms(b.end) || differentCities(cityBefore(m, look), here) || sameCity(cityAfter(m, look), here)) return false;
+    return !comesBack(startMs);
   });
 }
 
