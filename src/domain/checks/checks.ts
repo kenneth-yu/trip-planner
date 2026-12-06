@@ -208,6 +208,13 @@ export interface NightStatus {
   state: "covered" | "air" | "open";
 }
 
+function groundAround(flying: VisibleItem | undefined, night: string): { city: string | null; zone: Zone } | null {
+  if (!flying) return null;
+  if (localDateKey(flying.end) <= night) return { city: flightCities(flying).to, zone: flying.end.zone };
+  if (localDateKey(flying.start) > night) return { city: flightCities(flying).from, zone: flying.start.zone };
+  return null;
+}
+
 export function nightStatuses(view: Pick<TripView, "items" | "homeZone">): NightStatus[] {
   const items = [...view.items].sort(byStart);
   const flights = items.filter((i) => i.type === "flight");
@@ -223,9 +230,12 @@ export function nightStatuses(view: Pick<TripView, "items" | "homeZone">): Night
     const night = d.toISODate();
     const landed = flights.filter((f) => localDateKey(f.end) <= night).at(-1);
     const zone = landed ? landed.end.zone : firstLanding.start.zone;
-    const where = whereAt(DateTime.fromISO(`${night}T23:30`, { zone }).toMillis(), items, view.homeZone);
+    const bedTime = DateTime.fromISO(`${night}T23:30`, { zone }).toMillis();
+    const where = whereAt(bedTime, items, view.homeZone);
+    const ground = groundAround(flights.find((f) => instantMs(f.start) <= bedTime && bedTime < instantMs(f.end)), night);
     const covered = stays.some((s) => nights(s).includes(night));
-    out.push({ night, city: where.city, zone: where.kind === "air" ? zone : where.zone, state: covered ? "covered" : where.kind === "air" ? "air" : "open" });
+    if (ground) out.push({ night, ...ground, state: covered ? "covered" : "open" });
+    else out.push({ night, city: where.city, zone: where.kind === "air" ? zone : where.zone, state: covered ? "covered" : where.kind === "air" ? "air" : "open" });
     d = d.plus({ days: 1 });
   }
   return out;
