@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { addPlan, DECEMBER_TRIP, STANFORD_HOTEL } from "./trips";
+import { addPlan, DECEMBER_TRIP, readStayTime, setStayTime, STANFORD_HOTEL, type StayTime } from "./trips";
 
 test.setTimeout(180_000);
 
@@ -70,12 +70,7 @@ test("a short connection reads under the second flight with Why?", async ({ page
 
 const RESOL_UENO_FIRST = "00000000-0000-4000-8400-000000000002";
 
-async function setCheckIn(page: Page, time: string): Promise<void> {
-  await page.goto(`/trips/${DECEMBER_TRIP}/items/${RESOL_UENO_FIRST}/edit`);
-  await page.locator("[name=checkInTime]").fill(time);
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
-}
+const setCheckIn = (page: Page, time: string | StayTime) => setStayTime(page, DECEMBER_TRIP, RESOL_UENO_FIRST, "checkInTime", time);
 
 test("from 3 hours the wait before check-in is a check, not a tip", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-02`);
@@ -88,11 +83,12 @@ test("from 3 hours the wait before check-in is a check, not a tip", async ({ pag
 test("tips show under flights and check ins, and Hide tips like this hides that kind with a message", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-05`);
   await expect(visible(kenny, "Be at the airport by 5:50am.")).toBeVisible();
+  const before = await readStayTime(kenny, DECEMBER_TRIP, RESOL_UENO_FIRST, "checkInTime");
   try {
     await setCheckIn(kenny, "09:30");
     await bagTipFlow(kenny);
   } finally {
-    await setCheckIn(kenny, "15:00");
+    await setCheckIn(kenny, before);
   }
 });
 

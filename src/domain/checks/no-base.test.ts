@@ -107,8 +107,8 @@ describe("check-out, then a late departure", () => {
     expect(bagTips(view(items)).filter((t) => t.row === "check_out")).toHaveLength(tips);
   });
 
-  it("says how long, the day, the check-out and when to leave, local to Hong Kong", () => {
-    expect(sentences([inbound, home("2027-01-27T22:55"), hotel()])).toEqual(["8 hours with no room on Wed Jan 27: check-out at 11:00am, leave for the airport around 7:55pm."]);
+  it("says how long, the day, the check-out and when to be at the airport (no time to the airport recorded), local to Hong Kong", () => {
+    expect(sentences([inbound, home("2027-01-27T22:55"), hotel()])).toEqual(["8 hours with no room on Wed Jan 27: check-out at 11:00am, be at the airport by 7:55pm."]);
   });
 
   it("offers a late check-out (Edit, check-out focused), a day room and a plan, and dismisses with I have a plan for it", () => {
@@ -168,11 +168,13 @@ describe("two stays in the same city", () => {
     expect(present(found).actions.fixes.map((f) => f.label)).toEqual(["Ask for a late check-out", "Ask for an early check-in", "Add a day room or lounge", "Add a plan"]);
   });
 
-  it("estimated times say probably, and Set the real time comes first", () => {
+  it("estimated times say probably, and Set the real time replaces the ask for that field", () => {
     const [found] = gaps([inbound, { ...first, endIsEstimated: true }, second, home("2027-01-27T16:00")]);
     expect(present(found).sentence).toBe("Probably 4 hours with no room on Wed Jan 20: check-out at 11:00am, check-in from 3:00pm.");
-    expect(present(found).actions.fixes.map((f) => f.label)).toEqual(["Set the real check-out time", "Ask for a late check-out", "Ask for an early check-in", "Add a day room or lounge"]);
+    expect(present(found).actions.fixes.map((f) => f.label)).toEqual(["Set the real check-out time", "Ask for an early check-in", "Add a day room or lounge", "Add a plan"]);
     expect(present(found).actions.fixes[0]).toMatchObject({ href: expect.stringMatching(new RegExp(`/items/${id(3)}/edit\\?focus=end$`)) });
+    const hrefs = present(found).actions.fixes.map((f) => (f.kind === "link" ? f.href : f.label));
+    expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
   it("a day room in between splits the window", () => {
@@ -204,7 +206,7 @@ describe("a long layover outside the airport", () => {
   it("land, then fly on that evening with no stay in the city", () => {
     const land = flight(1, "CX841", "JFK", "HKG", ["2027-01-19T01:00", NY], ["2027-01-20T08:00", HK]);
     const onward = flight(2, "CX400", "HKG", "TPE", ["2027-01-20T20:00", HK], ["2027-01-20T22:00", "Asia/Taipei"]);
-    expect(sentences([land, onward])).toEqual(["7 hours with no room on Wed Jan 20: land at 8:00am, leave for the airport around 5:00pm."]);
+    expect(sentences([land, onward])).toEqual(["7 hours with no room on Wed Jan 20: land at 8:00am, be at the airport by 5:00pm."]);
   });
 });
 
@@ -221,7 +223,7 @@ describe("padding around travel", () => {
     const arrive = flight(1, "UA200", "ORD", "JFK", ["2027-02-08T12:00", "America/Chicago"], ["2027-02-08T15:00", NY]);
     const leave = (at: string) => flight(2, "UA201", "JFK", "ORD", [at, NY], ["2027-02-10T23:00", "America/Chicago"]);
     expect(gaps([arrive, pines, leave("2027-02-10T15:59")])).toEqual([]);
-    expect(sentences([arrive, pines, leave("2027-02-10T16:00")])).toEqual(["3 hours with no room on Wed Feb 10: check-out at 11:00am, leave for the airport around 2:00pm."]);
+    expect(sentences([arrive, pines, leave("2027-02-10T16:00")])).toEqual(["3 hours with no room on Wed Feb 10: check-out at 11:00am, be at the airport by 2:00pm."]);
   });
 
   it("1 hour before a train", () => {
@@ -314,7 +316,7 @@ describe("the December fixture", () => {
   const found = runChecks(projectTrip(buildFixtureTrip(), kenny)).filter((f) => f.kind === "no_base_gap").map((f) => f.sentence);
 
   it("Dec 15: check-out 11:00am, NH160 at 10:55pm from Haneda raises the check", () => {
-    expect(found).toContain("Probably 8 hours with no room on Tue Dec 15: check-out at 11:00am, leave for the airport around 7:55pm.");
+    expect(found).toContain("Probably 8 hours with no room on Tue Dec 15: check-out at 11:00am, be at the airport by 7:55pm.");
   });
 
   it("Dec 2: land at 5:25am, Hotel Resol from 3:00pm raises it", () => {

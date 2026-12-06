@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { DECEMBER_TRIP } from "./trips";
+import { DECEMBER_TRIP, readStayTime, setStayTime, type StayTime } from "./trips";
 
 test.setTimeout(240_000);
 
@@ -35,18 +35,12 @@ async function addFlight(page: Page, tripUrl: string, flight: { number: string; 
   await expect(page).toHaveURL(/added=/);
 }
 
-async function setCheckOut(page: Page, time: string): Promise<void> {
-  await page.goto(`/trips/${DECEMBER_TRIP}/items/${RESOL_UENO_LAST}/edit`);
-  await page.locator("[name=checkOutTime]").fill(time);
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
-}
+const setCheckOut = (page: Page, time: string | StayTime) => setStayTime(page, DECEMBER_TRIP, RESOL_UENO_LAST, "checkOutTime", time);
 
 test("Got it hides the Dec 15 Store your bags? tip for Kenny only, Undo and Show again bring it back, and a new check-out time brings it back too", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", day15);
   const jacob = await pageSignedInAs("jacob", day15);
-  await kenny.goto(`/trips/${DECEMBER_TRIP}/items/${RESOL_UENO_LAST}/edit`);
-  const before = await kenny.locator("[name=checkOutTime]").inputValue();
+  const before = await readStayTime(kenny, DECEMBER_TRIP, RESOL_UENO_LAST, "checkOutTime");
   try {
     await setCheckOut(kenny, "17:00");
     await kenny.goto(day15);

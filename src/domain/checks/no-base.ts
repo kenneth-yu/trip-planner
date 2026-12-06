@@ -129,10 +129,10 @@ function opening(before: VisibleItem): string {
   return `arrive at ${formatClock(toLocal(before.end))}`;
 }
 
-function closing(after: VisibleItem, toMs: number): string {
+function closing(before: VisibleItem, after: VisibleItem, toMs: number): string {
   if (after.type === "stay") return `check-in from ${formatClock(toLocal(after.start))}`;
   const leave = formatClock(DateTime.fromMillis(toMs, { zone: after.start.zone }));
-  if (after.type === "flight") return `leave for the airport around ${leave}`;
+  if (after.type === "flight") return toAirportMs(before, after) > 0 ? `leave for the airport around ${leave}` : `be at the airport by ${leave}`;
   return after.transfer?.mode === "train" ? `leave for the station around ${leave}` : `leave around ${leave}`;
 }
 
@@ -140,7 +140,7 @@ export function noBaseSentence(w: NoBaseWindow): string {
   const hours = Math.floor((w.toMs - w.fromMs) / HOUR);
   const length = `${w.estimated ? "probably " : ""}${hours} ${hours === 1 ? "hour" : "hours"}`;
   const day = formatDayHeader(DateTime.fromMillis(w.fromMs, { zone: w.zone }));
-  const text = `${length} with no room on ${day}: ${opening(w.before)}, ${closing(w.after, w.toMs)}.`;
+  const text = `${length} with no room on ${day}: ${opening(w.before)}, ${closing(w.before, w.after, w.toMs)}.`;
   return text[0].toUpperCase() + text.slice(1);
 }
 

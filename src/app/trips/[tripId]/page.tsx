@@ -15,7 +15,7 @@ import { PhoneOverviewList } from "./phone-overview";
 import { WhereSleep } from "./where-sleep";
 import { loadSleepPlan } from "@/server/services/flag-service";
 import { flagAnchor } from "@/server/services/flag-store";
-import { arrangeRows, checkSources, tipSources } from "@/domain/smarts/rows";
+import { arrangeRows, checkSources, tipSources, withoutRepeatedTips } from "@/domain/smarts/rows";
 import { acknowledgeTipsIntro, loadTipsForPage } from "@/server/services/smarts-service";
 import { listIdeas } from "@/server/services/idea-service";
 import { ShownAt } from "@/app/ui/connection/shown-at";
@@ -41,7 +41,8 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const attention = await loadAttention(ctx, view, requester);
   const shownTips = await loadTipsForPage(ctx, mine, requester);
   if (shownTips.showIntro && requester.kind === "member") await acknowledgeTipsIntro(ctx, requester);
-  const smart = { rows: arrangeRows([...checkSources(attention.findings), ...tipSources(shownTips.tips)]), showIntro: shownTips.showIntro };
+  const tripChecks = checksForTripPage(attention.findings, mine, attention.tripStartMs, nowMs);
+  const smart = { rows: arrangeRows([...checkSources(attention.findings), ...tipSources(withoutRepeatedTips(shownTips.tips, tripChecks))]), showIntro: shownTips.showIntro };
   const plan = await loadSleepPlan(ctx, view, requester);
   const anchorOf = (key: string) => flagAnchor(tripId, key);
   const days = buildDays(shown, { others: { lines, staying: stayingRow(personal) } });
@@ -51,7 +52,6 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const onGrid = gridChecks(mine, fullGrid, attention.everyFinding, attention.findings);
   const grid = fullGrid && withoutHiddenBubbles(fullGrid, onGrid.hidden);
   const selected = grid ? pickDay(grid.days, requested) : null;
-  const tripChecks = checksForTripPage(attention.findings, mine, attention.tripStartMs, nowMs);
   const panelChecks = tripChecks.filter((f) => !onGrid.drawn.has(f.anchor));
   const overview = grid ? phoneOverview(grid, phoneChecks(mine, tripChecks), todayKey, onGrid.links) : null;
   const onOverview = overview ? drawnOnOverview(overview) : new Set<string>();

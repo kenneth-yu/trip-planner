@@ -66,6 +66,12 @@ interface TipLike {
   why: string;
 }
 
+/** An open no-base check already names when to be at (or leave for) the airport, so that flight's airport tip is left out on the same screen. */
+export function withoutRepeatedTips<T extends Pick<TipLike, "kind" | "itemId">>(tips: T[], shownChecks: Pick<FindingLike, "kind" | "itemIds">[]): T[] {
+  const named = new Set(shownChecks.filter((f) => f.kind === "no_base_gap").map((f) => f.itemIds[f.itemIds.length - 1]));
+  return tips.filter((t) => !(t.kind === "airport" && named.has(t.itemId)));
+}
+
 export function tipSources(tips: TipLike[]): RowSource[] {
   return tips.map((t) => ({ source: "tip" as const, anchor: t.anchor, itemId: t.itemId, row: t.row, line: t.line, why: t.why, tipKind: t.kind }));
 }
