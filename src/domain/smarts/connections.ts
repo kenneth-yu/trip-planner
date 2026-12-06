@@ -1,5 +1,5 @@
 import { formatClock, instantMs, toLocal } from "../time/format";
-import { airportByCode, airportShortName, type Airport } from "../time/places";
+import { airportByCode, airportShortName, sameCity, type Airport } from "../time/places";
 import type { TripView, VisibleItem } from "../visibility/project";
 import { durationText } from "./labels";
 import { smartKey, type SmartCheck } from "./types";
@@ -57,7 +57,7 @@ function connection(view: TripView, first: VisibleItem, second: VisibleItem): Sm
   const bookingsWhy = "These are separate bookings, so if the first is late the second airline is not obliged to wait or rebook you.";
 
   if (land.toAirport.toUpperCase() !== leave.fromAirport.toUpperCase()) {
-    if (!arrives || !departs || arrives.city !== departs.city || gapMinutes >= AIRPORT_CHANGE_MINUTES) return null;
+    if (!arrives || !departs || !sameCity(arrives.city, departs.city) || gapMinutes >= AIRPORT_CHANGE_MINUTES) return null;
     return check(
       first,
       second,

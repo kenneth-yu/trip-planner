@@ -6,6 +6,7 @@ import { present } from "@/testing/present";
 import { buildFixtureTrip, FIXTURE_TODAY_MS, USERS } from "@/fixtures/december-trip";
 import { DateTime } from "../time/luxon";
 import { instantMs, localDateKey } from "../time/format";
+import { itemCity } from "../time/days";
 import { projectTrip, type VisibleItem } from "../visibility/project";
 import type { Item, Requester, TripAggregate } from "../types";
 import { wholeTripView } from "../people/personal";
@@ -13,6 +14,7 @@ import { CHECK_KINDS, FLIGHT_EXIT_MS, liveFindings, runChecks, type CheckKind, t
 
 const OWNER: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: USERS.kenny.homeZone };
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 
 const doneMs = (i: Pick<VisibleItem, "type" | "end">) => instantMs(i.end) + (i.type === "flight" ? FLIGHT_EXIT_MS : 0);
 const checkInDayEnds = (stay: VisibleItem) => DateTime.fromISO(localDateKey(stay.start), { zone: stay.start.zone }).plus({ days: 1 }).toMillis();
@@ -118,6 +120,44 @@ describe("warnings make sense (WP-98)", () => {
     );
     const december = dismissals(projectTrip(buildFixtureTrip(), OWNER), FIXTURE_TODAY_MS);
     expect(december.map((f) => f.sentence)).toEqual(["Probably 3 hours with no room on Sun Dec 6: check-out at 11:00am, check-in from 2:00pm."]);
+  });
+
+  describe("metamorphic: city change (WP-116)", () => {
+    const cityChangeKeys = (agg: TripAggregate, viewer: Requester) =>
+      runChecks(projectTrip(agg, viewer), { nowMs: FIXTURE_TODAY_MS })
+        .filter((f) => f.kind === "city_change_no_transport")
+        .map((f) => f.key);
+    const longStays = (agg: TripAggregate, viewer: Requester) =>
+      projectTrip(agg, viewer).items.filter((i) => i.type === "stay" && itemCity(i) !== null && instantMs(i.end) - instantMs(i.start) > 4 * HOUR);
+    const withLongStay = fc.tuple(shapedTripArb, fc.constantFrom(...VIEWERS), fc.nat()).filter(([agg, viewer]) => longStays(agg, viewer).length > 0);
+
+    it("a round trip out of a stay's city and back during the stay never clears a city change", () => {
+      fc.assert(
+        fc.property(withLongStay, ([agg, viewer, n]) => {
+          const seen = longStays(agg, viewer);
+          const visible = present(seen[n % seen.length]);
+          const city = present(itemCity(visible));
+          const stay = present(agg.items.find((i) => i.id === visible.id));
+          const at = (hours: number) => ({ at: new Date(instantMs(stay.start) + hours * HOUR).toISOString(), zone: stay.start.zone });
+          const leg = (id: number, from: string, to: string, leaves: number): Item => ({
+            ...stay,
+            id: `00000000-0000-4000-8400-00000000${id}`,
+            type: "transfer",
+            title: `Train to ${to}`,
+            start: at(leaves),
+            end: at(leaves + 1),
+            stay: undefined,
+            location: null,
+            transfer: { mode: "train", fromPlace: { city: from }, toPlace: { city: to } },
+            deadlines: [],
+            private: [],
+          });
+          const dayTrip = { ...agg, items: [...agg.items, leg(9901, city, "Nikko", 1), leg(9902, "Nikko", city, 2.5)] };
+          expect(cityChangeKeys(dayTrip, viewer)).toEqual(expect.arrayContaining(cityChangeKeys(agg, viewer)));
+        }),
+        fcParams(100),
+      );
+    });
   });
 
   describe("metamorphic: late arrival", () => {

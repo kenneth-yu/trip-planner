@@ -4,6 +4,7 @@ import { cityAfter, cityBefore, itemCity } from "../time/days";
 import { formatClock, formatDayHeader, instantMs, toLocal } from "../time/format";
 import { exitMs, leadMs, minutesMs } from "../timeline/travel-times";
 import { presenceOf, type Perspective } from "../people/personal";
+import { differentCities, sameCity } from "../time/places";
 import type { Zone } from "../types";
 
 export const NO_BASE_CHECK_HOURS = 3;
@@ -34,17 +35,15 @@ interface Span {
 
 const byFrom = (a: { from: number }, b: { from: number }) => a.from - b.from;
 
-const knownSame = (a: string | null, b: string | null) => a !== null && b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
-
 function reachedBy(stay: VisibleItem, moves: VisibleItem[]): number {
   const [start, end] = [instantMs(stay.start), instantMs(stay.end)];
   const city = itemCity(stay);
   const during = (ms: number) => ms > start && ms < end;
   const arrivals = moves
-    .filter((m) => knownSame(cityAfter(m), city) && cityBefore(m) !== null && !knownSame(cityBefore(m), city))
+    .filter((m) => sameCity(cityAfter(m), city) && differentCities(cityBefore(m), city))
     .map((m) => ({ at: instantMs(m.end), arrives: true }));
   const departures = moves
-    .filter((m) => knownSame(cityBefore(m), city) && cityAfter(m) !== null && !knownSame(cityAfter(m), city))
+    .filter((m) => sameCity(cityBefore(m), city) && differentCities(cityAfter(m), city))
     .map((m) => ({ at: instantMs(m.start), arrives: false }));
   const [first] = [...arrivals, ...departures].filter((e) => during(e.at)).sort((a, b) => a.at - b.at);
   return first?.arrives ? first.at : start;
@@ -63,8 +62,6 @@ function toAirportMs(before: VisibleItem, after: VisibleItem): number {
   const minutes = before.stay?.timeToAirportMinutes;
   return typeof minutes === "number" && minutes > 0 ? minutesMs(minutes) : 0;
 }
-
-const sameCity = (a: string | null, b: string | null) => a === null || b === null || a.trim().toLowerCase() === b.trim().toLowerCase();
 
 function overnight(fromMs: number, toMs: number, zone: Zone): boolean {
   const from = DateTime.fromMillis(fromMs, { zone });
@@ -109,7 +106,7 @@ function windowsOf(items: VisibleItem[], bounds: { from: number | null; to: numb
       const zone = before.end.zone;
       const inside = (bounds.from === null || fromMs >= bounds.from) && (bounds.to === null || toMs <= bounds.to);
       const city = cityAfter(before) ?? cityBefore(after);
-      const crossing = !sameCity(cityAfter(before), cityBefore(after));
+      const crossing = differentCities(cityAfter(before), cityBefore(after));
       const between = !crossing || (before.type === "stay" && after.type === "stay");
       if (toMs - fromMs >= NO_BASE_TIP_HOURS * HOUR && inside && between && !overnight(fromMs, toMs, zone)) {
         const planned = plannedMs(plans, fromMs, toMs) >= NO_BASE_PLANNED_SHARE * (toMs - fromMs);

@@ -6,7 +6,8 @@ import { formatClock, formatDayHeader, formatShortDate, fromLocal, instantMs, lo
 import { lookups, type Lookups } from "../time/lookups";
 import { sameBookingSignal } from "../import/matching";
 import { USUAL_CHECK_OUT } from "../timeline/travel-times";
-import { airportByCode, airportShortName } from "../time/places";
+import { airportByCode, airportShortName, differentCities, sameCity } from "../time/places";
+import { gapWindow, moveBetweenStays } from "./move-between";
 import { smartChecks } from "../smarts";
 import {
   airportSwitchActions,
@@ -107,8 +108,7 @@ const sharedNights = (a: VisibleItem, b: VisibleItem) => {
 };
 
 function isSameBooking(a: VisibleItem, b: VisibleItem): boolean {
-  const city = itemCity(a);
-  return city !== null && city === itemCity(b) && shareTraveler(a, b) && sharedNights(a, b).length > 0 && sameBookingSignal(a, b);
+  return sameCity(itemCity(a), itemCity(b)) && shareTraveler(a, b) && sharedNights(a, b).length > 0 && sameBookingSignal(a, b);
 }
 
 interface StayPastLeaving {
@@ -125,14 +125,13 @@ function staysPastLeaving(view: TripView): StayPastLeaving[] {
     const city = itemCity(stay);
     if (!city) continue;
     const [inMs, outMs] = [instantMs(stay.start), instantMs(stay.end)];
-    const leave = moves.find((m) => {
-      const to = cityAfter(m);
-      return shareTraveler(stay, m) && instantMs(m.start) > inMs && instantMs(m.start) < outMs && cityBefore(m) === city && to !== null && to !== city;
-    });
+    const leave = moves.find(
+      (m) => shareTraveler(stay, m) && instantMs(m.start) > inMs && instantMs(m.start) < outMs && sameCity(cityBefore(m), city) && differentCities(cityAfter(m), city),
+    );
     if (!leave) continue;
     const leaveDay = toLocal({ at: leave.start.at, zone: stay.end.zone }).toISODate() ?? "";
     if (leaveDay >= localDateKey(stay.end)) continue;
-    const back = moves.some((m) => shareTraveler(stay, m) && instantMs(m.start) >= instantMs(leave.end) && instantMs(m.end) <= outMs && cityAfter(m) === city);
+    const back = moves.some((m) => shareTraveler(stay, m) && instantMs(m.start) >= instantMs(leave.end) && instantMs(m.end) <= outMs && sameCity(cityAfter(m), city));
     if (back) continue;
     out.push({ stay, leave, leaveDay, key: findingKey("stay_after_leaving", [stay, leave]) });
   }
@@ -256,7 +255,7 @@ function joinable(view: PersonalTripView, n: NightStatus): { stay: VisibleItem; 
   if (travelerId === null || !own || travelerIds.length !== 1 || travelerIds[0] !== travelerId) return undefined;
   const there = (s: VisibleItem) => {
     const city = itemCity(s);
-    return city === null ? s.start.zone === n.zone : city === n.city;
+    return city === null ? s.start.zone === n.zone : sameCity(city, n.city);
   };
   const stay = view.notYours.find((s) => s.type === "stay" && there(s) && nights(s).includes(n.night));
   return stay ? { stay, travelerId } : undefined;
@@ -281,19 +280,12 @@ export function nowhereToSleep(view: PersonalTripView): Finding[] {
     }));
 }
 
-function moveInside(view: PersonalTripView, before: VisibleItem, after: VisibleItem): boolean {
-  const [from, to] = [itemCity(before), itemCity(after)];
-  const inside = (m: VisibleItem) => isMove(m) && instantMs(m.start) >= instantMs(before.end) && instantMs(m.end) <= instantMs(after.start);
-  const forOthers = (m: VisibleItem) => m.booked && m.status === "confirmed" && cityBefore(m) === from && cityAfter(m) === to;
-  return view.items.some(inside) || view.notYours.some((m) => inside(m) && forOthers(m));
-}
-
 export function noBaseGap(view: PersonalTripView): Finding[] {
   return noBaseWindows(view)
     .filter(isNoBaseCheck)
     .flatMap((w) => {
       const change = findingKey("city_change_no_transport", [w.before, w.after]);
-      if (w.crossing && moveInside(view, w.before, w.after)) return [];
+      if (w.crossing && moveBetweenStays(view, w.before, w.after, gapWindow(w.before, w.after))) return [];
       return [
         {
           key: findingKey("no_base_gap", [w.before, w.after]),
@@ -313,7 +305,7 @@ export function airportSwitch(view: TripView): Finding[] {
   for (let i = 0; i + 1 < flights.length; i++) {
     const [land, next] = [flights[i], flights[i + 1]];
     if (!land.flight || !next.flight || land.flight.toAirport === next.flight.fromAirport) continue;
-    if (flightCities(land).to !== flightCities(next).from) continue;
+    if (!sameCity(flightCities(land).to, flightCities(next).from)) continue;
     out.push({
       key: findingKey("airport_switch", [land, next]),
       kind: "airport_switch",
@@ -325,20 +317,13 @@ export function airportSwitch(view: TripView): Finding[] {
   return out;
 }
 
-const isMove = (i: VisibleItem) => i.type === "flight" || i.type === "transfer";
-
 export function cityChangeNoTransport(view: PersonalTripView): Finding[] {
   const stays = of(view, "stay").filter((s) => itemCity(s));
-  const yours = view.items.filter(isMove);
-  const forOthers = view.notYours.filter((m) => isMove(m) && m.booked && m.status === "confirmed");
   const out: Finding[] = [];
   for (let i = 1; i < stays.length; i++) {
     const [prev, next] = [stays[i - 1], stays[i]];
     const [from, to] = [itemCity(prev), itemCity(next)];
-    if (!from || !to || from === to) continue;
-    const between = (m: VisibleItem) => instantMs(m.start) >= instantMs(prev.start) && instantMs(m.end) <= instantMs(next.end);
-    const covered = yours.some(between) || forOthers.some((m) => between(m) && cityBefore(m) === from && cityAfter(m) === to);
-    if (covered) continue;
+    if (!from || !to || sameCity(from, to) || moveBetweenStays(view, prev, next)) continue;
     out.push({
       key: findingKey("city_change_no_transport", [prev, next]),
       kind: "city_change_no_transport",
@@ -359,7 +344,7 @@ function couldCheckInFirst(view: TripView, stay: VisibleItem, checkInDay: string
   const lateStartMs = instantMs(firstLate.start);
   const knownOrigin = (m: VisibleItem) => (m.type === "transfer" ? (m.transfer?.fromPlace?.city ?? null) : cityBefore(m));
   const fromElsewhere = (m: VisibleItem) =>
-    city === null ? m.end.zone === stay.start.zone && m.start.zone !== stay.start.zone : cityAfter(m) === city && knownOrigin(m) !== city;
+    city === null ? m.end.zone === stay.start.zone && m.start.zone !== stay.start.zone : sameCity(cityAfter(m), city) && !sameCity(knownOrigin(m), city);
   const arrivals = view.items
     .filter((m) => (m.type === "flight" || m.type === "transfer") && fromElsewhere(m) && dayIn(stay.start.zone, instantMs(m.end)) === checkInDay && instantMs(m.start) < lateStartMs)
     .map(doneMs);
@@ -407,7 +392,7 @@ export function planOutsidePlaces(view: TripView): Finding[] {
     const city = itemCity(plan);
     if (!city || plan.flags.length > 0) continue;
     const where = whereAt(instantMs(plan.start), view.items.filter((i) => i.id !== plan.id), view.homeZone);
-    if (where.kind === "air" || !where.city || where.city === city) continue;
+    if (where.kind === "air" || !where.city || sameCity(where.city, city)) continue;
     const t = DateTime.fromMillis(instantMs(plan.start), { zone: where.zone });
     out.push({
       key: findingKey("plan_outside_places", [plan]),

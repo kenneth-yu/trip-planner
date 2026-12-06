@@ -43,6 +43,19 @@ function normalize(s: string): string {
   return s.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+type CityName = string | null | undefined;
+
+const cityKey = (city: string) => city.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase().replace(/\s+/g, " ");
+const knownCity = (city: CityName): city is string => typeof city === "string" && cityKey(city) !== "";
+
+export function sameCity(a: CityName, b: CityName): boolean {
+  return knownCity(a) && knownCity(b) && cityKey(a) === cityKey(b);
+}
+
+export function differentCities(a: CityName, b: CityName): boolean {
+  return knownCity(a) && knownCity(b) && cityKey(a) !== cityKey(b);
+}
+
 export function airportByCode(code: string): Airport | null {
   return byIata.get(code.trim().toUpperCase()) ?? null;
 }

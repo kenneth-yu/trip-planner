@@ -5,6 +5,7 @@ import { buildFlightCard, flightCities, flightLabel, type FlightCard } from "./f
 import { formatClock, formatDayHeader, homeReference, toLocal } from "./format";
 import { direct, lookups, type Lookups } from "./lookups";
 import { leadMs, minutesMs } from "../timeline/travel-times";
+import { sameCity } from "./places";
 
 export interface Whereabouts {
   kind: "air" | "ground";
@@ -151,7 +152,6 @@ function busyEntry(b: BusyBlock, look: Lookups): { day: string; entry: DayEntry 
   return { day: look.dateKey(b.start), entry: { kind: "busy", at: b.start.at, key: b.key, time: formatClock(toLocal(b.start)) } };
 }
 
-const sameCity = (a: string | null, b: string | null) => a !== null && b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
 const isMove = (item: VisibleItem) => item.type === "flight" || item.type === "transfer";
 
 function departurePhrase(departure: VisibleItem): string {
