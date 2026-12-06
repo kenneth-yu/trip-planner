@@ -25,6 +25,9 @@ jobs:
     outputs:
       code: ${{ steps.decide.outputs.code }}
       postgres: ${{ steps.decide.outputs.postgres }}
+      tier: ${{ steps.decide.outputs.tier }}
+      e2e: ${{ steps.decide.outputs.e2e }}
+      specs: ${{ steps.decide.outputs.specs }}
       draft: ${{ steps.draft.outputs.draft }}
     steps:
       - name: Read whether the pull request is a draft now, not when the event fired
@@ -45,7 +48,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
-      - name: Decide whether anything other than documentation changed
+      - name: Decide the risk tier and what each job runs
         id: decide
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -53,17 +56,50 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          if [ "$EVENT" != "pull_request" ]; then printf 'code=true\npostgres=true\n' >> "$GITHUB_OUTPUT"; echo "Not a pull request: running everything."; exit 0; fi
-          if [ ! -f tools/ci/changed-paths.mjs ]; then printf 'code=true\npostgres=true\n' >> "$GITHUB_OUTPUT"; echo "No decision script on the base branch: running CI."; exit 0; fi
+          everything() { printf 'code=true\npostgres=true\ntier=high\ne2e=full\nspecs=\n' >> "$GITHUB_OUTPUT"; echo "$1"; exit 0; }
+          if [ "$EVENT" != "pull_request" ]; then everything "Not a pull request: running everything."; fi
+          if [ ! -f tools/ci/changed-paths.mjs ]; then everything "No decision script on the base branch: running everything."; fi
           files="$(gh api "repos/${GH_REPO}/pulls/${PR}/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')" || files=""
           total="$(gh api "repos/${GH_REPO}/pulls/${PR}" --jq .changed_files)" || total=""
-          code="$(printf '%s\n' "$files" | CHANGED_TOTAL="$total" node tools/ci/changed-paths.mjs docs)" || code=true
+          # The risk:high label raises the tier for good: once it was ever added, taking it off does not lower it.
+          if events="$(gh api "repos/${GH_REPO}/issues/${PR}/events" --paginate --jq '.[] | select(.event == "labeled" and .label.name == "risk:high") | .created_at')"; then
+            if [ -n "$events" ]; then raised=true; else raised=false; fi
+          else
+            raised=true
+          fi
+          if decision="$(printf '%s\n' "$files" | CHANGED_TOTAL="$total" RISK_RAISED="$raised" node tools/ci/changed-paths.mjs decide 2>/dev/null)"; then
+            code="$(printf '%s\n' "$decision" | sed -n 's/^code=//p')"
+            postgres="$(printf '%s\n' "$decision" | sed -n 's/^postgres=//p')"
+            tier="$(printf '%s\n' "$decision" | sed -n 's/^tier=//p')"
+            e2e="$(printf '%s\n' "$decision" | sed -n 's/^e2e=//p')"
+            specs="$(printf '%s\n' "$decision" | sed -n 's/^specs=//p')"
+          else
+            status=$?
+            if [ "$status" != "2" ]; then everything "The decision script failed (exit $status): running everything."; fi
+            # Exit 2 is the script's answer to a mode it does not know: the base branch predates risk tiers. Decide as before, in the normal tier.
+            code="$(printf '%s\n' "$files" | CHANGED_TOTAL="$total" node tools/ci/changed-paths.mjs docs)" || code=true
+            postgres="$(printf '%s\n' "$files" | CHANGED_TOTAL="$total" node tools/ci/changed-paths.mjs postgres 2>/dev/null)" || postgres=true
+            tier=normal
+            e2e=full
+            specs=""
+          fi
           [ "$code" = "false" ] || code=true
-          postgres="$(printf '%s\n' "$files" | CHANGED_TOTAL="$total" node tools/ci/changed-paths.mjs postgres 2>/dev/null)" || postgres=true
           [ "$postgres" = "false" ] || postgres=true
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "postgres=$postgres" >> "$GITHUB_OUTPUT"
-          echo "Code changed: $code. Something that can reach the database changed: $postgres."
+          case "$tier" in docs|low|normal|high) ;; *) tier=high ;; esac
+          if [ "$tier" = "high" ]; then code=true; postgres=true; fi
+          [ "$tier" = "low" ] && [ "$e2e" = "smoke" ] || { e2e=full; specs=""; }
+          for spec in $specs; do
+            printf '%s\n' "$spec" | grep -Eq '^e2e/[A-Za-z0-9._-]+\.spec\.ts$' || { e2e=full; specs=""; break; }
+          done
+          [ -n "$specs" ] || e2e=full
+          {
+            echo "code=$code"
+            echo "postgres=$postgres"
+            echo "tier=$tier"
+            echo "e2e=$e2e"
+            echo "specs=$specs"
+          } >> "$GITHUB_OUTPUT"
+          echo "Risk tier: $tier. Code changed: $code. Something that can reach the database changed: $postgres. End to end: $e2e${specs:+ ($specs)}."
 
   test:
     name: test
@@ -166,11 +202,12 @@ jobs:
           --health-retries 10
     env:
       VITEST_MAX_WORKERS: "2"
-      RUN: ${{ github.event_name != 'pull_request' || needs.changes.result != 'success' || (needs.changes.outputs.code != 'false' && needs.changes.outputs.postgres != 'false') }}
+      RUN: ${{ github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.tier == 'high' || (needs.changes.outputs.code != 'false' && needs.changes.outputs.postgres != 'false') }}
+      TIER: ${{ needs.changes.outputs.tier }}
     steps:
-      - name: Report passed without running, because nothing that can reach the database changed
+      - name: Report passed without running, because nothing that can reach the database changed or the risk tier is low
         if: env.RUN != 'true'
-        run: echo "changed-paths.mjs found only documentation or paths that cannot reach the database, so the Postgres run is not needed."
+        run: echo "changed-paths.mjs found only documentation, paths that cannot reach the database, or a low risk tier (${TIER:-unknown}), so the Postgres run is not needed."
       - name: Point at this job's Postgres port
         if: env.RUN == 'true'
         run: echo "TEST_DATABASE_URL=postgres://postgres:ci-only-postgres@localhost:${{ job.services.postgres.ports[5432] }}/trip_test" >> "$GITHUB_ENV"
@@ -214,7 +251,9 @@ jobs:
           --health-retries 10
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      RUN: ${{ github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}
+      RUN: ${{ github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.tier == 'high' || needs.changes.outputs.code != 'false' }}
+      SMOKE: ${{ github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.tier == 'low' && needs.changes.outputs.e2e == 'smoke' }}
+      SPECS: ${{ needs.changes.outputs.specs }}
     steps:
       - name: Report passed without running, because only documentation changed
         if: env.RUN != 'true'
@@ -266,7 +305,24 @@ jobs:
         if: env.RUN == 'true'
         env:
           E2E_PRODUCTION_BUILD: "1"
-        run: npx playwright test --project=phone
+        run: |
+          if [ "$SMOKE" = "true" ] && [ -n "$SPECS" ]; then
+            echo "Low risk tier, and e2e/ did not change: running the smoke set only ($SPECS)."
+            # shellcheck disable=SC2086 # SPECS is a space-separated list the changes job validated
+            npx playwright test --project=phone $SPECS
+          else
+            npx playwright test --project=phone
+          fi
+      - name: First load JavaScript per route stays inside its budget
+        # Blocking: prod-build is a required check, and it builds whenever code changed, so a bundle
+        # over its budget in perf/budgets.json stops the merge. perf measures it again for its report.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          status=0
+          npx tsx scripts/bundle-budget.ts > bundle.md || status=$?
+          cat bundle.md
+          { echo "## First load JavaScript"; echo; cat bundle.md; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
