@@ -36,9 +36,11 @@ test.describe("WP-96: change days meet in Sleeping in", () => {
     await page.goto(`/trips/${DECEMBER_TRIP}`);
     const overview = page.getByRole("region", { name: "Trip at a glance" });
     await expect(overview).toBeVisible();
-    const all = overview.getByRole("button", { name: /^Show (all \d+ days|the whole trip)$/ });
-    if (await all.isVisible()) await all.click();
-    await expect(overview.getByText("Hong Kong until Sun Dec 6")).toBeVisible();
+    for (const name of [/^Show \d+ earlier days?$/, /^Show (all \d+ days|the whole trip)$/]) {
+      const toggle = overview.getByRole("button", { name });
+      if (await toggle.isVisible()) await toggle.click();
+    }
+    await expect(overview.getByText("Hong Kong until Sun Dec 13", { exact: true })).toBeVisible();
     await overview.screenshot({ path: testInfo.outputPath("overview-390.png") });
   });
 });
