@@ -94,7 +94,7 @@ describe("warnings make sense (WP-98)", () => {
     const dismissals = (view: ReturnType<typeof projectTrip>, nowMs: number): Finding[] => {
       const shown = runChecks(view, { nowMs });
       const shownKeys = new Set(shown.map((s) => s.key));
-      const live = view.permissions.canSeeDeadlines ? liveFindings(wholeTripView(view), { nowMs }) : [];
+      const live = liveFindings(wholeTripView(view), { nowMs });
       expect(shown.filter((s) => s.coveredBy?.some((k) => shownKeys.has(k))).map((s) => s.kind), "held under an open warning but shown").toEqual([]);
       const revealed: Finding[] = [];
       for (const f of shown) {

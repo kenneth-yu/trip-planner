@@ -578,12 +578,12 @@ export interface CheckOptions {
 }
 
 export function liveFindings(view: PersonalTripView, opts: Pick<CheckOptions, "nowMs" | "extra">): Finding[] {
+  if (!view.permissions.canSeeDeadlines) return [];
   const items = new Map(view.items.map((i) => [i.id, i]));
   return [...CHECKS.flatMap((c) => c(view)), ...(opts.extra ?? [])].filter((f) => !isOver(f, items, opts.nowMs));
 }
 
 export function allFindings(view: PersonalTripView, opts: CheckOptions): Finding[] {
-  if (!view.permissions.canSeeDeadlines) return [];
   const all = liveFindings(view, opts);
   const open = new Set(all.filter((f) => !opts.dismissedKeys?.has(f.key)).map((f) => f.key));
   return all.filter((f) => !f.coveredBy?.some((key) => open.has(key)));

@@ -5,7 +5,7 @@ import { fromLocal, instantMs } from "../time/format";
 import { projectTrip } from "../visibility/project";
 import type { Item, Requester, TripAggregate } from "../types";
 import { personalView, wholeTripView } from "../people/personal";
-import { allFindings, runChecks, type Finding } from "./checks";
+import { allFindings, liveFindings, runChecks, type Finding } from "./checks";
 import { isNoBaseCheck, noBaseWindows } from "./no-base";
 
 const kenny: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" };
@@ -164,6 +164,28 @@ describe("a move outside the gap clears the city change but never the gap (WP-99
     const shown = sentences(agg);
     expect(shown.filter((s) => s.startsWith("Nothing booked to get from"))).toEqual([]);
     expect(shown).toContain(DEC_6_GAP);
+  });
+});
+
+describe("liveFindings", () => {
+  const withViewer = (viewersSeeDeadlines: boolean): TripAggregate => {
+    const agg = buildFixtureTrip();
+    agg.trip = { ...agg.trip, viewersSeeDeadlines };
+    agg.memberships.push({ tripId: agg.trip.id, userId: "user-mom", role: "viewer" });
+    return agg;
+  };
+  const live = (agg: TripAggregate, who: Requester) => liveFindings(wholeTripView(projectTrip(agg, who)), { nowMs: FIXTURE_TODAY_MS });
+  const mom: Requester = { kind: "member", userId: "user-mom", homeZone: "America/New_York" };
+
+  it("returns nothing for a view that may not see checks, held findings included", () => {
+    expect(live(withViewer(false), mom)).toEqual([]);
+  });
+
+  it("returns every live finding, held ones included, for a view that may", () => {
+    const sentences = live(withViewer(true), mom).map((f) => f.sentence);
+    expect(sentences).toContain(DEC_6_MOVE);
+    expect(sentences).toContain(DEC_6_GAP);
+    expect(live(buildFixtureTrip(), kenny).map((f) => f.sentence)).toContain(DEC_6_GAP);
   });
 });
 
