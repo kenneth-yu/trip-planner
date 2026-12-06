@@ -388,7 +388,7 @@ erDiagram
 ## Open questions (need an answer from the trip owner)
 
 1. **"Where you are" order.** TIME_RULES says most recent arrival beats a covering stay. On Dec 6 to 10 there is no transport to Shenzhen, so that rule would say "Hong Kong" while sleeping in Shenzhen. The code uses whichever is newer, the arrival or the stay's check in. Confirm.
-2. **The Gmail "Queen beds" stay.** The fixture says it should merge into the Airbnb, but IMPORT.md's matching rules (similar name or address) do not match it. It is shown as a possible match for a person to merge. Confirm that is the intended behavior.
+2. **The Gmail "Bright 2BR flat" stay.** The fixture says it should merge into the Airbnb, but IMPORT.md's matching rules (similar name or address) do not match it. It is shown as a possible match for a person to merge. Confirm that is the intended behavior.
 3. **The $1,183.22 stay and the second Resol Ueno booking.** Answered Dec 4 (WP-57): the overlap on Dec 13 was a phantom night. Gmail's all-day booking events end the day after check-out, so the $1,183.22 stay checks out Dec 13 and no longer overlaps the Resol. The fixture's Gmail events carry `eventType: fromGmail` and its expected item ends Dec 13.
 4. **Whose seat is it?** When a shared calendar record has a seat but several travelers, the seat goes to the one traveler on that record who has no seat yet. Otherwise it stays unassigned. That is how NH159 resolves to 30K Kenny, 30C Jacob.
 

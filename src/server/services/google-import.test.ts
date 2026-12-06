@@ -198,7 +198,7 @@ describe("importing the fixture through the real Google reader, a few events to 
       else await approveEntry(ctx, TRIP_ID, entry.id, kenny);
     }
     const sentences = runChecks(await getTripView(ctx, TRIP_ID, kenny), { nowMs: FIXTURE_TODAY_MS }).map((f) => f.sentence);
-    expect(sentences).toContain("Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Total (USD) $1,183.22'.");
+    expect(sentences).toContain("Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Total (USD) $1,183.22'.");
   });
 
   it("proposes exactly the four cancellation deadlines the events name, each with its instant and its zone", async () => {
@@ -210,7 +210,7 @@ describe("importing the fixture through the real Google reader, a few events to 
         { title: "Hotel Resol Ueno", kind: "free_cancellation", instant: local("2026-11-28T23:59:00+09:00"), zone: "Asia/Tokyo", consequence: "Non refundable after this" },
         { title: "Head spa, Belle Cheveu Hiroo", kind: "change", instant: local("2026-11-29T10:00:00+09:00"), zone: "Asia/Tokyo", consequence: "Changes cost extra after this" },
         { title: "Mumian Hotel Luohu", kind: "free_cancellation", instant: local("2026-12-05T00:00:00+08:00"), zone: "Asia/Shanghai", consequence: "Non refundable after this" },
-        { title: "Airbnb, 528 Nathan Road", kind: "partial_refund", instant: local("2026-12-03T14:00:00+08:00"), zone: "Asia/Hong_Kong", consequence: "Only a partial refund before this, none after" },
+        { title: "Cordis, 555 Shanghai Street", kind: "partial_refund", instant: local("2026-12-03T14:00:00+08:00"), zone: "Asia/Hong_Kong", consequence: "Only a partial refund before this, none after" },
       ]),
     );
     expect(found).toHaveLength(4);

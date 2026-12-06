@@ -112,7 +112,7 @@ test("Lwin, on part of the trip, is one line in Kenneth's day and his own day la
 
     await addFlight(kenny, trip, { number: "CX 509", date: arrive, from: "HND", to: "HKG", departs: "08:50", arrives: "13:25", alsoTick: ["Jacob"] });
     await addFlight(kenny, trip, { number: "CX 548", date: leave, from: "HKG", to: "HND", departs: "10:00", arrives: "15:00", alsoTick: ["Jacob"] });
-    await addStay(kenny, trip, "Airbnb, 528 Nathan Road", arrive, leave);
+    await addStay(kenny, trip, "Cordis, 555 Shanghai Street", arrive, leave);
 
     await lwin.goto(`${trip}/add`);
     await lwin.getByRole("radio", { name: "Flight" }).check();
@@ -150,7 +150,7 @@ test("Lwin, on part of the trip, is one line in Kenneth's day and his own day la
         await lwin.setViewportSize(size);
         await lwin.emulateMedia({ colorScheme });
         await lwin.goto(`${trip}?day=${lwinLands}`);
-        await expect(lwin.getByText("Staying at Airbnb, 528 Nathan Road").filter({ visible: true })).toHaveCount(1);
+        await expect(lwin.getByText("Staying at Cordis, 555 Shanghai Street").filter({ visible: true })).toHaveCount(1);
         await expect(lwin.getByText("Nowhere booked")).toHaveCount(0);
         expect(await seriousProblems(lwin)).toEqual([]);
       }

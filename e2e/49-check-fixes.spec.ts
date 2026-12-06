@@ -168,5 +168,5 @@ test("a fix for a check that changed since changes nothing and says so", async (
   await expect(second.getByRole("alert").filter({ hasText: "That changed since. Nothing was done." })).toBeVisible();
   await second.goto(`/trips/${DECEMBER_TRIP}?day=2026-12-10`);
   await expect(second.getByText(/Stay at Total/).filter({ visible: true }).first()).toBeVisible();
-  await expect(second.getByText(/Airbnb, 528 Nathan Road/).filter({ visible: true }).first()).toBeVisible();
+  await expect(second.getByText(/Cordis, 555 Shanghai Street/).filter({ visible: true }).first()).toBeVisible();
 });

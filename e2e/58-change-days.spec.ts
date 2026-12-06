@@ -5,7 +5,7 @@ import { DECEMBER_TRIP } from "./trips";
 
 const CHANGE_DAY = "2026-12-13";
 const HALF_PX = 8;
-const SUMMARY = "Check out of Airbnb, 528 Nathan Road, fly CX520 to Tokyo, check in at Hotel Resol Ueno.";
+const SUMMARY = "Check out of Cordis, 555 Shanghai Street, fly CX520 to Tokyo, check in at Hotel Resol Ueno.";
 
 async function open(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: width < 1000 ? 844 : 900 });
@@ -28,7 +28,7 @@ async function readsInTravelOrder(page: Page): Promise<void> {
   await expect(day.getByText(SUMMARY, { exact: true })).toBeVisible();
   const rows = await day.locator("ul > li").allInnerTexts();
   const at = (pattern: RegExp) => rows.findIndex((r) => pattern.test(r));
-  const checkOut = at(/^Check out of Airbnb, 528 Nathan Road before you leave for the airport\s+Check-out is by 11:00am$/);
+  const checkOut = at(/^Check out of Cordis, 555 Shanghai Street before you leave for the airport\s+Check-out is by 11:00am$/);
   const flight = at(/CX ?520/);
   const checkIn = at(/Check in at Hotel Resol Ueno$/);
   expect(checkOut).toBeGreaterThanOrEqual(0);
@@ -49,11 +49,11 @@ test.describe("WP-58: a change day reads check out, travel, check in", () => {
     await open(page, 1280);
     const head = await box(page.locator(`a[href="?day=${CHANGE_DAY}"]`).filter({ hasText: /^Sun\s*13$/ }).filter({ visible: true }));
     const middle = head.x + head.width / 2;
-    const hongKong = page.getByRole("link", { name: /^Hong Kong\s*, Thu Dec 10 to Sun Dec 13,\s*3 nights, Airbnb, 528 Nathan Road$/ });
+    const hongKong = page.getByRole("link", { name: /^Hong Kong\s*, Thu Dec 10 to Sun Dec 13,\s*3 nights, Cordis, 555 Shanghai Street$/ });
     const tokyo = page.getByRole("link", { name: /^Tokyo\s*, Sun Dec 13 to Tue Dec 15,\s*2 nights, Hotel Resol Ueno$/ });
     await expect(hongKong).toBeVisible();
-    await expect(hongKong).toHaveAttribute("title", "Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Airbnb, 528 Nathan Road");
-    await expect(hongKong).toContainText("3 nights, Airbnb, 528 Nathan Road");
+    await expect(hongKong).toHaveAttribute("title", "Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Cordis, 555 Shanghai Street");
+    await expect(hongKong).toContainText("3 nights, Cordis, 555 Shanghai Street");
     const hk = await box(hongKong);
     const tk = await box(tokyo);
     expect(Math.abs(hk.x + hk.width - middle)).toBeLessThanOrEqual(HALF_PX);

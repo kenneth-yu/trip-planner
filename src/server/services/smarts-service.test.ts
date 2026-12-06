@@ -185,10 +185,10 @@ describe("what a viewer and a hidden item see in the checks", () => {
   it("a stay hidden from the editor is not named in any label", async () => {
     const world = await setup();
     const view0 = await getTripView(world.ctx, TRIP_ID, jacob);
-    const airbnb = present(view0.items.find((i) => i.title.startsWith("Airbnb")));
+    const airbnb = present(view0.items.find((i) => i.title.startsWith("Cordis")));
     await world.db.update(t.items).set({ visibility: "only_me", createdBy: USERS.jacob.id }).where(eq(t.items.id, airbnb.id));
     const view = await getTripView(world.ctx, TRIP_ID, kenny);
-    expect(JSON.stringify((await loadChecks(world.ctx, personalView(view).mine, kenny)).open)).not.toContain("Airbnb");
+    expect(JSON.stringify((await loadChecks(world.ctx, personalView(view).mine, kenny)).open)).not.toContain("Cordis");
   });
 });
 
@@ -211,7 +211,7 @@ describe("I'm staying here inside the item lock", () => {
     await quickAddItem(ctx, TRIP_ID, kenny, flight("NH 860", "HKG", "HND", "2026-12-14T14:50", "2026-12-14T19:55", ["Kenneth", "Jacob"]));
     await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 712", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
     await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 713", "HKG", "BKK", "2026-12-13T09:40", "2026-12-13T11:35"));
-    const stay = await quickAddItem(ctx, TRIP_ID, kenny, { type: "stay", name: "Airbnb, 528 Nathan Road", address: "Hong Kong", checkInDate: "2026-12-11", checkOutDate: "2026-12-14", travelers: ["Kenneth"] });
+    const stay = await quickAddItem(ctx, TRIP_ID, kenny, { type: "stay", name: "Cordis, 555 Shanghai Street", address: "Hong Kong", checkInDate: "2026-12-11", checkOutDate: "2026-12-14", travelers: ["Kenneth"] });
     const stale = await getTripView(ctx, TRIP_ID, lwin);
     const found = present((await loadChecks(ctx, personalView(stale).mine, lwin)).open.find((f) => f.kind === "nowhere_to_sleep"));
     expect(found.actions.fixes[0]).toMatchObject({ kind: "apply", op: { type: "joinStay", itemId: stay.id, travelerId: LWIN_TRAVELER } });
@@ -228,7 +228,7 @@ describe("I'm staying here inside the item lock", () => {
     await updateItem(ctx, TRIP_ID, stay.id, kenny, { travelerIds: [kennyTraveler, jacobTraveler] });
     tick();
     const applied = await applyCheckFix(ctx, stale, lwin, found.anchor, 0);
-    expect(applied.done).toBe("You're staying at Airbnb, 528 Nathan Road now.");
+    expect(applied.done).toBe("You're staying at Cordis, 555 Shanghai Street now.");
     const after = await storedStay(world, stay.id);
     expect([...after.travelerIds].sort()).toEqual([kennyTraveler, jacobTraveler, LWIN_TRAVELER].sort());
     await undoActivity(ctx, TRIP_ID, lwin, present(applied.undoActivityId));
@@ -269,7 +269,7 @@ describe("I'm staying here inside the item lock", () => {
 describe("ending a stay that outlasts its city", () => {
   async function phantomNight(world: Awaited<ReturnType<typeof setup>>) {
     const before = await getTripView(world.ctx, TRIP_ID, kenny);
-    const airbnb = present(before.items.find((i) => i.title.startsWith("Airbnb")));
+    const airbnb = present(before.items.find((i) => i.title.startsWith("Cordis")));
     await updateItem(world.ctx, TRIP_ID, airbnb.id, kenny, { end: fromLocal("2026-12-14T11:00", "Asia/Hong_Kong"), endIsEstimated: true });
     tick();
     const view = await getTripView(world.ctx, TRIP_ID, kenny);
@@ -282,7 +282,7 @@ describe("ending a stay that outlasts its city", () => {
     const { view, found, airbnbId } = await phantomNight(world);
     expect(found.actions.fixes.map((f) => f.label)).toEqual(["End it on Dec 13"]);
     const applied = await applyCheckFix(world.ctx, view, kenny, found.anchor, 0);
-    expect(applied.done).toBe("Airbnb, 528 Nathan Road now ends Dec 13.");
+    expect(applied.done).toBe("Cordis, 555 Shanghai Street now ends Dec 13.");
     const after = await getTripView(world.ctx, TRIP_ID, kenny);
     const stay = present(after.items.find((i) => i.id === airbnbId));
     expect(stay.end).toEqual(fromLocal("2026-12-13T11:00", "Asia/Hong_Kong"));

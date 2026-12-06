@@ -36,7 +36,7 @@ export const FAKE_GMAIL_BOOKINGS = [
     updated: "2026-11-20T10:05:00Z",
     event: {
       eventType: GMAIL_EVENT_TYPE,
-      summary: "Stay at Queen beds, 4Rms beside MTR",
+      summary: "Stay at Bright 2BR flat near MTR",
       start: { date: "2026-12-06" },
       end: { date: "2026-12-09" },
       location: "",

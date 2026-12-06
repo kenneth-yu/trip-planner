@@ -8,12 +8,12 @@ describe("resolving a place to a time zone", () => {
     expect(resolvePlace({ city: "Shenzhen" })).toMatchObject({ status: "sure", zone: "Asia/Shanghai" });
     expect(resolvePlace({ address: "No.1001 Baoan South Road, Luohu District, Shenzhen, China 518001" })).toMatchObject({ status: "sure", zone: "Asia/Shanghai" });
     expect(resolvePlace({ address: "Hotel Resol Ueno, 7-2-9 Ueno, Taito-ku, Tokyo 110-0005, Japan" })).toMatchObject({ status: "sure", zone: TOKYO });
-    expect(resolvePlace({ address: "Onward Building, 528 Nathan Road, Kowloon, Hong Kong" })).toMatchObject({ status: "sure", zone: "Asia/Hong_Kong" });
+    expect(resolvePlace({ address: "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong" })).toMatchObject({ status: "sure", zone: "Asia/Hong_Kong" });
   });
 
   it("reads a city-state's name as its city (WP-96)", () => {
     const hongKong = { status: "sure", zone: "Asia/Hong_Kong", city: "Hong Kong" };
-    expect(resolvePlace({ address: "Onward Building, 528 Nathan Road, Kowloon, Hong Kong" })).toMatchObject(hongKong);
+    expect(resolvePlace({ address: "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong" })).toMatchObject(hongKong);
     expect(resolvePlace({ address: "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong" })).toMatchObject(hongKong);
     expect(resolvePlace({ address: "Eaton HK, 380 Nathan Road, Yau Ma Tei, Hong Kong" })).toMatchObject(hongKong);
     expect(resolvePlace({ address: "Hotel Lisboa, 2-4 Avenida de Lisboa, Macao" })).toMatchObject({ status: "sure", zone: "Asia/Macau", city: "Macau" });
@@ -45,7 +45,7 @@ describe("resolving a place to a time zone", () => {
     });
 
     it("takes the new address's own city", () => {
-      expect(keptCity({ city: "Tokyo" }, { address: "Onward Building, 528 Nathan Road, Kowloon, Hong Kong", city: "Hong Kong" })).toMatchObject({ city: "Hong Kong" });
+      expect(keptCity({ city: "Tokyo" }, { address: "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong", city: "Hong Kong" })).toMatchObject({ city: "Hong Kong" });
     });
   });
 

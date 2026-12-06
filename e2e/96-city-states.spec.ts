@@ -5,7 +5,7 @@ const TRIP = "Change days, address-only Hong Kong";
 
 const STAYS = [
   { name: "Hotel Resol Ueno", place: "Tokyo", checkIn: "2027-03-10", checkOut: "2027-03-12" },
-  { name: "Airbnb, 528 Nathan Road", place: "Onward Building, 528 Nathan Road, Kowloon, Hong Kong", checkIn: "2027-03-12", checkOut: "2027-03-14" },
+  { name: "Cordis, 555 Shanghai Street", place: "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong", checkIn: "2027-03-12", checkOut: "2027-03-14" },
   { name: "Mumian Hotel Luohu", place: "Shenzhen", checkIn: "2027-03-14", checkOut: "2027-03-16" },
 ];
 
@@ -41,7 +41,7 @@ test("WP-96: an address-only Hong Kong stay shows as Hong Kong, and change days 
     await page.goto(`${trip}?day=2027-03-12`);
     const blocks = page.locator('a[title*=" night"]').filter({ visible: true });
     await expect(blocks).toHaveCount(3);
-    await expect(page.getByRole("link", { name: /^Hong Kong\s*, Fri Mar 12 to Sun Mar 14,\s*2 nights, Airbnb, 528 Nathan Road$/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Hong Kong\s*, Fri Mar 12 to Sun Mar 14,\s*2 nights, Cordis, 555 Shanghai Street$/ })).toBeVisible();
     const boxes = await Promise.all((await blocks.all()).map(async (b) => ({ ...(await box(b)), radius: await b.evaluate((el) => [getComputedStyle(el).borderTopLeftRadius, getComputedStyle(el).borderTopRightRadius]) })));
     const sorted = [...boxes].sort((a, b) => a.x - b.x);
     for (let i = 1; i < sorted.length; i++) {

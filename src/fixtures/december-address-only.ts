@@ -8,7 +8,7 @@ export const ADDRESS_ONLY_PLACES: Readonly<Record<string, string>> = {
   "Jantzen Tailor": "Jantzen Tailor, Room D-E, 5/F, On Lok Yuen Building, 25-27 Des Voeux Road Central, Central, Hong Kong",
   "Sun Kai Tat": "Sun Kai Tat, Shop B07, B/F, Lee Tung Avenue, 200 Queen's Road East, Wan Chai, Hong Kong",
   "Mumian Hotel Luohu": "No.1001 Baoan South Road, Luohu District, Shenzhen, China 518001",
-  "Airbnb, 528 Nathan Road": "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong",
+  "Cordis, 555 Shanghai Street": "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong",
 };
 
 export const ADDRESS_ONLY_SLEEP: readonly { where: string; from: string; nights: number }[] = [

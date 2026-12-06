@@ -25,7 +25,7 @@ const viewersOf = (agg: TripAggregate): Requester[] => [
 
 function airbnbNotSure(): TripAggregate {
   const agg = buildFixtureTrip();
-  const airbnb = fixtureItem(agg, byTitle("Airbnb"));
+  const airbnb = fixtureItem(agg, byTitle("Cordis"));
   agg.items = agg.items.map((i) => (i.id === airbnb.id ? { ...i, status: "needs_review" } : i));
   return agg;
 }
@@ -60,7 +60,7 @@ describe("the trip grid's production guard (WP-98)", () => {
     const agg = airbnbNotSure();
     const confirmed = gridOf(buildFixtureTrip());
     const grid = gridOf(agg);
-    const airbnb = fixtureItem(agg, byTitle("Airbnb"));
+    const airbnb = fixtureItem(agg, byTitle("Cordis"));
     const dec10 = grid.days.findIndex((d) => d.key === "2026-12-10");
     const before = present(confirmed.sleep.find((s) => s.from === dec10));
     const span = present(grid.sleep.find((s) => s.from === dec10));

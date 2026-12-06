@@ -92,7 +92,7 @@ describe("change days read in travel order (WP-58)", () => {
   it("on Dec 13 the 11:00am check-out shows before the 10:30am CX520, then the Tokyo check-in", () => {
     const dec13 = day("2026-12-13");
     expect(lines(dec13).filter((l) => !l.includes("Stay at Total"))).toEqual([
-      "Check out of Airbnb, 528 Nathan Road before you leave for the airport | Check-out is by 11:00am",
+      "Check out of Cordis, 555 Shanghai Street before you leave for the airport | Check-out is by 11:00am",
       expect.stringMatching(/^flight CX ?520/),
       "after | Check in at Hotel Resol Ueno",
     ]);
@@ -121,13 +121,13 @@ describe("change days read in travel order (WP-58)", () => {
   });
 
   it("uses the leave-for-the-airport time when the stay knows how far the airport is", () => {
-    const trip = withStay(AIRBNB, { stay: { propertyName: "Airbnb, 528 Nathan Road", kind: "rental", timeToAirportMinutes: 60 } });
+    const trip = withStay(AIRBNB, { stay: { propertyName: "Cordis, 555 Shanghai Street", kind: "rental", timeToAirportMinutes: 60 } });
     const dec13 = present(buildDays(projectTrip(trip, { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" })).find((d) => d.key === "2026-12-13"));
-    expect(lines(dec13)[0]).toBe("Check out of Airbnb, 528 Nathan Road before you leave, around 6:30am | Check-out is by 11:00am");
+    expect(lines(dec13)[0]).toBe("Check out of Cordis, 555 Shanghai Street before you leave, around 6:30am | Check-out is by 11:00am");
   });
 
   it("a change day opens with one line built from its own entries", () => {
-    expect(day("2026-12-13").summary).toBe("Check out of Airbnb, 528 Nathan Road, fly CX520 to Tokyo, check in at Hotel Resol Ueno.");
+    expect(day("2026-12-13").summary).toBe("Check out of Cordis, 555 Shanghai Street, fly CX520 to Tokyo, check in at Hotel Resol Ueno.");
     expect(day("2026-12-05").summary).toBe("Check out of Hotel Resol Ueno, fly CX509 to Hong Kong, check in at Stanford Hotel.");
   });
 
@@ -154,7 +154,7 @@ describe("change days read in travel order (WP-58)", () => {
     const trip = buildFixtureTrip();
     trip.memberships.push({ tripId: TRIP_ID, userId: "user-mom", role: "viewer" });
     const dec13 = present(buildDays(projectTrip(trip, { kind: "member", userId: "user-mom", homeZone: "America/New_York" })).find((d) => d.key === "2026-12-13"));
-    expect(dec13.summary).toBe("Check out of Airbnb, 528 Nathan Road, fly CX520 to Tokyo, check in at Hotel Resol Ueno.");
+    expect(dec13.summary).toBe("Check out of Cordis, 555 Shanghai Street, fly CX520 to Tokyo, check in at Hotel Resol Ueno.");
   });
 });
 
