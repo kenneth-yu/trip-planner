@@ -5,6 +5,7 @@ import { buildDays, cityAfter, cityBefore, itemCity, whereAt } from "../time/day
 import { flightCities } from "../time/flight-card";
 import type { SleepPlan } from "./sleep-plan";
 import { formatClock, formatTimeUntil, instantMs, localDateKey, offsetAt, toLocal } from "../time/format";
+import { direct, lookups, type Lookups } from "../time/lookups";
 
 export interface GridDay {
   key: string;
@@ -100,23 +101,24 @@ export interface TripGrid {
   fallbackNights: number;
 }
 
-const byStart = (a: VisibleItem, b: VisibleItem) => instantMs(a.start) - instantMs(b.start);
+const byStartWith = (look: Lookups) => (a: VisibleItem, b: VisibleItem) => look.ms(a.start) - look.ms(b.start);
+const byStart = byStartWith(direct);
 const isConfirmed = (i: VisibleItem) => i.status === "confirmed";
 
-export function stayCities(view: TripView): string[] {
+export function stayCities(view: TripView, look: Lookups = direct): string[] {
   const out: string[] = [];
-  for (const item of [...view.items].sort(byStart)) {
+  for (const item of [...view.items].sort(byStartWith(look))) {
     if (item.type !== "stay" || !isConfirmed(item)) continue;
-    const city = itemCity(item);
+    const city = itemCity(item, look);
     if (city && !out.includes(city)) out.push(city);
   }
   return out;
 }
 
-function nightKeys(stay: VisibleItem): string[] {
+function nightKeys(stay: VisibleItem, look: Lookups): string[] {
   const out: string[] = [];
-  let d = DateTime.fromISO(localDateKey(stay.start));
-  const end = localDateKey(stay.end);
+  let d = DateTime.fromISO(look.dateKey(stay.start));
+  const end = look.dateKey(stay.end);
   while (d.toISODate() < end) {
     out.push(d.toISODate());
     d = d.plus({ days: 1 });
@@ -135,33 +137,34 @@ export interface SleepRow {
   fallbackNights: number;
 }
 
-function unsureCities(stays: VisibleItem[], known: string[]): string[] {
+function unsureCities(stays: VisibleItem[], known: string[], look: Lookups): string[] {
   const out: string[] = [];
   for (const stay of stays) {
-    const city = isConfirmed(stay) ? null : itemCity(stay);
+    const city = isConfirmed(stay) ? null : itemCity(stay, look);
     if (city && !known.includes(city) && !out.includes(city)) out.push(city);
   }
   return out;
 }
 
-export function sleepRow(stays: VisibleItem[], keys: string[], cities: string[]): SleepRow {
+export function sleepRow(stays: VisibleItem[], keys: string[], cities: string[], look: Lookups = direct): SleepRow {
   const confirmed = stays.filter(isConfirmed);
-  const sleep = sleepSpans(confirmed, keys, cities);
-  const covering = (list: VisibleItem[], key: string) => list.find((s) => nightKeys(s).includes(key));
+  const sleep = sleepSpans(confirmed, keys, cities, look);
+  const placed = stays.map((stay) => ({ stay, nights: new Set(nightKeys(stay, look)), city: itemCity(stay, look) }));
   const rest = keys.map((key, i): NightStay | null => {
     if (sleep.some((s) => s.from <= i && i < s.to)) return null;
-    const lost = covering(confirmed, key);
-    if (lost) return { stay: lost, city: null, unsure: false };
-    const unsure = covering(stays.filter((s) => itemCity(s)), key) ?? covering(stays, key);
-    return unsure ? { stay: unsure, city: itemCity(unsure), unsure: true } : null;
+    const covering = placed.filter((p) => p.nights.has(key));
+    const lost = covering.find((p) => isConfirmed(p.stay));
+    if (lost) return { stay: lost.stay, city: null, unsure: false };
+    const unsure = covering.find((p) => p.city) ?? covering[0];
+    return unsure ? { stay: unsure.stay, city: unsure.city, unsure: true } : null;
   });
   const fallbackNights = rest.filter((n) => n && !n.unsure).length;
   if (!rest.some(Boolean)) return { sleep, fallbackNights };
   return { sleep: [...sleep, ...finishRuns(nightRuns(rest, keys, cities), keys)].sort((a, b) => a.from - b.from), fallbackNights };
 }
 
-function sleepSpans(stays: VisibleItem[], keys: string[], cities: string[]): SleepSpan[] {
-  const placed = stays.map((stay) => ({ stay, nights: new Set(nightKeys(stay)), city: itemCity(stay), unsure: false }));
+function sleepSpans(stays: VisibleItem[], keys: string[], cities: string[], look: Lookups): SleepSpan[] {
+  const placed = stays.map((stay) => ({ stay, nights: new Set(nightKeys(stay, look)), city: itemCity(stay, look), unsure: false }));
   const byNight = keys.map((key) => placed.find((p) => p.city && p.nights.has(key)) ?? placed.find((p) => p.nights.has(key)) ?? null);
   return finishRuns(nightRuns(byNight, keys, cities), keys);
 }
@@ -196,24 +199,19 @@ function finishRuns(runs: SleepRun[], keys: string[]): SleepSpan[] {
   });
 }
 
-export function missingTransfers(items: VisibleItem[]): { dayKey: string; from: string; to: string }[] {
-  const anchors = items.filter((i) => isConfirmed(i) && (i.type === "stay" || i.type === "flight" || i.type === "transfer")).sort(byStart);
+export function missingTransfers(items: VisibleItem[], look: Lookups = direct): { dayKey: string; from: string; to: string }[] {
+  const anchors = items.filter((i) => isConfirmed(i) && (i.type === "stay" || i.type === "flight" || i.type === "transfer")).sort(byStartWith(look));
   const out: { dayKey: string; from: string; to: string }[] = [];
   let current: { city: string; since: VisibleItem } | null = null;
   for (const item of anchors) {
-    const startsIn = cityBefore(item);
+    const startsIn = cityBefore(item, look);
     if (current && startsIn && startsIn !== current.city) {
-      out.push({ dayKey: localDateKey(current.since.end), from: current.city, to: startsIn });
+      out.push({ dayKey: look.dateKey(current.since.end), from: current.city, to: startsIn });
     }
-    const endsIn = cityAfter(item);
+    const endsIn = cityAfter(item, look);
     if (endsIn) current = { city: endsIn, since: item };
   }
   return out;
-}
-
-function clockChange(item: VisibleItem): string | null {
-  const parts = clockParts(item);
-  return parts ? `clocks ${parts.short}` : null;
 }
 
 function clockParts(item: VisibleItem): { short: string; words: string } | null {
@@ -224,22 +222,22 @@ function clockParts(item: VisibleItem): { short: string; words: string } | null 
   return { short: `${minutes > 0 ? "+" : "\u2212"}${n}h`, words: `${minutes > 0 ? "forward" : "back"} ${n} ${n === "1" ? "hour" : "hours"}` };
 }
 
-function travelOn(key: string, items: VisibleItem[], gaps: { dayKey: string; to: string }[]): TravelEntry[] {
+function travelOn(key: string, items: VisibleItem[], gaps: { dayKey: string; to: string }[], look: Lookups): TravelEntry[] {
   const out: TravelEntry[] = [];
   for (const i of items) {
     if (i.type === "flight") {
       const to = flightCities(i).to ?? i.flight?.toAirport ?? "";
       const number = i.flight?.flightNumber || "Flight";
-      const clock = clockParts(i);
-      if (localDateKey(i.start) === key) {
+      if (look.dateKey(i.start) === key) {
         out.push({ key: `dep:${i.id}`, itemId: i.id, kind: "departs", title: `${number} to ${to}`, time: `leaves ${formatClock(toLocal(i.start))}`, headline: `${number} departs ${formatClock(toLocal(i.start))}`, clocks: null, clockWords: null, draft: !i.booked });
       }
-      if (localDateKey(i.end) === key) {
-        const clocks = clockChange(i);
+      if (look.dateKey(i.end) === key) {
+        const clock = clockParts(i);
+        const clocks = clock ? `clocks ${clock.short}` : null;
         out.push({ key: `arr:${i.id}`, itemId: i.id, kind: "lands", title: `Land in ${to}`, time: [formatClock(toLocal(i.end)), clocks].filter(Boolean).join(", "), headline: `${number} lands ${formatClock(toLocal(i.end))}`, clocks: clock?.short ?? null, clockWords: clock?.words ?? null, draft: !i.booked });
       }
     }
-    if (i.type === "transfer" && isConfirmed(i) && localDateKey(i.start) === key) {
+    if (i.type === "transfer" && isConfirmed(i) && look.dateKey(i.start) === key) {
       out.push({ key: `tr:${i.id}`, itemId: i.id, kind: "transfer", title: i.title, time: formatClock(toLocal(i.start)), headline: `${i.title} ${formatClock(toLocal(i.start))}`, clocks: null, clockWords: null, draft: !i.booked });
     }
   }
@@ -250,27 +248,27 @@ function travelOn(key: string, items: VisibleItem[], gaps: { dayKey: string; to:
   return out;
 }
 
-function plansOn(key: string, view: TripView): PlanEntry[] {
+function plansOn(key: string, view: TripView, look: Lookups): PlanEntry[] {
   const plans = view.items
-    .filter((i) => i.type === "plan" && isConfirmed(i) && localDateKey(i.start) === key)
-    .map((i) => ({ at: instantMs(i.start), entry: { key: `plan:${i.id}`, itemId: i.id, title: i.title.split(",")[0], time: formatClock(toLocal(i.start)), draft: !i.booked } }));
+    .filter((i) => i.type === "plan" && isConfirmed(i) && look.dateKey(i.start) === key)
+    .map((i) => ({ at: look.ms(i.start), entry: { key: `plan:${i.id}`, itemId: i.id, title: i.title.split(",")[0], time: formatClock(toLocal(i.start)), draft: !i.booked } }));
   const busy = view.busy
-    .filter((b) => localDateKey(b.start) === key)
-    .map((b) => ({ at: instantMs(b.start), entry: { key: b.key, itemId: null, title: "Busy", time: formatClock(toLocal(b.start)) } }));
+    .filter((b) => look.dateKey(b.start) === key)
+    .map((b) => ({ at: look.ms(b.start), entry: { key: b.key, itemId: null, title: "Busy", time: formatClock(toLocal(b.start)) } }));
   return [...plans, ...busy].sort((a, b) => a.at - b.at).map((p) => p.entry);
 }
 
-export function routeOf(view: TripView): string[] {
+export function routeOf(view: TripView, look: Lookups = direct): string[] {
   const stops: string[] = [];
   const add = (city: string | null) => {
     if (city && stops[stops.length - 1] !== city) stops.push(city);
   };
-  for (const item of [...view.items].filter(isConfirmed).sort(byStart)) {
+  for (const item of [...view.items].filter(isConfirmed).sort(byStartWith(look))) {
     if (item.type === "flight" || item.type === "transfer") {
-      add(cityBefore(item));
-      add(item.type === "flight" ? flightCities(item).to : (item.transfer?.toPlace?.city ?? itemCity(item)));
+      add(cityBefore(item, look));
+      add(item.type === "flight" ? flightCities(item).to : (item.transfer?.toPlace?.city ?? itemCity(item, look)));
     } else if (item.type === "stay") {
-      add(itemCity(item));
+      add(itemCity(item, look));
     }
   }
   return stops;
@@ -299,22 +297,23 @@ function othersOn(key: string, view: TripView, others: OthersTravel[]): TravelEn
 }
 
 export function buildTripGrid(view: TripView, nowMs: number, plan: SleepPlan, others: OthersTravel[] = [], dayKeys: string[] = []): TripGrid | null {
-  const own = buildDays(view);
+  const look = lookups();
+  const own = buildDays(view, { lookups: look });
   const days = dayKeys.length ? dayKeys.map((key) => own.find((d) => d.key === key) ?? { key, place: null }) : own;
   if (!days.length) return null;
   const keys = days.map((d) => d.key);
-  const items = [...view.items].sort(byStart);
+  const items = [...view.items].sort(byStartWith(look));
   const stays = items.filter((i) => i.type === "stay");
-  const known = stayCities(view);
-  const cities = [...known, ...unsureCities(stays, known)];
-  const { sleep, fallbackNights } = sleepRow(stays, keys, cities);
-  const gaps = missingTransfers(items);
-  const todayKey = DateTime.fromMillis(nowMs, { zone: whereAt(nowMs, items, view.homeZone).zone }).toISODate();
+  const known = stayCities(view, look);
+  const cities = [...known, ...unsureCities(stays, known, look)];
+  const { sleep, fallbackNights } = sleepRow(stays, keys, cities, look);
+  const gaps = missingTransfers(items, look);
+  const todayKey = DateTime.fromMillis(nowMs, { zone: whereAt(nowMs, items, view.homeZone, look).zone }).toISODate();
 
   const unsure: UnsureSpan[] = items
     .filter((i) => i.type === "stay" && !isConfirmed(i))
     .flatMap((i) => {
-      const nights = nightKeys(i).map((k) => keys.indexOf(k)).filter((n) => n >= 0);
+      const nights = nightKeys(i, look).map((k) => keys.indexOf(k)).filter((n) => n >= 0);
       if (!nights.length) return [];
       return [{ key: `unsure:${i.id}`, itemId: i.id, from: nights[0], to: nights[nights.length - 1] + 1, title: i.title }];
     });
@@ -333,12 +332,12 @@ export function buildTripGrid(view: TripView, nowMs: number, plan: SleepPlan, ot
       };
     }),
     sleep,
-    travel: keys.map((k) => [...travelOn(k, items, gaps), ...othersOn(k, view, others)]),
-    plans: keys.map((k) => plansOn(k, view)),
+    travel: keys.map((k) => [...travelOn(k, items, gaps, look), ...othersOn(k, view, others)]),
+    plans: keys.map((k) => plansOn(k, view, look)),
     unsure,
     nights: nightMarks(plan, keys),
     cities,
-    route: routeOf(view),
+    route: routeOf(view, look),
     fallbackNights,
   };
 }

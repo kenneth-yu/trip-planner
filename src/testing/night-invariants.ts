@@ -74,7 +74,7 @@ export function nightViolations(agg: TripAggregate, requester: Requester, nowMs:
         if (confirmedStays.some((o) => nightsOf(o).includes(night))) continue;
         const own = blocks.filter((b) => b.unsure);
         if (own.length !== 1) out.push(`not-sure stay ${stay.title} has ${own.length} not-sure blocks on ${night}`);
-        const covering = stays.filter((o) => nightsOf(o).includes(night)).map(itemCity);
+        const covering = stays.filter((o) => nightsOf(o).includes(night)).map((o) => itemCity(o));
         if (own.some((b) => !covering.includes(b.city))) out.push(`not-sure stay ${stay.title} lost its city on ${night}`);
         continue;
       }

@@ -1,0 +1,355 @@
+{
+ "plan": {
+  "stretches": [],
+  "planeNights": [],
+  "entries": [],
+  "summary": null
+ },
+ "grid": {
+  "days": [
+   {
+    "key": "2027-04-16",
+    "weekday": "Fri",
+    "day": "16",
+    "month": "Apr",
+    "place": "New York to Chicago",
+    "today": false
+   },
+   {
+    "key": "2027-04-17",
+    "weekday": "Sat",
+    "day": "17",
+    "month": null,
+    "place": "Chicago",
+    "today": false
+   },
+   {
+    "key": "2027-04-18",
+    "weekday": "Sun",
+    "day": "18",
+    "month": null,
+    "place": "Chicago to New York",
+    "today": false
+   }
+  ],
+  "sleep": [
+   {
+    "key": "sleep:2027-04-16",
+    "from": 0,
+    "to": 2,
+    "city": "Chicago",
+    "cityIndex": 0,
+    "where": "Chicago",
+    "stayId": null,
+    "nights": 2,
+    "stays": [
+     "Thompson Chicago"
+    ],
+    "draft": false,
+    "unsure": false,
+    "start": 1,
+    "end": 5,
+    "dates": "Fri Apr 16 to Sun Apr 18",
+    "checkOut": "Sun Apr 18",
+    "label": "Chicago, Fri Apr 16 to Sun Apr 18, 2 nights, Thompson Chicago"
+   }
+  ],
+  "travel": [
+   [
+    {
+     "key": "dep:00000000-0000-4000-8600-000000002001",
+     "itemId": "00000000-0000-4000-8600-000000002001",
+     "kind": "departs",
+     "title": "UA1531 to Chicago",
+     "time": "leaves 5:00pm",
+     "headline": "UA1531 departs 5:00pm",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false
+    },
+    {
+     "key": "arr:00000000-0000-4000-8600-000000002001",
+     "itemId": "00000000-0000-4000-8600-000000002001",
+     "kind": "lands",
+     "title": "Land in Chicago",
+     "time": "6:41pm, clocks −1h",
+     "headline": "UA1531 lands 6:41pm",
+     "clocks": "−1h",
+     "clockWords": "back 1 hour",
+     "draft": false
+    }
+   ],
+   [],
+   [
+    {
+     "key": "dep:00000000-0000-4000-8600-000000002003",
+     "itemId": "00000000-0000-4000-8600-000000002003",
+     "kind": "departs",
+     "title": "UA2304 to New York",
+     "time": "leaves 6:00pm",
+     "headline": "UA2304 departs 6:00pm",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false
+    },
+    {
+     "key": "arr:00000000-0000-4000-8600-000000002003",
+     "itemId": "00000000-0000-4000-8600-000000002003",
+     "kind": "lands",
+     "title": "Land in New York",
+     "time": "9:10pm, clocks +1h",
+     "headline": "UA2304 lands 9:10pm",
+     "clocks": "+1h",
+     "clockWords": "forward 1 hour",
+     "draft": false
+    }
+   ]
+  ],
+  "plans": [
+   [],
+   [],
+   []
+  ],
+  "unsure": [],
+  "nights": [
+   null,
+   null,
+   null
+  ],
+  "cities": [
+   "Chicago"
+  ],
+  "route": [
+   "New York",
+   "Chicago",
+   "New York"
+  ],
+  "fallbackNights": 0
+ },
+ "strip": [
+  {
+   "key": "2027-04-16",
+   "weekday": "Fri",
+   "day": "16",
+   "month": "Apr",
+   "tone": 0,
+   "city": "Chicago",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-04-17",
+   "weekday": "Sat",
+   "day": "17",
+   "month": null,
+   "tone": 0,
+   "city": "Chicago",
+   "busy": false,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-04-18",
+   "weekday": "Sun",
+   "day": "18",
+   "month": null,
+   "tone": null,
+   "city": null,
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  }
+ ],
+ "overview": {
+  "rows": [
+   {
+    "key": "2027-04-16",
+    "date": "Fri Apr 16",
+    "today": false,
+    "night": "city",
+    "city": "Chicago",
+    "cityIndex": 0,
+    "morningCityIndex": null,
+    "bar": [
+     null,
+     {
+      "tone": 0,
+      "first": true,
+      "last": false
+     }
+    ],
+    "sleeping": "Chicago until Sun Apr 18",
+    "line": {
+     "kind": "travel",
+     "text": "UA1531 lands 6:41pm",
+     "clocks": "−1h"
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Fri Apr 16, sleeping in Chicago until Sun Apr 18, UA1531 lands 6:41pm, clocks back 1 hour"
+   },
+   {
+    "key": "2027-04-17",
+    "date": "Sat Apr 17",
+    "today": false,
+    "night": "city",
+    "city": "Chicago",
+    "cityIndex": 0,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Chicago until Sun Apr 18",
+    "line": {
+     "kind": "free",
+     "text": "Free day",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Sat Apr 17, sleeping in Chicago until Sun Apr 18, Free day"
+   },
+   {
+    "key": "2027-04-18",
+    "date": "Sun Apr 18",
+    "today": false,
+    "night": "none",
+    "city": null,
+    "cityIndex": null,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "tone": 0,
+      "first": false,
+      "last": true
+     },
+     null
+    ],
+    "sleeping": null,
+    "line": {
+     "kind": "travel",
+     "text": "UA2304 lands 9:10pm",
+     "clocks": "+1h"
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Sun Apr 18, UA2304 lands 9:10pm, clocks forward 1 hour"
+   }
+  ],
+  "phase": "before",
+  "start": 0,
+  "visible": 3
+ },
+ "days": [
+  {
+   "key": "2027-04-16",
+   "header": "Fri Apr 16",
+   "place": "New York to Chicago",
+   "entries": [
+    {
+     "kind": "flight",
+     "at": "2027-04-16T21:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000002001",
+     "card": {
+      "header": "UA1531 United",
+      "label": "UA1531 to Chicago",
+      "dayKey": "2027-04-16",
+      "depart": {
+       "time": "5:00pm",
+       "city": "New York",
+       "airport": "LGA",
+       "place": "New York, LGA"
+      },
+      "duration": "2h 41m",
+      "arrive": {
+       "time": "6:41pm",
+       "city": "Chicago",
+       "airport": "O'Hare",
+       "place": "Chicago, O'Hare",
+       "tag": null,
+       "home": "7:41pm NY"
+      },
+      "clockSentence": "Clocks go back 1 hour."
+     }
+    },
+    {
+     "kind": "check_in",
+     "at": "2027-04-16T21:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000002002",
+     "time": "4:00pm",
+     "text": "Check in: Thompson Chicago",
+     "place": "Chicago",
+     "home": "5:00pm NY",
+     "lead": null,
+     "note": null
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-04-17",
+   "header": "Sat Apr 17",
+   "place": "Chicago",
+   "entries": [],
+   "summary": null,
+   "isFree": true
+  },
+  {
+   "key": "2027-04-18",
+   "header": "Sun Apr 18",
+   "place": "Chicago to New York",
+   "entries": [
+    {
+     "kind": "check_out",
+     "at": "2027-04-18T17:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000002002",
+     "time": "noon",
+     "text": "Check out: Thompson Chicago",
+     "place": "Chicago",
+     "home": "1:00pm NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "flight",
+     "at": "2027-04-18T23:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000002003",
+     "card": {
+      "header": "UA2304 United",
+      "label": "UA2304 to New York",
+      "dayKey": "2027-04-18",
+      "depart": {
+       "time": "6:00pm",
+       "city": "Chicago",
+       "airport": "O'Hare",
+       "place": "Chicago, O'Hare"
+      },
+      "duration": "2h 10m",
+      "arrive": {
+       "time": "9:10pm",
+       "city": "New York",
+       "airport": "LGA",
+       "place": "New York, LGA",
+       "tag": null,
+       "home": null
+      },
+      "clockSentence": "Clocks go forward 1 hour."
+     }
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  }
+ ]
+}

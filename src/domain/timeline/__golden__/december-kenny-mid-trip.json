@@ -1,0 +1,1487 @@
+{
+ "plan": {
+  "stretches": [],
+  "planeNights": [
+   {
+    "night": "2026-12-01",
+    "reason": "date_line",
+    "flightId": "00000000-0000-4000-8400-000000000001",
+    "lands": {
+     "at": "2026-12-01T20:25:00.000Z",
+     "zone": "Asia/Tokyo"
+    },
+    "landsIsEstimated": false,
+    "landsCity": "Tokyo",
+    "line": "Tue Dec 1: on the plane. No bed needed.",
+    "explanation": "You are on the plane overnight and land Wed Dec 2, 5:25am Tokyo time (3:25pm Tue New York)."
+   }
+  ],
+  "entries": [
+   {
+    "kind": "plane",
+    "night": "2026-12-01",
+    "reason": "date_line",
+    "flightId": "00000000-0000-4000-8400-000000000001",
+    "lands": {
+     "at": "2026-12-01T20:25:00.000Z",
+     "zone": "Asia/Tokyo"
+    },
+    "landsIsEstimated": false,
+    "landsCity": "Tokyo",
+    "line": "Tue Dec 1: on the plane. No bed needed.",
+    "explanation": "You are on the plane overnight and land Wed Dec 2, 5:25am Tokyo time (3:25pm Tue New York)."
+   }
+  ],
+  "summary": null
+ },
+ "grid": {
+  "days": [
+   {
+    "key": "2026-12-01",
+    "weekday": "Tue",
+    "day": "1",
+    "month": "Dec",
+    "place": "New York to Tokyo",
+    "today": false
+   },
+   {
+    "key": "2026-12-02",
+    "weekday": "Wed",
+    "day": "2",
+    "month": null,
+    "place": "Tokyo",
+    "today": false
+   },
+   {
+    "key": "2026-12-03",
+    "weekday": "Thu",
+    "day": "3",
+    "month": null,
+    "place": "Tokyo",
+    "today": false
+   },
+   {
+    "key": "2026-12-04",
+    "weekday": "Fri",
+    "day": "4",
+    "month": null,
+    "place": "Tokyo",
+    "today": false
+   },
+   {
+    "key": "2026-12-05",
+    "weekday": "Sat",
+    "day": "5",
+    "month": null,
+    "place": "Tokyo to Hong Kong",
+    "today": false
+   },
+   {
+    "key": "2026-12-06",
+    "weekday": "Sun",
+    "day": "6",
+    "month": null,
+    "place": "Hong Kong",
+    "today": false
+   },
+   {
+    "key": "2026-12-07",
+    "weekday": "Mon",
+    "day": "7",
+    "month": null,
+    "place": "Shenzhen",
+    "today": false
+   },
+   {
+    "key": "2026-12-08",
+    "weekday": "Tue",
+    "day": "8",
+    "month": null,
+    "place": "Shenzhen",
+    "today": true
+   },
+   {
+    "key": "2026-12-09",
+    "weekday": "Wed",
+    "day": "9",
+    "month": null,
+    "place": "Shenzhen",
+    "today": false
+   },
+   {
+    "key": "2026-12-10",
+    "weekday": "Thu",
+    "day": "10",
+    "month": null,
+    "place": "Hong Kong",
+    "today": false
+   },
+   {
+    "key": "2026-12-11",
+    "weekday": "Fri",
+    "day": "11",
+    "month": null,
+    "place": "Hong Kong",
+    "today": false
+   },
+   {
+    "key": "2026-12-12",
+    "weekday": "Sat",
+    "day": "12",
+    "month": null,
+    "place": "Hong Kong",
+    "today": false
+   },
+   {
+    "key": "2026-12-13",
+    "weekday": "Sun",
+    "day": "13",
+    "month": null,
+    "place": "Hong Kong to Tokyo",
+    "today": false
+   },
+   {
+    "key": "2026-12-14",
+    "weekday": "Mon",
+    "day": "14",
+    "month": null,
+    "place": "Tokyo",
+    "today": false
+   },
+   {
+    "key": "2026-12-15",
+    "weekday": "Tue",
+    "day": "15",
+    "month": null,
+    "place": "Tokyo to New York",
+    "today": false
+   }
+  ],
+  "sleep": [
+   {
+    "key": "sleep:2026-12-02",
+    "from": 1,
+    "to": 4,
+    "city": "Tokyo",
+    "cityIndex": 0,
+    "where": "Tokyo",
+    "stayId": null,
+    "nights": 3,
+    "stays": [
+     "Hotel Resol Ueno"
+    ],
+    "draft": false,
+    "unsure": false,
+    "start": 3,
+    "end": 9,
+    "dates": "Wed Dec 2 to Sat Dec 5",
+    "checkOut": "Sat Dec 5",
+    "label": "Tokyo, Wed Dec 2 to Sat Dec 5, 3 nights, Hotel Resol Ueno"
+   },
+   {
+    "key": "sleep:2026-12-05",
+    "from": 4,
+    "to": 5,
+    "city": "Hong Kong",
+    "cityIndex": 1,
+    "where": "Hong Kong",
+    "stayId": null,
+    "nights": 1,
+    "stays": [
+     "Stanford Hotel"
+    ],
+    "draft": false,
+    "unsure": false,
+    "start": 9,
+    "end": 11,
+    "dates": "Sat Dec 5 to Sun Dec 6",
+    "checkOut": "Sun Dec 6",
+    "label": "Hong Kong, Sat Dec 5 to Sun Dec 6, 1 night, Stanford Hotel"
+   },
+   {
+    "key": "sleep:2026-12-06",
+    "from": 5,
+    "to": 9,
+    "city": "Shenzhen",
+    "cityIndex": 2,
+    "where": "Shenzhen",
+    "stayId": null,
+    "nights": 4,
+    "stays": [
+     "Mumian Hotel Luohu"
+    ],
+    "draft": false,
+    "unsure": false,
+    "start": 11,
+    "end": 19,
+    "dates": "Sun Dec 6 to Thu Dec 10",
+    "checkOut": "Thu Dec 10",
+    "label": "Shenzhen, Sun Dec 6 to Thu Dec 10, 4 nights, Mumian Hotel Luohu"
+   },
+   {
+    "key": "sleep:2026-12-10",
+    "from": 9,
+    "to": 12,
+    "city": "Hong Kong",
+    "cityIndex": 1,
+    "where": "Hong Kong",
+    "stayId": null,
+    "nights": 3,
+    "stays": [
+     "Airbnb, 528 Nathan Road"
+    ],
+    "draft": false,
+    "unsure": false,
+    "start": 19,
+    "end": 25,
+    "dates": "Thu Dec 10 to Sun Dec 13",
+    "checkOut": "Sun Dec 13",
+    "label": "Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Airbnb, 528 Nathan Road"
+   },
+   {
+    "key": "sleep:2026-12-13",
+    "from": 12,
+    "to": 14,
+    "city": "Tokyo",
+    "cityIndex": 0,
+    "where": "Tokyo",
+    "stayId": null,
+    "nights": 2,
+    "stays": [
+     "Hotel Resol Ueno"
+    ],
+    "draft": false,
+    "unsure": false,
+    "start": 25,
+    "end": 29,
+    "dates": "Sun Dec 13 to Tue Dec 15",
+    "checkOut": "Tue Dec 15",
+    "label": "Tokyo, Sun Dec 13 to Tue Dec 15, 2 nights, Hotel Resol Ueno"
+   }
+  ],
+  "travel": [
+   [
+    {
+     "key": "dep:00000000-0000-4000-8400-000000000001",
+     "itemId": "00000000-0000-4000-8400-000000000001",
+     "kind": "departs",
+     "title": "NH159 to Tokyo",
+     "time": "leaves 12:55am",
+     "headline": "NH159 departs 12:55am",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false
+    }
+   ],
+   [
+    {
+     "key": "arr:00000000-0000-4000-8400-000000000001",
+     "itemId": "00000000-0000-4000-8400-000000000001",
+     "kind": "lands",
+     "title": "Land in Tokyo",
+     "time": "5:25am, clocks +14h",
+     "headline": "NH159 lands 5:25am",
+     "clocks": "+14h",
+     "clockWords": "forward 14 hours",
+     "draft": false
+    }
+   ],
+   [],
+   [],
+   [
+    {
+     "key": "dep:00000000-0000-4000-8400-000000000004",
+     "itemId": "00000000-0000-4000-8400-000000000004",
+     "kind": "departs",
+     "title": "CX509 to Hong Kong",
+     "time": "leaves 8:50am",
+     "headline": "CX509 departs 8:50am",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false
+    },
+    {
+     "key": "arr:00000000-0000-4000-8400-000000000004",
+     "itemId": "00000000-0000-4000-8400-000000000004",
+     "kind": "lands",
+     "title": "Land in Hong Kong",
+     "time": "1:25pm, clocks −1h",
+     "headline": "CX509 lands 1:25pm",
+     "clocks": "−1h",
+     "clockWords": "back 1 hour",
+     "draft": false
+    }
+   ],
+   [
+    {
+     "key": "gap:2026-12-06:Shenzhen",
+     "itemId": null,
+     "kind": "missing",
+     "title": "No way to Shenzhen booked",
+     "time": null,
+     "headline": "No way to Shenzhen booked",
+     "clocks": null,
+     "clockWords": null
+    }
+   ],
+   [],
+   [],
+   [],
+   [
+    {
+     "key": "gap:2026-12-10:Hong Kong",
+     "itemId": null,
+     "kind": "missing",
+     "title": "No way to Hong Kong booked",
+     "time": null,
+     "headline": "No way to Hong Kong booked",
+     "clocks": null,
+     "clockWords": null
+    }
+   ],
+   [],
+   [],
+   [
+    {
+     "key": "dep:00000000-0000-4000-8400-000000000011",
+     "itemId": "00000000-0000-4000-8400-000000000011",
+     "kind": "departs",
+     "title": "CX520 to Tokyo",
+     "time": "leaves 10:30am",
+     "headline": "CX520 departs 10:30am",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false
+    },
+    {
+     "key": "arr:00000000-0000-4000-8400-000000000011",
+     "itemId": "00000000-0000-4000-8400-000000000011",
+     "kind": "lands",
+     "title": "Land in Tokyo",
+     "time": "3:30pm, clocks +1h",
+     "headline": "CX520 lands 3:30pm",
+     "clocks": "+1h",
+     "clockWords": "forward 1 hour",
+     "draft": false
+    }
+   ],
+   [],
+   [
+    {
+     "key": "dep:00000000-0000-4000-8400-000000000013",
+     "itemId": "00000000-0000-4000-8400-000000000013",
+     "kind": "departs",
+     "title": "NH160 to New York",
+     "time": "leaves 10:55pm",
+     "headline": "NH160 departs 10:55pm",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false
+    },
+    {
+     "key": "arr:00000000-0000-4000-8400-000000000013",
+     "itemId": "00000000-0000-4000-8400-000000000013",
+     "kind": "lands",
+     "title": "Land in New York",
+     "time": "9:55pm, clocks −14h",
+     "headline": "NH160 lands 9:55pm",
+     "clocks": "−14h",
+     "clockWords": "back 14 hours",
+     "draft": false
+    }
+   ]
+  ],
+  "plans": [
+   [],
+   [
+    {
+     "key": "plan:00000000-0000-4000-8400-000000000003",
+     "itemId": "00000000-0000-4000-8400-000000000003",
+     "title": "Head spa",
+     "time": "6:30pm",
+     "draft": false
+    }
+   ],
+   [],
+   [],
+   [
+    {
+     "key": "plan:00000000-0000-4000-8400-000000000006",
+     "itemId": "00000000-0000-4000-8400-000000000006",
+     "title": "Jantzen Tailor",
+     "time": "5:00pm",
+     "draft": false
+    },
+    {
+     "key": "plan:00000000-0000-4000-8400-000000000007",
+     "itemId": "00000000-0000-4000-8400-000000000007",
+     "title": "Sun Kai Tat",
+     "time": "6:45pm",
+     "draft": false
+    }
+   ],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "unsure": [
+   {
+    "key": "unsure:00000000-0000-4000-8400-000000000010",
+    "itemId": "00000000-0000-4000-8400-000000000010",
+    "from": 9,
+    "to": 12,
+    "title": "Stay at Total (USD) $1,183.22"
+   }
+  ],
+  "nights": [
+   "plane",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "cities": [
+   "Tokyo",
+   "Hong Kong",
+   "Shenzhen"
+  ],
+  "route": [
+   "New York",
+   "Tokyo",
+   "Hong Kong",
+   "Shenzhen",
+   "Hong Kong",
+   "Tokyo",
+   "New York"
+  ],
+  "fallbackNights": 0
+ },
+ "strip": [
+  {
+   "key": "2026-12-01",
+   "weekday": "Tue",
+   "day": "1",
+   "month": "Dec",
+   "tone": null,
+   "city": null,
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2026-12-02",
+   "weekday": "Wed",
+   "day": "2",
+   "month": null,
+   "tone": 0,
+   "city": "Tokyo",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2026-12-03",
+   "weekday": "Thu",
+   "day": "3",
+   "month": null,
+   "tone": 0,
+   "city": "Tokyo",
+   "busy": false,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2026-12-04",
+   "weekday": "Fri",
+   "day": "4",
+   "month": null,
+   "tone": 0,
+   "city": "Tokyo",
+   "busy": false,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2026-12-05",
+   "weekday": "Sat",
+   "day": "5",
+   "month": null,
+   "tone": 1,
+   "city": "Hong Kong",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2026-12-06",
+   "weekday": "Sun",
+   "day": "6",
+   "month": null,
+   "tone": 2,
+   "city": "Shenzhen",
+   "busy": false,
+   "needsAttention": true,
+   "today": false
+  },
+  {
+   "key": "2026-12-07",
+   "weekday": "Mon",
+   "day": "7",
+   "month": null,
+   "tone": 2,
+   "city": "Shenzhen",
+   "busy": false,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2026-12-08",
+   "weekday": "Tue",
+   "day": "8",
+   "month": null,
+   "tone": 2,
+   "city": "Shenzhen",
+   "busy": false,
+   "needsAttention": false,
+   "today": true
+  },
+  {
+   "key": "2026-12-09",
+   "weekday": "Wed",
+   "day": "9",
+   "month": null,
+   "tone": 2,
+   "city": "Shenzhen",
+   "busy": false,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2026-12-10",
+   "weekday": "Thu",
+   "day": "10",
+   "month": null,
+   "tone": 1,
+   "city": "Hong Kong",
+   "busy": false,
+   "needsAttention": true,
+   "today": false
+  },
+  {
+   "key": "2026-12-11",
+   "weekday": "Fri",
+   "day": "11",
+   "month": null,
+   "tone": 1,
+   "city": "Hong Kong",
+   "busy": false,
+   "needsAttention": true,
+   "today": false
+  },
+  {
+   "key": "2026-12-12",
+   "weekday": "Sat",
+   "day": "12",
+   "month": null,
+   "tone": 1,
+   "city": "Hong Kong",
+   "busy": false,
+   "needsAttention": true,
+   "today": false
+  },
+  {
+   "key": "2026-12-13",
+   "weekday": "Sun",
+   "day": "13",
+   "month": null,
+   "tone": 0,
+   "city": "Tokyo",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2026-12-14",
+   "weekday": "Mon",
+   "day": "14",
+   "month": null,
+   "tone": 0,
+   "city": "Tokyo",
+   "busy": false,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2026-12-15",
+   "weekday": "Tue",
+   "day": "15",
+   "month": null,
+   "tone": null,
+   "city": null,
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  }
+ ],
+ "overview": {
+  "rows": [
+   {
+    "key": "2026-12-01",
+    "date": "Tue Dec 1",
+    "today": false,
+    "night": "plane",
+    "city": null,
+    "cityIndex": null,
+    "morningCityIndex": null,
+    "bar": [
+     null,
+     null
+    ],
+    "sleeping": null,
+    "line": {
+     "kind": "travel",
+     "text": "NH159 departs 12:55am",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Tue Dec 1, night on the plane, NH159 departs 12:55am"
+   },
+   {
+    "key": "2026-12-02",
+    "date": "Wed Dec 2",
+    "today": false,
+    "night": "city",
+    "city": "Tokyo",
+    "cityIndex": 0,
+    "morningCityIndex": null,
+    "bar": [
+     null,
+     {
+      "tone": 0,
+      "first": true,
+      "last": false
+     }
+    ],
+    "sleeping": "Tokyo until Sat Dec 5",
+    "line": {
+     "kind": "travel",
+     "text": "NH159 lands 5:25am",
+     "clocks": "+14h"
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH159 lands 5:25am, clocks forward 14 hours"
+   },
+   {
+    "key": "2026-12-03",
+    "date": "Thu Dec 3",
+    "today": false,
+    "night": "city",
+    "city": "Tokyo",
+    "cityIndex": 0,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Tokyo until Sat Dec 5",
+    "line": {
+     "kind": "free",
+     "text": "Free day",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Thu Dec 3, sleeping in Tokyo until Sat Dec 5, Free day"
+   },
+   {
+    "key": "2026-12-04",
+    "date": "Fri Dec 4",
+    "today": false,
+    "night": "city",
+    "city": "Tokyo",
+    "cityIndex": 0,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Tokyo until Sat Dec 5",
+    "line": {
+     "kind": "free",
+     "text": "Free day",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Fri Dec 4, sleeping in Tokyo until Sat Dec 5, Free day"
+   },
+   {
+    "key": "2026-12-05",
+    "date": "Sat Dec 5",
+    "today": false,
+    "night": "city",
+    "city": "Hong Kong",
+    "cityIndex": 1,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "tone": 0,
+      "first": false,
+      "last": true
+     },
+     {
+      "tone": 1,
+      "first": true,
+      "last": false
+     }
+    ],
+    "sleeping": "Hong Kong until Sun Dec 6",
+    "line": {
+     "kind": "travel",
+     "text": "CX509 lands 1:25pm",
+     "clocks": "−1h"
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Sat Dec 5, sleeping in Hong Kong until Sun Dec 6, CX509 lands 1:25pm, clocks back 1 hour"
+   },
+   {
+    "key": "2026-12-06",
+    "date": "Sun Dec 6",
+    "today": false,
+    "night": "city",
+    "city": "Shenzhen",
+    "cityIndex": 2,
+    "morningCityIndex": 1,
+    "bar": [
+     {
+      "tone": 1,
+      "first": false,
+      "last": true
+     },
+     {
+      "tone": 2,
+      "first": true,
+      "last": false
+     }
+    ],
+    "sleeping": "Shenzhen until Thu Dec 10",
+    "line": {
+     "kind": "check",
+     "text": "No way to Shenzhen booked",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Sun Dec 6, sleeping in Shenzhen until Thu Dec 10, No way to Shenzhen booked"
+   },
+   {
+    "key": "2026-12-07",
+    "date": "Mon Dec 7",
+    "today": false,
+    "night": "city",
+    "city": "Shenzhen",
+    "cityIndex": 2,
+    "morningCityIndex": 2,
+    "bar": [
+     {
+      "tone": 2,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 2,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Shenzhen until Thu Dec 10",
+    "line": {
+     "kind": "free",
+     "text": "Free day",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Mon Dec 7, sleeping in Shenzhen until Thu Dec 10, Free day"
+   },
+   {
+    "key": "2026-12-08",
+    "date": "Tue Dec 8",
+    "today": true,
+    "night": "city",
+    "city": "Shenzhen",
+    "cityIndex": 2,
+    "morningCityIndex": 2,
+    "bar": [
+     {
+      "tone": 2,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 2,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Shenzhen until Thu Dec 10",
+    "line": {
+     "kind": "free",
+     "text": "Free day",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Tue Dec 8, today, sleeping in Shenzhen until Thu Dec 10, Free day"
+   },
+   {
+    "key": "2026-12-09",
+    "date": "Wed Dec 9",
+    "today": false,
+    "night": "city",
+    "city": "Shenzhen",
+    "cityIndex": 2,
+    "morningCityIndex": 2,
+    "bar": [
+     {
+      "tone": 2,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 2,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Shenzhen until Thu Dec 10",
+    "line": {
+     "kind": "free",
+     "text": "Free day",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Wed Dec 9, sleeping in Shenzhen until Thu Dec 10, Free day"
+   },
+   {
+    "key": "2026-12-10",
+    "date": "Thu Dec 10",
+    "today": false,
+    "night": "city",
+    "city": "Hong Kong",
+    "cityIndex": 1,
+    "morningCityIndex": 2,
+    "bar": [
+     {
+      "tone": 2,
+      "first": false,
+      "last": true
+     },
+     {
+      "tone": 1,
+      "first": true,
+      "last": false
+     }
+    ],
+    "sleeping": "Hong Kong until Sun Dec 13",
+    "line": {
+     "kind": "check",
+     "text": "No way to Hong Kong booked",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Thu Dec 10, sleeping in Hong Kong until Sun Dec 13, No way to Hong Kong booked"
+   },
+   {
+    "key": "2026-12-11",
+    "date": "Fri Dec 11",
+    "today": false,
+    "night": "city",
+    "city": "Hong Kong",
+    "cityIndex": 1,
+    "morningCityIndex": 1,
+    "bar": [
+     {
+      "tone": 1,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 1,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Hong Kong until Sun Dec 13",
+    "line": {
+     "kind": "free",
+     "text": "Free day",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Fri Dec 11, sleeping in Hong Kong until Sun Dec 13, Free day"
+   },
+   {
+    "key": "2026-12-12",
+    "date": "Sat Dec 12",
+    "today": false,
+    "night": "city",
+    "city": "Hong Kong",
+    "cityIndex": 1,
+    "morningCityIndex": 1,
+    "bar": [
+     {
+      "tone": 1,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 1,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Hong Kong until Sun Dec 13",
+    "line": {
+     "kind": "free",
+     "text": "Free day",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Sat Dec 12, sleeping in Hong Kong until Sun Dec 13, Free day"
+   },
+   {
+    "key": "2026-12-13",
+    "date": "Sun Dec 13",
+    "today": false,
+    "night": "city",
+    "city": "Tokyo",
+    "cityIndex": 0,
+    "morningCityIndex": 1,
+    "bar": [
+     {
+      "tone": 1,
+      "first": false,
+      "last": true
+     },
+     {
+      "tone": 0,
+      "first": true,
+      "last": false
+     }
+    ],
+    "sleeping": "Tokyo until Tue Dec 15",
+    "line": {
+     "kind": "travel",
+     "text": "CX520 lands 3:30pm",
+     "clocks": "+1h"
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Sun Dec 13, sleeping in Tokyo until Tue Dec 15, CX520 lands 3:30pm, clocks forward 1 hour"
+   },
+   {
+    "key": "2026-12-14",
+    "date": "Mon Dec 14",
+    "today": false,
+    "night": "city",
+    "city": "Tokyo",
+    "cityIndex": 0,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Tokyo until Tue Dec 15",
+    "line": {
+     "kind": "free",
+     "text": "Free day",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Mon Dec 14, sleeping in Tokyo until Tue Dec 15, Free day"
+   },
+   {
+    "key": "2026-12-15",
+    "date": "Tue Dec 15",
+    "today": false,
+    "night": "none",
+    "city": null,
+    "cityIndex": null,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "tone": 0,
+      "first": false,
+      "last": true
+     },
+     null
+    ],
+    "sleeping": null,
+    "line": {
+     "kind": "travel",
+     "text": "NH160 lands 9:55pm",
+     "clocks": "−14h"
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Tue Dec 15, NH160 lands 9:55pm, clocks back 14 hours"
+   }
+  ],
+  "phase": "during",
+  "start": 7,
+  "visible": 7
+ },
+ "days": [
+  {
+   "key": "2026-12-01",
+   "header": "Tue Dec 1",
+   "place": "New York to Tokyo",
+   "entries": [
+    {
+     "kind": "flight",
+     "at": "2026-12-01T05:55:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000001",
+     "card": {
+      "header": "NH159 ANA",
+      "label": "NH159 to Tokyo",
+      "dayKey": "2026-12-01",
+      "depart": {
+       "time": "12:55am",
+       "city": "New York",
+       "airport": "JFK",
+       "place": "New York, JFK"
+      },
+      "duration": "14h 30m",
+      "arrive": {
+       "time": "5:25am",
+       "city": "Tokyo",
+       "airport": "Haneda",
+       "place": "Tokyo, Haneda",
+       "tag": "Wed",
+       "home": "3:25pm Tue NY"
+      },
+      "clockSentence": "Lands the next day. Clocks go forward 14 hours."
+     }
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2026-12-02",
+   "header": "Wed Dec 2",
+   "place": "Tokyo",
+   "entries": [
+    {
+     "kind": "arrival",
+     "at": "2026-12-01T20:25:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000001",
+     "time": "5:25am",
+     "text": "Landed from New York",
+     "label": "NH159 to Tokyo"
+    },
+    {
+     "kind": "check_in",
+     "at": "2026-12-02T06:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000002",
+     "time": "3:00pm",
+     "text": "Check in: Hotel Resol Ueno",
+     "place": "Tokyo",
+     "home": "1:00am NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "event",
+     "at": "2026-12-02T09:30:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000003",
+     "time": "6:30pm",
+     "title": "Head spa, Belle Cheveu Hiroo",
+     "place": "Tokyo",
+     "home": "4:30am NY",
+     "itemType": "plan"
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2026-12-03",
+   "header": "Thu Dec 3",
+   "place": "Tokyo",
+   "entries": [],
+   "summary": null,
+   "isFree": true
+  },
+  {
+   "key": "2026-12-04",
+   "header": "Fri Dec 4",
+   "place": "Tokyo",
+   "entries": [],
+   "summary": null,
+   "isFree": true
+  },
+  {
+   "key": "2026-12-05",
+   "header": "Sat Dec 5",
+   "place": "Tokyo to Hong Kong",
+   "entries": [
+    {
+     "kind": "check_out",
+     "at": "2026-12-05T02:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000002",
+     "time": "11:00am",
+     "text": "Check out of Hotel Resol Ueno before you leave for the airport",
+     "place": "Tokyo",
+     "home": "9:00pm Fri NY",
+     "lead": "",
+     "note": "Check-out is by 11:00am"
+    },
+    {
+     "kind": "flight",
+     "at": "2026-12-04T23:50:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000004",
+     "card": {
+      "header": "CX509 Cathay Pacific",
+      "label": "CX509 to Hong Kong",
+      "dayKey": "2026-12-05",
+      "depart": {
+       "time": "8:50am",
+       "city": "Tokyo",
+       "airport": "Narita",
+       "place": "Tokyo, Narita"
+      },
+      "duration": "5h 35m",
+      "arrive": {
+       "time": "1:25pm",
+       "city": "Hong Kong",
+       "airport": null,
+       "place": "Hong Kong",
+       "tag": null,
+       "home": "12:25am NY"
+      },
+      "clockSentence": "Clocks go back 1 hour."
+     }
+    },
+    {
+     "kind": "check_in",
+     "at": "2026-12-05T07:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000005",
+     "time": "3:00pm",
+     "text": "Check in at Stanford Hotel",
+     "place": "Hong Kong",
+     "home": "2:00am NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "event",
+     "at": "2026-12-05T09:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000006",
+     "time": "5:00pm",
+     "title": "Jantzen Tailor",
+     "place": "Hong Kong",
+     "home": "4:00am NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "event",
+     "at": "2026-12-05T10:45:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000007",
+     "time": "6:45pm",
+     "title": "Sun Kai Tat",
+     "place": "Hong Kong",
+     "home": "5:45am NY",
+     "itemType": "plan"
+    }
+   ],
+   "summary": "Check out of Hotel Resol Ueno, fly CX509 to Hong Kong, check in at Stanford Hotel.",
+   "isFree": false
+  },
+  {
+   "key": "2026-12-06",
+   "header": "Sun Dec 6",
+   "place": "Hong Kong",
+   "entries": [
+    {
+     "kind": "check_out",
+     "at": "2026-12-06T03:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000005",
+     "time": "11:00am",
+     "text": "Check out by 11:00am: Stanford Hotel",
+     "place": "Hong Kong",
+     "home": "10:00pm Sat NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "check_in",
+     "at": "2026-12-06T06:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000008",
+     "time": "2:00pm",
+     "text": "Check in: Mumian Hotel Luohu",
+     "place": "Shenzhen",
+     "home": "1:00am NY",
+     "lead": null,
+     "note": null
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2026-12-07",
+   "header": "Mon Dec 7",
+   "place": "Shenzhen",
+   "entries": [],
+   "summary": null,
+   "isFree": true
+  },
+  {
+   "key": "2026-12-08",
+   "header": "Tue Dec 8",
+   "place": "Shenzhen",
+   "entries": [],
+   "summary": null,
+   "isFree": true
+  },
+  {
+   "key": "2026-12-09",
+   "header": "Wed Dec 9",
+   "place": "Shenzhen",
+   "entries": [],
+   "summary": null,
+   "isFree": true
+  },
+  {
+   "key": "2026-12-10",
+   "header": "Thu Dec 10",
+   "place": "Hong Kong",
+   "entries": [
+    {
+     "kind": "check_out",
+     "at": "2026-12-10T04:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000008",
+     "time": "noon",
+     "text": "Check out: Mumian Hotel Luohu",
+     "place": "Shenzhen",
+     "home": "11:00pm Wed NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "check_in",
+     "at": "2026-12-10T06:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000009",
+     "time": "2:00pm",
+     "text": "Check in: Airbnb, 528 Nathan Road",
+     "place": "Hong Kong",
+     "home": "1:00am NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "check_in",
+     "at": "2026-12-10T07:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000010",
+     "time": "3:00pm",
+     "text": "Check in from 3:00pm: Stay at Total (USD) $1,183.22",
+     "place": null,
+     "home": "2:00am NY",
+     "lead": null,
+     "note": null
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2026-12-11",
+   "header": "Fri Dec 11",
+   "place": "Hong Kong",
+   "entries": [],
+   "summary": null,
+   "isFree": true
+  },
+  {
+   "key": "2026-12-12",
+   "header": "Sat Dec 12",
+   "place": "Hong Kong",
+   "entries": [],
+   "summary": null,
+   "isFree": true
+  },
+  {
+   "key": "2026-12-13",
+   "header": "Sun Dec 13",
+   "place": "Hong Kong to Tokyo",
+   "entries": [
+    {
+     "kind": "check_out",
+     "at": "2026-12-13T03:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000009",
+     "time": "11:00am",
+     "text": "Check out of Airbnb, 528 Nathan Road before you leave for the airport",
+     "place": "Hong Kong",
+     "home": "10:00pm Sat NY",
+     "lead": "",
+     "note": "Check-out is by 11:00am"
+    },
+    {
+     "kind": "flight",
+     "at": "2026-12-13T02:30:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000011",
+     "card": {
+      "header": "CX520 Cathay Pacific",
+      "label": "CX520 to Tokyo",
+      "dayKey": "2026-12-13",
+      "depart": {
+       "time": "10:30am",
+       "city": "Hong Kong",
+       "airport": null,
+       "place": "Hong Kong"
+      },
+      "duration": "4h 0m",
+      "arrive": {
+       "time": "3:30pm",
+       "city": "Tokyo",
+       "airport": "Narita",
+       "place": "Tokyo, Narita",
+       "tag": null,
+       "home": "1:30am NY"
+      },
+      "clockSentence": "Clocks go forward 1 hour."
+     }
+    },
+    {
+     "kind": "check_out",
+     "at": "2026-12-13T03:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000010",
+     "time": "11:00am",
+     "text": "Check out by 11:00am: Stay at Total (USD) $1,183.22",
+     "place": null,
+     "home": "10:00pm Sat NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "check_in",
+     "at": "2026-12-13T06:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000012",
+     "time": "3:00pm",
+     "text": "Check in at Hotel Resol Ueno",
+     "place": "Tokyo",
+     "home": "1:00am NY",
+     "lead": "after",
+     "note": null
+    }
+   ],
+   "summary": "Check out of Airbnb, 528 Nathan Road, fly CX520 to Tokyo, check in at Hotel Resol Ueno.",
+   "isFree": false
+  },
+  {
+   "key": "2026-12-14",
+   "header": "Mon Dec 14",
+   "place": "Tokyo",
+   "entries": [],
+   "summary": null,
+   "isFree": true
+  },
+  {
+   "key": "2026-12-15",
+   "header": "Tue Dec 15",
+   "place": "Tokyo to New York",
+   "entries": [
+    {
+     "kind": "check_out",
+     "at": "2026-12-15T02:00:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000012",
+     "time": "11:00am",
+     "text": "Check out by 11:00am: Hotel Resol Ueno",
+     "place": "Tokyo",
+     "home": "9:00pm Mon NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "flight",
+     "at": "2026-12-15T13:55:00.000Z",
+     "itemId": "00000000-0000-4000-8400-000000000013",
+     "card": {
+      "header": "NH160 ANA",
+      "label": "NH160 to New York",
+      "dayKey": "2026-12-15",
+      "depart": {
+       "time": "10:55pm",
+       "city": "Tokyo",
+       "airport": "Haneda",
+       "place": "Tokyo, Haneda"
+      },
+      "duration": "13h 0m",
+      "arrive": {
+       "time": "9:55pm",
+       "city": "New York",
+       "airport": "JFK",
+       "place": "New York, JFK",
+       "tag": "Same day",
+       "home": null
+      },
+      "clockSentence": "Clocks go back 14 hours."
+     }
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  }
+ ]
+}
