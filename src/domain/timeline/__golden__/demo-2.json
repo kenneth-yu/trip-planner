@@ -46,6 +46,7 @@
      "Thompson Chicago"
     ],
     "draft": false,
+    "unsure": false,
     "start": 1,
     "end": 5,
     "dates": "Fri Apr 16 to Sun Apr 18",
@@ -122,7 +123,8 @@
    "New York",
    "Chicago",
    "New York"
-  ]
+  ],
+  "fallbackNights": 0
  },
  "strip": [
   {

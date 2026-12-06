@@ -115,6 +115,7 @@
      "Hotel Gracery Shinjuku"
     ],
     "draft": false,
+    "unsure": false,
     "start": 3,
     "end": 9,
     "dates": "Mon Mar 8 to Thu Mar 11",
@@ -134,6 +135,7 @@
      "Ace Hotel Kyoto"
     ],
     "draft": false,
+    "unsure": false,
     "start": 9,
     "end": 15,
     "dates": "Thu Mar 11 to Sun Mar 14",
@@ -483,7 +485,8 @@
    "Kyoto",
    "Tokyo",
    "New York"
-  ]
+  ],
+  "fallbackNights": 0
  },
  "strip": [
   {

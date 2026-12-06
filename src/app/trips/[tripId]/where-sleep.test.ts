@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { buildDemoTrip, type DemoTripSpec } from "@/fixtures/demo-trips";
 import { buildFixtureTrip, USERS } from "@/fixtures/december-trip";
-import { buildTripGrid } from "@/domain/timeline/trip-grid";
+import { tripGrid } from "@/server/trip-grid";
 import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { projectTrip } from "@/domain/visibility/project";
 import type { Requester } from "@/domain/types";
@@ -97,7 +97,7 @@ describe("when nothing is open", () => {
 });
 
 describe("the grid", () => {
-  const grid = buildTripGrid(view(flights), Date.parse("2027-01-01T00:00:00Z"), sleepPlan(view(flights)));
+  const grid = tripGrid(view(flights), Date.parse("2027-01-01T00:00:00Z"), sleepPlan(view(flights)));
 
   it("marks the plane night and every night that needs a bed", () => {
     expect(grid).not.toBeNull();

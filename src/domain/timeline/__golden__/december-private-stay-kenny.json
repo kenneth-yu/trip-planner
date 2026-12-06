@@ -171,6 +171,7 @@
      "Hotel Resol Ueno"
     ],
     "draft": false,
+    "unsure": false,
     "start": 3,
     "end": 9,
     "dates": "Wed Dec 2 to Sat Dec 5",
@@ -190,6 +191,7 @@
      "Stanford Hotel"
     ],
     "draft": false,
+    "unsure": false,
     "start": 9,
     "end": 11,
     "dates": "Sat Dec 5 to Sun Dec 6",
@@ -209,6 +211,7 @@
      "Mumian Hotel Luohu"
     ],
     "draft": false,
+    "unsure": false,
     "start": 11,
     "end": 19,
     "dates": "Sun Dec 6 to Thu Dec 10",
@@ -228,6 +231,7 @@
      "Airbnb, 528 Nathan Road"
     ],
     "draft": false,
+    "unsure": false,
     "start": 19,
     "end": 25,
     "dates": "Thu Dec 10 to Sun Dec 13",
@@ -247,6 +251,7 @@
      "Hotel Resol Ueno"
     ],
     "draft": false,
+    "unsure": false,
     "start": 25,
     "end": 29,
     "dates": "Sun Dec 13 to Tue Dec 15",
@@ -465,7 +470,8 @@
    "Hong Kong",
    "Tokyo",
    "New York"
-  ]
+  ],
+  "fallbackNights": 0
  },
  "strip": [
   {
