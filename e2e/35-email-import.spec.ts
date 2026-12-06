@@ -68,7 +68,7 @@ test("Bring in bookings has one filled button on a phone, paste first, and is ax
   expect(((await paste.boundingBox())?.y ?? Infinity) < ((await file.boundingBox())?.y ?? 0)).toBe(true);
   await expect(file).toHaveAttribute("accept", ".eml,.ics,message/rfc822,text/calendar");
   await expect(kenny.getByText("Only these dates")).toBeVisible();
-  await expect(kenny.getByLabel("From")).toBeHidden();
+  await expect(kenny.getByLabel("From", { exact: true })).toBeHidden();
   expect(await seriousViolations(kenny)).toEqual([]);
   expect(await kenny.title()).not.toContain("Import bookings");
 });
@@ -83,7 +83,7 @@ for (const width of [320, 390, 1280]) {
         await expect(page.getByRole("heading", { name: "Bring in bookings" })).toBeVisible();
         expect(await page.locator("summary", { hasText: "Only these dates" }).evaluate((el) => getComputedStyle(el).display)).toBe("list-item");
         await page.getByText("Only these dates").click();
-        await expect(page.getByLabel("From")).toBeVisible();
+        await expect(page.getByLabel("From", { exact: true })).toBeVisible();
         expect(await seriousViolations(page)).toEqual([]);
         const small = await page.locator("main button, main summary, main input, main textarea").evaluateAll((els) =>
           els

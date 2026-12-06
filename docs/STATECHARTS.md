@@ -37,6 +37,46 @@ stateDiagram-v2
   TornDown --> [*]
 ```
 
+## Gmail bookings sync connection (per person)
+
+Machine: `gmail-sync`
+
+```mermaid
+stateDiagram-v2
+  [*] --> Off
+  Off --> On: connect [consent with offline access, refresh token sealed]
+  On --> On: connect [connected again, the new token replaces the old]
+  On --> Paused: refused [invalid_grant or 401: every sync for the person stops]
+  Paused --> On: connect [Connect again]
+  On --> Off: disconnect [token revoked, every row deleted]
+  Paused --> Off: disconnect [token revoked, every row deleted]
+```
+
+## A Gmail booking event synced into a trip (per person, per trip)
+
+Machine: `gmail-sync-event`
+
+```mermaid
+stateDiagram-v2
+  [*] --> Unseen
+  Unseen --> Waiting: entry [mapped and not on the trip: an inbox entry]
+  Unseen --> Already: alreadyThere [matches an item and adds nothing new]
+  Waiting --> Added: approved [the entry was added or merged]
+  Waiting --> Discarded: discarded [the entry was discarded and no item stands behind it]
+  Waiting --> Added: changeKept [a change to an item was discarded; the item stays]
+  Waiting --> Waiting: changed [updated time differs: the waiting entry is replaced]
+  Waiting --> Already: alreadyThere [the new version matches an item and adds nothing: the waiting entry is removed]
+  Waiting --> Cancelled: cancelled [the waiting entry is removed; a cancelled entry if an item stands behind it]
+  Added --> Waiting: changed [an entry matched to the item, with what changed]
+  Already --> Waiting: changed [an entry matched to the item, with what changed]
+  Added --> Cancelled: cancelled [a cancelled entry for the item]
+  Already --> Cancelled: cancelled [a cancelled entry for the item]
+  Added --> Discarded: itemGone [the item was deleted from the trip]
+  Already --> Discarded: itemGone [the item was deleted from the trip]
+  Discarded --> [*]
+  Cancelled --> [*]
+```
+
 ## Inbox entry
 
 Machine: `inbox-entry`

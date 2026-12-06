@@ -9,7 +9,15 @@ export function lookupText(q: PlaceQuery): string {
   return [q.address, q.city, q.country].filter(Boolean).join(", ");
 }
 
-export async function placeContextFor(ctx: ServiceContext, items: VisibleItem[], homeZone: Zone, queries: PlaceQuery[]): Promise<PlaceContext> {
+const timedOut = (e: unknown) => e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError");
+
+export interface LookupLimits {
+  budget?: AbortSignal;
+  stopOnError?: boolean;
+}
+
+export async function placeContextFor(ctx: ServiceContext, items: VisibleItem[], homeZone: Zone, queries: PlaceQuery[], limits: LookupLimits = {}): Promise<PlaceContext> {
+  const { budget, stopOnError = false } = limits;
   const zoneOnDate = zoneOnDateFrom(items, homeZone);
   if (!ctx.geocoder) return { homeZone, zoneOnDate };
   const geocoder = cachedGeocoder(ctx.db, ctx.geocoder);
@@ -18,7 +26,18 @@ export async function placeContextFor(ctx: ServiceContext, items: VisibleItem[],
     const text = lookupText(q);
     if (!q.address || hits.has(text)) continue;
     if (resolvePlace(q).status === "sure") continue;
-    hits.set(text, await geocoder.lookup(text));
+    if (budget?.aborted) break;
+    try {
+      hits.set(text, await geocoder.lookup(text, budget));
+    } catch (e) {
+      if (stopOnError) {
+        console.error("Address lookups stopped for this sync", { error: e instanceof Error ? e.name : "unknown" });
+        break;
+      }
+      if (!timedOut(e)) throw e;
+      if (budget?.aborted) break;
+      hits.set(text, null);
+    }
   }
   return { homeZone, zoneOnDate, geocode: (q) => hits.get(lookupText(q)) ?? null };
 }
