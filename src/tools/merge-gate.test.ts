@@ -200,6 +200,14 @@ describe("merge gate", () => {
       const comments = [editedAt(reviews[0], 40), say(20, `## QA review\n\nVerdict: send back${at("a")}`), reviews[1], reviews[2]];
       expect(evaluate(pull({ comments })).reasons).toEqual([`The latest QA verdict is not positive ("send back at ${sha("a")}").`]);
     });
+
+    it("reads the latest verdict's current text, so editing it from send back to approve passes", () => {
+      const sentBack = say(20, `## QA review\n\nVerdict: send back${at("a")}`);
+      const before = [reviews[0], sentBack, reviews[1], reviews[2]];
+      expect(evaluate(pull({ comments: before })).ok).toBe(false);
+      const approved = { ...editedAt(sentBack, 40), body: `## QA review\n\nVerdict: approve${at("a")}` };
+      expect(evaluate(pull({ comments: [reviews[0], approved, reviews[1], reviews[2]] })).ok).toBe(true);
+    });
   });
 
   describe("required checks", () => {
