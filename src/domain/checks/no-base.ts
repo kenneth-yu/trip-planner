@@ -108,7 +108,7 @@ function windowsOf(items: VisibleItem[], bounds: { from: number | null; to: numb
       const city = cityAfter(before) ?? cityBefore(after);
       const crossing = differentCities(cityAfter(before), cityBefore(after));
       const between = !crossing || (before.type === "stay" && after.type === "stay");
-      if (toMs - fromMs >= NO_BASE_TIP_HOURS * HOUR && inside && between && !overnight(fromMs, toMs, zone) && !sameHotelHandover(before, after, scope)) {
+      if (toMs - fromMs >= NO_BASE_TIP_HOURS * HOUR && inside && between && !overnight(fromMs, toMs, zone) && !sameHotelHandover(before, after, scope, moves)) {
         const planned = plannedMs(plans, fromMs, toMs) >= NO_BASE_PLANNED_SHARE * (toMs - fromMs);
         out.push({ before, after, fromMs, toMs, zone, city, estimated: estimatedEnds(before, after), planned, crossing });
       }

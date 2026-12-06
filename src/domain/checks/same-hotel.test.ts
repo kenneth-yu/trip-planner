@@ -157,6 +157,28 @@ describe("two back-to-back bookings at the same hotel (WP-121)", () => {
     expect(present(buildDays(view(separate)).find((d) => d.key === "2026-12-15")).summary).toBe("Check out of Hotel Kappa Ueno, fly SX11 to Osaka, check in at Hotel Tsubame Asakusa.");
   });
 
+  it("a flight out of the city between check-out and the next check-in is a move, not a handover, even when the next booking has no city", () => {
+    const toOsaka = flight(6, "SX11", "HND", "ITM", ["2026-12-15T12:00", TOKYO], ["2026-12-15T13:15", TOKYO]);
+    const items = [inbound, first(), toOsaka, extraNight("Hotel Kappa Ueno", { location: null }), home];
+    expect(roomTips(view(items))).toEqual([]);
+    expect(texts(view(items))).not.toContain(ROW);
+    expect(noBaseWindows({ ...view(items), perspective: { travelerIds: [], own: false } }).some((w) => w.before.id === id(3) && w.after.id === id(4))).toBe(false);
+    const othersOnly = [inbound, first({ travelerIds: [TRAVELERS.kenny] }), { ...toOsaka, travelerIds: [TRAVELERS.jacob] }, extraNight("Hotel Kappa Ueno", { location: null, travelerIds: [TRAVELERS.kenny] }), home];
+    expect(roomTips(view(othersOnly)).map((t) => t.itemIds)).toEqual([[id(3), id(4)]]);
+  });
+
+  it("a local transfer within the city between the bookings is not a move away", () => {
+    const taxi: Item = { ...flight(6, "Taxi", "HND", "HND", ["2026-12-15T12:00", TOKYO], ["2026-12-15T12:30", TOKYO]), type: "transfer", flight: undefined, location: null, transfer: { mode: "car", fromPlace: { city: "Tokyo" }, toPlace: { city: "Tokyo" } } };
+    const items = [inbound, first(), taxi, extraNight(), home];
+    expect(roomTips(view(items)).map((t) => t.itemIds)).toEqual([[id(3), id(4)]]);
+  });
+
+  it("in the whole-trip view an untagged booking is for everyone, so it matches one tagged with every traveller", () => {
+    const items = [inbound, first({ travelerIds: [] }), extraNight(), home];
+    expect(roomTips(view(items)).map((t) => t.itemIds)).toEqual([[id(3), id(4)]]);
+    expect(texts(view(items))).toEqual([ROW]);
+  });
+
   describe("who is on each booking", () => {
     const jacobOnly = { travelerIds: [TRAVELERS.jacob] };
     const kennyOnly = { travelerIds: [TRAVELERS.kenny] };

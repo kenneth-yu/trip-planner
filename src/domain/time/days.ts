@@ -7,6 +7,7 @@ import { direct, lookups, type Lookups } from "./lookups";
 import { leadMs, minutesMs } from "../timeline/travel-times";
 import { differentCities, sameCity } from "./places";
 import { propertyTitle, sameProperty } from "../places/property";
+import { sharesTraveler } from "../people/share";
 import type { Perspective } from "../people/personal";
 
 export interface Whereabouts {
@@ -255,10 +256,11 @@ export interface Handover {
 
 export type HandoverScope = "link" | "trip" | readonly string[];
 
-export function handoverScope(view: Pick<TripView, "permissions"> & { perspective?: Pick<Perspective, "travelerIds"> }, travelerIds?: readonly string[]): HandoverScope {
+export function handoverScope(view: Pick<TripView, "permissions" | "travelers"> & { perspective?: Pick<Perspective, "travelerIds"> }, travelerIds?: readonly string[]): HandoverScope {
   if (view.permissions.role === "link") return "link";
   const ids = travelerIds?.length ? travelerIds : (view.perspective?.travelerIds ?? []);
-  return ids.length ? ids : "trip";
+  if (ids.length) return ids;
+  return view.travelers.length ? view.travelers.map((t) => t.id) : "trip";
 }
 
 function travelersIn(stay: VisibleItem, scope: "trip" | readonly string[]): string {
@@ -272,17 +274,28 @@ function sameTravelers(a: VisibleItem, b: VisibleItem, scope: HandoverScope): bo
   return (scope === "trip" || on !== "") && on === travelersIn(b, scope);
 }
 
-export function sameHotelHandover(a: VisibleItem, b: VisibleItem, scope: HandoverScope, look: Lookups = direct): boolean {
+function movesAway(a: VisibleItem, b: VisibleItem, moves: VisibleItem[], look: Lookups): boolean {
+  const here = itemCity(a, look) ?? itemCity(b, look);
+  const [fromMs, toMs] = [look.ms(a.end), look.ms(b.start)];
+  return moves.some((m) => {
+    const startMs = look.ms(m.start);
+    if (startMs < fromMs || startMs > toMs || !sharesTraveler(m, a) || !sharesTraveler(m, b)) return false;
+    return !differentCities(cityBefore(m, look), here) && !sameCity(cityAfter(m, look), here);
+  });
+}
+
+export function sameHotelHandover(a: VisibleItem, b: VisibleItem, scope: HandoverScope, moves: VisibleItem[], look: Lookups = direct): boolean {
   if (a.type !== "stay" || b.type !== "stay" || look.ms(a.start) >= look.ms(b.start) || look.dateKey(a.end) !== look.dateKey(b.start)) return false;
-  return sameTravelers(a, b, scope) && !differentCities(itemCity(a, look), itemCity(b, look)) && sameProperty(a, b);
+  return sameTravelers(a, b, scope) && !differentCities(itemCity(a, look), itemCity(b, look)) && sameProperty(a, b) && !movesAway(a, b, moves, look);
 }
 
 export function sameHotelHandovers(items: VisibleItem[], scope: HandoverScope, look: Lookups = direct): Handover[] {
   const stays = items.filter((i) => i.type === "stay").sort((x, y) => look.ms(x.start) - look.ms(y.start));
+  const moves = items.filter(isMove);
   const taken = new Set<string>();
   const out: Handover[] = [];
   for (const after of stays) {
-    const before = stays.filter((s) => !taken.has(s.id) && sameHotelHandover(s, after, scope, look)).at(-1);
+    const before = stays.filter((s) => !taken.has(s.id) && sameHotelHandover(s, after, scope, moves, look)).at(-1);
     if (!before) continue;
     taken.add(before.id);
     out.push({ before, after });
