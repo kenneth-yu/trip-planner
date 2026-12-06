@@ -3,6 +3,7 @@ import { airportByCode, airportShortName, sameCity, type Airport } from "../time
 import type { TripView, VisibleItem } from "../visibility/project";
 import { durationText } from "./labels";
 import { smartKey, type SmartCheck } from "./types";
+import { sharesTraveler } from "../people/share";
 
 const MINUTE = 60_000;
 const MIN_SAME_KIND_MINUTES = 60;
@@ -11,7 +12,6 @@ const SEPARATE_BOOKINGS_MINUTES = 180;
 const AIRPORT_CHANGE_MINUTES = 240;
 const WINDOW_MS = 24 * 60 * MINUTE;
 
-const sharesTraveler = (a: VisibleItem, b: VisibleItem) => !a.travelerIds.length || !b.travelerIds.length || a.travelerIds.some((t) => b.travelerIds.includes(t));
 
 function codesOf(item: VisibleItem): Set<string> {
   return new Set(item.private.flatMap((p) => (p.confirmationCode ? [p.confirmationCode.trim().toUpperCase()] : [])));

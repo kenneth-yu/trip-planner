@@ -9,6 +9,7 @@ export const TIP_HIDDEN_FLASH: Record<TipKind, FlashKind> = {
   sleep: "tip_hidden_sleep",
   arrival: "tip_hidden_arrival",
   border: "tip_hidden_border",
+  same_room: "tip_hidden_same_room",
 };
 
 
@@ -25,6 +26,7 @@ export const FLASH_MESSAGE: Record<FlashKind, FlashMessage> = {
   tip_hidden_sleep: tipsOff("sleep"),
   tip_hidden_arrival: tipsOff("arrival"),
   tip_hidden_border: tipsOff("border"),
+  tip_hidden_same_room: tipsOff("same_room"),
 };
 
 export function flashText(message: FlashMessage): string {
@@ -40,4 +42,5 @@ export const FLASH_TEXT: Record<FlashKind, string> = {
   tip_hidden_sleep: flashText(FLASH_MESSAGE.tip_hidden_sleep),
   tip_hidden_arrival: flashText(FLASH_MESSAGE.tip_hidden_arrival),
   tip_hidden_border: flashText(FLASH_MESSAGE.tip_hidden_border),
+  tip_hidden_same_room: flashText(FLASH_MESSAGE.tip_hidden_same_room),
 };

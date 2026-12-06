@@ -41,7 +41,7 @@ describe("saving the Travel smarts section", () => {
   });
 
   it("turns off the listed kinds that are unchecked and the switch when it is unchecked", async () => {
-    const state = await saveTravelTipsAction(idle, form([["kind", "airport"], ["kind", "sleep"]]));
+    const state = await saveTravelTipsAction(idle, form([["kind", "airport"], ["kind", "sleep"], ["kind", "same_room"]]));
     expect(state).toEqual({ status: "saved" });
     expect(await loadTipPreferences(present(world.ctx), USERS.kenny.id)).toMatchObject({ tipsOn: false, kindsOff: ["bags"] });
   });
@@ -49,14 +49,14 @@ describe("saving the Travel smarts section", () => {
   it("reads the saved preferences first, so a kind the section does not list keeps its state", async () => {
     const ctx = present(world.ctx);
     await saveTipPreferences(ctx, USERS.kenny.id, { tipsOn: true, kindsOff: ["arrival", "border"] });
-    await saveTravelTipsAction(idle, form([["tipsOn", "on"], ["kind", "airport"], ["kind", "bags"], ["kind", "sleep"]]));
+    await saveTravelTipsAction(idle, form([["tipsOn", "on"], ["kind", "airport"], ["kind", "bags"], ["kind", "sleep"], ["kind", "same_room"]]));
     expect(await loadTipPreferences(ctx, USERS.kenny.id)).toMatchObject({ tipsOn: true, kindsOff: ["arrival", "border"] });
     await saveTravelTipsAction(idle, form([["tipsOn", "on"], ["kind", "bags"]]));
-    expect((await loadTipPreferences(ctx, USERS.kenny.id)).kindsOff).toEqual(["airport", "sleep", "arrival", "border"]);
+    expect((await loadTipPreferences(ctx, USERS.kenny.id)).kindsOff).toEqual(["airport", "sleep", "arrival", "border", "same_room"]);
   });
 
   it("ignores kinds that do not exist in the form", async () => {
-    await saveTravelTipsAction(idle, form([["tipsOn", "on"], ["kind", "airport"], ["kind", "bags"], ["kind", "sleep"], ["kind", "nonsense"]]));
+    await saveTravelTipsAction(idle, form([["tipsOn", "on"], ["kind", "airport"], ["kind", "bags"], ["kind", "sleep"], ["kind", "same_room"], ["kind", "nonsense"]]));
     expect((await loadTipPreferences(present(world.ctx), USERS.kenny.id)).kindsOff).toEqual([]);
   });
 
