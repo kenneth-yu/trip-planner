@@ -8,7 +8,8 @@ import { DateTime } from "../time/luxon";
 import { instantMs, localDateKey } from "../time/format";
 import { projectTrip, type VisibleItem } from "../visibility/project";
 import type { Item, Requester, TripAggregate } from "../types";
-import { CHECK_KINDS, FLIGHT_EXIT_MS, runChecks, type CheckKind, type Finding } from "./checks";
+import { wholeTripView } from "../people/personal";
+import { CHECK_KINDS, FLIGHT_EXIT_MS, liveFindings, runChecks, type CheckKind, type Finding } from "./checks";
 
 const OWNER: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: USERS.kenny.homeZone };
 const MINUTE = 60_000;
@@ -87,6 +88,36 @@ describe("warnings make sense (WP-98)", () => {
     const view = projectTrip(buildFixtureTrip(), OWNER);
     const start = Date.parse("2026-11-30T00:00:00Z");
     for (let now = start; now < Date.parse("2026-12-17T00:00:00Z"); now += 3 * 60 * MINUTE) expect(aboutThePast(view, now).map((f) => f.kind), new Date(now).toISOString()).toEqual([]);
+  });
+
+  it("a dismissal hides only its own warning and brings back everything held under it alone (WP-99)", () => {
+    const dismissals = (view: ReturnType<typeof projectTrip>, nowMs: number): Finding[] => {
+      const shown = runChecks(view, { nowMs });
+      const shownKeys = new Set(shown.map((s) => s.key));
+      const live = liveFindings(wholeTripView(view), { nowMs });
+      expect(shown.filter((s) => s.coveredBy?.some((k) => shownKeys.has(k))).map((s) => s.kind), "held under an open warning but shown").toEqual([]);
+      const revealed: Finding[] = [];
+      for (const f of shown) {
+        const after = runChecks(view, { nowMs, dismissedKeys: new Set([f.key]) });
+        const keys = new Set(after.map((a) => a.key));
+        expect(keys.has(f.key), f.kind).toBe(false);
+        expect(shown.filter((s) => s.key !== f.key && !keys.has(s.key)).map((s) => s.kind), `dismissing ${f.kind} hid another warning`).toEqual([]);
+        const open = new Set(live.filter((g) => g.key !== f.key).map((g) => g.key));
+        const heldOnlyByF = live.filter((g) => g.key !== f.key && g.coveredBy?.includes(f.key) && g.coveredBy.every((k) => k === f.key || !open.has(k)));
+        expect(heldOnlyByF.filter((g) => !keys.has(g.key)).map((g) => g.kind), `dismissing ${f.kind} left what it held hidden`).toEqual([]);
+        expect(after.filter((a) => !shownKeys.has(a.key) && !a.coveredBy?.includes(f.key)).map((a) => a.kind), `dismissing ${f.kind} brought back something it did not hold`).toEqual([]);
+        revealed.push(...after.filter((a) => !shownKeys.has(a.key)));
+      }
+      return revealed;
+    };
+    fc.assert(
+      fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), instantMsArb, (agg, viewer, now) => {
+        dismissals(projectTrip(agg, viewer), now);
+      }),
+      fcParams(60),
+    );
+    const december = dismissals(projectTrip(buildFixtureTrip(), OWNER), FIXTURE_TODAY_MS);
+    expect(december.map((f) => f.sentence)).toEqual(["Probably 3 hours with no room on Sun Dec 6: check-out at 11:00am, check-in from 2:00pm."]);
   });
 
   describe("metamorphic: late arrival", () => {

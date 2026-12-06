@@ -1,6 +1,6 @@
 import { DateTime } from "../time/luxon";
 import type { TripView, VisibleItem } from "../visibility/project";
-import { cityAfter, cityBefore, itemCity, whereAt } from "../time/days";
+import { cityAfter, cityBefore, itemCity, whereAt, type Whereabouts } from "../time/days";
 import { flightCities } from "../time/flight-card";
 import { formatClock, formatDayHeader, formatShortDate, fromLocal, instantMs, localDateKey, toLocal } from "../time/format";
 import { lookups, type Lookups } from "../time/lookups";
@@ -216,6 +216,13 @@ function groundAround(flying: VisibleItem | undefined, night: string, look: Look
   return null;
 }
 
+function beforeFirstArrival(where: Whereabouts, items: VisibleItem[], flights: VisibleItem[], bedTime: number, look: Lookups): { city: string | null; zone: Zone } | null {
+  if (where.kind !== "ground" || where.city !== null) return null;
+  if (items.some((i) => (i.type === "flight" || i.type === "transfer") && look.ms(i.end) <= bedTime)) return null;
+  const next = flights.find((f) => look.ms(f.start) > bedTime);
+  return next ? { city: flightCities(next).from, zone: next.start.zone } : null;
+}
+
 export function nightStatuses(view: Pick<TripView, "items" | "homeZone">): NightStatus[] {
   const look = lookups();
   const items = [...view.items].sort(byStart);
@@ -230,11 +237,11 @@ export function nightStatuses(view: Pick<TripView, "items" | "homeZone">): Night
   const stop = localDateKey(lastDeparture.start);
   while (d.toISODate() < stop) {
     const night = d.toISODate();
-    const landed = flights.filter((f) => look.dateKey(f.end) <= night).at(-1);
+    const landed = flights.filter((f) => look.dateKey(f.start) <= night && look.dateKey(f.end) <= night).at(-1);
     const zone = landed ? landed.end.zone : firstLanding.start.zone;
     const bedTime = DateTime.fromISO(`${night}T23:30`, { zone }).toMillis();
     const where = whereAt(bedTime, items, view.homeZone, look);
-    const ground = groundAround(flights.find((f) => look.ms(f.start) <= bedTime && bedTime < look.ms(f.end)), night, look);
+    const ground = groundAround(flights.find((f) => look.ms(f.start) <= bedTime && bedTime < look.ms(f.end)), night, look) ?? beforeFirstArrival(where, items, flights, bedTime, look);
     const covered = stayNights.some((n) => n.includes(night));
     if (ground) out.push({ night, ...ground, state: covered ? "covered" : "open" });
     else out.push({ night, city: where.city, zone: where.kind === "air" ? zone : where.zone, state: covered ? "covered" : where.kind === "air" ? "air" : "open" });
@@ -274,16 +281,30 @@ export function nowhereToSleep(view: PersonalTripView): Finding[] {
     }));
 }
 
+function moveInside(view: PersonalTripView, before: VisibleItem, after: VisibleItem): boolean {
+  const [from, to] = [itemCity(before), itemCity(after)];
+  const inside = (m: VisibleItem) => isMove(m) && instantMs(m.start) >= instantMs(before.end) && instantMs(m.end) <= instantMs(after.start);
+  const forOthers = (m: VisibleItem) => m.booked && m.status === "confirmed" && cityBefore(m) === from && cityAfter(m) === to;
+  return view.items.some(inside) || view.notYours.some((m) => inside(m) && forOthers(m));
+}
+
 export function noBaseGap(view: PersonalTripView): Finding[] {
   return noBaseWindows(view)
     .filter(isNoBaseCheck)
-    .map((w) => ({
-      key: findingKey("no_base_gap", [w.before, w.after]),
-      kind: "no_base_gap" as const,
-      sentence: noBaseSentence(w),
-      itemIds: [w.before.id, w.after.id],
-      actions: noBaseActions(view.permissions.canEdit, view.trip.id, { before: w.before, after: w.after, city: w.city, ...noBaseLocal(w) }),
-    }));
+    .flatMap((w) => {
+      const change = findingKey("city_change_no_transport", [w.before, w.after]);
+      if (w.crossing && moveInside(view, w.before, w.after)) return [];
+      return [
+        {
+          key: findingKey("no_base_gap", [w.before, w.after]),
+          kind: "no_base_gap" as const,
+          sentence: noBaseSentence(w),
+          itemIds: [w.before.id, w.after.id],
+          actions: noBaseActions(view.permissions.canEdit, view.trip.id, { before: w.before, after: w.after, city: w.city, ...noBaseLocal(w) }),
+          ...(w.crossing ? { coveredBy: [change] } : {}),
+        },
+      ];
+    });
 }
 
 export function airportSwitch(view: TripView): Finding[] {
@@ -556,10 +577,14 @@ export interface CheckOptions {
   extra?: Finding[];
 }
 
-export function allFindings(view: PersonalTripView, opts: CheckOptions): Finding[] {
+export function liveFindings(view: PersonalTripView, opts: Pick<CheckOptions, "nowMs" | "extra">): Finding[] {
   if (!view.permissions.canSeeDeadlines) return [];
   const items = new Map(view.items.map((i) => [i.id, i]));
-  const all = [...CHECKS.flatMap((c) => c(view)), ...(opts.extra ?? [])].filter((f) => !isOver(f, items, opts.nowMs));
+  return [...CHECKS.flatMap((c) => c(view)), ...(opts.extra ?? [])].filter((f) => !isOver(f, items, opts.nowMs));
+}
+
+export function allFindings(view: PersonalTripView, opts: CheckOptions): Finding[] {
+  const all = liveFindings(view, opts);
   const open = new Set(all.filter((f) => !opts.dismissedKeys?.has(f.key)).map((f) => f.key));
   return all.filter((f) => !f.coveredBy?.some((key) => open.has(key)));
 }
