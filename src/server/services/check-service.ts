@@ -56,7 +56,7 @@ async function dismissedKeys(db: DbOrTx, tripId: string): Promise<Set<string>> {
 export const dismissedCheckKeys = cache((ctx: ServiceContext, tripId: string) => dismissedKeys(ctx.db, tripId));
 
 async function findingsFor(ctx: ServiceContext, view: PersonalTripView, requester: Requester, dismissed: Set<string>): Promise<OpenCheck[]> {
-  return withAnchors(view.trip.id, allFindings(view, { dismissedKeys: dismissed, extra: await disagreementFindings(ctx, view.trip.id, requester) }));
+  return withAnchors(view.trip.id, allFindings(view, { nowMs: ctx.now().getTime(), dismissedKeys: dismissed, extra: await disagreementFindings(ctx, view.trip.id, requester) }));
 }
 
 async function readChecks(ctx: ServiceContext, view: PersonalTripView, requester: Requester): Promise<CheckState> {
@@ -105,8 +105,8 @@ export async function findAnchored(view: TripView, anchor: string, find: AnchorF
   return undefined;
 }
 
-function anchoredFindings(tripId: string, dismissed: Set<string>, extra: Finding[]): AnchorFinder {
-  return (view) => withAnchors(tripId, allFindings(view, { dismissedKeys: dismissed, extra }));
+function anchoredFindings(tripId: string, nowMs: number, dismissed: Set<string>, extra: Finding[]): AnchorFinder {
+  return (view) => withAnchors(tripId, allFindings(view, { nowMs, dismissedKeys: dismissed, extra }));
 }
 
 export async function visibleFindings(ctx: ServiceContext, view: PersonalTripView, requester: Requester): Promise<Finding[]> {
@@ -121,7 +121,7 @@ export async function dismissCheck(ctx: ServiceContext, tripId: string, requeste
     assertCanEditTrip(agg, requester);
     const parsed = CheckAnchor.safeParse(anchor);
     const dismissed = await dismissedKeys(tx, tripId);
-    const target = parsed.success ? await findAnchored(projectTrip(agg, requester), parsed.data, anchoredFindings(tripId, dismissed, extra)) : undefined;
+    const target = parsed.success ? await findAnchored(projectTrip(agg, requester), parsed.data, anchoredFindings(tripId, ctx.now().getTime(), dismissed, extra)) : undefined;
     if (!target) throw new CheckGone();
     await tx
       .insert(t.checkDismissals)
@@ -135,7 +135,7 @@ export async function restoreCheck(ctx: ServiceContext, tripId: string, requeste
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
   if (!parsed.success) throw new CheckGone();
-  const finder = anchoredFindings(tripId, await dismissedKeys(ctx.db, tripId), await disagreementFindings(ctx, tripId, requester));
+  const finder = anchoredFindings(tripId, ctx.now().getTime(), await dismissedKeys(ctx.db, tripId), await disagreementFindings(ctx, tripId, requester));
   const target = await findAnchored(projectTrip(agg, requester), parsed.data, finder);
   if (!target) throw new CheckGone();
   await ctx.db.delete(t.checkDismissals).where(and(eq(t.checkDismissals.tripId, tripId), eq(t.checkDismissals.checkKey, target.key)));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFixtureTrip, byTitle, fixtureItem, TRIP_ID, USERS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, byTitle, fixtureItem, TRIP_ID, USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { fromLocal } from "../time/format";
 import { projectTrip, type TripView, type VisibleItem } from "../visibility/project";
 import type { Requester } from "../types";
@@ -23,7 +23,7 @@ const kenny: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: NY 
 const viewerId = "00000000-0000-4000-8100-000000000c01";
 
 function findingsFor(agg = buildFixtureTrip(), requester: Requester = kenny): Finding[] {
-  return runChecks(projectTrip(agg, requester));
+  return runChecks(projectTrip(agg, requester), { nowMs: FIXTURE_TODAY_MS });
 }
 
 function ofKind(findings: Finding[], kind: CheckKind): Finding {
@@ -116,7 +116,10 @@ describe("one fix and one worded dismiss for every kind", () => {
   });
 
   it("late arrival edits the check in time and dismisses with I told them", () => {
-    const f = ofKind(findingsFor(), "late_arrival");
+    const agg = buildFixtureTrip();
+    const spa = fixtureItem(agg, byTitle("Head spa"));
+    spa.start = fromLocal("2026-12-02T15:10", "Asia/Tokyo");
+    const f = ofKind(findingsFor(agg), "late_arrival");
     expect(labels(f.actions)).toEqual(["Edit check-in"]);
     expect(link(f.actions.fixes[0])).toBe(`/trips/${TRIP_ID}/items/${f.itemIds[0]}/edit?focus=start`);
     expect(f.actions.dismissLabel).toBe("I told them");
@@ -207,7 +210,7 @@ describe("who gets actions", () => {
   }
 
   it("a viewer who sees deadlines gets the sentences with no question, fix or dismiss", () => {
-    const found = runChecks(viewerView());
+    const found = runChecks(viewerView(), { nowMs: FIXTURE_TODAY_MS });
     expect(found.length).toBeGreaterThan(0);
     for (const f of found) {
       expect(f.actions).toEqual({ fixes: [], dismissLabel: null });
@@ -218,7 +221,7 @@ describe("who gets actions", () => {
   it("every delete names an item the person can see", () => {
     const view = projectTrip(buildFixtureTrip(), kenny);
     const seen = new Set(view.items.map((i) => i.id));
-    for (const f of runChecks(view)) for (const fix of f.actions.fixes) if (fix.kind === "apply") expect(seen.has(fix.op.itemId)).toBe(true);
+    for (const f of runChecks(view, { nowMs: FIXTURE_TODAY_MS })) for (const fix of f.actions.fixes) if (fix.kind === "apply") expect(seen.has(fix.op.itemId)).toBe(true);
   });
 
   it("a stay hidden from this person never shows up in a delete label", () => {
@@ -226,7 +229,7 @@ describe("who gets actions", () => {
     const airbnb = fixtureItem(agg, byTitle("Airbnb"));
     airbnb.visibility = "only_me";
     airbnb.createdBy = USERS.jacob.id;
-    const found = runChecks(projectTrip(agg, kenny));
+    const found = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS });
     expect(JSON.stringify(found)).not.toContain("Airbnb");
   });
 });

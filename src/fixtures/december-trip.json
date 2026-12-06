@@ -230,8 +230,7 @@
       "Different airport: land NRT Dec 13, depart HND Dec 15",
       "City change with no transport: Hong Kong to Shenzhen, Dec 6",
       "City change with no transport: Shenzhen to Hong Kong, Dec 10",
-      "Records disagree: CX509 departure 8:50am vs 9:00am (until resolved in the inbox)",
-      "Late arrival: head spa ends 9pm, Hotel Resol late arrival cutoff 9pm"
+      "Records disagree: CX509 departure 8:50am vs 9:00am (until resolved in the inbox)"
     ],
 
     "notConflicts": [

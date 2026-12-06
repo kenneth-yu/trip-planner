@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { present } from "@/testing/present";
 import { buildDemoTrip, PACKED_TRIP } from "@/fixtures/demo-trips";
-import { USERS } from "@/fixtures/december-trip";
+import { USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { arrangeRows, checkSources, tipSources } from "@/domain/smarts/rows";
 import { smartTips } from "@/domain/smarts/tips";
 import { runChecks } from "@/domain/checks/checks";
@@ -26,7 +26,7 @@ function slippedView() {
   const start = fromLocal("2027-03-09T06:30", "Asia/Tokyo");
   const moved: Item = { ...dinner, start, end: { at: new Date(Date.parse(start.at) + length).toISOString(), zone: "Asia/Tokyo" } };
   const view = projectTrip({ ...packed, items: packed.items.map((i) => (i.id === moved.id ? moved : i)) }, owner);
-  const findings = runChecks(view).map((f) => ({ ...f, anchor: "a".repeat(16) }));
+  const findings = runChecks(view, { nowMs: FIXTURE_TODAY_MS }).map((f) => ({ ...f, anchor: "a".repeat(16) }));
   return { view, moved, smart: { rows: arrangeRows([...checkSources(findings), ...tipSources(smartTips(view).map((t) => ({ ...t, anchor: "b".repeat(16) })))]), showIntro: false } };
 }
 

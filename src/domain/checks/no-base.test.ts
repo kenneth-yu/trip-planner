@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFixtureTrip, byFlight, byTitle, fixtureItem, TRAVELERS, USERS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, byFlight, byTitle, fixtureItem, TRAVELERS, USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
 import { fromLocal } from "../time/format";
 import type { Item, Requester, TripAggregate } from "../types";
@@ -81,7 +81,7 @@ function trip(items: Item[]): TripAggregate {
 
 const view = (items: Item[], who: Requester = kenny): TripView => projectTrip(trip(items), who);
 const mine = (items: Item[], who: Requester = kenny) => personalView(view(items, who)).mine;
-const gaps = (items: Item[], who: Requester = kenny): Finding[] => allFindings(mine(items, who)).filter((f) => f.kind === "no_base_gap");
+const gaps = (items: Item[], who: Requester = kenny): Finding[] => allFindings(mine(items, who), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "no_base_gap");
 const sentences = (items: Item[], who: Requester = kenny) => gaps(items, who).map((f) => f.sentence);
 
 const inbound = flight(1, "CX841", "JFK", "HKG", ["2027-01-15T09:00", NY], ["2027-01-16T14:00", HK]);
@@ -239,7 +239,7 @@ describe("padding around travel", () => {
 describe("overnight is the nowhere to sleep check's", () => {
   it("a check-out followed by a flight after midnight raises no no-base check", () => {
     const late = flight(2, "CX845", "HKG", "JFK", ["2027-01-28T03:00", HK], ["2027-01-28T07:00", NY]);
-    const found = allFindings(mine([inbound, late, hotel()]));
+    const found = allFindings(mine([inbound, late, hotel()]), { nowMs: FIXTURE_TODAY_MS });
     expect(found.filter((f) => f.kind === "no_base_gap")).toEqual([]);
     expect(found.some((f) => f.kind === "nowhere_to_sleep")).toBe(true);
   });
@@ -280,14 +280,14 @@ describe("per traveler", () => {
   it("a stay only Jacob is on makes a window for Jacob, not for Kenny", () => {
     const items = [inbound, shared, jacobs, kennys, back];
     const v = view(items);
-    expect(allFindings(viewFor(v, [TRAVELERS.kenny])).filter((f) => f.kind === "no_base_gap")).toEqual([]);
-    expect(allFindings(viewFor(v, [TRAVELERS.jacob])).filter((f) => f.kind === "no_base_gap").map((f) => f.sentence)).toEqual([
+    expect(allFindings(viewFor(v, [TRAVELERS.kenny]), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "no_base_gap")).toEqual([]);
+    expect(allFindings(viewFor(v, [TRAVELERS.jacob]), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "no_base_gap").map((f) => f.sentence)).toEqual([
       "4 hours with no room on Wed Jan 20: check-out at 11:00am, check-in from 3:00pm.",
     ]);
   });
 
   it("the whole trip view lists that window once", () => {
-    const found = runChecks(view([inbound, shared, jacobs, back])).filter((f) => f.kind === "no_base_gap");
+    const found = runChecks(view([inbound, shared, jacobs, back]), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "no_base_gap");
     expect(found.map((f) => f.sentence)).toEqual(["4 hours with no room on Wed Jan 20: check-out at 11:00am, check-in from 3:00pm."]);
     expect(noBaseWindows(wholeTripView(view([inbound, shared, jacobs, back]))).filter(isNoBaseCheck)).toHaveLength(1);
   });
@@ -296,24 +296,24 @@ describe("per traveler", () => {
 describe("dismissing", () => {
   it("I have a plan for it hides the check until the stay or the flight changes", () => {
     const items = [inbound, home("2027-01-27T22:55"), hotel()];
-    const [found] = runChecks(view(items)).filter((f) => f.kind === "no_base_gap");
+    const [found] = runChecks(view(items), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "no_base_gap");
     const dismissed = new Set([present(found).key]);
-    expect(runChecks(view(items), { dismissedKeys: dismissed }).filter((f) => f.kind === "no_base_gap")).toEqual([]);
+    expect(runChecks(view(items), { nowMs: FIXTURE_TODAY_MS, dismissedKeys: dismissed }).filter((f) => f.kind === "no_base_gap")).toEqual([]);
     const edited = [inbound, home("2027-01-27T22:55"), hotel({ updatedAt: "2027-01-01T00:00:00.000Z" })];
-    expect(runChecks(view(edited), { dismissedKeys: dismissed }).filter((f) => f.kind === "no_base_gap")).toHaveLength(1);
+    expect(runChecks(view(edited), { nowMs: FIXTURE_TODAY_MS, dismissedKeys: dismissed }).filter((f) => f.kind === "no_base_gap")).toHaveLength(1);
   });
 
   it("viewers see the sentence with nothing to press", () => {
     const agg = trip([inbound, home("2027-01-27T22:55"), hotel()]);
     agg.trip = { ...agg.trip, viewersSeeDeadlines: true };
     agg.memberships.push({ tripId: agg.trip.id, userId: "user-mom", role: "viewer" });
-    const [found] = runChecks(projectTrip(agg, { kind: "member", userId: "user-mom", homeZone: NY })).filter((f) => f.kind === "no_base_gap");
+    const [found] = runChecks(projectTrip(agg, { kind: "member", userId: "user-mom", homeZone: NY }), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "no_base_gap");
     expect(present(found).actions).toEqual({ fixes: [], dismissLabel: null });
   });
 });
 
 describe("the December fixture", () => {
-  const found = runChecks(projectTrip(buildFixtureTrip(), kenny)).filter((f) => f.kind === "no_base_gap").map((f) => f.sentence);
+  const found = runChecks(projectTrip(buildFixtureTrip(), kenny), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "no_base_gap").map((f) => f.sentence);
 
   it("Dec 15: check-out 11:00am, NH160 at 10:55pm from Haneda raises the check", () => {
     expect(found).toContain("Probably 8 hours with no room on Tue Dec 15: check-out at 11:00am, be at the airport by 7:55pm.");

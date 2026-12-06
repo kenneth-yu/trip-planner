@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFixtureTrip, USERS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { CHECK_KINDS, runChecks } from "../checks/checks";
 import { recordsDisagreeActions } from "../checks/actions";
 import { TIP_KINDS } from "../smarts/kinds";
@@ -39,7 +39,7 @@ describe("every flag the app shows can be dismissed", () => {
   });
 
   it("the buttons an editor sees use these words, so the table cannot drift from the page", () => {
-    const found = runChecks(projectTrip(buildFixtureTrip(), { kind: "member", userId: USERS.kenny.id, homeZone: USERS.kenny.homeZone }));
+    const found = runChecks(projectTrip(buildFixtureTrip(), { kind: "member", userId: USERS.kenny.id, homeZone: USERS.kenny.homeZone }), { nowMs: FIXTURE_TODAY_MS });
     expect(found.length).toBeGreaterThan(0);
     for (const f of found) expect(f.actions.dismissLabel, f.kind).toBe(CHECK_DISMISS[f.kind].label);
     expect(recordsDisagreeActions("t", "e").dismissLabel).toBe(CHECK_DISMISS.records_disagree.label);

@@ -7,6 +7,7 @@ import { buildDays } from "../time/days";
 import { buildDeadlineLines } from "../deadlines/deadlines";
 import { projectTrip } from "../visibility/project";
 import { buildTripGrid, dayStrip, upNext } from "./trip-grid";
+import { FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 
 const json = (x: unknown) => JSON.stringify(x);
 const withNow = fc.tuple(scenario, instantMsArb);
@@ -54,7 +55,7 @@ describe("view builders for any requester", () => {
         for (const item of view.items) expect(placed.has(item.id)).toBe(true);
         expect(days.flatMap((d) => d.entries.filter((e) => e.kind === "busy"))).toHaveLength(view.busy.length);
         expect(view.busy.map((b) => [b.start.at, b.end.at])).toEqual(expectedBusyIntervals(agg, requester));
-        expect(runChecks(view).filter((f) => f.kind === "busy_overlap").length).toBeLessThanOrEqual(view.busy.length * Math.max(view.items.length, 1));
+        expect(runChecks(view, { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "busy_overlap").length).toBeLessThanOrEqual(view.busy.length * Math.max(view.items.length, 1));
       }),
       fcParams(300),
     );

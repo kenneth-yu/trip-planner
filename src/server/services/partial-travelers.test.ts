@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import * as t from "../db/schema";
-import { TRIP_ID, USERS, fixture, fixtureUuid } from "@/fixtures/december-trip";
+import { TRIP_ID, USERS, fixture, fixtureUuid, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
 import type { Requester } from "@/domain/types";
 import { personalView, perspectives, withNames } from "@/domain/people/personal";
@@ -141,7 +141,7 @@ describe("checks run in your own view", () => {
     const { ctx } = await withLwin();
     await asiaTrip(ctx);
     const lwinView = await getTripView(ctx, TRIP_ID, lwin);
-    const nights = allFindings(personalView(lwinView).mine).filter((f) => f.kind === "nowhere_to_sleep").map((f) => f.sentence);
+    const nights = allFindings(personalView(lwinView).mine, { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "nowhere_to_sleep").map((f) => f.sentence);
     expect(nights).toEqual(["Nowhere booked for the night of Dec 11 in Hong Kong.", "Nowhere booked for the night of Dec 12 in Hong Kong."]);
   });
 });
@@ -174,7 +174,7 @@ describe("I'm staying here", () => {
     const kennyView = await getTripView(ctx, TRIP_ID, kenny);
     const labels = (findings: Finding[]) => findings.filter((f) => f.kind === "nowhere_to_sleep").map((f) => f.actions.fixes.map((x) => x.label));
     const lwinsPerspective = present([...perspectives(kennyView)].find((p) => p.perspective.travelerIds.includes(LWIN_TRAVELER)));
-    expect(labels(allFindings(lwinsPerspective))).toEqual([["Add a stay"], ["Add a stay"]]);
+    expect(labels(allFindings(lwinsPerspective, { nowMs: FIXTURE_TODAY_MS }))).toEqual([["Add a stay"], ["Add a stay"]]);
     const cx712 = present(kennyView.items.find((i) => i.flight?.flightNumber === "CX712"));
     const onLwinsPage = labels((await loadAttention(ctx, kennyView, kenny, cx712)).findings);
     expect(onLwinsPage).toEqual([["Add a stay"], ["Add a stay"]]);
