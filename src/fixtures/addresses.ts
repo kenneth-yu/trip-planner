@@ -6,9 +6,9 @@ export interface CorpusAddress {
 
 export const ADDRESS_CORPUS: readonly CorpusAddress[] = [
   { address: "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong", city: "Hong Kong", zone: "Asia/Hong_Kong" },
-  { address: "Onward Building, 528 Nathan Road, Kowloon, Hong Kong", city: "Hong Kong", zone: "Asia/Hong_Kong" },
+  { address: "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong", city: "Hong Kong", zone: "Asia/Hong_Kong" },
   { address: "Eaton HK, 380 Nathan Road, Yau Ma Tei, Kowloon, Hong Kong", city: "Hong Kong", zone: "Asia/Hong_Kong" },
-  { address: "528 Nathan Road, Yau Ma Tei, Hong Kong SAR", city: "Hong Kong", zone: "Asia/Hong_Kong" },
+  { address: "380 Nathan Road, Yau Ma Tei, Hong Kong SAR", city: "Hong Kong", zone: "Asia/Hong_Kong" },
   { address: "The Langham, 8 Peking Road, Tsim Sha Tsui, Kowloon, Hong Kong", city: "Hong Kong", zone: "Asia/Hong_Kong" },
   { address: "Mandarin Oriental, 5 Connaught Road Central, Central, Hong Kong", city: "Hong Kong", zone: "Asia/Hong_Kong" },
   { address: "Jantzen Tailor, 25-27 Des Voeux Road Central, Central, Hong Kong", city: "Hong Kong", zone: "Asia/Hong_Kong" },

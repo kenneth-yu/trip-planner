@@ -44,12 +44,13 @@ export function TripGridView({ grid, dayHref, itemHref, selectedKey, checkHref }
         <span className={`${styles.rowLabel} ${styles.bandSleep}`} style={{ gridRow: rows.sleep }}>Sleeping in</span>
         {grid.sleep.map((s) => (
           <div key={s.key} className={styles.sleep} style={{ gridColumn: halves(s), gridRow: rows.sleep }}>
-            <a className={`${styles.block} ${grid.sleep.some((o) => o.end === s.start) ? styles.joinStart : ""} ${grid.sleep.some((o) => o.start === s.end) ? styles.joinEnd : ""} ${s.cityIndex === null ? styles.noCity : CITY[s.cityIndex % CITY.length]} ${s.draft ? styles.draft : ""}`} href={s.stayId && itemHref ? itemHref(s.stayId) : dayHref(grid.days[s.from].key)} title={s.draft ? `${s.label}. Not booked yet` : s.label}>
+            <a className={`${styles.block} ${grid.sleep.some((o) => o.end === s.start) ? styles.joinStart : ""} ${grid.sleep.some((o) => o.start === s.end) ? styles.joinEnd : ""} ${s.cityIndex === null ? styles.noCity : CITY[s.cityIndex % CITY.length]} ${s.draft || s.unsure ? styles.draft : ""}`} href={s.stayId && itemHref ? itemHref(s.stayId) : dayHref(grid.days[s.from].key)} title={s.draft ? `${s.label}. Not booked yet` : s.label}>
               <b>{s.where}</b>
               <span className={styles.srOnly}>{`, ${s.dates}, `}</span>
               <span>
                 {s.nights} night{s.nights === 1 ? "" : "s"}
                 {s.city && `, ${s.stays.join(" and ")}`}
+                {s.unsure && ", not sure yet"}
               </span>
             </a>
           </div>

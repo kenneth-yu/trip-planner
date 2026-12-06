@@ -31,6 +31,8 @@ Standards we cite: WCAG 2.2 AA as the floor; Nielsen's ten heuristics; Apple HIG
 | Codes, seats, phone, price | the item's details page, one tap from any row | never on rows, grid or Up next | never |
 | Home time | none | small and secondary, after the local time, only where the place's zone differs from home (DESIGN.md, Event row); the day name only when the home date differs | never |
 | Past days | a tap on the folded day | no | at the end of each local day they fold |
+| Past nights in Sleeping in (WP-98) | none | during the trip, a past night with nothing booked is blank: it needs no decision, so no "Need a bed", and a past "On the plane" night is blank too. Nights from today on (or from the first night, before the trip) always show a stay, "On the plane" or "Need a bed" | the night passes |
+| A night covered only by a stay in "Not sure yet" (WP-98) | none | drawn in Sleeping in in the stay's city and colour, with a dashed outline and "not sure yet" in its text, title and accessible name; Trip at a glance adds "not sure yet" after the city. Never the no-city look, which means "we can't tell which city" | the stay is confirmed or removed |
 | "Added" marker | none | on the row just added | the next navigation |
 | "Saved", "Deleted", "You joined as an editor." | none | once, at the top, `role="status"` | the next navigation or tap |
 | Invite link | none | once, right after it is made | the page is left: it can never be shown again |

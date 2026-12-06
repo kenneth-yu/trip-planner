@@ -15,7 +15,7 @@ const VARIANT_STAYS = [
   { name: "Hotel Resol Ueno", place: "Hotel Resol Ueno, 7-2-9 Ueno, Taito-ku, Tokyo 110-0005, Japan", checkIn: "2027-12-02", checkOut: "2027-12-05" },
   { name: "Stanford Hotel", place: "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong", checkIn: "2027-12-05", checkOut: "2027-12-06" },
   { name: "Mumian Hotel Luohu", place: "No.1001 Baoan South Road, Luohu District, Shenzhen, China 518001", checkIn: "2027-12-06", checkOut: "2027-12-10" },
-  { name: "Airbnb, 528 Nathan Road", place: "Onward Building, 528 Nathan Road, Kowloon, Hong Kong", checkIn: "2027-12-10", checkOut: "2027-12-13" },
+  { name: "Cordis Hong Kong", place: "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong", checkIn: "2027-12-10", checkOut: "2027-12-13" },
   { name: "Hotel Resol Ueno", place: "Hotel Resol Ueno, 7-2-9 Ueno, Taito-ku, Tokyo 110-0005, Japan", checkIn: "2027-12-13", checkOut: "2027-12-15" },
 ];
 const VARIANT_FLIGHTS = [
@@ -37,8 +37,8 @@ async function boxOf(locator: Locator): Promise<Box> {
   return { x: b?.x ?? 0, y: b?.y ?? 0, right: (b?.x ?? 0) + (b?.width ?? 0), title: (await locator.getAttribute("title")) ?? "" };
 }
 
-function todayInNewYork(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+function todayWhereTheDateIsFurthestAhead(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Kiritimati" }).format(new Date());
 }
 
 async function sleepingIn(page: Page): Promise<{ blocks: Box[]; marks: Box[]; days: { key: string; box: Box }[] }> {
@@ -58,7 +58,7 @@ const dates = (title: string) => /(\w{3} \w{3} \d+) to (\w{3} \w{3} \d+)/.exec(t
 async function expectNightsAccounted(page: Page, label: string): Promise<void> {
   const { blocks, marks, days } = await sleepingIn(page);
   expect(days.length, `${label}: the grid has day columns`).toBeGreaterThan(1);
-  const today = todayInNewYork();
+  const today = todayWhereTheDateIsFurthestAhead();
   for (let i = 0; i + 1 < days.length; i++) {
     const boundary = days[i].box.right;
     const over = [...blocks, ...marks].filter((b) => b.x < boundary - 1 && b.right > boundary + 1);

@@ -228,7 +228,7 @@ export function shapedTrip(spec: ShapeSpec): TripAggregate {
     };
   });
   const memberships: Membership[] = USERS.map((userId, j) => ({ tripId: SHAPED_TRIP_ID, userId, role: present(ROLES[j]) }));
-  const travelers: Traveler[] = TRAVELERS.map((id, j) => ({ id, tripId: SHAPED_TRIP_ID, name: j === 0 ? "Kenneth Yu" : "Jacob Feldman", userId: present(USERS[j]) }));
+  const travelers: Traveler[] = TRAVELERS.map((id, j) => ({ id, tripId: SHAPED_TRIP_ID, name: j === 0 ? "Traveller One" : "Traveller Two", userId: present(USERS[j]) }));
   return {
     trip: { id: SHAPED_TRIP_ID, name: "Shaped trip", ownerId: present(USERS[0]), viewersSeeDeadlines: true, createdAt: "2026-11-01T00:00:00.000Z", updatedAt: "2026-11-01T00:00:00.000Z" },
     memberships,
