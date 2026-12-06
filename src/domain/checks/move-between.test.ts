@@ -112,3 +112,93 @@ describe("one rule for a move between two stays (WP-116)", () => {
     expect(cityChanges(withItems(buildFixtureTrip(), hidden), "jacob")).toContain(SHENZHEN_TO_HONG_KONG);
   });
 });
+
+describe("the move must bring you into the next stay's city for that stay (WP-116, round 2)", () => {
+  const HONG_KONG = "Asia/Hong_Kong";
+  const dayTripFromHongKong = (change: Partial<Item> = {}) => [
+    train("Hong Kong", "Shenzhen", "2026-12-11T09:00", "2026-12-11T10:00", HONG_KONG, change),
+    train("Shenzhen", "Hong Kong", "2026-12-11T18:00", "2026-12-11T19:00", SHENZHEN, change),
+  ];
+
+  it("a day trip from Hong Kong to Shenzhen and back on Dec 11, with nothing booked on Dec 10, leaves the Dec 10 change showing", () => {
+    expect(cityChanges(withItems(buildFixtureTrip(), ...dayTripFromHongKong()))).toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("the same day trip booked only for Kenny leaves Lwin's Dec 10 change showing", () => {
+    const forKenny = { travelerIds: [TRAVELERS.kenny], booked: true, status: "confirmed" as const };
+    expect(cityChanges(withItems(withLwin(), ...dayTripFromHongKong(forKenny)), "lwin")).toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("a train to Hong Kong on Dec 10 still covers the change when a one-way train back to Shenzhen follows on Dec 12", () => {
+    const back = train("Hong Kong", "Shenzhen", "2026-12-12T10:00", "2026-12-12T11:00", HONG_KONG);
+    expect(cityChanges(withItems(buildFixtureTrip(), directTrain(), back))).not.toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("a train to Hong Kong on Dec 10 still covers the change with a day trip from Hong Kong on Dec 11 after it", () => {
+    expect(cityChanges(withItems(buildFixtureTrip(), directTrain(), ...dayTripFromHongKong()))).not.toContain(SHENZHEN_TO_HONG_KONG);
+  });
+});
+
+describe("moves booked for others count only as one direct move (WP-101, WP-116 round 2)", () => {
+  const confirmedFor = (traveler: string) => ({ travelerIds: [traveler], booked: true, status: "confirmed" as const });
+
+  it("Kenny's train to Guangzhou and Jacob's train from Guangzhou to Hong Kong do not cover Lwin's change", () => {
+    const legs = [
+      train("Shenzhen", "Guangzhou", "2026-12-10T12:00", "2026-12-10T12:45", SHENZHEN, confirmedFor(TRAVELERS.kenny)),
+      train("Guangzhou", "Hong Kong", "2026-12-10T13:30", "2026-12-10T15:30", SHENZHEN, confirmedFor(TRAVELERS.jacob)),
+    ];
+    expect(cityChanges(withItems(withLwin(), ...legs), "lwin")).toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("two legs for the same other traveller are not chained either", () => {
+    const legs = [
+      train("Shenzhen", "Guangzhou", "2026-12-10T12:00", "2026-12-10T12:45", SHENZHEN, confirmedFor(TRAVELERS.kenny)),
+      train("Guangzhou", "Hong Kong", "2026-12-10T13:30", "2026-12-10T15:30", SHENZHEN, confirmedFor(TRAVELERS.kenny)),
+    ];
+    expect(cityChanges(withItems(withLwin(), ...legs), "lwin")).toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("the same two legs on your own trip are one journey and cover the change", () => {
+    const legs = [train("Shenzhen", "Guangzhou", "2026-12-10T12:00", "2026-12-10T12:45"), train("Guangzhou", "Hong Kong", "2026-12-10T13:30", "2026-12-10T15:30")];
+    expect(cityChanges(withItems(buildFixtureTrip(), ...legs))).not.toContain(SHENZHEN_TO_HONG_KONG);
+  });
+});
+
+describe("a transfer's own place text is read before giving up (WP-116 round 2)", () => {
+  const HONG_KONG = "Asia/Hong_Kong";
+  const onDec10 = (from: string, to: string) => train(from, to, "2026-12-10T12:30", "2026-12-10T13:30");
+
+  it("a ferry from Shekou Cruise Center, Shenzhen to the Hong Kong-Macau Ferry Terminal reads as Shenzhen to Hong Kong", () => {
+    const ferry = onDec10("Shekou Cruise Center, Shenzhen", "Hong Kong-Macau Ferry Terminal, Sheung Wan, Hong Kong");
+    expect(cityChanges(withItems(buildFixtureTrip(), ferry))).not.toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("your own train on the moving day with an end that can't be read keeps covering the change, as on main", () => {
+    for (const [from, to] of [["Lo Wu", "Hong Kong"], ["Luohu", "Hong Kong"], ["Shenzhen", "Kowloon"], ["Lo Wu", "Kowloon"]]) {
+      expect(cityChanges(withItems(buildFixtureTrip(), onDec10(from, to))), `${from} to ${to}`).not.toContain(SHENZHEN_TO_HONG_KONG);
+    }
+  });
+
+  it("a ferry with no from or to place, only the terminal as its location, keeps covering the change", () => {
+    const ferry = { ...onDec10("Shenzhen", "Hong Kong"), transfer: { mode: "ferry" as const }, location: { name: "Hong Kong-Macau Ferry Terminal", city: "Hong Kong" } };
+    expect(cityChanges(withItems(buildFixtureTrip(), ferry))).not.toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("an unreadable train on another day, or one whose readable end is the wrong city, does not cover the change", () => {
+    expect(cityChanges(withItems(buildFixtureTrip(), train("Lo Wu", "Kowloon", "2026-12-08T09:00", "2026-12-08T10:00")))).toContain(SHENZHEN_TO_HONG_KONG);
+    expect(cityChanges(withItems(buildFixtureTrip(), onDec10("Lo Wu", "Guangzhou")))).toContain(SHENZHEN_TO_HONG_KONG);
+    expect(cityChanges(withItems(buildFixtureTrip(), onDec10("Guangzhou", "Kowloon")))).toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("a move for others with an end that can't be read does not cover Lwin's change", () => {
+    const theirs = { ...onDec10("Lo Wu", "Hong Kong"), travelerIds: [TRAVELERS.kenny], booked: true, status: "confirmed" as const };
+    expect(cityChanges(withItems(withLwin(), theirs), "lwin")).toContain(SHENZHEN_TO_HONG_KONG);
+  });
+
+  it("a train from Hong Kong to Shenzhen Futian inside the Dec 6 gap covers the Dec 6 change and leaves no gap, as on main", () => {
+    const futian = train("Hong Kong", "Shenzhen Futian", "2026-12-06T12:00", "2026-12-06T12:45", HONG_KONG);
+    const shown = sentences(withItems(buildFixtureTrip(), futian), "kenny");
+    expect(shown).not.toContain("Nothing booked to get from Hong Kong to Shenzhen on Dec 6.");
+    expect(shown.some((s) => s.includes("no room on Sun Dec 6"))).toBe(false);
+  });
+});

@@ -1,7 +1,8 @@
 import type { VisibleItem } from "../visibility/project";
 import type { PersonalTripView } from "../people/personal";
-import { cityAfter, cityBefore, itemCity } from "../time/days";
-import { instantMs } from "../time/format";
+import { isMove, itemCity, moveEnds } from "../time/days";
+import { DateTime } from "../time/luxon";
+import { direct, type Lookups } from "../time/lookups";
 import { sameCity } from "../time/places";
 
 export interface MoveWindow {
@@ -9,32 +10,68 @@ export interface MoveWindow {
   toMs: number;
 }
 
-const isMove =(i: VisibleItem) => i.type === "flight" || i.type === "transfer";
-
-const byStart = (a: VisibleItem, b: VisibleItem) => instantMs(a.start) - instantMs(b.start);
-const leaves = (m: VisibleItem, city: string) => sameCity(cityBefore(m), city) && !sameCity(cityAfter(m), city);
-
-const staysWindow =(a: VisibleItem, b: VisibleItem): MoveWindow => ({ fromMs: instantMs(a.start), toMs: instantMs(b.end) });
-export const gapWindow = (a: VisibleItem, b: VisibleItem): MoveWindow => ({ fromMs: instantMs(a.end), toMs: instantMs(b.start) });
-
-function journeyReaches(moves: VisibleItem[], b: VisibleItem, from: string, to: string, window: MoveWindow): boolean {
-  const legs = moves.filter((m) => instantMs(m.start) >= window.fromMs && instantMs(m.end) <= window.toMs).sort(byStart);
-  const lastLeave = legs.findLastIndex((m) => leaves(m, from));
-  if (lastLeave < 0) return false;
-  const after = legs.slice(lastLeave + 1);
-  if (after.some((m) => instantMs(m.start) < instantMs(b.start) && sameCity(cityAfter(m), from))) return false;
-  let here = cityAfter(legs[lastLeave]);
-  for (const m of after) {
-    if (sameCity(here, to)) return true;
-    if (sameCity(cityBefore(m), here)) here = cityAfter(m);
-  }
-  return sameCity(here, to);
+interface Leg {
+  startMs: number;
+  endMs: number;
+  from: string | null;
+  to: string | null;
 }
 
-export function moveBetweenStays(view: Pick<PersonalTripView, "items" | "notYours">, a: VisibleItem, b: VisibleItem, window: MoveWindow = staysWindow(a, b)): boolean {
-  const [from, to] = [itemCity(a), itemCity(b)];
+interface Stays {
+  from: string;
+  to: string;
+  checkInMs: number;
+  movingDay: MoveWindow;
+}
+
+const staysWindow = (a: VisibleItem, b: VisibleItem, look: Lookups): MoveWindow => ({ fromMs: look.ms(a.start), toMs: look.ms(b.end) });
+
+export const gapWindow = (a: VisibleItem, b: VisibleItem, look: Lookups = direct): MoveWindow => ({ fromMs: look.ms(a.end), toMs: look.ms(b.start) });
+
+function movingDay(a: VisibleItem, b: VisibleItem, look: Lookups): MoveWindow {
+  return {
+    fromMs: DateTime.fromISO(look.dateKey(a.end), { zone: a.end.zone }).toMillis(),
+    toMs: DateTime.fromISO(look.dateKey(b.start), { zone: b.start.zone }).plus({ days: 1 }).toMillis(),
+  };
+}
+
+function legsIn(moves: VisibleItem[], window: MoveWindow, look: Lookups): Leg[] {
+  return moves
+    .map((m) => ({ startMs: look.ms(m.start), endMs: look.ms(m.end), ...moveEnds(m, look) }))
+    .filter((leg) => leg.startMs >= window.fromMs && leg.endMs <= window.toMs)
+    .sort((x, y) => x.startMs - y.startMs);
+}
+
+function arrivesForStay(legs: Leg[], stays: Stays, follows: (leg: Leg) => boolean): boolean {
+  let here: string | null = stays.from;
+  for (const leg of legs) {
+    if (leg.startMs >= stays.checkInMs && sameCity(leg.from, stays.to)) break;
+    if (sameCity(leg.from, here) && follows(leg)) here = leg.to;
+  }
+  return sameCity(here, stays.to);
+}
+
+const directBetween = (stays: Stays) => (leg: Leg) =>
+  (sameCity(leg.from, stays.from) && sameCity(leg.to, stays.to)) || (sameCity(leg.from, stays.to) && sameCity(leg.to, stays.from));
+
+const mayConnect = (stays: Stays) => (leg: Leg) =>
+  (leg.from === null || leg.to === null) &&
+  (leg.from === null || sameCity(leg.from, stays.from)) &&
+  (leg.to === null || sameCity(leg.to, stays.to)) &&
+  leg.startMs >= stays.movingDay.fromMs &&
+  leg.endMs <= stays.movingDay.toMs;
+
+export function moveBetweenStays(
+  view: Pick<PersonalTripView, "items" | "notYours">,
+  a: VisibleItem,
+  b: VisibleItem,
+  look: Lookups = direct,
+  window: MoveWindow = staysWindow(a, b, look),
+): boolean {
+  const [from, to] = [itemCity(a, look), itemCity(b, look)];
   if (from === null || to === null) return false;
-  const yours = view.items.filter(isMove);
-  const bookedForOthers = view.notYours.filter((m) => isMove(m) && m.booked && m.status === "confirmed");
-  return journeyReaches(yours, b, from, to, window) || journeyReaches(bookedForOthers, b, from, to, window);
+  const stays: Stays = { from, to, checkInMs: look.ms(b.start), movingDay: movingDay(a, b, look) };
+  const yours = legsIn(view.items.filter(isMove), window, look);
+  const forOthers = legsIn(view.notYours.filter((m) => isMove(m) && m.booked && m.status === "confirmed"), window, look);
+  return arrivesForStay(yours, stays, () => true) || yours.some(mayConnect(stays)) || arrivesForStay(forOthers, stays, directBetween(stays));
 }

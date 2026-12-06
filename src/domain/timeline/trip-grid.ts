@@ -3,6 +3,7 @@ import type { TripView, VisibleItem } from "../visibility/project";
 import type { ZonedTime } from "../types";
 import { buildDays, cityAfter, cityBefore, itemCity, whereAt } from "../time/days";
 import { flightCities } from "../time/flight-card";
+import { differentCities } from "../time/places";
 import type { SleepPlan } from "./sleep-plan";
 import { formatClock, formatTimeUntil, instantMs, localDateKey, offsetAt, toLocal } from "../time/format";
 import { direct, lookups, type Lookups } from "../time/lookups";
@@ -205,7 +206,7 @@ export function missingTransfers(items: VisibleItem[], look: Lookups = direct): 
   let current: { city: string; since: VisibleItem } | null = null;
   for (const item of anchors) {
     const startsIn = cityBefore(item, look);
-    if (current && startsIn && startsIn !== current.city) {
+    if (current && startsIn && differentCities(startsIn, current.city)) {
       out.push({ dayKey: look.dateKey(current.since.end), from: current.city, to: startsIn });
     }
     const endsIn = cityAfter(item, look);

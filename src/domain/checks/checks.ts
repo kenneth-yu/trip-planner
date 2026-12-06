@@ -281,11 +281,12 @@ export function nowhereToSleep(view: PersonalTripView): Finding[] {
 }
 
 export function noBaseGap(view: PersonalTripView): Finding[] {
+  const look = lookups();
   return noBaseWindows(view)
     .filter(isNoBaseCheck)
     .flatMap((w) => {
       const change = findingKey("city_change_no_transport", [w.before, w.after]);
-      if (w.crossing && moveBetweenStays(view, w.before, w.after, gapWindow(w.before, w.after))) return [];
+      if (w.crossing && moveBetweenStays(view, w.before, w.after, look, gapWindow(w.before, w.after, look))) return [];
       return [
         {
           key: findingKey("no_base_gap", [w.before, w.after]),
@@ -318,12 +319,13 @@ export function airportSwitch(view: TripView): Finding[] {
 }
 
 export function cityChangeNoTransport(view: PersonalTripView): Finding[] {
-  const stays = of(view, "stay").filter((s) => itemCity(s));
+  const look = lookups();
+  const stays = of(view, "stay").filter((s) => itemCity(s, look));
   const out: Finding[] = [];
   for (let i = 1; i < stays.length; i++) {
     const [prev, next] = [stays[i - 1], stays[i]];
-    const [from, to] = [itemCity(prev), itemCity(next)];
-    if (!from || !to || sameCity(from, to) || moveBetweenStays(view, prev, next)) continue;
+    const [from, to] = [itemCity(prev, look), itemCity(next, look)];
+    if (!from || !to || sameCity(from, to) || moveBetweenStays(view, prev, next, look)) continue;
     out.push({
       key: findingKey("city_change_no_transport", [prev, next]),
       kind: "city_change_no_transport",

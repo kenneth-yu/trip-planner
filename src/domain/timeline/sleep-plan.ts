@@ -120,7 +120,7 @@ function groupOpenNights(statuses: NightStatus[], landingDate: string): NightSta
   const groups: NightStatus[][] = [];
   for (const n of open) {
     const last = groups.at(-1)?.at(-1);
-    const continues = last !== undefined && last.city === n.city && DateTime.fromISO(last.night).plus({ days: 1 }).toISODate() === n.night;
+    const continues = last !== undefined && sameCity(last.city, n.city) && DateTime.fromISO(last.night).plus({ days: 1 }).toISODate() === n.night;
     if (continues) groups.at(-1)?.push(n);
     else groups.push([n]);
   }
