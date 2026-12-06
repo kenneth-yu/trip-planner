@@ -256,8 +256,19 @@ function checkInDay(landAt: string, plans: [title: string, from: string, to: str
   return agg;
 }
 
+function withTransferToTokyo(agg: TripAggregate, title: string, fromCity: string, start: ReturnType<typeof fromLocal>, end: ReturnType<typeof fromLocal>): TripAggregate {
+  const spa = fixtureItem(agg, byTitle("Head spa"));
+  agg.items.push({
+    ...spa, id: `transfer-${agg.items.length}`, type: "transfer", title, deadlines: [], private: [], start, end,
+    location: { name: "Hotel Resol Ueno", city: "Tokyo" },
+    transfer: { mode: "car", fromPlace: { name: fromCity, city: fromCity }, toPlace: { name: "Hotel Resol Ueno", city: "Tokyo" } },
+  });
+  return agg;
+}
+
 const SPA = "Head spa, Belle Cheveu Hiroo";
-const SPA_LATE = "Your head spa ends at 10:00pm and Hotel Resol Ueno asks to be told about arrivals after 9:00pm. Check in first or let them know.";
+const SPA_LATE = "Your head spa ends at 10:00pm and Hotel Resol Ueno asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.";
+const DECEMBER_SPA_LATE = "Your head spa ends at 9:00pm and Hotel Resol Ueno asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.";
 
 describe("late arrival only when you cannot check in first", () => {
   it("is quiet on the December trip: check-in opens at 3:00pm, you landed at 5:25am and the head spa is not until 6:30pm", () => {
@@ -284,8 +295,27 @@ describe("late arrival only when you cannot check in first", () => {
 
   it("still warns about a flight that gets you out of the airport after the cutoff, as before", () => {
     expect(ofKind(checkInDay("2026-12-02T21:00", []), "late_arrival")).toEqual([
-      "Your flight NH159 gets you out of the airport at 10:30pm and Hotel Resol Ueno asks to be told about arrivals after 9:00pm. Check in first or let them know.",
+      "Your flight NH159 gets you out of the airport at 10:30pm and Hotel Resol Ueno asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.",
     ]);
+  });
+
+  it("a taxi to the hotel after the head spa does not bring the warning back", () => {
+    const agg = withTransferToTokyo(buildFixtureTrip(), "Taxi to Hotel Resol Ueno", "Tokyo", tokyo("2026-12-02T21:00"), tokyo("2026-12-02T21:30"));
+    expect(ofKind(agg, "late_arrival")).toEqual([]);
+  });
+
+  it("a train into Tokyo before the head spa counts as your arrival: quiet with 30 minutes free, a warning with less", () => {
+    const trainArrives = (at: string) => withTransferToTokyo(buildFixtureTrip(), "Train from Nikko", "Nikko", tokyo("2026-12-02T15:30"), tokyo(at));
+    expect(ofKind(trainArrives("2026-12-02T17:30"), "late_arrival")).toEqual([]);
+    expect(ofKind(trainArrives("2026-12-02T18:00"), "late_arrival")).toEqual([]);
+    expect(ofKind(trainArrives("2026-12-02T18:10"), "late_arrival")).toEqual([DECEMBER_SPA_LATE]);
+  });
+
+  it("an arrival whose end is in another zone is placed on the stay's day in the stay's zone", () => {
+    const shanghai = (local: string) => fromLocal(local, "Asia/Shanghai");
+    const ferryArrives = (at: string) => withTransferToTokyo(buildFixtureTrip(), "Ferry from Shanghai", "Shanghai", shanghai("2026-12-01T23:30"), shanghai(at));
+    expect(ofKind(ferryArrives("2026-12-02T17:00"), "late_arrival")).toEqual([]);
+    expect(ofKind(ferryArrives("2026-12-02T17:10"), "late_arrival")).toEqual([DECEMBER_SPA_LATE]);
   });
 });
 

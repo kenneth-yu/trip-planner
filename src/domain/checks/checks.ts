@@ -62,6 +62,7 @@ const HOUR = 3600_000;
 export const FLIGHT_EXIT_MS = 90 * 60_000;
 export const TIGHT_INTERNATIONAL_MS = 2 * HOUR;
 export const TIGHT_DOMESTIC_MS = 1 * HOUR;
+export const CHECK_IN_WINDOW_MS = 30 * 60_000;
 
 export function findingKey(kind: CheckKind, items: Pick<VisibleItem, "id" | "updatedAt">[], extra = ""): string {
   return [kind, ...items.map((i) => `${i.id}@${i.updatedAt}`).sort(), extra].join("|");
@@ -296,15 +297,16 @@ export function cityChangeNoTransport(view: TripView): Finding[] {
   return out;
 }
 
-export const CHECK_IN_WINDOW_MS = 30 * 60_000;
-
 const doneMs = (i: VisibleItem) => instantMs(i.end) + (i.type === "flight" ? FLIGHT_EXIT_MS : 0);
+const dayIn = (zone: Zone, ms: number) => DateTime.fromMillis(ms, { zone }).toISODate();
 
 function couldCheckInFirst(view: TripView, stay: VisibleItem, checkInDay: string, firstLate: VisibleItem): boolean {
   const city = itemCity(stay);
-  const intoStayCity = (m: VisibleItem) => (city === null ? m.end.zone === stay.start.zone : cityAfter(m) === city);
-  const arrivals = view.items.filter((m) => (m.type === "flight" || m.type === "transfer") && localDateKey(m.end) === checkInDay && intoStayCity(m)).map(doneMs);
   const lateStartMs = instantMs(firstLate.start);
+  const intoStayCity = (m: VisibleItem) => (city === null ? m.end.zone === stay.start.zone : cityAfter(m) === city);
+  const arrivals = view.items
+    .filter((m) => (m.type === "flight" || m.type === "transfer") && intoStayCity(m) && dayIn(stay.start.zone, instantMs(m.end)) === checkInDay && doneMs(m) < lateStartMs)
+    .map(doneMs);
   let freeFromMs = Math.max(instantMs(stay.start), ...arrivals);
   const busy = view.items.filter((i) => i.type !== "stay" && instantMs(i.start) < lateStartMs && doneMs(i) > freeFromMs).sort(byStart);
   for (const i of busy) {
@@ -322,7 +324,7 @@ export function lateArrival(view: TripView): Finding[] {
     const checkInDay = localDateKey(stay.start);
     const cutoffMs = DateTime.fromISO(`${checkInDay}T${cutoff}`, { zone: stay.start.zone }).toMillis();
     const late = view.items
-      .filter((i) => (i.type === "flight" ? localDateKey(i.end) : localDateKey(i.start)) === checkInDay)
+      .filter((i) => dayIn(stay.start.zone, instantMs(i.type === "flight" ? i.end : i.start)) === checkInDay)
       .filter((i) => (i.type === "flight" || i.type === "plan") && doneMs(i) >= cutoffMs)
       .sort(byStart);
     const latest = [...late].sort((a, b) => doneMs(b) - doneMs(a))[0];
@@ -335,7 +337,7 @@ export function lateArrival(view: TripView): Finding[] {
     out.push({
       key: findingKey("late_arrival", [stay, before.item]),
       kind: "late_arrival",
-      sentence: `Your ${what} at ${when} and ${label(stay)} asks to be told about arrivals after ${cut}. Check in first or let them know.`,
+      sentence: `Your ${what} at ${when} and ${label(stay)} asks to be told about arrivals after ${cut}. Let them know, or make time to check in first.`,
       itemIds: [stay.id, before.item.id],
       actions: lateArrivalActions(view.permissions.canEdit, view.trip.id, stay),
     });
