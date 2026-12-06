@@ -71,17 +71,23 @@ test("Add a stay on the Dec 6 night opens Add with Stay, the city and Dec 6 to 7
   await kenny.getByRole("button", { name: "Delete" }).click();
   await kenny.getByRole("button", { name: "Delete" }).click();
   await expect(kenny).toHaveURL(new RegExp(`/trips/${DECEMBER_TRIP}\\?day=`));
-  await kenny.goto(DEADLINES);
-  const night = row(kenny, /^Nowhere booked for the night of Dec 6/);
-  await expect(night).toBeVisible();
-  const city = /in (.+)\.$/.exec((await night.getByText(/^Nowhere booked/).innerText()).trim())?.[1] ?? "";
-  expect(city).not.toBe("");
-  await night.getByRole("link", { name: /^Add a stay/ }).click();
-  await expect(kenny).toHaveURL(/\/add\?type=stay/);
-  await expect(kenny.getByLabel("Stay", { exact: true })).toBeChecked();
-  await expect(kenny.locator("[name=place]")).toHaveValue(city);
-  await expect(kenny.locator("[name=checkInDate]")).toHaveValue("2026-12-06");
-  await expect(kenny.locator("[name=checkOutDate]")).toHaveValue("2026-12-07");
+  try {
+    await kenny.goto(DEADLINES);
+    const night = row(kenny, /^Nowhere booked for the night of Dec 6/);
+    await expect(night).toBeVisible();
+    const city = /in (.+)\.$/.exec((await night.getByText(/^Nowhere booked/).innerText()).trim())?.[1] ?? "";
+    expect(city).not.toBe("");
+    await night.getByRole("link", { name: /^Add a stay/ }).click();
+    await expect(kenny).toHaveURL(/\/add\?type=stay/);
+    await expect(kenny.getByLabel("Stay", { exact: true })).toBeChecked();
+    await expect(kenny.locator("[name=place]")).toHaveValue(city);
+    await expect(kenny.locator("[name=checkInDate]")).toHaveValue("2026-12-06");
+    await expect(kenny.locator("[name=checkOutDate]")).toHaveValue("2026-12-07");
+  } finally {
+    await kenny.goto(`/trips/${DECEMBER_TRIP}/activity`);
+    await kenny.getByRole("button", { name: "Undo: You deleted Mumian Hotel Luohu" }).first().click();
+    await expect(kenny.getByRole("main").getByRole("status")).toContainText("Mumian Hotel Luohu is back on");
+  }
 });
 
 test("Edit opens with the field that needs attention focused", async ({ pageSignedInAs }) => {

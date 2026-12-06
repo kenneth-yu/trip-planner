@@ -126,7 +126,7 @@
 }
 
 .sleep {
-  padding: 8px 3px;
+  padding: 8px 0;
   position: relative;
 }
 
@@ -161,6 +161,22 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.joinStart {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.joinEnd {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.noCity {
+  --city: var(--bubble);
+  --on-city: var(--text);
+  border: 1px solid var(--muted);
 }
 
 .unsure {

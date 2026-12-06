@@ -36,6 +36,12 @@ A stretch during the trip, on the ground, when the traveler is not travelling an
 * Per traveler: each traveler's own items plus the group's, inside their time on the trip (first tagged landing to last tagged departure). A stay only Jacob is on makes no window for Kenny. A window two travelers share is listed once. Hidden items are not in the projected view, so a hidden plan never clears a viewer's check and is never named, and a hidden stay never shapes a window.
 * Its key holds the two items the window sits between, so changing either asks again.
 
+**A stay with no readable city** (`stay_city_unknown`, WP-96)
+A confirmed stay (not one in "Not sure yet") whose city cannot be read from its place: no city is set and the address and name resolve to no city. Stays whose place is already flagged as unsure get "Unsure place" instead. The stay still fills its nights in "Sleeping in" under its own name, in a neutral colour with a muted outline, linking to the stay; Trip at a glance and the day strip draw its nights with a neutral bar. It is listed after the booking problems, since the zone is known and no times change. City-states and special regions whose name is the city people use (Hong Kong, Macau, Singapore) resolve to that city, so "…, Kowloon, Hong Kong" is Hong Kong.
+"We can't tell which city Stanford Hotel is in. Add the city so it shows in the right place."
+
+Editing a place never drops a city that still applies: when the stay had a city and the new address resolves to no city but to that city's time zone, the city is kept (`keptCity`, applied by the edit form and by `changeItem`). Otherwise the city is left empty and this check asks for it.
+
 **Different airport for the next flight**
 A flight lands at one airport and the next departure in the same city leaves from another.
 "You land at Haneda on Dec 2 but fly out of Narita on Dec 5."
@@ -92,6 +98,7 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 | Tight connection | | Move {plan} later (start time focused) | | I'll make it |
 | Busy overlap | | Change the time (start time focused, the visible item only) | | Both are right |
 | Unsure place | | Fix the place (place focused) | | That's right |
+| Stay with no readable city | | Edit place (place focused) | | I know where it is |
 | Wrong time | | Change to 6:30pm (one tap, as before) | | That's right |
 | Risky connection | | Change the plan (start time focused) | | I'll make it |
 | No place to be | | One fix per time field, both opening Edit with that time focused: Set the real check-out (or check-in) time when it is estimated, otherwise Ask for a late check-out (or an early check-in). Estimated ones come first | Add a day room or lounge (Add, stay, city, the day and the window's times filled); Add a plan (Add, plan, city, day, start filled). At most four, in that order | I have a plan for it |

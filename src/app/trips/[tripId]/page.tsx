@@ -68,7 +68,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
       )}
       {grid && (
         <section className={`${styles.wideOnly} ${styles.gridWrap}`}>
-          <TripGridView grid={grid} selectedKey={everyDay ? null : selected} dayHref={(key) => `?day=${key}`} checkHref={(key) => (onGrid.links[key] ? `/trips/${tripId}/deadlines#check-${onGrid.links[key]}` : null)} />
+          <TripGridView grid={grid} selectedKey={everyDay ? null : selected} dayHref={(key) => `?day=${key}`} itemHref={(itemId) => `/trips/${tripId}/items/${itemId}`} checkHref={(key) => (onGrid.links[key] ? `/trips/${tripId}/deadlines#check-${onGrid.links[key]}` : null)} />
         </section>
       )}
       <div className={styles.wideOnly}>
