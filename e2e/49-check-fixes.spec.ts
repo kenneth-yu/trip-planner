@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { DECEMBER_TRIP } from "./trips";
+import { addPlan, DECEMBER_TRIP } from "./trips";
 
 test.setTimeout(180_000);
 
@@ -84,13 +84,6 @@ test("Add a stay on the Dec 6 night opens Add with Stay, the city and Dec 6 to 7
   await expect(kenny.locator("[name=checkOutDate]")).toHaveValue("2026-12-07");
 });
 
-test("Edit opens with the field that needs attention focused", async ({ pageSignedInAs }) => {
-  const kenny = await pageSignedInAs("kenny", DEADLINES);
-  await row(kenny, /^Your head spa ends/).getByRole("link", { name: /^Edit check-in/ }).click();
-  await expect(kenny).toHaveURL(/\/edit\?focus=start/);
-  await expect(kenny.locator("[name=checkInTime]")).toBeFocused();
-});
-
 const WIDE_SCREEN_TRIP = "Tokyo by two airports, panel check";
 const daysFromToday = (days: number) => new Date(Date.now() + days * 86400_000).toISOString().slice(0, 10);
 
@@ -125,6 +118,29 @@ test("on a wide screen the trip page panel has the buttons, not only links", asy
   } finally {
     await kenny.goto(`${trip}/settings/delete`);
     await kenny.getByLabel("Type the trip name to confirm").fill(WIDE_SCREEN_TRIP);
+    await kenny.getByRole("button", { name: "Delete trip" }).click();
+    await expect(kenny).not.toHaveURL(new RegExp(trip));
+  }
+});
+
+const FOCUS_TRIP = "Tokyo ramen after landing, focus check";
+
+test("Edit opens with the field that needs attention focused", async ({ pageSignedInAs }) => {
+  const kenny = await pageSignedInAs("kenny", "/trips/new");
+  await kenny.getByLabel("Trip name").fill(FOCUS_TRIP);
+  await kenny.getByRole("button", { name: "Create trip" }).click();
+  await expect(kenny).toHaveURL(/\/trips\/[0-9a-f-]{36}/);
+  const trip = new URL(kenny.url()).pathname;
+  try {
+    await addFlight(kenny, trip, { number: "JL5", date: daysFromToday(3), from: "JFK", to: "HND", departs: "13:25", arrives: "16:55" });
+    await addPlan(kenny, trip.replace("/trips/", ""), { title: "Ramen at Ichiran", date: daysFromToday(4), starts: "17:30", ends: "18:30" });
+    await kenny.goto(`${trip}/deadlines`);
+    await row(kenny, /^You land at 4:55pm/).getByRole("link", { name: /^Move Ramen at Ichiran later/ }).click();
+    await expect(kenny).toHaveURL(/\/edit\?focus=start/);
+    await expect(kenny.locator("[name=starts]")).toBeFocused();
+  } finally {
+    await kenny.goto(`${trip}/settings/delete`);
+    await kenny.getByLabel("Type the trip name to confirm").fill(FOCUS_TRIP);
     await kenny.getByRole("button", { name: "Delete trip" }).click();
     await expect(kenny).not.toHaveURL(new RegExp(trip));
   }

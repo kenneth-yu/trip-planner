@@ -6,6 +6,7 @@ import type { Deadline, Item, ItemPrivate, TripAggregate } from "../domain/types
 
 export const fixture = raw;
 export const FIXTURE_TODAY = raw.today;
+export const FIXTURE_TODAY_MS = Date.parse(FIXTURE_TODAY);
 
 export function fixtureUuid(group: number, n: number): string {
   return `00000000-0000-4000-8${group}00-${String(n).padStart(12, "0")}`;

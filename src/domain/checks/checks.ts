@@ -296,6 +296,24 @@ export function cityChangeNoTransport(view: TripView): Finding[] {
   return out;
 }
 
+export const CHECK_IN_WINDOW_MS = 30 * 60_000;
+
+const doneMs = (i: VisibleItem) => instantMs(i.end) + (i.type === "flight" ? FLIGHT_EXIT_MS : 0);
+
+function couldCheckInFirst(view: TripView, stay: VisibleItem, checkInDay: string, firstLate: VisibleItem): boolean {
+  const city = itemCity(stay);
+  const intoStayCity = (m: VisibleItem) => (city === null ? m.end.zone === stay.start.zone : cityAfter(m) === city);
+  const arrivals = view.items.filter((m) => (m.type === "flight" || m.type === "transfer") && localDateKey(m.end) === checkInDay && intoStayCity(m)).map(doneMs);
+  const lateStartMs = instantMs(firstLate.start);
+  let freeFromMs = Math.max(instantMs(stay.start), ...arrivals);
+  const busy = view.items.filter((i) => i.type !== "stay" && instantMs(i.start) < lateStartMs && doneMs(i) > freeFromMs).sort(byStart);
+  for (const i of busy) {
+    if (instantMs(i.start) - freeFromMs >= CHECK_IN_WINDOW_MS) return true;
+    freeFromMs = Math.max(freeFromMs, doneMs(i));
+  }
+  return lateStartMs - freeFromMs >= CHECK_IN_WINDOW_MS;
+}
+
 export function lateArrival(view: TripView): Finding[] {
   const out: Finding[] = [];
   for (const stay of of(view, "stay")) {
@@ -303,12 +321,14 @@ export function lateArrival(view: TripView): Finding[] {
     if (!cutoff) continue;
     const checkInDay = localDateKey(stay.start);
     const cutoffMs = DateTime.fromISO(`${checkInDay}T${cutoff}`, { zone: stay.start.zone }).toMillis();
-    const before = view.items
+    const late = view.items
       .filter((i) => (i.type === "flight" ? localDateKey(i.end) : localDateKey(i.start)) === checkInDay)
-      .filter((i) => i.type === "flight" || i.type === "plan")
-      .map((i) => ({ item: i, doneMs: instantMs(i.end) + (i.type === "flight" ? FLIGHT_EXIT_MS : 0) }))
-      .sort((a, b) => b.doneMs - a.doneMs)[0];
-    if (!before || before.doneMs < cutoffMs) continue;
+      .filter((i) => (i.type === "flight" || i.type === "plan") && doneMs(i) >= cutoffMs)
+      .sort(byStart);
+    const latest = [...late].sort((a, b) => doneMs(b) - doneMs(a))[0];
+    if (!latest) continue;
+    if (!late.some((i) => i.type === "flight") && couldCheckInFirst(view, stay, checkInDay, late[0])) continue;
+    const before = { item: latest, doneMs: doneMs(latest) };
     const what = before.item.type === "flight" ? `flight ${before.item.flight?.flightNumber} gets you out of the airport` : `${lowerFirst(before.item.title.split(",")[0])} ends`;
     const when = formatClock(DateTime.fromMillis(before.doneMs, { zone: stay.start.zone }));
     const cut = formatClock(DateTime.fromMillis(cutoffMs, { zone: stay.start.zone }));
@@ -442,18 +462,53 @@ export function byImportance<T extends Pick<Finding, "kind">>(findings: T[]): T[
   return [...findings].sort((a, b) => PRIORITY.indexOf(a.kind) - PRIORITY.indexOf(b.kind));
 }
 
+type OverAt = (first: VisibleItem, last: VisibleItem) => number;
+
+const nextStarts: OverAt = (first, last) => Math.max(instantMs(first.start), instantMs(last.start));
+const itEnds: OverAt = (first) => instantMs(first.end);
+const checkInDayEnds: OverAt = (stay, latest) =>
+  Math.max(DateTime.fromISO(localDateKey(stay.start), { zone: stay.start.zone }).plus({ days: 1 }).toMillis(), doneMs(latest));
+
+const OVER_AT: Record<CheckKind, OverAt | null> = {
+  overlapping_stays: null,
+  likely_duplicate_stay: null,
+  stay_after_leaving: null,
+  nowhere_to_sleep: null,
+  airport_switch: nextStarts,
+  city_change_no_transport: null,
+  records_disagree: null,
+  late_arrival: checkInDayEnds,
+  plan_outside_places: itEnds,
+  tight_connection: nextStarts,
+  busy_overlap: itEnds,
+  unsure_place: null,
+  wrong_time: itEnds,
+  risky_connection: nextStarts,
+};
+
+function isOver(f: Finding, items: Map<string, VisibleItem>, nowMs: number): boolean {
+  const overAt = OVER_AT[f.kind];
+  const named = f.itemIds.flatMap((id) => items.get(id) ?? []);
+  const [first] = named;
+  const last = named.at(-1);
+  if (!overAt || !first || !last || named.length !== f.itemIds.length) return false;
+  return overAt(first, last) <= nowMs;
+}
+
 export interface CheckOptions {
+  nowMs: number;
   dismissedKeys?: Set<string>;
   extra?: Finding[];
 }
 
-export function allFindings(view: PersonalTripView, opts: CheckOptions = {}): Finding[] {
+export function allFindings(view: PersonalTripView, opts: CheckOptions): Finding[] {
   if (!view.permissions.canSeeDeadlines) return [];
-  const all = [...CHECKS.flatMap((c) => c(view)), ...(opts.extra ?? [])];
+  const items = new Map(view.items.map((i) => [i.id, i]));
+  const all = [...CHECKS.flatMap((c) => c(view)), ...(opts.extra ?? [])].filter((f) => !isOver(f, items, opts.nowMs));
   const open = new Set(all.filter((f) => !opts.dismissedKeys?.has(f.key)).map((f) => f.key));
   return all.filter((f) => !f.coveredBy?.some((key) => open.has(key)));
 }
 
-export function runChecks(view: TripView, opts: CheckOptions = {}): Finding[] {
+export function runChecks(view: TripView, opts: CheckOptions): Finding[] {
   return allFindings(wholeTripView(view), opts).filter((f) => !opts.dismissedKeys?.has(f.key));
 }

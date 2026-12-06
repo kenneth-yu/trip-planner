@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runChecks } from "@/domain/checks/checks";
 import { present } from "@/testing/present";
-import { fixture, TRAVELERS, TRIP_ID } from "@/fixtures/december-trip";
+import { fixture, TRAVELERS, TRIP_ID, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
 import { InputProblem } from "@/domain/import/problem";
 import { AccessDenied } from "@/domain/visibility/project";
@@ -197,7 +197,7 @@ describe("importing the fixture through the real Google reader, a few events to 
       if (entry.proposed.title === "CX509") await approveEntry(ctx, TRIP_ID, entry.id, kenny, { choices: { start: 1 } });
       else await approveEntry(ctx, TRIP_ID, entry.id, kenny);
     }
-    const sentences = runChecks(await getTripView(ctx, TRIP_ID, kenny)).map((f) => f.sentence);
+    const sentences = runChecks(await getTripView(ctx, TRIP_ID, kenny), { nowMs: FIXTURE_TODAY_MS }).map((f) => f.sentence);
     expect(sentences).toContain("Two stays overlap Dec 10 to 13: Airbnb, 528 Nathan Road and 'Stay at Total (USD) $1,183.22'.");
   });
 

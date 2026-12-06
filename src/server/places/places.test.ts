@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TRIP_ID } from "@/fixtures/december-trip";
+import { TRIP_ID, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
 import { runChecks } from "@/domain/checks/checks";
 import { createPgliteDb } from "../db/client";
@@ -54,7 +54,7 @@ describe("places in quick add", () => {
     const { ctx } = await testContext();
     const item = await quickAddItem(ctx, TRIP_ID, kenny, { type: "plan", title: "Day trip to Nara", city: "Nara", startLocal: "2026-12-04T10:00", endLocal: "2026-12-04T16:00" });
     expect([item.start.zone, item.status]).toEqual(["Asia/Tokyo", "needs_review"]);
-    const finding = present(runChecks(await getTripView(ctx, TRIP_ID, kenny)).find((f) => f.kind === "unsure_place"));
+    const finding = present(runChecks(await getTripView(ctx, TRIP_ID, kenny), { nowMs: FIXTURE_TODAY_MS }).find((f) => f.kind === "unsure_place"));
     expect(finding.sentence).toMatch(/^Day trip to Nara: The only Nara we know is in Mali/);
 
     await updateItem(ctx, TRIP_ID, item.id, kenny, { location: { city: "Nara", name: "Nara Park" } });

@@ -7,6 +7,7 @@ import { buildDays, groupFreeDays } from "@/domain/time/days";
 import { runChecks } from "@/domain/checks/checks";
 import { buildDemoTrip, EMPTY_TRIP, PACKED_TRIP, SPARSE_TRIP } from "./demo-trips";
 import { USERS } from "./december-trip";
+import { FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 
 const NY = "America/New_York";
 const kenny = { kind: "member" as const, userId: USERS.kenny.id, homeZone: NY };
@@ -60,7 +61,7 @@ describe("packed trip", () => {
 
   it("keeps the unclear booking apart and flags it as an overlap", () => {
     expect(grid.unsure.map((u) => u.title)).toEqual(["Stay at Booking.com reservation 4471"]);
-    expect(runChecks(view).some((f) => f.kind === "overlapping_stays")).toBe(true);
+    expect(runChecks(view, { nowMs: FIXTURE_TODAY_MS }).some((f) => f.kind === "overlapping_stays")).toBe(true);
   });
 
   it("flies home on the day US clocks change, and the landing says so", () => {
