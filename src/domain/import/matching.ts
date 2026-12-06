@@ -100,13 +100,18 @@ function propertyName(record: Pick<Mergeable, "title" | "stay">, memo: Memo): st
   return memo.words(record.stay?.propertyName ?? record.title).join(" ");
 }
 
-export function sameBookingSignal(a: Mergeable, b: Mergeable, memo: Memo = new Memo()): boolean {
+type Property = Pick<Mergeable, "title" | "stay" | "location">;
+
+export function sameProperty(a: Property, b: Property, memo: Memo = new Memo()): boolean {
   const street = streetOf(a.location?.address);
   if (street !== null && street === streetOf(b.location?.address)) return true;
-  const codes = bookingCodes(b);
-  if (bookingCodes(a).some((c) => codes.includes(c))) return true;
   const name = propertyName(a, memo);
   return name !== "" && name === propertyName(b, memo);
+}
+
+export function sameBookingSignal(a: Mergeable, b: Mergeable, memo: Memo = new Memo()): boolean {
+  const codes = bookingCodes(b);
+  return bookingCodes(a).some((c) => codes.includes(c)) || sameProperty(a, b, memo);
 }
 
 export const TRUST_DETAILS = 3;

@@ -81,7 +81,7 @@ describe("tips on the trip page", () => {
   it("turning tips off does not hide checks", async () => {
     const world = await setup();
     await slipDinner(world);
-    await saveTipPreferences(world.ctx, USERS.kenny.id, { tipsOn: false, kindsOff: ["airport", "bags", "sleep", "arrival", "border"] });
+    await saveTipPreferences(world.ctx, USERS.kenny.id, { tipsOn: false, kindsOff: ["airport", "bags", "sleep", "arrival", "border", "same_room"] });
     const view = await getTripView(world.ctx, TRIP_ID, kenny);
     expect((await loadChecks(world.ctx, personalView(view).mine, kenny)).open.some((f) => f.kind === "wrong_time")).toBe(true);
   });

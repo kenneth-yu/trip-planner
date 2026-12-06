@@ -1,8 +1,8 @@
 import { DateTime } from "../time/luxon";
-import { itemCity } from "../time/days";
+import { itemCity, sameHotelHandovers } from "../time/days";
 import { flightCities } from "../time/flight-card";
 import { sameCity } from "../time/places";
-import { formatClock, instantMs, localDateKey, toLocal } from "../time/format";
+import { formatClock, formatDayHeader, instantMs, localDateKey, toLocal } from "../time/format";
 import { exitMs, isDomesticFlight, leadMs, minutesMs } from "../timeline/travel-times";
 import type { TripView, VisibleItem } from "../visibility/project";
 import { TIP_KINDS, type TipKind } from "./kinds";
@@ -160,6 +160,18 @@ export function sleepTips(view: TripView): SmartTip[] {
   return out;
 }
 
+export function sameRoomTips(view: TripView): SmartTip[] {
+  return sameHotelHandovers(view.items).map(({ before, after }) => ({
+    key: tipKey("same_room", "check_in", [before, after]),
+    kind: "same_room",
+    itemId: after.id,
+    row: "check_in",
+    itemIds: [before.id, after.id],
+    line: `Back-to-back bookings at ${after.title}: ask to keep the same room.`,
+    why: `One booking checks out ${before.endIsEstimated ? "usually " : ""}at ${formatClock(toLocal(before.end))} and the next checks in ${after.startIsEstimated ? "usually " : ""}from ${formatClock(toLocal(after.start))} on ${formatDayHeader(toLocal(after.start))}. Most front desks can keep you in the same room, or merge the two bookings, if you ask ahead.`,
+  }));
+}
+
 export function smartTips(view: TripView): SmartTip[] {
-  return [...leaveByTips(view), ...sleepTips(view), ...bagTips(view)];
+  return [...leaveByTips(view), ...sleepTips(view), ...bagTips(view), ...sameRoomTips(view)];
 }

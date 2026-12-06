@@ -1,6 +1,6 @@
 import { DateTime } from "../time/luxon";
 import type { TripView, VisibleItem } from "../visibility/project";
-import { cityAfter, cityBefore, itemCity } from "../time/days";
+import { cityAfter, cityBefore, itemCity, sameHotelHandover } from "../time/days";
 import { formatClock, formatDayHeader, instantMs, toLocal } from "../time/format";
 import { exitMs, leadMs, minutesMs } from "../timeline/travel-times";
 import { presenceOf, type Perspective } from "../people/personal";
@@ -108,7 +108,7 @@ function windowsOf(items: VisibleItem[], bounds: { from: number | null; to: numb
       const city = cityAfter(before) ?? cityBefore(after);
       const crossing = differentCities(cityAfter(before), cityBefore(after));
       const between = !crossing || (before.type === "stay" && after.type === "stay");
-      if (toMs - fromMs >= NO_BASE_TIP_HOURS * HOUR && inside && between && !overnight(fromMs, toMs, zone)) {
+      if (toMs - fromMs >= NO_BASE_TIP_HOURS * HOUR && inside && between && !overnight(fromMs, toMs, zone) && !sameHotelHandover(before, after)) {
         const planned = plannedMs(plans, fromMs, toMs) >= NO_BASE_PLANNED_SHARE * (toMs - fromMs);
         out.push({ before, after, fromMs, toMs, zone, city, estimated: estimatedEnds(before, after), planned, crossing });
       }

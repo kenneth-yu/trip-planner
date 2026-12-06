@@ -193,6 +193,26 @@ describe("warnings make sense (WP-98)", () => {
     }, 20_000);
   });
 
+  describe("metamorphic: back-to-back bookings at one hotel (WP-121)", () => {
+    it("splitting a stay into two bookings at the same hotel on a middle day never asks about hours with no room between them", () => {
+      fc.assert(
+        fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.nat(), (agg, viewer, pick) => {
+          const visible = projectTrip(agg, viewer).items.filter((i) => i.type === "stay" && itemCity(i) !== null);
+          const long = visible.filter((s) => DateTime.fromISO(localDateKey(s.start)).plus({ days: 1 }).toISODate() < localDateKey(s.end));
+          fc.pre(long.length > 0);
+          const stay = present(agg.items.find((i) => i.id === present(long[pick % long.length]).id));
+          const day = DateTime.fromISO(localDateKey(stay.start)).plus({ days: 1 }).toISODate();
+          const at = (time: string) => ({ at: DateTime.fromISO(`${day}T${time}`, { zone: stay.end.zone }).toUTC().toISO() ?? "", zone: stay.end.zone });
+          const second: Item = { ...stay, id: "00000000-0000-4000-8400-000000012101", start: at("15:00"), startIsEstimated: true, deadlines: [], private: [] };
+          const split = { ...agg, items: [...agg.items.map((i) => (i.id === stay.id ? { ...i, end: at("11:00"), endIsEstimated: true } : i)), second] };
+          const between = runChecks(projectTrip(split, viewer), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "no_base_gap" && f.itemIds.includes(stay.id) && f.itemIds.includes(second.id));
+          expect(between.map((f) => f.sentence)).toEqual([]);
+        }),
+        fcParams(100),
+      );
+    });
+  });
+
   describe("metamorphic: late arrival", () => {
     it("moving check-in earlier on the same day never adds a late_arrival", () => {
       fc.assert(

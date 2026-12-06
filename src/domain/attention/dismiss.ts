@@ -38,6 +38,7 @@ export const TIP_DISMISS: Record<TipKind, Dismiss> = {
   sleep: personal,
   arrival: personal,
   border: personal,
+  same_room: personal,
 };
 
 export const SLEEP_DISMISS: Record<SleepWarningKind, Dismiss> = {
