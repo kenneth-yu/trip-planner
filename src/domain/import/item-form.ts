@@ -6,7 +6,7 @@ import type { KeptCodes, VisibleItem } from "../visibility/project";
 import { firstName } from "../people/first-name";
 import { toLocal } from "../time/format";
 import { airportByCode, airportsInCity } from "../time/places";
-import { resolvePlace, type PlaceQuery } from "../time/resolve-place";
+import { keptCity, resolvePlace, type PlaceQuery } from "../time/resolve-place";
 import { airlineFor } from "./airlines";
 import { arrivalAfter, sameDayClockRoll } from "./arrival";
 import { DEFAULT_CHECK_IN, DEFAULT_CHECK_OUT } from "./calendar-event";
@@ -650,7 +650,8 @@ export function editPatch(before: VisibleItem, proposal: ProposedItem, rows: Ite
     patch.end = proposal.end;
     patch.endIsEstimated = proposal.endIsEstimated;
   }
-  if (!sameValue(placeIdentity(proposal.location), placeIdentity(before.location))) patch.location = proposal.location;
+  const location = proposal.location && keptCity(before.location, proposal.location);
+  if (!sameValue(placeIdentity(location), placeIdentity(before.location))) patch.location = location;
   if (proposal.flight && !sameValue(proposal.flight, before.flight)) patch.flight = proposal.flight;
   const stay = proposal.stay && { ...proposal.stay, lateArrivalCutoff: before.stay?.lateArrivalCutoff };
   if (stay && !sameValue(stay, before.stay)) patch.stay = stay;

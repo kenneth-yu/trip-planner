@@ -18,6 +18,7 @@ import {
   sameBookingActions,
   sameBookingKeep,
   stayAfterLeavingActions,
+  stayCityActions,
   sleepActions,
   stayLabel,
   tightConnectionActions,
@@ -41,6 +42,7 @@ export const CHECK_KINDS = [
   "tight_connection",
   "busy_overlap",
   "unsure_place",
+  "stay_city_unknown",
   "wrong_time",
   "risky_connection",
 ] as const;
@@ -416,6 +418,18 @@ export function unsurePlace(view: TripView): Finding[] {
     }));
 }
 
+export function stayCityUnknown(view: TripView): Finding[] {
+  return of(view, "stay")
+    .filter((s) => s.status === "confirmed" && s.flags.length === 0 && itemCity(s) === null)
+    .map((s) => ({
+      key: findingKey("stay_city_unknown", [s]),
+      kind: "stay_city_unknown" as const,
+      sentence: `We can't tell which city ${label(s)} is in. Add the city so it shows in the right place.`,
+      itemIds: [s.id],
+      actions: stayCityActions(view.permissions.canEdit, view.trip.id, s),
+    }));
+}
+
 export function smartFindings(view: TripView): Finding[] {
   const canEdit = view.permissions.canEdit;
   return smartChecks(view).map((c) => ({
@@ -440,6 +454,7 @@ export const CHECKS: ((view: PersonalTripView) => Finding[])[] = [
   tightConnection,
   busyOverlap,
   unsurePlace,
+  stayCityUnknown,
   smartFindings,
 ];
 
@@ -458,6 +473,7 @@ const PRIORITY: CheckKind[] = [
   "plan_outside_places",
   "airport_switch",
   "busy_overlap",
+  "stay_city_unknown",
 ];
 
 export function byImportance<T extends Pick<Finding, "kind">>(findings: T[]): T[] {

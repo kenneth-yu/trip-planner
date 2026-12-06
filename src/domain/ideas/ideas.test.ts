@@ -264,9 +264,12 @@ describe("the city an idea's place belongs to", () => {
     expect(ideaPlace("Tianyuan Foot Spa, Luohu, Shenzhen", cities)).toEqual({ city: "Shenzhen", location: { name: "Tianyuan Foot Spa, Luohu, Shenzhen", city: "Shenzhen" } });
   });
 
-  it("leaves a country, or a name for a city the trip does not visit by that name, in Anywhere", () => {
+  it("leaves a country in Anywhere", () => {
     expect(ideaPlace("Japan", cities)).toEqual({ city: null, location: { name: "Japan" } });
-    expect(ideaPlace("Hong Kong SAR", cities)).toEqual({ city: null, location: { name: "Hong Kong SAR" } });
+  });
+
+  it("files a city-state's region name under its city, keeping the text as the place (WP-96)", () => {
+    expect(ideaPlace("Hong Kong SAR", cities)).toEqual({ city: "Hong Kong", location: { name: "Hong Kong SAR", city: "Hong Kong" } });
   });
 
   it("has no place for nothing typed", () => {

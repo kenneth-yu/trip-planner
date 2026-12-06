@@ -25,6 +25,12 @@ A night where the traveler is on the ground with no stay covering it.
 "Nowhere booked for the night of Dec 8 in Shenzhen."
 It asks only about nights you are on the trip: from your first tagged flight's landing to your last tagged flight's departure (WP-68). Someone who lands mid-trip gets no gaps before they land. While others have tagged flights, a traveler with no flights gets none. "Sleeping in" and "You need a place to stay" follow the same nights and use your stays only; nights outside your range show the group's stay plainly.
 
+**A stay with no readable city** (`stay_city_unknown`, WP-96)
+A confirmed stay (not one in "Not sure yet") whose city cannot be read from its place: no city is set and the address and name resolve to no city. Stays whose place is already flagged as unsure get "Unsure place" instead. The stay still fills its nights in "Sleeping in" under its own name, in a neutral colour with a muted outline, linking to the stay; Trip at a glance and the day strip draw its nights with a neutral bar. It is listed after the booking problems, since the zone is known and no times change. City-states and special regions whose name is the city people use (Hong Kong, Macau, Singapore) resolve to that city, so "…, Kowloon, Hong Kong" is Hong Kong.
+"We can't tell which city Stanford Hotel is in. Add the city so it shows in the right place."
+
+Editing a place never drops a city that still applies: when the stay had a city and the new address resolves to no city but to that city's time zone, the city is kept (`keptCity`, applied by the edit form and by `changeItem`). Otherwise the city is left empty and this check asks for it.
+
 **Different airport for the next flight**
 A flight lands at one airport and the next departure in the same city leaves from another.
 "You land at Haneda on Dec 2 but fly out of Narita on Dec 5."
@@ -84,6 +90,7 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 | Tight connection | | Move {plan} later (start time focused) | | I'll make it |
 | Busy overlap | | Change the time (start time focused, the visible item only) | | Both are right |
 | Unsure place | | Fix the place (place focused) | | That's right |
+| Stay with no readable city | | Edit place (place focused) | | I know where it is |
 | Wrong time | | Change to 6:30pm (one tap, as before) | | That's right |
 | Risky connection | | Change the plan (start time focused) | | I'll make it |
 
