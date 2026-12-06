@@ -8,6 +8,10 @@ export function closeWhenDone(close: Close): void {
   (inTest ? forTest : forFile).add(close);
 }
 
+export function closeWhenFileDone(close: Close): void {
+  forFile.add(close);
+}
+
 export function startTest(): void {
   inTest = true;
 }

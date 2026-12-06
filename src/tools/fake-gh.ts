@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { makeTempDir, makeTempDirForFile } from "@/testing/temp-dir";
 
 export interface Route {
   match: string;
@@ -47,22 +47,46 @@ function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-c", "user.email=t@example.invalid", "-c", "user.name=T", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8", stdio: "pipe" }).trim();
 }
 
+const ORIGIN = "origin.git";
+const CLONE = "clone";
+const templates = new Map<string, string>();
+
+function repoTemplate(pullRefs: number[]): string {
+  const key = pullRefs.join(",");
+  const cached = templates.get(key);
+  if (cached) return cached;
+  const dir = makeTempDirForFile("fake-gh-template-");
+  const origin = path.join(dir, ORIGIN);
+  const clone = path.join(dir, CLONE);
+  git(dir, "init", "-q", "--bare", "-b", "main", origin);
+  git(dir, "clone", "-q", origin, clone);
+  writeFileSync(path.join(clone, "README.md"), "x\n");
+  git(clone, "add", "-A");
+  git(clone, "commit", "-qm", "start");
+  git(clone, "branch", "-M", "main");
+  git(clone, "push", "-q", "origin", "main");
+  for (const number of pullRefs) git(clone, "push", "-q", "origin", `main:refs/pull/${number}/head`);
+  templates.set(key, dir);
+  return dir;
+}
+
+function copyRepos(template: string, dir: string): { origin: string; cwd: string } {
+  const origin = path.join(dir, ORIGIN);
+  const cwd = path.join(dir, CLONE);
+  cpSync(path.join(template, ORIGIN), origin, { recursive: true });
+  cpSync(path.join(template, CLONE), cwd, { recursive: true });
+  const config = path.join(cwd, ".git", "config");
+  writeFileSync(config, readFileSync(config, "utf8").replaceAll(path.join(template, ORIGIN), origin));
+  return { origin, cwd };
+}
+
 export function makeHarness(options: { pullRefs?: number[] } = {}): Harness {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "fake-gh-"));
+  const dir = makeTempDir("fake-gh-");
   const bin = path.join(dir, "bin");
   mkdirSync(bin);
   writeFileSync(path.join(bin, "gh"), SCRIPT);
   chmodSync(path.join(bin, "gh"), 0o755);
-  const origin = path.join(dir, "origin.git");
-  const cwd = path.join(dir, "clone");
-  git(dir, "init", "-q", "--bare", "-b", "main", origin);
-  git(dir, "clone", "-q", origin, cwd);
-  writeFileSync(path.join(cwd, "README.md"), "x\n");
-  git(cwd, "add", "-A");
-  git(cwd, "commit", "-qm", "start");
-  git(cwd, "branch", "-M", "main");
-  git(cwd, "push", "-q", "origin", "main");
-  for (const number of options.pullRefs ?? []) git(cwd, "push", "-q", "origin", `main:refs/pull/${number}/head`);
+  const { cwd } = copyRepos(repoTemplate(options.pullRefs ?? []), dir);
   const log = path.join(dir, "calls.log");
   writeFileSync(log, "");
   const fixturePath = path.join(dir, "fixture.json");
