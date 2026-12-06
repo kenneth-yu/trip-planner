@@ -428,6 +428,7 @@ describe("nothing for what is over", () => {
       },
       hongKong("2026-12-05T14:20"),
     ],
+    ["no_base_gap", () => buildFixtureTrip(), tokyo("2026-12-02T15:00"), "Wed Dec 2"],
     ["late_arrival", () => checkInDay("2026-12-02T20:00", [[SPA, "2026-12-02T20:30", "2026-12-02T22:00"]]), tokyo("2026-12-03T00:00")],
   ];
 

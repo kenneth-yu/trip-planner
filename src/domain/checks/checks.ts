@@ -522,6 +522,7 @@ const OVER_AT: Record<CheckKind, OverAt | null> = {
   wrong_time: itEnds,
   risky_connection: nextStarts,
   stay_city_unknown: null,
+  no_base_gap: nextStarts,
 };
 
 function isOver(f: Finding, items: Map<string, VisibleItem>, nowMs: number): boolean {

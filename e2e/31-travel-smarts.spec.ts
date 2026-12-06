@@ -99,12 +99,34 @@ const RESOL_UENO_FIRST = "00000000-0000-4000-8400-000000000002";
 
 const setCheckIn = (page: Page, time: string | StayTime) => setStayTime(page, DECEMBER_TRIP, RESOL_UENO_FIRST, "checkInTime", time);
 
+const weekdayHeader = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).replace(",", "");
+
+async function addTokyoHotel(page: Page, tripId: string, stay: { checkIn: string; checkOut: string; checkInTime: string }): Promise<void> {
+  await page.goto(`/trips/${tripId}/add`);
+  await page.getByLabel("Stay", { exact: true }).check();
+  await page.getByRole("group", { name: "Is it booked?" }).getByLabel("Yes", { exact: true }).check();
+  await page.locator("[name=name]").fill("Sample Hotel Ueno");
+  await page.locator("[name=place]").fill("Tokyo");
+  await page.locator("[name=checkInDate]").fill(stay.checkIn);
+  await page.locator("[name=checkOutDate]").fill(stay.checkOut);
+  await page.locator("[name=checkInTime]").fill("14:00");
+  await page.locator("[name=checkInTime]").fill(stay.checkInTime);
+  await page.getByRole("button", { name: "Add stay" }).click();
+  await expect(page).toHaveURL(/added=/);
+}
+
 test("from 3 hours the wait before check-in is a check, not a tip", async ({ pageSignedInAs }) => {
-  const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-02`);
-  await expect(visible(kenny, /5:25am/)).toBeVisible();
-  await expect(kenny.getByText(/before check-in\. Store your bags\?/)).toHaveCount(0);
-  await kenny.goto(`/trips/${DECEMBER_TRIP}/deadlines`);
-  await expect(kenny.locator("li[id^=check-]").filter({ hasText: /^8 hours with no room on Wed Dec 2/ })).toBeVisible();
+  const kenny = await pageSignedInAs("kenny", "/trips/new");
+  const land = daysFromToday(5);
+  await withOwnTrip(kenny, "Tokyo early landing, wait check", async (trip) => {
+    await addFlight(kenny, trip, { number: "NH860", date: land, from: "HKG", to: "HND", departs: "00:30", arrives: "05:25" });
+    await addTokyoHotel(kenny, trip, { checkIn: land, checkOut: daysFromToday(8), checkInTime: "15:00" });
+    await kenny.goto(`/trips/${trip}?day=${land}`);
+    await expect(visible(kenny, /5:25am/)).toBeVisible();
+    await expect(kenny.getByText(/before check-in\. Store your bags\?/)).toHaveCount(0);
+    await kenny.goto(`/trips/${trip}/deadlines`);
+    await expect(kenny.locator("li[id^=check-]").filter({ hasText: new RegExp(`^8 hours with no room on ${weekdayHeader(land)}`) })).toBeVisible();
+  });
 });
 
 test("tips show under flights and check ins, and Hide tips like this hides that kind with a message", async ({ pageSignedInAs }) => {
