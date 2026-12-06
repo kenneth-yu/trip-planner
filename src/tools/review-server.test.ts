@@ -1,13 +1,14 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { realNow, withRealClock } from "@/testing/clock";
+import { makeTempDir } from "@/testing/temp-dir";
 import { childEnv, claimSlot, freePort, liveEntries, pidIsAlive, releaseSlot, runLimited, serverArgs, stateDir, TooManyServers } from "../../tools/review-server-lib.mjs";
 
-const scratch = () => mkdtempSync(path.join(os.tmpdir(), "review-state-"));
+const scratch = () => makeTempDir("review-state-");
 const entry = (pid: number, port: number) => ({ pid, port, mode: "production", startedAt: 1, expiresAt: 2 });
 const alive = (...pids: number[]) => (pid: number) => pids.includes(pid);
 

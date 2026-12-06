@@ -1,6 +1,7 @@
-import { closeWhenDone } from "./db/test-closers";
-import { openPgliteDb, type Db } from "./db/client";
+import { closeWhenDone } from "@/testing/test-closers";
+import type { Db } from "./db/client";
 import { createIsolatedPostgresDb } from "./db/test-db";
+import { claimPgliteForTest } from "./db/test-pglite";
 import { defaultContext, type ServiceContext } from "./services/context";
 import { seedFixtureTrip } from "./seed";
 import { FIXTURE_TODAY, USERS } from "@/fixtures/december-trip";
@@ -11,7 +12,8 @@ export const jacob: Requester = { kind: "member", userId: USERS.jacob.id, homeZo
 
 async function openTestDb(): Promise<Db> {
   const url = process.env.TEST_DATABASE_URL;
-  const opened = url ? await createIsolatedPostgresDb(url) : await openPgliteDb();
+  if (!url) return claimPgliteForTest();
+  const opened = await createIsolatedPostgresDb(url);
   closeWhenDone(opened.close);
   return opened.db;
 }

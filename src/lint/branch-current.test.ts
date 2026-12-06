@@ -1,11 +1,10 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { makeTempDir } from "@/testing/temp-dir";
 
 const SCRIPT = path.join(import.meta.dirname, "..", "..", "tools", "ci", "branch-current.sh");
-const dirs: string[] = [];
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -19,8 +18,7 @@ function commit(cwd: string, name: string): string {
 }
 
 function repo(): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "branch-current-"));
-  dirs.push(dir);
+  const dir = makeTempDir("branch-current-");
   git(dir, "init", "-b", "main");
   commit(dir, "first");
   return dir;
@@ -32,10 +30,6 @@ function run(cwd: string, required: string[], maxBehind = 3): { status: number; 
   const result = spawnSync("bash", [SCRIPT, "main", file, String(maxBehind)], { cwd, encoding: "utf8" });
   return { status: result.status ?? -1, output: result.stdout };
 }
-
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
 
 describe("branch current check", () => {
   it("passes a branch that contains the required commit and is close to main", () => {

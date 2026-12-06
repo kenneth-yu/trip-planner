@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
+import { makeTempDir } from "@/testing/temp-dir";
 import { ask, CHECKS, describe as describeVerdict, judge, PRODUCTION_ORIGIN, runSmoke, validateBase } from "../../tools/ci/prod-smoke-lib.mjs";
 
 const run = promisify(execFile);
@@ -187,7 +187,7 @@ describe("asking a server, with the base given as an argument", () => {
 
 describe("the command line step", () => {
   async function smoke(env: Record<string, string>) {
-    const report = path.join(os.tmpdir(), `smoke-report-${process.pid}-${Math.random().toString(36).slice(2)}.md`);
+    const report = path.join(makeTempDir("smoke-report-"), "report.md");
     try {
       const { stdout } = await run(process.execPath, [tool], { env: { ...process.env, SMOKE_REPORT: report, ...env } });
       return { status: 0, stdout, report: readFileSync(report, "utf8") };
@@ -202,8 +202,6 @@ describe("the command line step", () => {
         return { status: Number(error.code), stdout: String(error.stdout), report: written };
       }
       throw error;
-    } finally {
-      rmSync(report, { force: true });
     }
   }
 
