@@ -281,13 +281,19 @@ export function nowhereToSleep(view: PersonalTripView): Finding[] {
     }));
 }
 
+function moveInside(view: PersonalTripView, before: VisibleItem, after: VisibleItem): boolean {
+  const [from, to] = [itemCity(before), itemCity(after)];
+  const inside = (m: VisibleItem) => isMove(m) && instantMs(m.start) >= instantMs(before.end) && instantMs(m.end) <= instantMs(after.start);
+  const forOthers = (m: VisibleItem) => m.booked && m.status === "confirmed" && cityBefore(m) === from && cityAfter(m) === to;
+  return view.items.some(inside) || view.notYours.some((m) => inside(m) && forOthers(m));
+}
+
 export function noBaseGap(view: PersonalTripView): Finding[] {
-  const unbooked = new Set(cityChangeNoTransport(view).map((f) => f.key));
   return noBaseWindows(view)
     .filter(isNoBaseCheck)
     .flatMap((w) => {
       const change = findingKey("city_change_no_transport", [w.before, w.after]);
-      if (w.crossing && !unbooked.has(change)) return [];
+      if (w.crossing && moveInside(view, w.before, w.after)) return [];
       return [
         {
           key: findingKey("no_base_gap", [w.before, w.after]),
@@ -571,10 +577,14 @@ export interface CheckOptions {
   extra?: Finding[];
 }
 
+export function liveFindings(view: PersonalTripView, opts: Pick<CheckOptions, "nowMs" | "extra">): Finding[] {
+  const items = new Map(view.items.map((i) => [i.id, i]));
+  return [...CHECKS.flatMap((c) => c(view)), ...(opts.extra ?? [])].filter((f) => !isOver(f, items, opts.nowMs));
+}
+
 export function allFindings(view: PersonalTripView, opts: CheckOptions): Finding[] {
   if (!view.permissions.canSeeDeadlines) return [];
-  const items = new Map(view.items.map((i) => [i.id, i]));
-  const all = [...CHECKS.flatMap((c) => c(view)), ...(opts.extra ?? [])].filter((f) => !isOver(f, items, opts.nowMs));
+  const all = liveFindings(view, opts);
   const open = new Set(all.filter((f) => !opts.dismissedKeys?.has(f.key)).map((f) => f.key));
   return all.filter((f) => !f.coveredBy?.some((key) => open.has(key)));
 }

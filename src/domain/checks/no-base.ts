@@ -1,6 +1,6 @@
 import { DateTime } from "../time/luxon";
 import type { TripView, VisibleItem } from "../visibility/project";
-import { cityAfter, cityBefore } from "../time/days";
+import { cityAfter, cityBefore, itemCity } from "../time/days";
 import { formatClock, formatDayHeader, instantMs, toLocal } from "../time/format";
 import { exitMs, leadMs, minutesMs } from "../timeline/travel-times";
 import { presenceOf, type Perspective } from "../people/personal";
@@ -34,9 +34,21 @@ interface Span {
 
 const byFrom = (a: { from: number }, b: { from: number }) => a.from - b.from;
 
-function spanOf(item: VisibleItem): Span | null {
+const knownSame = (a: string | null, b: string | null) => a !== null && b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+function reachedBy(stay: VisibleItem, moves: VisibleItem[]): number {
+  const [start, end] = [instantMs(stay.start), instantMs(stay.end)];
+  const city = itemCity(stay);
+  const arrivals = moves
+    .filter((m) => knownSame(cityAfter(m), city) && cityBefore(m) !== null && !knownSame(cityBefore(m), city))
+    .map((m) => instantMs(m.end))
+    .filter((ms) => ms > start && ms < end);
+  return Math.max(start, ...arrivals);
+}
+
+function spanOf(item: VisibleItem, moves: VisibleItem[]): Span | null {
   const [start, end] = [instantMs(item.start), instantMs(item.end)];
-  if (item.type === "stay") return { item, from: start, to: end };
+  if (item.type === "stay") return { item, from: reachedBy(item, moves), to: end };
   if (item.type === "flight") return { item, from: start - leadMs(item), to: end + exitMs(item) };
   if (item.type === "transfer") return { item, from: start - GROUND_TRANSFER_PAD_MS, to: end + GROUND_TRANSFER_PAD_MS };
   return null;
@@ -78,7 +90,8 @@ function estimatedEnds(before: VisibleItem, after: VisibleItem): boolean {
 }
 
 function windowsOf(items: VisibleItem[], bounds: { from: number | null; to: number | null }): NoBaseWindow[] {
-  const spans = items.map(spanOf).filter((s): s is Span => s !== null).sort(byFrom);
+  const moves = items.filter((i) => i.type === "flight" || i.type === "transfer");
+  const spans = items.map((i) => spanOf(i, moves)).filter((s): s is Span => s !== null).sort(byFrom);
   const plans = items.filter((i) => i.type === "plan");
   const out: NoBaseWindow[] = [];
   const [first, ...rest] = spans;

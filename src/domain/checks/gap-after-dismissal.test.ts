@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { buildFixtureTrip, byTitle, fixtureItem, FIXTURE_TODAY_MS, TRAVELERS, USERS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
-import { fromLocal } from "../time/format";
+import { fromLocal, instantMs } from "../time/format";
 import { projectTrip } from "../visibility/project";
 import type { Item, Requester, TripAggregate } from "../types";
-import { personalView } from "../people/personal";
+import { personalView, wholeTripView } from "../people/personal";
 import { allFindings, runChecks, type Finding } from "./checks";
+import { isNoBaseCheck, noBaseWindows } from "./no-base";
 
 const kenny: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: "America/New_York" };
 const HK = "Asia/Hong_Kong";
@@ -77,12 +78,68 @@ describe("a dismissal hides only its own finding (WP-99)", () => {
     expect(kennys.some((s) => s.includes("no room on Sun Dec 6"))).toBe(false);
   });
 
-  it("a train between the two cities splits the day as before, with no city change to dismiss", () => {
+  it("a train inside the gap, after check-out and before check-in, splits the day as before, with no city change to dismiss", () => {
     const agg = buildFixtureTrip();
     agg.items = [...agg.items, trainFor(agg)];
     const shown = sentences(agg);
     expect(shown).not.toContain(DEC_6_MOVE);
     expect(shown.filter((s) => s.includes("Dec 6"))).toEqual([]);
+  });
+
+  it("with the city change dismissed, the gap shows until check-in and expires at 2:00pm", () => {
+    const agg = buildFixtureTrip();
+    const move = keyOf(agg, DEC_6_MOVE);
+    const at = (local: string) => runChecks(projectTrip(agg, kenny), { nowMs: instantMs(fromLocal(local, HK)), dismissedKeys: new Set([move]) }).map((f) => f.sentence);
+    expect(at("2026-12-06T13:59")).toContain(DEC_6_GAP);
+    expect(at("2026-12-06T14:00")).not.toContain(DEC_6_GAP);
+  });
+});
+
+describe("a move outside the gap clears the city change but never the gap (WP-99)", () => {
+  const withTrain = (train: Partial<Item>) => {
+    const agg = buildFixtureTrip();
+    agg.items = [...agg.items, { ...trainFor(agg), ...train }];
+    return agg;
+  };
+  const leaving = (at: string, arrives: string) => withTrain({ start: fromLocal(`2026-12-06T${at}`, HK), end: fromLocal(`2026-12-06T${arrives}`, SZ) });
+
+  it("a train at 4:00pm, after the 2:00pm check-in: the hours in Hong Kong run to an hour before the train", () => {
+    const shown = sentences(leaving("16:00", "16:45"));
+    expect(shown).not.toContain(DEC_6_MOVE);
+    expect(shown).toContain("Probably 4 hours with no room on Sun Dec 6: check-out at 11:00am, leave for the station around 3:00pm.");
+  });
+
+  it("a train at 3:00pm: 3 hours with no room", () => {
+    const shown = sentences(leaving("15:00", "15:45"));
+    expect(shown).not.toContain(DEC_6_MOVE);
+    expect(shown).toContain("Probably 3 hours with no room on Sun Dec 6: check-out at 11:00am, leave for the station around 2:00pm.");
+  });
+
+  it("a train at 2:30pm: the window is still measured, 2 hours 30 to an hour before the train, under the 3 hour check", () => {
+    const agg = leaving("14:30", "15:15");
+    const shown = sentences(agg);
+    expect(shown).not.toContain(DEC_6_MOVE);
+    expect(shown.some((s) => s.includes("no room on Sun Dec 6"))).toBe(false);
+    const windows = noBaseWindows(wholeTripView(projectTrip(agg, kenny))).filter((w) => w.before.title.startsWith("Stanford"));
+    expect(windows.map((w) => [w.after.title, (w.toMs - w.fromMs) / 60_000, isNoBaseCheck(w)])).toEqual([["Train to Shenzhen", 150, false]]);
+  });
+
+  it("a train at 8:00am, before the 11:00am check-out: the gap from check-out to check-in shows", () => {
+    const shown = sentences(leaving("08:00", "08:45"));
+    expect(shown).not.toContain(DEC_6_MOVE);
+    expect(shown).toContain(DEC_6_GAP);
+  });
+
+  it("a Shenzhen to Guangzhou train on Dec 7 clears both city changes, and the Dec 6 gap still shows", () => {
+    const agg = withTrain({
+      title: "Train to Guangzhou",
+      start: fromLocal("2026-12-07T10:00", SZ),
+      end: fromLocal("2026-12-07T10:45", SZ),
+      transfer: { mode: "train", fromPlace: { name: "Shenzhen", city: "Shenzhen" }, toPlace: { name: "Guangzhou", city: "Guangzhou" } },
+    });
+    const shown = sentences(agg);
+    expect(shown.filter((s) => s.startsWith("Nothing booked to get from"))).toEqual([]);
+    expect(shown).toContain(DEC_6_GAP);
   });
 });
 
