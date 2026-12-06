@@ -28,7 +28,7 @@ async function ownTripIn2029(page: Page): Promise<string> {
   await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}/);
   const tripUrl = new URL(page.url()).pathname;
   await addFlight(page, tripUrl, { number: "JL5", date: "2029-03-01", from: "JFK", to: "HND", departs: "13:00", arrives: "16:30" });
-  await addFlight(page, tripUrl, { number: "CX509", date: "2029-03-05", from: "NRT", to: "HKG", departs: "10:00", arrives: "14:00" });
+  await addFlight(page, tripUrl, { number: "CX562", date: "2029-03-05", from: "NRT", to: "HKG", departs: "10:00", arrives: "14:00" });
   await addFlight(page, tripUrl, { number: "CX840", date: "2029-03-09", from: "HKG", to: "JFK", departs: "16:00", arrives: "18:30" });
   return tripUrl;
 }

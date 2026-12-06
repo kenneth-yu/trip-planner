@@ -70,29 +70,29 @@ Calendar stays often have only dates. Default check in to 3:00pm and check out t
 
 * Crossing the date line (both directions)
 * Daylight saving changes during a trip (test with a March or November trip in the US or Europe)
-* A flight arriving at a clock time earlier than it left (NH160 in the fixture)
+* A flight arriving at a clock time earlier than it left (NH148 in the fixture)
 * Overnight plans that cross local midnight (belong to their start day)
 * Layovers in a third zone
 * An unknown airport or location: do not guess the zone. Put the item in the review inbox and ask.
 
 ## Expected outputs from the fixture (write tests for these)
 
-**NH159, JFK to Haneda**
+**NH147, JFK to Haneda**
 * Day: Tue Dec 1 (departure). Card shows `12:55am New York, JFK`, `14h 30m`, `5:25am Tokyo, Haneda` with tag `Wed`.
 * Clock sentence: "Lands the next day. Clocks go forward 14 hours."
 * Arrival home time: `3:25pm Tue NY`.
 * Wed Dec 2 starts with the arrival line `5:25am Landed from New York`.
 
-**CX509, Narita to Hong Kong**
+**CX562, Narita to Hong Kong**
 * Day: Sat Dec 5. `8:50am Tokyo, Narita`, `5h 35m`, `1:25pm Hong Kong`. No tag.
 * Clock sentence: "Clocks go back 1 hour."
 * Arrival home time: `12:25am NY` (same date as local arrival, so no weekday).
 
-**CX520, Hong Kong to Narita**
+**CX573, Hong Kong to Narita**
 * Day: Sun Dec 13. `10:30am Hong Kong`, `4h 0m`, `3:30pm Tokyo, Narita`. No tag.
 * Clock sentence: "Clocks go forward 1 hour."
 
-**NH160, Haneda to JFK**
+**NH148, Haneda to JFK**
 * Day: Tue Dec 15. `10:55pm Tokyo, Haneda`, `13h 0m`, `9:55pm New York, JFK` with tag `Same day`.
 * Clock sentence: "Clocks go back 14 hours."
 * No home time on arrival (arrival is in the home zone).

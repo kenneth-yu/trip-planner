@@ -26,7 +26,7 @@ const inviteId = "00000000-0000-4000-8400-000000000001";
 
 function render(pendingIds: string[]) {
   return renderToStaticMarkup(
-    createElement(InviteForm, { tripId: "t", travelers: [{ id: jacobId, name: "Jacob Feldman" }], pendingIds, memberIds: ["k"] }),
+    createElement(InviteForm, { tripId: "t", travelers: [{ id: jacobId, name: "Jacob Fenwick" }], pendingIds, memberIds: ["k"] }),
   );
 }
 

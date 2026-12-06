@@ -49,7 +49,7 @@ describe("a member's calendar link", () => {
   it("is the trip as that member sees it, without a code, seat, phone or price", async () => {
     const { ctx } = await testContext();
     const feed = present(await loadFeed(ctx, tokenOf((await makeFeedLink(ctx, TRIP_ID, jacob)).url)));
-    expect(feed).toContain("SUMMARY:NH159 to Tokyo\r\n");
+    expect(feed).toContain("SUMMARY:NH147 to Tokyo\r\n");
     expect(feed).toContain("DTSTART;TZID=America/New_York:20261201T005500\r\n");
     expect(sensitive.length).toBeGreaterThan(3);
     for (const value of sensitive) expect(feed.replace(/\r\n /g, "")).not.toContain(value);
@@ -57,7 +57,7 @@ describe("a member's calendar link", () => {
 
   it("belongs to one person: a hidden plan shows to its owner in full and to the other only as Busy", async () => {
     const { ctx, db } = await testContext();
-    const [plan] = await db.select().from(t.items).where(eq(t.items.title, "Head spa, Belle Cheveu Hiroo"));
+    const [plan] = await db.select().from(t.items).where(eq(t.items.title, "Head spa, Kaze Scalp Studio"));
     await db.update(t.items).set({ visibility: "only_me", showAsBusy: true, createdBy: USERS.jacob.id }).where(eq(t.items.id, present(plan).id));
     const mine = present(await loadFeed(ctx, tokenOf((await makeFeedLink(ctx, TRIP_ID, jacob)).url))).replace(/\r\n /g, "");
     const theirs = present(await loadFeed(ctx, tokenOf((await makeFeedLink(ctx, TRIP_ID, kenny)).url))).replace(/\r\n /g, "");

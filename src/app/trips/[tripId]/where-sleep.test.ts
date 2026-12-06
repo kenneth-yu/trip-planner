@@ -17,12 +17,12 @@ const TRIP = "00000000-0000-4000-8300-000000000109";
 const anchorOf = (key: string) => `a${key.length.toString(16).padStart(15, "0")}`;
 
 const flights = [
-  { input: { type: "flight" as const, flightNumber: "CX845", fromAirport: "JFK", toAirport: "HKG", departLocal: "2027-01-15T09:00", arriveLocal: "2027-01-16T14:00" } },
+  { input: { type: "flight" as const, flightNumber: "CX816", fromAirport: "JFK", toAirport: "HKG", departLocal: "2027-01-15T09:00", arriveLocal: "2027-01-16T14:00" } },
   { input: { type: "flight" as const, flightNumber: "CX846", fromAirport: "HKG", toAirport: "JFK", departLocal: "2027-01-27T16:00", arriveLocal: "2027-01-27T18:30" } },
 ];
 
 function view(items: DemoTripSpec["items"]) {
-  const agg = buildDemoTrip({ index: 9, name: "Hong Kong in January", travelers: ["Kenneth Yu"], members: [{ user: "kenny", role: "owner" }], items });
+  const agg = buildDemoTrip({ index: 9, name: "Hong Kong in January", travelers: ["Kenneth Young"], members: [{ user: "kenny", role: "owner" }], items });
   const projected = projectTrip(agg, kenny);
   return { ...projected, items: projected.items.map((i) => (i.type === "flight" ? { ...i, endIsEstimated: true } : i)) };
 }

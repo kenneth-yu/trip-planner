@@ -29,49 +29,49 @@ describe("importing the fixture's two calendars into an empty trip (phase 2 acce
     expect(entries).toHaveLength(14);
   });
 
-  it("NH159: one flight, two travelers, a seat each, no conflict", () => {
-    const e = flight("NH159");
+  it("NH147: one flight, two travelers, a seat each, no conflict", () => {
+    const e = flight("NH147");
     expect(e.raw).toHaveLength(2);
     expect(e.differences).toEqual([]);
     expect(e.proposed.travelerIds.sort()).toEqual([...both].sort());
     expect(e.proposed.private.map((p) => [p.travelerId, p.seat, p.confirmationCode])).toEqual([
-      [TRAVELERS.kenny, "30K", "PLACEHOLDER_A"],
-      [TRAVELERS.jacob, "30C", "PLACEHOLDER_B"],
+      [TRAVELERS.kenny, "41F", "PLACEHOLDER_A"],
+      [TRAVELERS.jacob, "41D", "PLACEHOLDER_B"],
     ]);
     expect(local(e.proposed.end)).toBe("2026-12-02T05:25 Asia/Tokyo");
   });
 
-  it("CX509: the 10 minute disagreement is shown for a decision, not picked", () => {
-    const e = flight("CX509");
+  it("CX562: the 10 minute disagreement is shown for a decision, not picked", () => {
+    const e = flight("CX562");
     expect(e.differences).toEqual([expect.objectContaining({ field: "start", values: ["9:00am", "8:50am"] })]);
     expect(isClean(e)).toBe(false);
     expect(e.proposed.flight).toMatchObject({ fromAirport: "NRT", toAirport: "HKG", airline: "Cathay Pacific" });
   });
 
   it("flights take zones from airports, not from the event's time zone", () => {
-    expect(local(flight("CX520").proposed.end)).toBe("2026-12-13T15:30 Asia/Tokyo");
-    expect(local(flight("NH160").proposed.end)).toBe("2026-12-15T21:55 America/New_York");
+    expect(local(flight("CX573").proposed.end)).toBe("2026-12-13T15:30 Asia/Tokyo");
+    expect(local(flight("NH148").proposed.end)).toBe("2026-12-15T21:55 America/New_York");
   });
 
-  it("the two Resol Ueno bookings stay separate (different nights)", () => {
-    expect(titled("Hotel Resol Ueno")).toHaveLength(2);
+  it("the two Kikyo Asakusa bookings stay separate (different nights)", () => {
+    expect(titled("Hotel Kikyo Asakusa")).toHaveLength(2);
   });
 
   it("deadlines from descriptions are proposed, marked parsed", () => {
     const dl = (t: string) => titled(t)[0].proposed.deadlines.map((d) => `${d.kind} ${local(d.at)} ${d.source}`);
-    expect(dl("Hotel Resol Ueno")).toEqual(["free_cancellation 2026-11-28T23:59 Asia/Tokyo parsed"]);
+    expect(dl("Hotel Kikyo Asakusa")).toEqual(["free_cancellation 2026-11-28T23:59 Asia/Tokyo parsed"]);
     expect(dl("Head spa")).toEqual(["change 2026-11-29T10:00 Asia/Tokyo parsed"]);
-    expect(dl("Mumian")).toEqual(["free_cancellation 2026-12-05T00:00 Asia/Shanghai parsed"]);
+    expect(dl("Lychee")).toEqual(["free_cancellation 2026-12-05T00:00 Asia/Shanghai parsed"]);
     expect(dl("Cordis")).toEqual(["partial_refund 2026-12-03T14:00 Asia/Hong_Kong parsed"]);
   });
 
   it("stays read check in times and the late arrival cutoff", () => {
-    const resol = titled("Hotel Resol Ueno")[0].proposed;
-    expect(local(resol.start)).toBe("2026-12-02T15:00 Asia/Tokyo");
-    expect(resol.startIsEstimated).toBe(false);
-    expect(resol.stay?.lateArrivalCutoff).toBe("21:00");
-    const stanford = titled("Stanford")[0].proposed;
-    expect([stanford.startIsEstimated, stanford.endIsEstimated]).toEqual([false, true]);
+    const kikyo = titled("Hotel Kikyo Asakusa")[0].proposed;
+    expect(local(kikyo.start)).toBe("2026-12-02T15:00 Asia/Tokyo");
+    expect(kikyo.startIsEstimated).toBe(false);
+    expect(kikyo.stay?.lateArrivalCutoff).toBe("21:00");
+    const kestrel = titled("Kestrel")[0].proposed;
+    expect([kestrel.startIsEstimated, kestrel.endIsEstimated]).toEqual([false, true]);
   });
 
   it("Gmail stubs with no place need review and are never clean", () => {
@@ -108,10 +108,10 @@ describe("importing on top of the reviewed trip", () => {
 
 describe("patterns", () => {
   it("flight numbers", () => {
-    expect(extractFlightNumber("Flight to Hong Kong (CX 509)")).toBe("CX509");
-    expect(extractFlightNumber("ANA NH160. Departs")).toBe("NH160");
+    expect(extractFlightNumber("Flight to Hong Kong (CX 562)")).toBe("CX562");
+    expect(extractFlightNumber("ANA NH148. Departs")).toBe("NH148");
     expect(extractFlightNumber("Boeing 777-300ER")).toBeNull();
-    expect(extractFlightNumber("Seat 30C")).toBeNull();
+    expect(extractFlightNumber("Seat 41D")).toBeNull();
   });
   it("airports by code, name, and single airport city, never a bare multi airport city", () => {
     expect(findAirports("Tokyo Narita")).toEqual(["NRT"]);

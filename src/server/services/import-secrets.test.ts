@@ -52,7 +52,7 @@ describe("imported free text never reaches a plaintext column", () => {
       const { ctx, db } = await importAndApproveAll({ ...flight, description });
       expect(await everyTableText(db)).not.toContain(secret);
       const view = await getTripView(ctx, TRIP_ID, kenny);
-      const item = present(view.items.find((i) => i.flight?.flightNumber === "NH159" && i.private.some((p) => p.notes?.includes(secret))));
+      const item = present(view.items.find((i) => i.flight?.flightNumber === "NH147" && i.private.some((p) => p.notes?.includes(secret))));
       expect(item.notes).not.toContain(secret);
     });
   }

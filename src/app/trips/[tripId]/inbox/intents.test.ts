@@ -36,7 +36,7 @@ beforeAll(() => {
 });
 
 const events: CalendarEvent[] = fixture.calendarEvents;
-const CX509_FROM_GMAIL = 4;
+const CX562_FROM_GMAIL = 4;
 const HEAD_SPA = 3;
 
 function form(entryId: string, action: string, extra: [string, string][] = []) {
@@ -58,7 +58,7 @@ async function worldWith(index: number) {
 }
 
 async function flightItem(ctx: ServiceContext) {
-  return present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX509"));
+  return present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX562"));
 }
 
 function editFormFor(entry: InboxEntry, travelers: { id: string; name: string }[], changes: Record<string, string>): [string, string][] {
@@ -73,14 +73,14 @@ describe("a changed booking", () => {
   });
 
   it("is a change that lists what moved, and the change is chosen to start with", async () => {
-    const { entry } = await worldWith(CX509_FROM_GMAIL);
+    const { entry } = await worldWith(CX562_FROM_GMAIL);
     expect(caseOf(entry)).toBe("change");
     const [line] = changeLines(entry.proposed.type, present(entry.match).differences);
     expect(line).toMatchObject({ field: "start", label: "Departure", was: "8:50am", now: "9:00am", aria: "Departure, 8:50am to 9:00am" });
   });
 
   it("Update applies the checked change, logs it with Undo, and Undo puts it back", async () => {
-    const { ctx, entry } = await worldWith(CX509_FROM_GMAIL);
+    const { ctx, entry } = await worldWith(CX562_FROM_GMAIL);
     const before = await flightItem(ctx);
     const result = await decideEntry(form(entry.id, "update", [["use:start", "1"]]));
     expect(result.kind).toBe("done");
@@ -97,7 +97,7 @@ describe("a changed booking", () => {
   });
 
   it("Keep it as it is changes nothing on the item and logs who kept it, without Undo", async () => {
-    const { ctx, db, entry } = await worldWith(CX509_FROM_GMAIL);
+    const { ctx, db, entry } = await worldWith(CX562_FROM_GMAIL);
     const before = await flightItem(ctx);
     const result = await decideEntry(form(entry.id, "keep"));
     expect(result).toEqual({ kind: "done", outcome: { text: `Kept ${before.title} as it is.`, role: "status" } });
@@ -117,9 +117,9 @@ describe("a changed booking", () => {
   });
 
   it("a Keep after an Update leaves that Update undoable", async () => {
-    const { ctx, entry } = await worldWith(CX509_FROM_GMAIL);
+    const { ctx, entry } = await worldWith(CX562_FROM_GMAIL);
     await decideEntry(form(entry.id, "update", [["use:start", "1"]]));
-    await importCalendarEvents(ctx, TRIP_ID, kenny, [events[CX509_FROM_GMAIL]], { source: "google_calendar", label: "again" });
+    await importCalendarEvents(ctx, TRIP_ID, kenny, [events[CX562_FROM_GMAIL]], { source: "google_calendar", label: "again" });
     const [again] = await listInbox(ctx, TRIP_ID, kenny);
     await decideEntry(form(again.id, "keep"));
     const { lines } = await listActivityLines(ctx, TRIP_ID, kenny);
@@ -129,16 +129,16 @@ describe("a changed booking", () => {
   });
 
   it("an unchecked change is not applied even when Update is sent", async () => {
-    const { ctx, entry } = await worldWith(CX509_FROM_GMAIL);
+    const { ctx, entry } = await worldWith(CX562_FROM_GMAIL);
     const before = await flightItem(ctx);
     await decideEntry(form(entry.id, "update"));
     expect((await flightItem(ctx)).start.at).toBe(before.start.at);
   });
 
   it("Add as a new item still adds a separate flight", async () => {
-    const { ctx, entry } = await worldWith(CX509_FROM_GMAIL);
+    const { ctx, entry } = await worldWith(CX562_FROM_GMAIL);
     await decideEntry(form(entry.id, "add"));
-    const flights = (await getTripView(ctx, TRIP_ID, kenny)).items.filter((i) => i.flight?.flightNumber === "CX509");
+    const flights = (await getTripView(ctx, TRIP_ID, kenny)).items.filter((i) => i.flight?.flightNumber === "CX562");
     expect(flights).toHaveLength(2);
   });
 });
@@ -161,7 +161,7 @@ describe("edit first", () => {
     expect(settled.raw).toEqual([]);
     expect(settled.proposed.title).toBe(entry.proposed.title);
     expect(JSON.stringify(settled)).not.toContain("Shenzhen");
-    expect(JSON.stringify(row)).not.toContain("Belle Cheveu");
+    expect(JSON.stringify(row)).not.toContain("Kaze Scalp");
   });
 
   it("shows the form's own errors and leaves the entry waiting", async () => {
@@ -173,7 +173,7 @@ describe("edit first", () => {
   });
 
   it("updates the matched item from the edited form through the same log", async () => {
-    const { ctx, db, entry } = await worldWith(CX509_FROM_GMAIL);
+    const { ctx, db, entry } = await worldWith(CX562_FROM_GMAIL);
     const before = await flightItem(ctx);
     const travelers = (await getTripView(ctx, TRIP_ID, kenny)).travelers;
     const result = await decideEntry(form(entry.id, "updateEdited", editFormFor(entry, travelers, { departs: "09:05" })));
@@ -186,7 +186,7 @@ describe("edit first", () => {
   });
 
   it("refuses to update an item of another kind and leaves everything alone", async () => {
-    const { ctx, entry } = await worldWith(CX509_FROM_GMAIL);
+    const { ctx, entry } = await worldWith(CX562_FROM_GMAIL);
     const before = await flightItem(ctx);
     const travelers = (await getTripView(ctx, TRIP_ID, kenny)).travelers;
     const result = await decideEntry(form(entry.id, "updateEdited", editFormFor(entry, travelers, { type: "plan", title: "Lounge", date: "2026-12-05", starts: "07:00", ends: "08:00", place: "Narita" })));
@@ -200,7 +200,7 @@ describe("a viewer and a removed member cannot decide entries", () => {
   const intents = ["add", "update", "keep", "discard", "addEdited", "updateEdited"];
 
   async function jacobAs(role: "viewer" | "removed") {
-    const world = await worldWith(CX509_FROM_GMAIL);
+    const world = await worldWith(CX562_FROM_GMAIL);
     const where = eq(t.memberships.userId, USERS.jacob.id);
     if (role === "viewer") await world.db.update(t.memberships).set({ role: "viewer" }).where(where);
     else await world.db.delete(t.memberships).where(where);

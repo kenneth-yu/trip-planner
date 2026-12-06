@@ -10,7 +10,7 @@ Checks run per viewer, using only the items that viewer can see (see `SHARING.md
 
 **Overlapping stays**
 Two stays for the same traveler overlap by at least one night.
-"Two stays overlap Dec 10 to 13: Cordis 555 Shanghai Street and 'Stay at Total (USD) $1,183.22'." Then the question: "Is one a duplicate?"
+"Two stays overlap Dec 10 to 13: Cordis 555 Shanghai Street and 'Stay at Total (USD) $1,276.45'." Then the question: "Is one a duplicate?"
 
 **Same booking, two records** (`likely_duplicate_stay`)
 Two stays in the same city whose nights overlap and that share a strong signal (the same full street address, house number plus street name, after normalising; the same confirmation code; or the same normalised property name) are one booking, not two. A shared street, postcode, district, unit or floor on its own is not a signal.
@@ -25,7 +25,7 @@ A night where the traveler is on the ground with no stay covering it.
 "Nowhere booked for the night of Dec 8 in Shenzhen."
 It asks only about nights you are on the trip: from your first tagged flight's landing to your last tagged flight's departure (WP-68). Someone who lands mid-trip gets no gaps before they land. While others have tagged flights, a traveler with no flights gets none. "Sleeping in" and "You need a place to stay" follow the same nights and use your stays only; nights outside your range show the group's stay plainly.
 A flight still in the air at 11:30pm makes the night one on the plane only when it leaves on or before that date and lands on a later one, the same nights "On the plane" draws (WP-98). One that lands that evening leaves you on the ground where it lands, and one that leaves after midnight in its own zone leaves you where it starts, so the night asks for a bed like any other.
-The night is named for the city you are in at 11:30pm that night. A flight counts as landed by then only when it both leaves and lands on or before that date, each in its own zone, so the night before an early-morning flight is spent in its departure city (WP-100): NH160 leaving Haneda at 3:30am Wed Dec 16 and landing 9:55pm Tue Dec 15 in New York leaves the night of Dec 15 in Tokyo, not New York. That holds when nothing earlier is known too (a view link that sees only that flight): with no landing and no stay before it, the night is in the next flight's departure city. A flight that leaves and lands the same evening leaves you where it lands.
+The night is named for the city you are in at 11:30pm that night. A flight counts as landed by then only when it both leaves and lands on or before that date, each in its own zone, so the night before an early-morning flight is spent in its departure city (WP-100): NH148 leaving Haneda at 3:30am Wed Dec 16 and landing 9:55pm Tue Dec 15 in New York leaves the night of Dec 15 in Tokyo, not New York. That holds when nothing earlier is known too (a view link that sees only that flight): with no landing and no stay before it, the night is in the next flight's departure city. A flight that leaves and lands the same evening leaves you where it lands.
 
 **Hours with no place to be** (`no_base_gap`, WP-59)
 A stretch during the trip, on the ground, when the traveler is not travelling and has no stay to be at. Bases are stays from check-in to check-out. Travel is a flight, train or other transfer plus the time to reach it (the stay's time to the airport, then 3 hours before an international flight, 2 before a domestic one, 1 before a transfer) and to get away from it (90 minutes after an international landing, 45 after a domestic one, 1 hour after a transfer). A window is from the end of one base or trip to the start of the next.
@@ -40,7 +40,7 @@ A stretch during the trip, on the ground, when the traveler is not travelling an
 
 **A stay with no readable city** (`stay_city_unknown`, WP-96)
 A confirmed stay (not one in "Not sure yet") whose city cannot be read from its place: no city is set and the address and name resolve to no city. Stays whose place is already flagged as unsure get "Unsure place" instead. The stay still fills its nights in "Sleeping in" under its own name, in a neutral colour with a muted outline, linking to the stay; Trip at a glance and the day strip draw its nights with a neutral bar. It is listed after the booking problems, since the zone is known and no times change. City-states and special regions whose name is the city people use (Hong Kong, Macau, Singapore) resolve to that city, so "…, Kowloon, Hong Kong" is Hong Kong.
-"We can't tell which city Stanford Hotel is in. Add the city so it shows in the right place."
+"We can't tell which city Kestrel Hotel is in. Add the city so it shows in the right place."
 
 Editing a place never drops a city that still applies: when the stay had a city and the new address resolves to no city but to that city's time zone, the city is kept (`keptCity`, applied by the edit form and by `changeItem`). Otherwise the city is left empty and this check asks for it.
 
@@ -63,18 +63,18 @@ Two places are in the same city when both cities are known and their names match
 
 **Records that disagree**
 Two sources for the same item disagree on a shared field (from the review inbox, if not resolved).
-"Two records for CX509 disagree on departure: 8:50am and 9:00am."
+"Two records for CX562 disagree on departure: 8:50am and 9:00am."
 
 **Late arrival at a hotel**
 On a stay's check in day, the last flight or plan before you would get there ends after the hotel's late arrival cutoff (when one is recorded). Count a flight as ending 90 minutes after landing, for immigration and bags. The fix is either checking in earlier in the day or telling the hotel, so say both.
-"Your head spa ends at 10pm and Hotel Resol asks to be told about arrivals after 9pm. Let them know, or make time to check in first."
+"Your head spa ends at 10pm and Hotel Kikyo asks to be told about arrivals after 9pm. Let them know, or make time to check in first."
 It warns only when you cannot check in first (WP-97). You are free to check in from the later of check-in opening and your last arrival into the stay's city that day, in the stay's zone (a flight's landing plus 90 minutes, or a transfer's end). An arrival is a journey from outside the stay's city (from another zone when the stay's city is unknown), so a taxi within the city is not one; a journey with no known start counts, so a late arrival is never missed. Only a journey that sets off before that plan starts counts: a train that gets in after the plan has started still means you can't check in first, but a taxi to the hotel that leaves during or after the plan is not that arrival. If you have at least 30 minutes free (`CHECK_IN_WINDOW_MS`, about the time to drop bags at the desk) before the first plan that ends after the cutoff, there is no warning: on the December trip check-in opens at 3pm, you landed at 5:25am and the head spa starts at 6:30pm, so it is quiet. It still warns when a flight gets you out of the airport after the cutoff, or when plans run with no such gap from your arrival until after the cutoff. Once the check-in day is over in the stay's zone (and you are out of the airport, for a landing after midnight), the line goes.
 
 **Nothing for what is over (WP-97).** A check about a moment goes once that moment has passed for the viewer: late arrival when the check-in day ends, tight and risky connections and an airport switch when the next item starts, hours with no place to be when the gap ends (the next stay or journey starts), a plan outside the trip's places, a wrong time or a busy overlap when the plan ends. Checks about the records themselves stay until fixed or dismissed, even after the trip: overlapping stays, the same booking twice, a stay that outlasts its city (each a wrong record that still feeds the grid and Where you'll sleep), nowhere to sleep and a city change with no transport (the sleep plan and the grid's travel row draw these from the trip, not from the check, so the line keeps a way to answer them), records that disagree (decided in the inbox), an unsure place and a stay with no readable city. The checks are given `now`; they never read the clock.
 
 **Plan outside the trip's places**
 A plan happens in a city where the traveler is not at that time.
-"Jantzen Tailor is in Hong Kong, but you are in Shenzhen at 5pm on Dec 7."
+"Marlowe Tailor is in Hong Kong, but you are in Shenzhen at 5pm on Dec 7."
 
 **Tight connection**
 Less than a fixed buffer between landing and the next timed item (default 2 hours for anything after an international arrival, 1 hour after a domestic one).
@@ -142,7 +142,7 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 ## Deadlines view
 
 * Shows every deadline the viewer can see, sorted by time.
-* Each line: what happens, and how long until it happens. "Hotel Resol Ueno becomes non refundable in 2 days."
+* Each line: what happens, and how long until it happens. "Hotel Kikyo Asakusa becomes non refundable in 2 days."
 * Under it, the exact time in the place it applies, and in home time if different: "Sat 11:59pm Tokyo (9:59am Sat New York)".
 * Warning color only within 3 days. Passed deadlines fold into "Passed" at the bottom.
 * Parsed deadlines not yet confirmed show "Check the booking terms" beside them.

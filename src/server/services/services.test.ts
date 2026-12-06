@@ -26,15 +26,15 @@ describe("trip service on a real database", () => {
   it("round trips the fixture: stored instants and zones come back unchanged", async () => {
     const { ctx } = await testContext();
     const view = await getTripView(ctx, TRIP_ID, kenny);
-    const nh160 = present(view.items.find((i) => i.flight?.flightNumber === "NH160"));
-    expect(toLocal(nh160.end).toFormat("yyyy-MM-dd HH:mm")).toBe("2026-12-15 21:55");
-    expect(nh160.end.zone).toBe("America/New_York");
+    const nh148 = present(view.items.find((i) => i.flight?.flightNumber === "NH148"));
+    expect(toLocal(nh148.end).toFormat("yyyy-MM-dd HH:mm")).toBe("2026-12-15 21:55");
+    expect(nh148.end.zone).toBe("America/New_York");
   });
 
   it("quick add stores the item, logs activity and signals the change", async () => {
     const { ctx, db, changed } = await testContext({ withItems: false });
     const item = await quickAddItem(ctx, TRIP_ID, jacob, {
-      type: "plan", title: "Jantzen Tailor", city: "Hong Kong", startLocal: "2026-12-05T17:00", endLocal: "2026-12-05T18:30",
+      type: "plan", title: "Marlowe Tailor", city: "Hong Kong", startLocal: "2026-12-05T17:00", endLocal: "2026-12-05T18:30",
     });
     expect((await getTripView(ctx, TRIP_ID, kenny)).items.map((i) => i.id)).toEqual([item.id]);
     expect((await db.select().from(t.activity)).map((a) => a.action)).toEqual(["created"]);
@@ -60,26 +60,26 @@ describe("review inbox (phase 2 acceptance on a real database)", () => {
     expect(changed).toEqual([]);
   });
 
-  it("into an empty trip: NH159 merged, CX509 waits for a choice, clean items go in with one action", async () => {
+  it("into an empty trip: NH147 merged, CX562 waits for a choice, clean items go in with one action", async () => {
     const { ctx } = await testContext({ withItems: false });
     await importCalendarEvents(ctx, TRIP_ID, kenny, events, { source: "google_calendar", label: "Two calendars", calendarTravelers: calendars });
     const inbox = await listInbox(ctx, TRIP_ID, kenny);
-    const nh159 = present(inbox.find((e) => e.proposed.title === "NH159"));
-    expect(nh159.proposed.private.map((p) => p.seat)).toEqual(["30K", "30C"]);
-    const cx509 = present(inbox.find((e) => e.proposed.title === "CX509"));
-    await expect(approveEntry(ctx, TRIP_ID, cx509.id, kenny)).rejects.toThrow(NeedsDecision);
-    expect((await disagreementFindings(ctx, TRIP_ID, kenny)).map((f) => f.sentence)).toEqual(["Two records for CX509 disagree on departure: 9:00am and 8:50am."]);
+    const nh147 = present(inbox.find((e) => e.proposed.title === "NH147"));
+    expect(nh147.proposed.private.map((p) => p.seat)).toEqual(["41F", "41D"]);
+    const cx562 = present(inbox.find((e) => e.proposed.title === "CX562"));
+    await expect(approveEntry(ctx, TRIP_ID, cx562.id, kenny)).rejects.toThrow(NeedsDecision);
+    expect((await disagreementFindings(ctx, TRIP_ID, kenny)).map((f) => f.sentence)).toEqual(["Two records for CX562 disagree on departure: 9:00am and 8:50am."]);
 
     const added = await approveAllClean(ctx, TRIP_ID, kenny);
     expect(added.added).toBeGreaterThan(5);
-    await approveEntry(ctx, TRIP_ID, cx509.id, kenny, { choices: { start: 1 } });
+    await approveEntry(ctx, TRIP_ID, cx562.id, kenny, { choices: { start: 1 } });
     const view = await getTripView(ctx, TRIP_ID, kenny);
-    const flight = present(view.items.find((i) => i.flight?.flightNumber === "CX509"));
+    const flight = present(view.items.find((i) => i.flight?.flightNumber === "CX562"));
     expect(toLocal(flight.start).toFormat("HH:mm")).toBe("08:50");
     expect(await disagreementFindings(ctx, TRIP_ID, kenny)).toEqual([]);
   });
 
-  it("the $1,183.22 stay is only a possible match for the Airbnb and is never added in bulk", async () => {
+  it("the $1,276.45 stay is only a possible match for the Airbnb and is never added in bulk", async () => {
     const { ctx } = await testContext();
     const existing = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title.startsWith("Stay at Total")));
     await removeItem(ctx, TRIP_ID, existing.id, kenny);
@@ -90,28 +90,28 @@ describe("review inbox (phase 2 acceptance on a real database)", () => {
     await expect(approveAllClean(ctx, TRIP_ID, kenny)).resolves.toEqual({ added: 0, repeatsRemoved: 1, alreadyDecided: 0, alreadyByYou: 0, needYou: 0, withoutRemovedTraveler: 0 });
   });
 
-  it("merging a re-imported NH159 adds Jacob's seat without touching Kenny's", async () => {
+  it("merging a re-imported NH147 adds Jacob's seat without touching Kenny's", async () => {
     const { ctx } = await testContext();
     const view = await getTripView(ctx, TRIP_ID, kenny);
-    const nh159 = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
-    await updateItem(ctx, TRIP_ID, nh159.id, kenny, { travelerIds: [TRAVELERS.kenny] });
+    const nh147 = present(view.items.find((i) => i.flight?.flightNumber === "NH147"));
+    await updateItem(ctx, TRIP_ID, nh147.id, kenny, { travelerIds: [TRAVELERS.kenny] });
     await importCalendarEvents(ctx, TRIP_ID, jacob, [events[1]], { source: "google_calendar", label: "Jacob", travelerIds: [TRAVELERS.jacob] });
     const entry = (await listInbox(ctx, TRIP_ID, kenny))[0];
-    expect(entry.match).toMatchObject({ itemId: nh159.id, strength: "strong", differences: [] });
+    expect(entry.match).toMatchObject({ itemId: nh147.id, strength: "strong", differences: [] });
     await mergeEntry(ctx, TRIP_ID, entry.id, kenny);
-    const after = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.id === nh159.id));
+    const after = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.id === nh147.id));
     expect(after.travelerIds).toEqual([TRAVELERS.kenny, TRAVELERS.jacob]);
     expect(after.private.map((p) => [p.travelerId, p.seat])).toEqual([
-      [TRAVELERS.kenny, "30K"],
-      [TRAVELERS.jacob, "30C"],
+      [TRAVELERS.kenny, "41F"],
+      [TRAVELERS.jacob, "41D"],
     ]);
   });
 
   it("a re-import that adds a traveler and seat is not a repeat, so Add all leaves it for a decision", async () => {
     const { ctx } = await testContext();
     const view = await getTripView(ctx, TRIP_ID, kenny);
-    const nh159 = present(view.items.find((i) => i.flight?.flightNumber === "NH159"));
-    await updateItem(ctx, TRIP_ID, nh159.id, kenny, { travelerIds: [TRAVELERS.kenny] });
+    const nh147 = present(view.items.find((i) => i.flight?.flightNumber === "NH147"));
+    await updateItem(ctx, TRIP_ID, nh147.id, kenny, { travelerIds: [TRAVELERS.kenny] });
     await importCalendarEvents(ctx, TRIP_ID, jacob, [events[1]], { source: "google_calendar", label: "Jacob", travelerIds: [TRAVELERS.jacob] });
     const [entry] = await listInbox(ctx, TRIP_ID, kenny);
     expect(entry.repeat).toBe(false);
@@ -127,7 +127,7 @@ describe("review inbox (phase 2 acceptance on a real database)", () => {
     expect(entry.match?.differences.map((d) => d.values)).toEqual([["8:50am", "9:00am"]]);
     await expect(mergeEntry(ctx, TRIP_ID, entry.id, kenny)).rejects.toThrow(NeedsDecision);
     await mergeEntry(ctx, TRIP_ID, entry.id, kenny, { keep: { start: 0 } });
-    const flight = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX509"));
+    const flight = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX562"));
     expect(toLocal(flight.start).toFormat("HH:mm")).toBe("08:50");
   });
 
@@ -262,7 +262,7 @@ describe("checks with the inbox", () => {
     await importCalendarEvents(ctx, TRIP_ID, kenny, [events[4]], { source: "google_calendar", label: "Gmail", travelerIds: [TRAVELERS.kenny] });
     const view = await getTripView(ctx, TRIP_ID, kenny);
     const sentences = runChecks(view, { nowMs: FIXTURE_TODAY_MS, extra: await disagreementFindings(ctx, TRIP_ID, kenny) }).map((f) => f.sentence);
-    expect(sentences).toContain("Two records for CX509 disagree on departure: 8:50am and 9:00am.");
+    expect(sentences).toContain("Two records for CX562 disagree on departure: 8:50am and 9:00am.");
   });
 
   it("Decide later hides a records disagree check for the trip while the entry still waits, and Show again brings it back (WP-60)", async () => {

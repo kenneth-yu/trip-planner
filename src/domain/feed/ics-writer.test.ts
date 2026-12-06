@@ -61,7 +61,7 @@ describe("the feed's shape", () => {
     expect(begins).toBe(ends);
     const parsed = parseIcs(feed);
     expect(parsed.events.length).toBe(eventsOf(feed).length);
-    expect(parsed.events.map((e) => e.summary)).toContain("NH159 to Tokyo");
+    expect(parsed.events.map((e) => e.summary)).toContain("NH147 to Tokyo");
   });
 });
 
@@ -80,11 +80,11 @@ describe("times survive a round trip through the .ics importer", () => {
   }
 
   it("keeps every flight's departure and arrival instant, in New York, Tokyo, Hong Kong and Shenzhen", () => {
-    expectInstants(buildFixtureTrip(), jacob, ["NH159", "CX509", "CX520", "NH160"]);
+    expectInstants(buildFixtureTrip(), jacob, ["NH147", "CX562", "CX573", "NH148"]);
   });
 
   it("keeps the instants of plans in Hong Kong", () => {
-    expectInstants(buildFixtureTrip(), jacob, ["Jantzen Tailor", "Sun Kai Tat"]);
+    expectInstants(buildFixtureTrip(), jacob, ["Marlowe Tailor", "Lucky Star Cards"]);
   });
 
   it("keeps the instants of a plan before, and a plan after, the November clocks going back in New York", () => {
@@ -132,7 +132,7 @@ describe("what each kind of item looks like", () => {
   const feed = feedFor(buildFixtureTrip(), jacob);
 
   it("writes a flight from departure to arrival, each end in its own zone, with the day view's title", () => {
-    const flight = eventNamed(feed, "NH159 to Tokyo");
+    const flight = eventNamed(feed, "NH147 to Tokyo");
     expect(flight).toContain("DTSTART;TZID=America/New_York:20261201T005500\r\n");
     expect(flight).toContain("DTEND;TZID=Asia/Tokyo:20261202T052500\r\n");
     expect(flight).toContain("LOCATION:New York\\, JFK\r\n");
@@ -141,27 +141,27 @@ describe("what each kind of item looks like", () => {
   });
 
   it("writes a stay as an all day event from check in to check out, the end day excluded, with the times in words", () => {
-    const stay = eventNamed(feed, "Hotel Resol Ueno");
+    const stay = eventNamed(feed, "Hotel Kikyo Asakusa");
     expect(stay).toContain("DTSTART;VALUE=DATE:20261202\r\n");
     expect(stay).toContain("DTEND;VALUE=DATE:20261205\r\n");
     expect(stay).toContain("DESCRIPTION:Check in from 3:00pm. Check out by 11:00am.\r\n");
-    expect(stay).toContain("LOCATION:Hotel Resol Ueno\\, Tokyo\r\n");
+    expect(stay).toContain("LOCATION:Hotel Kikyo Asakusa\\, Tokyo\r\n");
     expect(stay).toContain("TRANSP:TRANSPARENT\r\n");
   });
 
   it("says estimated when a stay's time is estimated", () => {
-    expect(eventNamed(feed, "Stanford Hotel")).toContain("Check out by 11:00am (estimated).");
+    expect(eventNamed(feed, "Kestrel Hotel")).toContain("Check out by 11:00am (estimated).");
   });
 
   it("writes a plan as a timed event in its zone with the place", () => {
-    const plan = eventNamed(feed, "Head spa\\, Belle Cheveu Hiroo");
+    const plan = eventNamed(feed, "Head spa\\, Kaze Scalp Studio");
     expect(plan).toContain("DTSTART;TZID=Asia/Tokyo:20261202T183000\r\n");
     expect(plan).toContain("DTEND;TZID=Asia/Tokyo:20261202T210000\r\n");
     expect(plan).toContain("LOCATION:");
   });
 
   it("keeps a one day stay one day long", () => {
-    const stay = eventNamed(feed, "Stanford Hotel");
+    const stay = eventNamed(feed, "Kestrel Hotel");
     expect(stay).toContain("DTSTART;VALUE=DATE:20261205\r\n");
     expect(stay).toContain("DTEND;VALUE=DATE:20261206\r\n");
   });
@@ -204,7 +204,7 @@ describe("items that are not booked yet", () => {
       const text = unfolded(feedFor(withDraft(), who));
       expect(text).not.toMatch(/DRAFT-MARK|DRAFT-PLACE|draft-1/);
     }
-    expect(unfolded(feedFor(buildFixtureTrip(), jacob))).toContain("SUMMARY:NH159 to Tokyo");
+    expect(unfolded(feedFor(buildFixtureTrip(), jacob))).toContain("SUMMARY:NH147 to Tokyo");
   });
 
   it("appear once they are booked", () => {
@@ -277,7 +277,7 @@ describe("hidden items and busy blocks", () => {
 describe("deadlines", () => {
   it("are a 15 minute event at the deadline, in its zone, with the deadline sentence and no countdown", () => {
     const text = unfolded(feedFor(buildFixtureTrip(), jacob));
-    const deadline = eventNamed(text, "Hotel Resol Ueno becomes non refundable");
+    const deadline = eventNamed(text, "Hotel Kikyo Asakusa becomes non refundable");
     expect(deadline).toContain("DTSTART;TZID=Asia/Tokyo:20261128T235900\r\n");
     expect(deadline).toContain("DTEND;TZID=Asia/Tokyo:20261129T001400\r\n");
     expect(deadline).toContain(`DESCRIPTION:Open in Seecha: https://trips.test/trips/${TRIP_ID}/deadlines\r\n`);
@@ -286,7 +286,7 @@ describe("deadlines", () => {
 
   it("are left out for a viewer who may not see deadlines, and in when they may", () => {
     expect(unfolded(feedFor(withViewer(buildFixtureTrip(), false), viewer))).not.toContain("non refundable");
-    expect(unfolded(feedFor(withViewer(buildFixtureTrip(), true), viewer))).toContain("Hotel Resol Ueno becomes non refundable");
+    expect(unfolded(feedFor(withViewer(buildFixtureTrip(), true), viewer))).toContain("Hotel Kikyo Asakusa becomes non refundable");
   });
 });
 

@@ -33,7 +33,7 @@ describe("undo takes the item row lock before it decides", () => {
   it("refuses when an edit committed while the undo waited for the lock, and changes nothing", async () => {
     const env = await testContext();
     const view = await getTripView(env.ctx, TRIP_ID, kenny);
-    const flight = present(view.items.find((i) => i.flight?.flightNumber === "CX509"));
+    const flight = present(view.items.find((i) => i.flight?.flightNumber === "CX562"));
     tick();
     await updateItem(env.ctx, TRIP_ID, flight.id, kenny, { title: "First change" });
     const first = present((await listActivityLines(env.ctx, TRIP_ID, kenny)).lines.find((l) => l.title === "First change"));

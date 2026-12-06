@@ -11,21 +11,21 @@ const TOKYO = "Asia/Tokyo";
 const NY = "America/New_York";
 const HK = "Asia/Hong_Kong";
 
-const isNh160 = (i: Item) => i.flight?.flightNumber === "NH160";
-const isLastStay = (i: Item) => i.type === "stay" && i.title.startsWith("Hotel Resol") && i.start.at > "2026-12-10";
+const isNh148 = (i: Item) => i.flight?.flightNumber === "NH148";
+const isLastStay = (i: Item) => i.type === "stay" && i.title.startsWith("Hotel Kikyo") && i.start.at > "2026-12-10";
 
-function trip(change: { leaves?: string; lands?: [string, string]; to?: string; checkOut?: string; extra?: (nh160: Item) => Item[] }): TripAggregate {
+function trip(change: { leaves?: string; lands?: [string, string]; to?: string; checkOut?: string; extra?: (nh148: Item) => Item[] }): TripAggregate {
   const agg = buildFixtureTrip();
   agg.items = agg.items.map((i) => {
-    if (isNh160(i)) {
+    if (isNh148(i)) {
       const flight = i.flight && change.to ? { ...i.flight, toAirport: change.to } : i.flight;
       return { ...i, flight, start: change.leaves ? fromLocal(change.leaves, TOKYO) : i.start, end: change.lands ? fromLocal(...change.lands) : i.end };
     }
     if (isLastStay(i) && change.checkOut) return { ...i, end: fromLocal(change.checkOut, TOKYO) };
     return i;
   });
-  const nh160 = agg.items.find(isNh160);
-  if (change.extra && nh160) agg.items = [...agg.items, ...change.extra(nh160)];
+  const nh148 = agg.items.find(isNh148);
+  if (change.extra && nh148) agg.items = [...agg.items, ...change.extra(nh148)];
   return agg;
 }
 
@@ -37,12 +37,12 @@ const nowhere = (agg: TripAggregate) =>
 const night = (agg: TripAggregate, key: string) => nightStatuses(mine(agg)).find((n) => n.night === key);
 
 describe("the night before a flight is spent in the departure city (WP-100)", () => {
-  it("the December fixture's last night, Mon Dec 14, is in Tokyo at Hotel Resol Ueno", () => {
+  it("the December fixture's last night, Mon Dec 14, is in Tokyo at Hotel Kikyo Asakusa", () => {
     expect(nightStatuses(mine(buildFixtureTrip())).at(-1)).toEqual({ night: "2026-12-14", city: "Tokyo", zone: TOKYO, state: "covered" });
     expect(nowhere(buildFixtureTrip())).toEqual([]);
   });
 
-  it("NH160 moved to 3:30am Wed Dec 16, still landing 9:55pm Tue Dec 15 in New York: the night of Dec 15 is in Tokyo", () => {
+  it("NH148 moved to 3:30am Wed Dec 16, still landing 9:55pm Tue Dec 15 in New York: the night of Dec 15 is in Tokyo", () => {
     const agg = trip({ leaves: "2026-12-16T03:30" });
     expect(night(agg, "2026-12-15")).toEqual({ night: "2026-12-15", city: "Tokyo", zone: TOKYO, state: "open" });
     expect(nowhere(agg)).toEqual(["Nowhere booked for the night of Dec 15 in Tokyo."]);
@@ -64,9 +64,9 @@ describe("the night before a flight is spent in the departure city (WP-100)", ()
   });
 
   it("a flight at 11:30pm to Hong Kong with more of the trip after it: that night is on the plane, not a night in Hong Kong", () => {
-    const onward = (nh160: Item): Item[] => [
+    const onward = (nh148: Item): Item[] => [
       {
-        ...nh160,
+        ...nh148,
         id: "00000000-0000-4000-8000-000000000992",
         title: "CX840",
         flight: { airline: "Cathay Pacific", flightNumber: "CX840", fromAirport: "HKG", toAirport: "JFK" },
@@ -83,15 +83,15 @@ describe("the night before a flight is spent in the departure city (WP-100)", ()
 
   it("with only a red-eye that lands the evening before, nothing earlier and no stay, that night is still in its departure city", () => {
     const agg = trip({ leaves: "2026-12-16T00:00", lands: ["2026-12-15T22:00", NY] });
-    agg.items = agg.items.filter(isNh160);
+    agg.items = agg.items.filter(isNh148);
     expect(nightStatuses(mine(agg))).toEqual([{ night: "2026-12-15", city: "Tokyo", zone: TOKYO, state: "open" }]);
     expect(nowhere(agg)).toEqual(["Nowhere booked for the night of Dec 15 in Tokyo."]);
   });
 
   it("a flight that lands the evening it leaves is slept off where it lands", () => {
-    const onward = (nh160: Item): Item[] => [
+    const onward = (nh148: Item): Item[] => [
       {
-        ...nh160,
+        ...nh148,
         id: "00000000-0000-4000-8000-000000000993",
         title: "B6 1",
         flight: { airline: "JetBlue", flightNumber: "B61", fromAirport: "JFK", toAirport: "BOS" },

@@ -50,7 +50,7 @@ beforeEach(async () => {
   world.requester = kenny;
 });
 
-const flightOf = async () => present((await getTripView(present(world.ctx), TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX509"));
+const flightOf = async () => present((await getTripView(present(world.ctx), TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX562"));
 
 describe("the activity page", () => {
   it("says nothing has changed on a new trip", async () => {
@@ -61,16 +61,16 @@ describe("the activity page", () => {
   it("shows who changed what in plain words, with Undo named for its entry", async () => {
     const flight = await flightOf();
     tick();
-    await updateItem(present(world.ctx), TRIP_ID, flight.id, kenny, { title: "CX509 to Hong Kong" });
+    await updateItem(present(world.ctx), TRIP_ID, flight.id, kenny, { title: "CX562 to Hong Kong" });
     tick();
-    await quickAddItem(present(world.ctx), TRIP_ID, jacob, { type: "plan", title: "Jantzen Tailor", city: "Hong Kong", startLocal: "2026-12-05T17:00", endLocal: "2026-12-05T18:30" });
+    await quickAddItem(present(world.ctx), TRIP_ID, jacob, { type: "plan", title: "Marlowe Tailor", city: "Hong Kong", startLocal: "2026-12-05T17:00", endLocal: "2026-12-05T18:30" });
     const page = await html();
     expect(page).toMatch(/<h2[^>]*>(Today|[A-Z][a-z]{2} [A-Z][a-z]{2} \d+)<\/h2>/);
     expect(page).toContain("You changed ");
-    expect(page).toContain("CX509 to Hong Kong");
+    expect(page).toContain("CX562 to Hong Kong");
     expect(page).toContain("Jacob added ");
     expect(page).toContain("· title");
-    expect(page).toContain('aria-label="Undo: You changed CX509 to Hong Kong"');
+    expect(page).toContain('aria-label="Undo: You changed CX562 to Hong Kong"');
     expect(page).not.toContain("@");
     expect(page).not.toMatch(/<table|<svg/);
   });
@@ -78,7 +78,7 @@ describe("the activity page", () => {
   it("gives a viewer the entries without Undo, and leaves out a seat-only edit", async () => {
     const flight = await flightOf();
     tick();
-    await updateItem(present(world.ctx), TRIP_ID, flight.id, kenny, { title: "CX509 to Hong Kong" });
+    await updateItem(present(world.ctx), TRIP_ID, flight.id, kenny, { title: "CX562 to Hong Kong" });
     tick();
     await insertActivity(present(world.ctx).db, { tripId: TRIP_ID, actorId: USERS.jacob.id, action: "updated", itemId: flight.id, before: flight, after: { ...flight, private: [{ travelerId: null, seat: "ZQ98" }] } });
     world.requester = viewer;
@@ -124,21 +124,21 @@ describe("undo lines in the log", () => {
     const edit = present((await listActivityLines(ctx, TRIP_ID, kenny)).lines.find((l) => l.kind === "updated"));
     tick();
     await undoAction(noUndo, form({ tripId: TRIP_ID, activityId: edit.id }));
-    const stay = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title === "Hotel Resol Ueno"));
+    const stay = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title === "Hotel Kikyo Asakusa"));
     tick();
     await removeItem(ctx, TRIP_ID, stay.id, jacob);
     const gone = present((await listActivityLines(ctx, TRIP_ID, kenny)).lines.find((l) => l.kind === "deleted"));
     tick();
     await undoAction(noUndo, form({ tripId: TRIP_ID, activityId: gone.id }));
     tick();
-    const added = await quickAddItem(ctx, TRIP_ID, jacob, { type: "plan", title: "Jantzen Tailor", city: "Hong Kong", startLocal: "2026-12-05T17:00", endLocal: "2026-12-05T18:30" });
+    const added = await quickAddItem(ctx, TRIP_ID, jacob, { type: "plan", title: "Marlowe Tailor", city: "Hong Kong", startLocal: "2026-12-05T17:00", endLocal: "2026-12-05T18:30" });
     const made = present((await listActivityLines(ctx, TRIP_ID, kenny)).lines.find((l) => l.kind === "created" && l.itemId === added.id));
     tick();
     await undoAction(noUndo, form({ tripId: TRIP_ID, activityId: made.id }));
     const page = (await html()).replace(/<[^>]+>/g, "");
     expect(page).toContain("You undid Jacob&#x27;s change to");
-    expect(page).toContain("You brought back Hotel Resol Ueno.");
-    expect(page).toContain("You removed Jantzen Tailor, which Jacob added.");
+    expect(page).toContain("You brought back Hotel Kikyo Asakusa.");
+    expect(page).toContain("You removed Marlowe Tailor, which Jacob added.");
   });
 });
 
@@ -147,7 +147,7 @@ describe("undoing from the page", () => {
     const ctx = present(world.ctx);
     const flight = await flightOf();
     tick();
-    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX509 to Hong Kong" });
+    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX562 to Hong Kong" });
     const entry = present((await listActivityLines(ctx, TRIP_ID, kenny)).lines.find((l) => l.kind === "updated"));
     tick();
     const state = await undoAction(noUndo, form({ tripId: TRIP_ID, activityId: entry.id }));
@@ -157,13 +157,13 @@ describe("undoing from the page", () => {
 
   it("links the day when a deleted item comes back", async () => {
     const ctx = present(world.ctx);
-    const stay = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title === "Hotel Resol Ueno"));
+    const stay = present((await getTripView(ctx, TRIP_ID, kenny)).items.find((i) => i.title === "Hotel Kikyo Asakusa"));
     tick();
     await removeItem(ctx, TRIP_ID, stay.id, kenny);
     const entry = present((await listActivityLines(ctx, TRIP_ID, kenny)).lines.find((l) => l.kind === "deleted"));
     tick();
     const state = await undoAction(noUndo, form({ tripId: TRIP_ID, activityId: entry.id }));
-    expect(state.parts[0].text).toBe("Hotel Resol Ueno is back on ");
+    expect(state.parts[0].text).toBe("Hotel Kikyo Asakusa is back on ");
     expect(state.parts[1].href).toBe(`/trips/${TRIP_ID}?day=2026-12-02`);
   });
 
@@ -185,12 +185,12 @@ describe("undoing from the page", () => {
     const ctx = present(world.ctx);
     const flight = await flightOf();
     tick();
-    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX509 to Hong Kong" });
+    await updateItem(ctx, TRIP_ID, flight.id, kenny, { title: "CX562 to Hong Kong" });
     const entry = present((await listActivityLines(ctx, TRIP_ID, kenny)).lines.find((l) => l.kind === "updated"));
     world.requester = viewer;
     tick();
     const state = await undoAction(noUndo, form({ tripId: TRIP_ID, activityId: entry.id }));
     expect(state.parts.map((p) => p.text).join("")).toBe("You can no longer change this item.");
-    expect((await flightOf()).title).toBe("CX509 to Hong Kong");
+    expect((await flightOf()).title).toBe("CX562 to Hong Kong");
   });
 });

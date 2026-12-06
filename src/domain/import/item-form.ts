@@ -71,7 +71,7 @@ export function whoFrom(entries: FormEntries, known: readonly string[]): string[
 
 export const MESSAGES = {
   flightNumber: "Enter the flight number.",
-  flightNumberShape: "That does not look like a flight number. Try NH 159.",
+  flightNumberShape: "That does not look like a flight number. Try NH 147.",
   place: "We can't find that place. Try an airport code like HND.",
   cityOrAddress: "Enter a city or address.",
   time: "Enter a time like 8:50am.",

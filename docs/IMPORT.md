@@ -18,7 +18,7 @@ The fallback for everything, and the way to fix imports.
 * Map each event:
   * Timed events: use the event's start and end with their time zones.
   * All day events that look like stays: dates plus default check in and check out times, marked estimated.
-  * Events whose title or description contains a flight number pattern (two letter or digit airline code plus 1 to 4 digits, for example "NH159", "CX 509") become flight candidates. Fill airports from the description or location when present (IATA codes, "JFK", "Haneda").
+  * Events whose title or description contains a flight number pattern (two letter or digit airline code plus 1 to 4 digits, for example "NH147", "CX 562") become flight candidates. Fill airports from the description or location when present (IATA codes, "JFK", "Haneda").
   * Events created from Gmail often have almost no details. Import what is there and mark them needs review.
   * **Gmail end dates.** Google's all-day end dates are exclusive, and the events Gmail creates for a booking run through the check-out day. So for an all-day event with `eventType: fromGmail` that spans 2 or more dates, the check-out day is the end date minus one day (Dec 10 to end Dec 14 is check-out Dec 13). A one-day Gmail event stays a plan. Every other event keeps its end date as the check-out day, because people who make their own event usually set the end to the check-out day. `eventType` is read only to map the event: it is dropped before the raw event is sealed, and is never stored.
   * **A check-out date in the details wins.** A labelled check-out date in the description ("Check-out: Tue Dec 15", "Checkout: Sun Dec 13, 11:00am") is used instead of the calendar's end, for every event type, with the year taken from the event's dates. If it is more than a day from the calendar's check-out, the date from the details is kept and the proposal says "The calendar dates and the check-out date in the details disagree."
@@ -73,13 +73,13 @@ Bulk actions: "Add all without conflicts".
 ## Matching and duplicates
 An imported item matches an existing item when:
 * **Flights:** same flight number and same local departure date. Times within 2 hours count as the same flight with a time difference to resolve.
-* **Stays:** overlapping nights and a similar property name (normalize case, punctuation, common words like "hotel"), or a strong signal that it is the same booking: the same full street address (house number plus street name, after normalising: "555 Shanghai St" is "555 Shanghai Street"; building names, districts, postcodes and unit, floor or shop prefixes are never part of it, so "Tokyo 110-0005", "Shop 3" or "Floor 2" never match and "555 Shanghai Street" is not "380 Shanghai Street"), the same confirmation code or booking reference, or the same normalised property name (`sameBookingSignal` and `streetOf` in `matching.ts`, also used by the "Same booking, two records" check). A similar address on its own is not a match.
+* **Stays:** overlapping nights and a similar property name (normalize case, punctuation, common words like "hotel"), or a strong signal that it is the same booking: the same full street address (house number plus street name, after normalising: "555 Shanghai St" is "555 Shanghai Street"; building names, districts, postcodes and unit, floor or shop prefixes are never part of it, so "Tokyo 111-0032", "Shop 3" or "Floor 2" never match and "555 Shanghai Street" is not "380 Shanghai Street"), the same confirmation code or booking reference, or the same normalised property name (`sameBookingSignal` and `streetOf` in `matching.ts`, also used by the "Same booking, two records" check). A similar address on its own is not a match.
 * **The same stay booking:** a stay that strongly matches one already on the trip reads "Looks like {stay}, which you already have." with "Same booking, keep the one I have" (discards the newcomer, logged as kept). Anything extra it brings (a check-in time, a code, a different date) is offered as "Update {stay}" with the changes listed. The record with fuller details (exact times, address, code) is the one offered first: when the newcomer is fuller, Update leads.
 * **Plans:** same local date, overlapping times and similar title.
 
 When matched records differ:
-* If the difference is a per traveler field (seat, confirmation code) and the travelers differ, it is **not a conflict**. Merge as one flight with two travelers. (This is the NH159 case in the fixture.)
-* If a shared field differs (departure time, dates), show both values and let the user choose. Never pick silently. (This is the CX509 case: 8:50am vs 9:00am.)
+* If the difference is a per traveler field (seat, confirmation code) and the travelers differ, it is **not a conflict**. Merge as one flight with two travelers. (This is the NH147 case in the fixture.)
+* If a shared field differs (departure time, dates), show both values and let the user choose. Never pick silently. (This is the CX562 case: 8:50am vs 9:00am.)
 
 ## Deadlines from text
 Look for these patterns in descriptions and emails and propose a Deadline marked "check terms":

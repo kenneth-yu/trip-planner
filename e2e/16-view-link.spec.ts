@@ -35,7 +35,7 @@ test("a visitor opens the link, sees where they are and nothing private, and a n
   await expect(guest.getByText(/^(They leave (today|in \d+ days?)\.|They were back on .+\.|In the air.*\.|In .+\. It is .+ there\.|It is .+ where they are\.)$/)).toBeVisible();
   await expect(guest.getByRole("navigation", { name: "Days of the trip", exact: true })).toBeVisible();
   const html = await guest.content();
-  for (const secret of ["PLACEHOLDER_", "30K", "30C", "Busy", "Worth a look", "Decisions"]) expect(html).not.toContain(secret);
+  for (const secret of ["PLACEHOLDER_", "41F", "41D", "Busy", "Worth a look", "Decisions"]) expect(html).not.toContain(secret);
   await expect(guest.getByRole("link", { name: "Share" })).toHaveCount(0);
   expect(await seriousProblems(guest)).toEqual([]);
 
@@ -75,7 +75,7 @@ async function addStayWithDeadline(page: Page, trip: string, stay: { name: strin
 
 async function addJacobAsEditor(kenny: Page, jacob: Page, trip: string): Promise<void> {
   await kenny.goto(`${trip}/share`);
-  await kenny.getByRole("button", { name: "Jacob Feldman Invite" }).click();
+  await kenny.getByRole("button", { name: "Jacob Fenwick Invite" }).click();
   const invite = await kenny.getByLabel("Invite link").inputValue();
   await jacob.goto(invite);
   await jacob.getByRole("button", { name: "Join this trip" }).click();

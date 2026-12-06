@@ -30,8 +30,8 @@ describe("the removal refusal copy", () => {
   });
 
   it("uses the seat sentence for a single flight with their seat", () => {
-    const nh159 = item("9", "NH159 JFK to Haneda", { flightNumber: "NH159", hasSeat: true });
-    expect(flat(removalRefusal("Kenny Yu", [nh159]))).toBe("Kenny's seat is on NH159. Remove it from that flight first.");
+    const nh147 = item("9", "NH147 JFK to Haneda", { flightNumber: "NH147", hasSeat: true });
+    expect(flat(removalRefusal("Kenny Young", [nh147]))).toBe("Kenny's seat is on NH147. Remove it from that flight first.");
   });
 
   it("says only that something remains when nothing visible is left, with no title and no count", () => {
@@ -48,14 +48,14 @@ describe("traveler names", () => {
   });
 
   const members = [
-    { userId: "k", name: "Kenneth Yu" },
-    { userId: "j", name: "Jacob Feldman" },
+    { userId: "k", name: "Kenneth Young" },
+    { userId: "j", name: "Jacob Fenwick" },
   ];
 
   it("says You, the account name only when it differs, nothing when matching, and No account yet", () => {
-    expect(relationText(relationOf({ name: "Kenneth Yu", userId: "k" }, members, "k"))).toBe("You");
-    expect(relationText(relationOf({ name: "Jake", userId: "j" }, members, "k"))).toBe("Jacob Feldman's account");
-    expect(relationText(relationOf({ name: "jacob feldman", userId: "j" }, members, "k"))).toBeNull();
+    expect(relationText(relationOf({ name: "Kenneth Young", userId: "k" }, members, "k"))).toBe("You");
+    expect(relationText(relationOf({ name: "Jake", userId: "j" }, members, "k"))).toBe("Jacob Fenwick's account");
+    expect(relationText(relationOf({ name: "jacob fenwick", userId: "j" }, members, "k"))).toBeNull();
     expect(relationText(relationOf({ name: "Maya Chen", userId: null }, members, "k"))).toBe("No account yet");
     expect(relationText(relationOf({ name: "Ghost", userId: "gone" }, members, "k"))).toBe("No account yet");
   });

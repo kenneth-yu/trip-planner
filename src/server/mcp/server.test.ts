@@ -40,14 +40,14 @@ describe("MCP server for AI assistants", () => {
     const { ctx } = await testContext();
     const { token } = await createAssistantToken(ctx, USERS.jacob.id, { label: "Jacob's Claude" });
     const out = textOf(await (await connect(ctx, token)).callTool({ name: "get_trip", arguments: { trip_id: TRIP_ID } }));
-    expect(out).toContain("12:55am NH159 ANA: New York, JFK to Tokyo, Haneda, lands 5:25am (Wed), 14h 30m");
-    expect(out).toContain("Hotel Resol Ueno becomes non refundable in 2 days");
+    expect(out).toContain("12:55am NH147 ANA: New York, JFK to Tokyo, Haneda, lands 5:25am (Wed), 14h 30m");
+    expect(out).toContain("Hotel Kikyo Asakusa becomes non refundable in 2 days");
     expect(out).toContain("You land at Haneda on Dec 2 but fly out of Narita on Dec 5.");
   });
 
   it("get_trip says a deadline marked decided is handled, not open", async () => {
     const { ctx } = await testContext();
-    const line = present(buildDeadlineLines(await getTripView(ctx, TRIP_ID, kenny), ctx.now().getTime()).find((l) => l.sentence.startsWith("Hotel Resol Ueno becomes non refundable")));
+    const line = present(buildDeadlineLines(await getTripView(ctx, TRIP_ID, kenny), ctx.now().getTime()).find((l) => l.sentence.startsWith("Hotel Kikyo Asakusa becomes non refundable")));
     await markDeadlineDone(ctx, TRIP_ID, kenny, line.id);
     const { token } = await createAssistantToken(ctx, USERS.jacob.id, { label: "Jacob's Claude" });
     const out = textOf(await (await connect(ctx, token)).callTool({ name: "get_trip", arguments: { trip_id: TRIP_ID } }));

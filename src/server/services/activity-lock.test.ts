@@ -73,7 +73,7 @@ async function blockedByAnotherTransaction(observer: Pool, pid: number): Promise
 
 async function undoWaitsForTheWriter(write: (env: Awaited<ReturnType<typeof testContext>>, itemId: string) => Promise<unknown>) {
   const env = await testContext();
-  const flight = present((await getTripView(env.ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX509"));
+  const flight = present((await getTripView(env.ctx, TRIP_ID, kenny)).items.find((i) => i.flight?.flightNumber === "CX562"));
   await updateItem(env.ctx, TRIP_ID, flight.id, kenny, { title: "First change" });
   const first = present((await listActivityLines(env.ctx, TRIP_ID, kenny)).lines.find((l) => l.title === "First change"));
 

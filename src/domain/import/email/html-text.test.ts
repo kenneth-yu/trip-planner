@@ -6,8 +6,8 @@ import { MAX_EMAIL_BYTES } from "./types";
 
 describe("htmlToText", () => {
   it("drops script, style and head, whatever the case", () => {
-    const html = "<HEAD><title>Hidden title</title></HEAD><body><STYLE>p{}</STYLE><p>Flight CX509</p><script>alert('Flight ZZ999')</script></body>";
-    expect(htmlToText(html)).toBe("Flight CX509");
+    const html = "<HEAD><title>Hidden title</title></HEAD><body><STYLE>p{}</STYLE><p>Flight CX562</p><script>alert('Flight ZZ999')</script></body>";
+    expect(htmlToText(html)).toBe("Flight CX562");
   });
 
   it("turns block tags into line breaks and paragraphs into blank lines", () => {

@@ -92,7 +92,7 @@ describe("overlapping stays: which one to delete", () => {
 describe("one fix and one worded dismiss for every kind", () => {
   it("nowhere to sleep adds a stay with the city and the night filled", () => {
     const agg = buildFixtureTrip();
-    agg.items = agg.items.filter((i) => !i.title.startsWith("Mumian"));
+    agg.items = agg.items.filter((i) => !i.title.startsWith("Lychee"));
     const f = ofKind(findingsFor(agg), "nowhere_to_sleep");
     expect(labels(f.actions)).toEqual(["Add a stay"]);
     expect(link(f.actions.fixes[0])).toBe(`/trips/${TRIP_ID}/add?type=stay&city=Hong+Kong&checkIn=2026-12-06&checkOut=2026-12-07`);
@@ -127,7 +127,7 @@ describe("one fix and one worded dismiss for every kind", () => {
 
   it("plan outside the trip's places changes the date", () => {
     const agg = buildFixtureTrip();
-    const tailor = fixtureItem(agg, byTitle("Jantzen"));
+    const tailor = fixtureItem(agg, byTitle("Marlowe"));
     tailor.start = fromLocal("2026-12-07T17:00", "Asia/Hong_Kong");
     tailor.end = fromLocal("2026-12-07T18:00", "Asia/Hong_Kong");
     const f = ofKind(findingsFor(agg), "plan_outside_places");
@@ -138,17 +138,17 @@ describe("one fix and one worded dismiss for every kind", () => {
 
   it("tight connection moves the next plan later, named by its title", () => {
     const agg = buildFixtureTrip();
-    const tailor = fixtureItem(agg, byTitle("Jantzen"));
+    const tailor = fixtureItem(agg, byTitle("Marlowe"));
     tailor.start = fromLocal("2026-12-05T14:30", "Asia/Hong_Kong");
     const f = ofKind(findingsFor(agg), "tight_connection");
-    expect(labels(f.actions)).toEqual(["Move Jantzen Tailor later"]);
+    expect(labels(f.actions)).toEqual(["Move Marlowe Tailor later"]);
     expect(link(f.actions.fixes[0])).toBe(`/trips/${TRIP_ID}/items/${tailor.id}/edit?focus=start`);
     expect(f.actions.dismissLabel).toBe("I'll make it");
   });
 
   it("busy overlap changes the time of the visible item and never names the hidden one", () => {
     const agg = buildFixtureTrip();
-    const tailor = fixtureItem(agg, byTitle("Jantzen"));
+    const tailor = fixtureItem(agg, byTitle("Marlowe"));
     agg.items.push({
       ...tailor,
       id: "item-secret",
@@ -168,7 +168,7 @@ describe("one fix and one worded dismiss for every kind", () => {
 
   it("unsure place fixes the place", () => {
     const agg = buildFixtureTrip();
-    const tailor = fixtureItem(agg, byTitle("Jantzen"));
+    const tailor = fixtureItem(agg, byTitle("Marlowe"));
     tailor.flags = ["We could not tell where this place is."];
     const f = ofKind(findingsFor(agg), "unsure_place");
     expect(labels(f.actions)).toEqual(["Fix the place"]);

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { DEMO_TRIPS } from "./a11y-pages";
-import { DECEMBER_TRIP, LISBON_TRIP, STANFORD_HOTEL } from "./trips";
+import { DECEMBER_TRIP, LISBON_TRIP, KESTREL_HOTEL } from "./trips";
 
 const WIDTHS = [320, 390];
 
@@ -145,8 +145,8 @@ const BACK_LINKS = [
   { screen: "New trip", path: "/trips/new", name: "Back to trips", chevron: true, weight: "400" },
   { screen: "Delete trip", path: `/trips/${DECEMBER_TRIP}/settings/delete`, name: "Back to the trip", chevron: true, weight: "400" },
   { screen: "Add", path: `/trips/${DECEMBER_TRIP}/add`, name: "Back to trip", chevron: true, weight: "400" },
-  { screen: "Item", path: `/trips/${DECEMBER_TRIP}/items/${STANFORD_HOTEL}`, name: /^Back to /, chevron: true, weight: "400" },
-  { screen: "Edit item, Cancel", path: `/trips/${DECEMBER_TRIP}/items/${STANFORD_HOTEL}/edit`, name: "Cancel", chevron: false, weight: "400" },
+  { screen: "Item", path: `/trips/${DECEMBER_TRIP}/items/${KESTREL_HOTEL}`, name: /^Back to /, chevron: true, weight: "400" },
+  { screen: "Edit item, Cancel", path: `/trips/${DECEMBER_TRIP}/items/${KESTREL_HOTEL}/edit`, name: "Cancel", chevron: false, weight: "400" },
 ];
 
 for (const link of BACK_LINKS) {

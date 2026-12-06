@@ -14,8 +14,8 @@ const ctx = { homeZone: "America/New_York", travelerIds: [] };
 const events: CalendarEvent[] = fixture.calendarEvents;
 const template = (summary: string) => mapCalendarEvent(present(events.find((e) => e.summary?.startsWith(summary)), summary), ctx).proposed;
 const PLAN = template("Head spa");
-const FLIGHT = template("NH159");
-const STAY = template("Hotel Resol Ueno");
+const FLIGHT = template("NH147");
+const STAY = template("Hotel Kikyo Asakusa");
 
 function everyCluster(records: ProposedItem[]): Cluster[] {
   const clusters: Cluster[] = [];
@@ -41,11 +41,11 @@ function everyCluster(records: ProposedItem[]): Cluster[] {
 }
 
 const zones: Zone[] = ["Asia/Tokyo", "America/New_York", "America/Los_Angeles", "Pacific/Kiritimati", "Pacific/Pago_Pago", "Europe/London", "Asia/Kolkata", "Australia/Lord_Howe"];
-const titles = ["Dinner at Gonpachi", "Dinner at Gonpachi Nishiazabu", "Ichiran Shinjuku", "Ichiran", "Hotel Resol Ueno (Tokyo)", "Resol Ueno", "Museum", "Museum of Art", "Tea ceremony"];
+const titles = ["Dinner at Gonpachi", "Dinner at Gonpachi Nishiazabu", "Ichiran Shinjuku", "Ichiran", "Hotel Kikyo Asakusa (Tokyo)", "Kikyo Asakusa", "Museum", "Museum of Art", "Tea ceremony"];
 const day = fc.constantFrom("2026-12-02", "2026-12-03", "2026-12-04");
 const clock = fc.constantFrom("00:30:00", "01:00:00", "08:00:00", "08:30:00", "10:00:00", "19:30:00", "23:30:00");
 const hours = fc.constantFrom(1, 2, 3);
-const flightNumbers = fc.constantFrom("NH159", "NH 159", "CX509", "NH160");
+const flightNumbers = fc.constantFrom("NH147", "NH 147", "CX562", "NH148");
 
 const record: fc.Arbitrary<ProposedItem> = fc.tuple(fc.constantFrom(PLAN, FLIGHT, STAY), fc.constantFrom(...titles), flightNumbers, fc.constantFrom(...zones), day, clock, hours).map(([base, title, number, zone, d, c, h]) => {
   const start = fromLocal(`${d}T${c}`, zone);

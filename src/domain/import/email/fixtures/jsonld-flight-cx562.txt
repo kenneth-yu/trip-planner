@@ -3,7 +3,7 @@ From: Example Air <bookings@example.test>
 
 <html>
 <body>
-<p>Flight CX509 from NRT to HKG on Sat Dec 5, 2026.</p>
+<p>Flight CX562 from NRT to HKG on Sat Dec 5, 2026.</p>
 <script type="application/ld+json">
 {
   "@context": "http://schema.org",
@@ -12,7 +12,7 @@ From: Example Air <bookings@example.test>
   "reservationStatus": "http://schema.org/ReservationConfirmed",
   "reservationFor": {
     "@type": "Flight",
-    "flightNumber": "509",
+    "flightNumber": "562",
     "airline": { "@type": "Airline", "iataCode": "CX" },
     "departureAirport": { "@type": "Airport", "iataCode": "NRT" },
     "departureTime": "2026-12-05T08:50:00+09:00",

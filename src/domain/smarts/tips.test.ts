@@ -34,7 +34,7 @@ interface StaySpec {
 }
 
 const december = buildFixtureTrip();
-const flightBase = fixtureItem(december, byFlight("CX509"));
+const flightBase = fixtureItem(december, byFlight("CX562"));
 const stayBase = present(december.items.find((i) => i.type === "stay"));
 
 function flight(spec: FlightSpec): Item {
@@ -77,9 +77,9 @@ function view(items: Item[], who: Requester = owner): TripView {
   return projectTrip(agg, who);
 }
 
-const out: FlightSpec = { id: id(1), number: "CX841", from: "JFK", to: "HKG", leaves: "2027-01-15T09:00", fromZone: "America/New_York", lands: "2027-01-16T14:00", toZone: "Asia/Hong_Kong" };
-const back: FlightSpec = { id: id(2), number: "CX845", from: "HKG", to: "JFK", leaves: "2027-01-27T16:00", fromZone: "Asia/Hong_Kong", lands: "2027-01-27T19:00", toZone: "America/New_York" };
-const hotel = (over: Partial<StaySpec> = {}): StaySpec => ({ id: id(3), name: "Hotel Resol", city: "Hong Kong", zone: "Asia/Hong_Kong", checkIn: "2027-01-16T15:00", checkOut: "2027-01-27T11:00", ...over });
+const out: FlightSpec = { id: id(1), number: "CX812", from: "JFK", to: "HKG", leaves: "2027-01-15T09:00", fromZone: "America/New_York", lands: "2027-01-16T14:00", toZone: "Asia/Hong_Kong" };
+const back: FlightSpec = { id: id(2), number: "CX816", from: "HKG", to: "JFK", leaves: "2027-01-27T16:00", fromZone: "Asia/Hong_Kong", lands: "2027-01-27T19:00", toZone: "America/New_York" };
+const hotel = (over: Partial<StaySpec> = {}): StaySpec => ({ id: id(3), name: "Hotel Kikyo", city: "Hong Kong", zone: "Asia/Hong_Kong", checkIn: "2027-01-16T15:00", checkOut: "2027-01-27T11:00", ...over });
 
 describe("the days in the owner's January 2027 cases", () => {
   it("the flight home leaves on a Wednesday, Jan 27, and the outbound lands on a Saturday, Jan 16", () => {
@@ -104,13 +104,13 @@ describe("leave the hotel by (the owner's January 2027 trip)", () => {
     const found = leaveByTips(view([flight(out), flight(back), stay(hotel({ minutes: 60 }))]));
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ kind: "airport", itemId: id(2), row: "flight", line: "Leave the hotel by noon." });
-    expect(found[0]?.why).toBe("CX 845 leaves Hong Kong at 4:00pm. Airlines suggest arriving about 3 hours before an international flight. Hotel Resol to the airport takes about 1 hour (your estimate).");
+    expect(found[0]?.why).toBe("CX 816 leaves Hong Kong at 4:00pm. Airlines suggest arriving about 3 hours before an international flight. Hotel Kikyo to the airport takes about 1 hour (your estimate).");
   });
 
   it("without it, the line reads Be at the airport by 1:00pm and Why? says how to get a leave time", () => {
     const found = leaveByTips(view([flight(out), flight(back), stay(hotel())]));
     expect(found[0]?.line).toBe("Be at the airport by 1:00pm.");
-    expect(found[0]?.why).toBe("CX 845 leaves Hong Kong at 4:00pm. Airlines suggest arriving about 3 hours before an international flight. Add how long it takes to get there on the stay, and this will say when to leave.");
+    expect(found[0]?.why).toBe("CX 816 leaves Hong Kong at 4:00pm. Airlines suggest arriving about 3 hours before an international flight. Add how long it takes to get there on the stay, and this will say when to leave.");
   });
 
   it.each([
@@ -125,7 +125,7 @@ describe("leave the hotel by (the owner's January 2027 trip)", () => {
 
   it("a domestic flight uses 2 hours", () => {
     const domestic: FlightSpec = { id: id(5), number: "UA100", from: "JFK", to: "ORD", leaves: "2027-02-10T15:00", fromZone: "America/New_York", lands: "2027-02-10T16:30", toZone: "America/Chicago" };
-    const found = leaveByTips(view([flight(domestic), stay(hotel({ name: "Chelsea Pines", city: "New York", zone: "America/New_York", checkIn: "2027-02-08T15:00", checkOut: "2027-02-10T11:00" }))]));
+    const found = leaveByTips(view([flight(domestic), stay(hotel({ name: "Larkspur Inn", city: "New York", zone: "America/New_York", checkIn: "2027-02-08T15:00", checkOut: "2027-02-10T11:00" }))]));
     expect(found[0]?.line).toBe("Be at the airport by 1:00pm.");
     expect(found[0]?.why).toContain("about 2 hours before a domestic flight");
   });
@@ -178,7 +178,7 @@ describe("gaps around check-in and check-out", () => {
     const found = bagTips(view([flight(early), stay(hotel())])).filter((t) => t.row === "check_in");
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ itemId: id(3), line: "About 2 hours before check-in. Store your bags?" });
-    expect(found[0]?.why).toBe("You land at 11:30am and should be at Hotel Resol around 1:00pm. Check-in is usually from 3:00pm. Most hotels hold bags at the front desk, or ask for an early check-in.");
+    expect(found[0]?.why).toBe("You land at 11:30am and should be at Hotel Kikyo around 1:00pm. Check-in is usually from 3:00pm. Most hotels hold bags at the front desk, or ask for an early check-in.");
   });
 
   it("a confirmed check-in time is not called usual", () => {
@@ -189,7 +189,7 @@ describe("gaps around check-in and check-out", () => {
 
   it("a domestic landing needs only 45 minutes to be ready", () => {
     const domestic: FlightSpec = { id: id(6), number: "UA200", from: "ORD", to: "JFK", leaves: "2027-02-08T08:00", fromZone: "America/Chicago", lands: "2027-02-08T11:30", toZone: "America/New_York" };
-    const found = bagTips(view([flight(domestic), stay(hotel({ name: "Chelsea Pines", city: "New York", zone: "America/New_York", checkIn: "2027-02-08T15:00", checkOut: "2027-02-10T11:00" }))])).filter((t) => t.row === "check_in");
+    const found = bagTips(view([flight(domestic), stay(hotel({ name: "Larkspur Inn", city: "New York", zone: "America/New_York", checkIn: "2027-02-08T15:00", checkOut: "2027-02-10T11:00" }))])).filter((t) => t.row === "check_in");
     expect(found[0]?.why).toContain("around 12:15pm");
     expect(found[0]?.line).toBe("About 2 hours before check-in. Store your bags?");
   });

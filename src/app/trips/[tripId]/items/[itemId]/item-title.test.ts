@@ -21,7 +21,7 @@ describe("the name of a flight", () => {
   });
 
   it("still leads with the number when there is one", () => {
-    expect(itemHeading({ ...numberless, flight: { fromAirport: "JFK", toAirport: "HND", flightNumber: "NH159" } })).toBe("NH159 to Tokyo");
+    expect(itemHeading({ ...numberless, flight: { fromAirport: "JFK", toAirport: "HND", flightNumber: "NH147" } })).toBe("NH147 to Tokyo");
   });
 
   it("is just Flight when the airport is unknown too", () => {

@@ -16,7 +16,7 @@ import { flagAnchor } from "./flag-store";
 import { undoActivity } from "./activity-service";
 import { getTripView, quickAddItem, updateItem } from "./trip-service";
 
-const VIEWER = { id: "00000000-0000-4000-8100-000000000c01", name: "Mom Feldman" };
+const VIEWER = { id: "00000000-0000-4000-8100-000000000c01", name: "Mom Fenwick" };
 const viewer: Requester = { kind: "member", userId: VIEWER.id, homeZone: "America/New_York" };
 const linkVisitor: Requester = { kind: "link", homeZone: "UTC" };
 
@@ -29,11 +29,11 @@ async function setup() {
 
 async function slipDinner(world: Awaited<ReturnType<typeof setup>>) {
   const view = await getTripView(world.ctx, TRIP_ID, kenny);
-  const plan = present(view.items.find((i) => i.title === "Jantzen Tailor"));
+  const plan = present(view.items.find((i) => i.title === "Marlowe Tailor"));
   const length = Date.parse(plan.end.at) - Date.parse(plan.start.at);
   const start = fromLocal("2026-12-09T06:30", "Asia/Hong_Kong");
   await updateItem(world.ctx, TRIP_ID, plan.id, kenny, {
-    title: "Dinner at Jantzen",
+    title: "Dinner at Marlowe",
     start,
     end: { at: new Date(Date.parse(start.at) + length).toISOString(), zone: "Asia/Hong_Kong" },
   });
@@ -204,13 +204,13 @@ describe("I'm staying here inside the item lock", () => {
     await world.db.insert(t.memberships).values({ tripId: TRIP_ID, userId: USERS.lwin.id, role: "editor" });
     await world.db.insert(t.travelers).values([
       { id: LWIN_TRAVELER, tripId: TRIP_ID, name: USERS.lwin.name, userId: USERS.lwin.id },
-      { id: MAYA_TRAVELER, tripId: TRIP_ID, name: "Maya Yu", userId: null },
+      { id: MAYA_TRAVELER, tripId: TRIP_ID, name: "Maya Young", userId: null },
     ]);
     const { ctx } = world;
-    await quickAddItem(ctx, TRIP_ID, kenny, flight("CX 509", "HND", "HKG", "2026-12-10T08:50", "2026-12-10T13:25", ["Kenneth", "Jacob"]));
+    await quickAddItem(ctx, TRIP_ID, kenny, flight("CX 562", "HND", "HKG", "2026-12-10T08:50", "2026-12-10T13:25", ["Kenneth", "Jacob"]));
     await quickAddItem(ctx, TRIP_ID, kenny, flight("NH 860", "HKG", "HND", "2026-12-14T14:50", "2026-12-14T19:55", ["Kenneth", "Jacob"]));
-    await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 712", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
-    await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 713", "HKG", "BKK", "2026-12-13T09:40", "2026-12-13T11:35"));
+    await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 736", "BKK", "HKG", "2026-12-11T10:25", "2026-12-11T14:15"));
+    await quickAddItem(ctx, TRIP_ID, lwin, flight("CX 737", "HKG", "BKK", "2026-12-13T09:40", "2026-12-13T11:35"));
     const stay = await quickAddItem(ctx, TRIP_ID, kenny, { type: "stay", name: "Cordis, 555 Shanghai Street", address: "Hong Kong", checkInDate: "2026-12-11", checkOutDate: "2026-12-14", travelers: ["Kenneth"] });
     const stale = await getTripView(ctx, TRIP_ID, lwin);
     const found = present((await loadChecks(ctx, personalView(stale).mine, lwin)).open.find((f) => f.kind === "nowhere_to_sleep"));
@@ -298,10 +298,10 @@ describe("ending a stay that outlasts its city", () => {
   it("hides the overlap with the Tokyo hotel while it shows, and brings it back when marked right", async () => {
     const world = await setup();
     const { found } = await phantomNight(world);
-    const overlapsWithResol = async () =>
-      (await loadChecks(world.ctx, personalView(await getTripView(world.ctx, TRIP_ID, kenny)).mine, kenny)).open.filter((f) => f.kind === "overlapping_stays" && f.sentence.includes("Hotel Resol"));
-    expect(await overlapsWithResol()).toEqual([]);
+    const overlapsWithKikyo = async () =>
+      (await loadChecks(world.ctx, personalView(await getTripView(world.ctx, TRIP_ID, kenny)).mine, kenny)).open.filter((f) => f.kind === "overlapping_stays" && f.sentence.includes("Hotel Kikyo"));
+    expect(await overlapsWithKikyo()).toEqual([]);
     await dismissCheck(world.ctx, TRIP_ID, kenny, found.anchor);
-    expect(await overlapsWithResol()).toHaveLength(1);
+    expect(await overlapsWithKikyo()).toHaveLength(1);
   });
 });

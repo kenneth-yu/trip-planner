@@ -24,7 +24,7 @@ async function connect(ctx: ServiceContext, token: string) {
 const text = fc.option(fc.oneof(garbageText, hugeText), { nil: undefined });
 const place = fc.option(fc.oneof(garbageText, fc.constantFrom("Haneda Airport", "Tokyo", "1-2-3 Ueno, Tokyo, Japan", "Springfield", "Cairo", "Hong Kong")), { nil: undefined });
 const timedPart = fc.record({ dateTime: fc.option(garbageInstant, { nil: undefined }), date: fc.option(garbageDate, { nil: undefined }), timeZone: fc.option(garbageZone, { nil: undefined }) }, { requiredKeys: [] });
-const eventBody = { summary: fc.oneof(garbageText, fc.constantFrom("NH159 JFK → HND", "CX 509 to HKG", "Hotel Resol Ueno (Tokyo)")), description: text, location: place, calendar: text };
+const eventBody = { summary: fc.oneof(garbageText, fc.constantFrom("NH147 JFK → HND", "CX 562 to HKG", "Hotel Kikyo Asakusa (Tokyo)")), description: text, location: place, calendar: text };
 const calendarEvent = fc.oneof(
   fc.record({ ...eventBody, start: timedPart, end: timedPart }),
   fc.record({ ...eventBody, start: fc.record({ dateTime: garbageInstant, timeZone: fc.option(garbageZone, { nil: undefined }) }, { requiredKeys: ["dateTime"] }), end: fc.record({ dateTime: garbageInstant }) }),
@@ -39,7 +39,7 @@ const localDateTime = fc.oneof(
 const localDate = fc.oneof(fc.constantFrom("2026-12-05", "2026-12-06", "2026-02-30", "0000-00-00"), garbageText);
 const airport = fc.oneof(fc.constantFrom("NRT", "HND", "JFK", "HKG", "QQQ", "ZZZ"), garbageText);
 const item = fc.oneof(
-  fc.record({ type: fc.constant("flight"), flightNumber: fc.constantFrom("NH159", "CX 509", "XX1"), fromAirport: airport, toAirport: airport, departLocal: localDateTime, arriveLocal: localDateTime }),
+  fc.record({ type: fc.constant("flight"), flightNumber: fc.constantFrom("NH147", "CX 562", "XX1"), fromAirport: airport, toAirport: airport, departLocal: localDateTime, arriveLocal: localDateTime }),
   fc.record({ type: fc.constant("stay"), name: garbageText, city: place, address: place, checkInDate: localDate, checkOutDate: localDate }, { requiredKeys: ["type", "name", "checkInDate", "checkOutDate"] }),
   fc.record({ type: fc.constant("plan"), title: garbageText, city: place, startLocal: localDateTime, endLocal: fc.option(localDateTime, { nil: undefined }) }, { requiredKeys: ["type", "title", "startLocal"] }),
   fc.record({ type: fc.constant("transfer"), fromCity: garbageText, toCity: garbageText, startLocal: localDateTime, endLocal: localDateTime }),

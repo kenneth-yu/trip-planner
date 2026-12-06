@@ -87,7 +87,7 @@ describe("the delete trip page", () => {
 
   it("names one other person with a singular verb, and never an email", async () => {
     const html = await page();
-    expect(html).toContain("Jacob Feldman loses access right away.");
+    expect(html).toContain("Jacob Fenwick loses access right away.");
     expect(html).not.toContain(USERS.jacob.email);
   });
 
@@ -98,9 +98,9 @@ describe("the delete trip page", () => {
       { id: guestId, name: "Sam Lee", email: "sam@example.com" },
     ]);
     await ctx.db.insert(t.memberships).values({ tripId: TRIP_ID, userId: viewerId, role: "viewer" });
-    expect(await page()).toContain("Jacob Feldman and Maya Chen lose access right away.");
+    expect(await page()).toContain("Jacob Fenwick and Maya Chen lose access right away.");
     await ctx.db.insert(t.memberships).values({ tripId: TRIP_ID, userId: guestId, role: "viewer" });
-    expect(await page()).toContain("Jacob Feldman, Maya Chen and Sam Lee lose access right away.");
+    expect(await page()).toContain("Jacob Fenwick, Maya Chen and Sam Lee lose access right away.");
     await ctx.db.delete(t.memberships).where(eq(t.memberships.role, "viewer"));
     await ctx.db.delete(t.memberships).where(eq(t.memberships.userId, USERS.jacob.id));
     expect(await page()).not.toContain("lose access");

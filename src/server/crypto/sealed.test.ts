@@ -4,7 +4,7 @@ import { present } from "@/testing/present";
 import { openJson, SealError, sealJson } from "./sealed";
 
 const schema = z.object({ confirmationCode: z.string(), seat: z.string() });
-const value = { confirmationCode: "PLACEHOLDER_A", seat: "30K" };
+const value = { confirmationCode: "PLACEHOLDER_A", seat: "41F" };
 const rowId = "6f1c1b0e-5f0e-4a38-9a42-0d6f3f6b7a11";
 
 function parts(sealed: string) {
@@ -66,7 +66,7 @@ describe("sealed json", () => {
   });
 
   it("does not put stored data or the purpose in error messages", () => {
-    const wrongShape = sealJson({ seat: "30K", confirmationCode: 1 }, "item_private", rowId);
+    const wrongShape = sealJson({ seat: "41F", confirmationCode: 1 }, "item_private", rowId);
     const wrongPurpose = sealJson(value, "item_private", rowId);
     const messages = [
       () => openJson(wrongPurpose, schema, "import", rowId),
@@ -81,7 +81,7 @@ describe("sealed json", () => {
     });
     for (const message of messages) {
       expect(message).not.toBe("");
-      expect(message).not.toMatch(/PLACEHOLDER|30K|item_private|import|6f1c1b0e/);
+      expect(message).not.toMatch(/PLACEHOLDER|41F|item_private|import|6f1c1b0e/);
     }
   });
 

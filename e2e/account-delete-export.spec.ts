@@ -39,7 +39,7 @@ test("an editor gets the same 404 as a missing trip on the delete page", async (
 
 test("the owner of a shared trip sees who loses access, and the account page is blocked by that trip", async ({ page, signIn }) => {
   await signIn("kenny", `/trips/${DECEMBER_TRIP}/settings/delete`);
-  await expect(page.getByText("Jacob Feldman loses access right away.")).toBeVisible();
+  await expect(page.getByText("Jacob Fenwick loses access right away.")).toBeVisible();
 
   await page.goto("/account");
   await expect(page.getByText("You own trips that other people are on.")).toBeVisible();
@@ -57,7 +57,7 @@ test("download your data as Jacob: a dated file with his own trips and none of K
   expect(file.suggestedFilename()).toMatch(/^seecha-export-\d{4}-\d{2}-\d{2}\.json$/);
   const text = await readFile(await file.path(), "utf8");
   const data = JSON.parse(text);
-  expect(data).toMatchObject({ you: { name: "Jacob Feldman" } });
+  expect(data).toMatchObject({ you: { name: "Jacob Fenwick" } });
   expect(Object.keys(data)).toEqual(["exportedAt", "you", "trips"]);
   expect(text).not.toContain("kenny@example.com");
 });
@@ -66,5 +66,5 @@ test("the home page links to the account page next to Sign out", async ({ page, 
   await signIn("kenny");
   await page.getByRole("link", { name: "Your account" }).click();
   await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByText("Signed in as Kenneth Yu")).toBeVisible();
+  await expect(page.getByText("Signed in as Kenneth Young")).toBeVisible();
 });

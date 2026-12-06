@@ -22,7 +22,7 @@ describe("address lookup spacing", () => {
       return new Response(JSON.stringify([]), { status: 200 });
     };
     const geo = nominatimGeocoder({ userAgent: "trip-planner", minIntervalMs: 60, fetchImpl: fakeFetch });
-    const lookups = Array.from({ length: 6 }, (_, i) => geo.lookup(`${i} Soy Street`));
+    const lookups = Array.from({ length: 6 }, (_, i) => geo.lookup(`${i} Fife Street`));
     await vi.runAllTimersAsync();
     await Promise.all(lookups);
     expect(starts).toHaveLength(6);
@@ -40,7 +40,7 @@ describe("address lookup spacing", () => {
       return new Response(JSON.stringify([]), { status: 200 });
     };
     const geo = nominatimGeocoder({ userAgent: "trip-planner", minIntervalMs: 20, fetchImpl: fakeFetch });
-    const lookups = [geo.lookup("1 Soy Street"), geo.lookup("2 Soy Street"), geo.lookup("3 Soy Street")];
+    const lookups = [geo.lookup("1 Fife Street"), geo.lookup("2 Fife Street"), geo.lookup("3 Fife Street")];
     await vi.runAllTimersAsync();
     await Promise.all(lookups);
     expect(starts[2] - starts[1]).toBeGreaterThanOrEqual(20);
@@ -55,7 +55,7 @@ describe("address lookup failures", () => {
       return calls === 1 ? new Response("", { status: 503 }) : new Response(JSON.stringify([]), { status: 200 });
     };
     const geo = nominatimGeocoder({ userAgent: "trip-planner", minIntervalMs: 5, fetchImpl: fakeFetch });
-    const settled = Promise.allSettled([geo.lookup("1 Soy Street"), geo.lookup("2 Soy Street")]);
+    const settled = Promise.allSettled([geo.lookup("1 Fife Street"), geo.lookup("2 Fife Street")]);
     await vi.runAllTimersAsync();
     const results = await settled;
     expect(results.map((r) => r.status)).toEqual(["rejected", "fulfilled"]);
@@ -95,7 +95,7 @@ describe("address lookup cache", () => {
     const geo = cachedGeocoder(db, fake, { now: () => now, maxRows: 3 });
     for (let i = 0; i < 6; i++) {
       now = new Date(now.getTime() + 1000);
-      await geo.lookup(`${i} Soy Street`);
+      await geo.lookup(`${i} Fife Street`);
     }
     expect(await db.select().from(t.geocodeCache)).toHaveLength(3);
   });
@@ -109,10 +109,10 @@ describe("address lookup time limits", () => {
       return new Response(JSON.stringify([]), { status: 200 });
     };
     const geo = nominatimGeocoder({ userAgent: "trip-planner", minIntervalMs: 0, fetchImpl: fakeFetch });
-    await geo.lookup("1 Soy Street");
+    await geo.lookup("1 Fife Street");
     expect(signals[0]).toBeInstanceOf(AbortSignal);
     const spent = AbortSignal.abort(new DOMException("spent", "TimeoutError"));
-    await expect(geo.lookup("2 Soy Street", spent)).rejects.toMatchObject({ name: "TimeoutError" });
+    await expect(geo.lookup("2 Fife Street", spent)).rejects.toMatchObject({ name: "TimeoutError" });
     expect(signals).toHaveLength(1);
   });
 });

@@ -3,12 +3,12 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { DECEMBER_TRIP, LISBON_TRIP } from "./trips";
 
-test("quick add NH159 from the Add link shows both local times and the Added marker", async ({ page, signIn }) => {
+test("quick add NH147 from the Add link shows both local times and the Added marker", async ({ page, signIn }) => {
   await signIn("kenny", `/trips/${LISBON_TRIP}`);
   await page.getByRole("navigation").getByRole("link", { name: "Add" }).click();
   await expect(page.getByRole("heading", { name: "Add to trip" })).toBeVisible();
 
-  await page.locator("[name=flightNumber]").fill("NH159");
+  await page.locator("[name=flightNumber]").fill("NH147");
   await page.locator("[name=date]").fill("2026-12-01");
   await page.locator("[name=from]").fill("JFK");
   await page.locator("[name=to]").fill("HND");
@@ -20,7 +20,7 @@ test("quick add NH159 from the Add link shows both local times and the Added mar
 
   await expect(page).toHaveURL(/day=2026-12-01&added=/);
   await expect(page.getByText("Added", { exact: true }).filter({ visible: true }).first()).toBeVisible();
-  const card = page.getByRole("listitem").filter({ hasText: "NH159" }).filter({ visible: true }).first();
+  const card = page.getByRole("listitem").filter({ hasText: "NH147" }).filter({ visible: true }).first();
   await expect(card).toContainText("12:55am");
   await expect(card).toContainText("New York");
   await expect(card).toContainText("5:25am");

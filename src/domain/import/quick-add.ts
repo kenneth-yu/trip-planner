@@ -70,7 +70,7 @@ const common = {
 
 export const FlightInput = z.object({
   type: z.literal("flight"),
-  flightNumber: z.string().regex(/^[A-Z0-9]{2}\s?\d{1,4}$/i, "Use a flight number like CX509").optional(),
+  flightNumber: z.string().regex(/^[A-Z0-9]{2}\s?\d{1,4}$/i, "Use a flight number like CX562").optional(),
   airline: z.string().max(80).optional(),
   fromAirport: z.string().length(3).describe("IATA code, e.g. NRT"),
   toAirport: z.string().length(3).describe("IATA code, e.g. HKG"),

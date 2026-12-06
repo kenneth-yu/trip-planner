@@ -12,15 +12,15 @@ const DEMO_TRIPS = [
 
 const VARIANT = "Asia 2027, places as addresses";
 const VARIANT_STAYS = [
-  { name: "Hotel Resol Ueno", place: "Hotel Resol Ueno, 7-2-9 Ueno, Taito-ku, Tokyo 110-0005, Japan", checkIn: "2027-12-02", checkOut: "2027-12-05" },
-  { name: "Stanford Hotel", place: "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong", checkIn: "2027-12-05", checkOut: "2027-12-06" },
-  { name: "Mumian Hotel Luohu", place: "No.1001 Baoan South Road, Luohu District, Shenzhen, China 518001", checkIn: "2027-12-06", checkOut: "2027-12-10" },
+  { name: "Hotel Kikyo Asakusa", place: "Hotel Kikyo Asakusa, 2-14-3 Asakusa, Taito-ku, Tokyo 111-0032, Japan", checkIn: "2027-12-02", checkOut: "2027-12-05" },
+  { name: "Kestrel Hotel", place: "Kestrel Hotel, 42 Fife Street, Mong Kok, Kowloon, Hong Kong", checkIn: "2027-12-05", checkOut: "2027-12-06" },
+  { name: "Lychee Hotel Luohu", place: "No.88 Jianshe Road, Luohu District, Shenzhen, China 518010", checkIn: "2027-12-06", checkOut: "2027-12-10" },
   { name: "Cordis Hong Kong", place: "Cordis Hong Kong, 555 Shanghai Street, Mong Kok, Kowloon, Hong Kong", checkIn: "2027-12-10", checkOut: "2027-12-13" },
-  { name: "Hotel Resol Ueno", place: "Hotel Resol Ueno, 7-2-9 Ueno, Taito-ku, Tokyo 110-0005, Japan", checkIn: "2027-12-13", checkOut: "2027-12-15" },
+  { name: "Hotel Kikyo Asakusa", place: "Hotel Kikyo Asakusa, 2-14-3 Asakusa, Taito-ku, Tokyo 111-0032, Japan", checkIn: "2027-12-13", checkOut: "2027-12-15" },
 ];
 const VARIANT_FLIGHTS = [
-  { number: "CX509", date: "2027-12-05", from: "NRT", to: "HKG", departs: "08:50", arrives: "13:25" },
-  { number: "CX520", date: "2027-12-13", from: "HKG", to: "NRT", departs: "10:30", arrives: "15:30" },
+  { number: "CX562", date: "2027-12-05", from: "NRT", to: "HKG", departs: "08:50", arrives: "13:25" },
+  { number: "CX573", date: "2027-12-13", from: "HKG", to: "NRT", departs: "10:30", arrives: "15:30" },
 ];
 const VARIANT_SLEEP = [/^Tokyo, \w+ Dec 2 to \w+ Dec 5, 3 nights/, /^Hong Kong, \w+ Dec 5 to \w+ Dec 6, 1 night/, /^Shenzhen, \w+ Dec 6 to \w+ Dec 10, 4 nights/, /^Hong Kong, \w+ Dec 10 to \w+ Dec 13, 3 nights/, /^Tokyo, \w+ Dec 13 to \w+ Dec 15, 2 nights/];
 

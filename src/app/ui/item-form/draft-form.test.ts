@@ -15,7 +15,7 @@ function render(props: Partial<ItemFormProps>) {
   return renderToStaticMarkup(
     createElement(ItemForm, {
       tripId: "00000000-0000-4000-8300-000000000001",
-      travelers: [{ id: "t1", name: "Kenneth Yu" }],
+      travelers: [{ id: "t1", name: "Kenneth Young" }],
       members: [],
       action,
       hint,
@@ -43,7 +43,7 @@ describe("Is it booked?", () => {
   });
 
   it("goes back to Yes when a flight number is already filled in", () => {
-    expect(checked(render({ defaultBooked: false, initial: values({ flightNumber: "CX 845" }) }), "yes")).toBe(true);
+    expect(checked(render({ defaultBooked: false, initial: values({ flightNumber: "CX 816" }) }), "yes")).toBe(true);
   });
 
   it("follows what an item already is, and what a link asked for", () => {

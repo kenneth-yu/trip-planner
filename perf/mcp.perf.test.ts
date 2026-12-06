@@ -43,7 +43,7 @@ describe("MCP get_trip", () => {
       });
       expect(res.status).toBe(200);
       const reply = Reply.parse(JSON.parse(Sse.parse(await res.text())));
-      expect(reply.result.content[0]?.text).toContain("NH159");
+      expect(reply.result.content[0]?.text).toContain("NH147");
     };
     const budgetMs = budgetFor("get_trip/http");
     check("mcp", "get_trip/http", await withinBudget(() => measureAsync(call, { name: "get_trip/http", target: { name: "get_trip/http", file: "mcp", budgetMs } }), budgetMs), budgetMs);

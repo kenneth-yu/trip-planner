@@ -21,7 +21,7 @@ export interface DemoTripSpec {
   items: DemoItem[];
 }
 
-const everyone = ["Kenneth Yu", "Jacob Feldman", "Maya Chen", "Sam Ortiz"];
+const everyone = ["Kenneth Young", "Jacob Fenwick", "Maya Chen", "Sam Ortiz"];
 
 const tokyo = (title: string, start: string, end: string, extra: Partial<Omit<PlanItemInput, "type">> = {}): DemoItem => {
   const input: PlanItemInput = { type: "plan", title, city: "Tokyo", startLocal: start, endLocal: end, ...extra };
@@ -31,7 +31,7 @@ const tokyo = (title: string, start: string, end: string, extra: Partial<Omit<Pl
 export const EMPTY_TRIP: DemoTripSpec = {
   index: 1,
   name: "Lisbon, someday",
-  travelers: ["Kenneth Yu"],
+  travelers: ["Kenneth Young"],
   members: [{ user: "kenny", role: "owner" }],
   items: [],
 };
@@ -39,7 +39,7 @@ export const EMPTY_TRIP: DemoTripSpec = {
 export const SPARSE_TRIP: DemoTripSpec = {
   index: 2,
   name: "Chicago weekend",
-  travelers: ["Kenneth Yu"],
+  travelers: ["Kenneth Young"],
   members: [{ user: "kenny", role: "owner" }],
   items: [
     { input: { type: "flight", flightNumber: "UA1531", airline: "United", fromAirport: "LGA", toAirport: "ORD", departLocal: "2027-04-16T17:00", arriveLocal: "2027-04-16T18:41" } },

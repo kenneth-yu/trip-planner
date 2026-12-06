@@ -42,7 +42,7 @@ describe("the account page", () => {
   it("shows who is signed in and the data section with one filled button", async () => {
     const html = await render();
     expect(html).toContain("Your account");
-    expect(html).toContain("Signed in as Kenneth Yu");
+    expect(html).toContain("Signed in as Kenneth Young");
     expect(html).toContain(USERS.kenny.email);
     expect(html).toContain("Your data");
     expect(html).toContain("Download your data");

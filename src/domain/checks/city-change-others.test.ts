@@ -54,29 +54,29 @@ describe("a move booked for others covers the city change (WP-101)", () => {
 
   it("the Dec 5 move hidden from Lwin brings back the Tokyo to Hong Kong line, exactly as with no move", () => {
     const agg = withLwin();
-    agg.items = agg.items.map((i) => (i.flight?.flightNumber === "CX509" ? hideFromLwin(i) : i));
+    agg.items = agg.items.map((i) => (i.flight?.flightNumber === "CX562" ? hideFromLwin(i) : i));
     expect(cityChanges(agg, "lwin")).toContain("Nothing booked to get from Tokyo to Hong Kong on Dec 5.");
   });
 
   it("an unrelated move for others does not cover the change", () => {
     const agg = withLwin();
-    agg.items = agg.items.map((i) => (i.flight?.flightNumber === "CX509" ? { ...i, flight: { ...i.flight, toAirport: "KIX" } } : i));
+    agg.items = agg.items.map((i) => (i.flight?.flightNumber === "CX562" ? { ...i, flight: { ...i.flight, toAirport: "KIX" } } : i));
     expect(cityChanges(agg, "lwin")).toContain("Nothing booked to get from Tokyo to Hong Kong on Dec 5.");
   });
 
   const TOKYO_TO_HONG_KONG = "Nothing booked to get from Tokyo to Hong Kong on Dec 5.";
-  const withCx509 = (change: (i: Item) => Item) => {
+  const withCx562 = (change: (i: Item) => Item) => {
     const agg = withLwin();
-    agg.items = agg.items.map((i) => (i.flight?.flightNumber === "CX509" ? change(i) : i));
+    agg.items = agg.items.map((i) => (i.flight?.flightNumber === "CX562" ? change(i) : i));
     return agg;
   };
 
-  it("Lwin's own ferry from Tokyo to Hong Kong covers the change, with or without CX509", () => {
+  it("Lwin's own ferry from Tokyo to Hong Kong covers the change, with or without CX562", () => {
     const ferry = (agg: TripAggregate): TripAggregate => {
-      const cx509 = withLwin().items.find((i) => i.flight?.flightNumber === "CX509");
-      if (!cx509) throw new Error("CX509 is missing from the fixture");
+      const cx562 = withLwin().items.find((i) => i.flight?.flightNumber === "CX562");
+      if (!cx562) throw new Error("CX562 is missing from the fixture");
       const own: Item = {
-        ...cx509,
+        ...cx562,
         flight: undefined,
         id: fixtureUuid(4, 901),
         type: "transfer",
@@ -90,22 +90,22 @@ describe("a move booked for others covers the city change (WP-101)", () => {
       return { ...agg, items: [...agg.items, own] };
     };
     const without = withLwin();
-    without.items = without.items.filter((i) => i.flight?.flightNumber !== "CX509");
+    without.items = without.items.filter((i) => i.flight?.flightNumber !== "CX562");
     expect(cityChanges(without, "lwin")).toContain(TOKYO_TO_HONG_KONG);
     for (const agg of [ferry(withLwin()), ferry(without)]) expect(cityChanges(agg, "lwin")).not.toContain(TOKYO_TO_HONG_KONG);
   });
 
   it("a move for others that ends after the next stay does not cover the change", () => {
-    const later = withCx509((i) => ({ ...i, start: fromLocal("2026-12-06T12:00", "Asia/Tokyo"), end: fromLocal("2026-12-06T16:35", "Asia/Hong_Kong") }));
+    const later = withCx562((i) => ({ ...i, start: fromLocal("2026-12-06T12:00", "Asia/Tokyo"), end: fromLocal("2026-12-06T16:35", "Asia/Hong_Kong") }));
     expect(cityChanges(later, "lwin")).toContain(TOKYO_TO_HONG_KONG);
   });
 
   it("an unbooked move for others does not cover the change", () => {
-    expect(cityChanges(withCx509((i) => ({ ...i, booked: false })), "lwin")).toContain(TOKYO_TO_HONG_KONG);
+    expect(cityChanges(withCx562((i) => ({ ...i, booked: false })), "lwin")).toContain(TOKYO_TO_HONG_KONG);
   });
 
   it("a Not sure yet move for others does not cover the change", () => {
-    expect(cityChanges(withCx509((i) => ({ ...i, status: "needs_review" })), "lwin")).toContain(TOKYO_TO_HONG_KONG);
+    expect(cityChanges(withCx562((i) => ({ ...i, status: "needs_review" })), "lwin")).toContain(TOKYO_TO_HONG_KONG);
   });
 
   it("Kenny's and Jacob's findings are unchanged", () => {
@@ -118,7 +118,7 @@ describe("a move booked for others covers the city change (WP-101)", () => {
       "Nothing booked to get from Shenzhen to Hong Kong on Dec 10.",
     ];
     const golden = {
-      kenny: ["Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Total (USD) $1,183.22'.", ...both],
+      kenny: ["Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Total (USD) $1,276.45'.", ...both],
       jacob: both,
     };
     for (const agg of [buildFixtureTrip(), withLwin()]) {

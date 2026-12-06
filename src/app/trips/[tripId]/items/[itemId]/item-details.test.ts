@@ -52,11 +52,11 @@ function render(agg: TripAggregate, requester: Requester, id: string): string {
   return renderToStaticMarkup(createElement(ItemDetails, { view, item, nowMs: NOW_MS, viewerTravelerId: viewerTravelerOf(agg, requester) }));
 }
 
-const nh159 = (agg: TripAggregate) => fixtureItem(agg, byFlight("NH159"));
+const nh147 = (agg: TripAggregate) => fixtureItem(agg, byFlight("NH147"));
 
 function withChildren(agg: TripAggregate, addedBy: string): Item {
-  agg.travelers.push({ id: "traveler-maya", tripId: TRIP_ID, name: "Maya Yu", userId: null }, { id: "traveler-theo", tripId: TRIP_ID, name: "Theo Yu", userId: null });
-  const flight = nh159(agg);
+  agg.travelers.push({ id: "traveler-maya", tripId: TRIP_ID, name: "Maya Young", userId: null }, { id: "traveler-theo", tripId: TRIP_ID, name: "Theo Young", userId: null });
+  const flight = nh147(agg);
   flight.travelerIds = [...flight.travelerIds, "traveler-maya", "traveler-theo"];
   flight.private = [...flight.private, { travelerId: "traveler-maya", confirmationCode: "PLACEHOLDER_M", addedBy }, { travelerId: "traveler-theo", confirmationCode: "PLACEHOLDER_T", addedBy }];
   return flight;
@@ -65,23 +65,23 @@ function withChildren(agg: TripAggregate, addedBy: string): Item {
 describe("item details", () => {
   it("shows the owner only his own confirmation code, with no sign of Jacob's, and the seats on one line", () => {
     const agg = trip();
-    const page = render(agg, owner, nh159(agg).id);
+    const page = render(agg, owner, nh147(agg).id);
     expect(page).toContain("PLACEHOLDER_A");
     expect(page).not.toContain("PLACEHOLDER_B");
     expect(page).not.toContain("Jacob's code");
     expect(page).not.toContain("hidden");
-    expect(page).toContain("Kenneth 30K, Jacob 30C");
+    expect(page).toContain("Kenneth 41F, Jacob 41D");
     expect(page.match(/>Copy</g)?.length).toBeGreaterThanOrEqual(1);
   });
 
   it("shows an editor the same", () => {
     const agg = trip();
-    expect(render(agg, editor, nh159(agg).id)).toContain("Kenneth 30K, Jacob 30C");
+    expect(render(agg, editor, nh147(agg).id)).toContain("Kenneth 41F, Jacob 41D");
   });
 
   it("puts the confirmation code above phone and price", () => {
     const agg = trip();
-    const flight = nh159(agg);
+    const flight = nh147(agg);
     flight.private = [{ travelerId: null, confirmationCode: "PLACEHOLDER_A", phone: "+1 555 0100", price: { amount: "1200", currency: "USD" } }];
     const page = render(agg, owner, flight.id);
     const code = page.indexOf("PLACEHOLDER_A");
@@ -92,8 +92,8 @@ describe("item details", () => {
 
   it("shows a stay's deadlines to an owner and not to a viewer", () => {
     const agg = trip();
-    const stay = fixtureItem(agg, byTitle("Hotel Resol Ueno")).id;
-    expect(render(agg, owner, stay)).toContain("Hotel Resol Ueno becomes non refundable");
+    const stay = fixtureItem(agg, byTitle("Hotel Kikyo Asakusa")).id;
+    expect(render(agg, owner, stay)).toContain("Hotel Kikyo Asakusa becomes non refundable");
     expect(render(agg, viewer, stay)).not.toContain("non refundable");
   });
 
@@ -102,14 +102,14 @@ describe("item details", () => {
     ["a view link visitor", link],
   ])("shows %s no code, seat, phone, price or notes", (_, requester) => {
     const agg = trip();
-    const flight = nh159(agg);
+    const flight = nh147(agg);
     flight.private = [
-      { travelerId: null, confirmationCode: "PLACEHOLDER_A", seat: "30K", phone: "+1 555 0100", price: { amount: "1200", currency: "USD" }, notes: "Window please" },
+      { travelerId: null, confirmationCode: "PLACEHOLDER_A", seat: "41F", phone: "+1 555 0100", price: { amount: "1200", currency: "USD" }, notes: "Window please" },
     ];
     flight.notes = "Meal note";
     const page = render(agg, requester, flight.id);
-    for (const secret of ["PLACEHOLDER_A", "30K", "+1 555 0100", "1200", "Window please", "Meal note", "Copy"]) expect(page).not.toContain(secret);
-    expect(page).toContain("NH159");
+    for (const secret of ["PLACEHOLDER_A", "41F", "+1 555 0100", "1200", "Window please", "Meal note", "Copy"]) expect(page).not.toContain(secret);
+    expect(page).toContain("NH147");
   });
 
   it("gives a person who cannot see an item exactly what a missing id gives", () => {
@@ -122,13 +122,13 @@ describe("item details", () => {
 
   it("omits empty fields", () => {
     const agg = trip();
-    const page = render(agg, owner, fixtureItem(agg, byTitle("Hotel Resol Ueno")).id);
+    const page = render(agg, owner, fixtureItem(agg, byTitle("Hotel Kikyo Asakusa")).id);
     for (const label of ["Phone", "Price", "Seats", "Booking reference", "Confirmation code"]) expect(page).not.toContain(label);
   });
 
   it("shows local times big and the clock change", () => {
     const agg = trip();
-    const page = render(agg, owner, nh159(agg).id);
+    const page = render(agg, owner, nh147(agg).id);
     expect(page).toContain("12:55am");
     expect(page).toContain("5:25am");
     expect(page).toContain("Clocks go forward 14 hours.");
@@ -140,17 +140,17 @@ describe("day view rows", () => {
     const agg = trip();
     const view = projectTrip(agg, owner);
     const page = renderToStaticMarkup(createElement(DayView, { view, days: buildDays(view), todayKey: "2026-11-27" }));
-    expect(page).toContain(`href="/trips/${TRIP_ID}/items/${nh159(agg).id}"`);
+    expect(page).toContain(`href="/trips/${TRIP_ID}/items/${nh147(agg).id}"`);
     expect(page).not.toContain("item-ring");
   });
 
   it("no longer repeat codes, seats, phone or price from the details page", () => {
     const agg = trip();
-    const flight = nh159(agg);
-    flight.private = [{ travelerId: null, confirmationCode: "PLACEHOLDER_A", seat: "30K", phone: "+1 555 0100", price: { amount: "1200", currency: "USD" } }];
+    const flight = nh147(agg);
+    flight.private = [{ travelerId: null, confirmationCode: "PLACEHOLDER_A", seat: "41F", phone: "+1 555 0100", price: { amount: "1200", currency: "USD" } }];
     const view = projectTrip(agg, owner);
     const page = renderToStaticMarkup(createElement(DayView, { view, days: buildDays(view), todayKey: "2026-11-27" }));
-    for (const value of ["PLACEHOLDER_A", "30K", "+1 555 0100", "1200"]) expect(page).not.toContain(value);
+    for (const value of ["PLACEHOLDER_A", "41F", "+1 555 0100", "1200"]) expect(page).not.toContain(value);
     expect(page).not.toContain("<details>");
     expect(page).not.toContain("Open booking");
   });
@@ -177,7 +177,7 @@ describe("day view rows", () => {
 describe("details wording", () => {
   it("a code held by one of two travelers says whose it is", () => {
     const agg = trip();
-    const flight = nh159(agg);
+    const flight = nh147(agg);
     flight.private = [{ travelerId: flight.travelerIds[0], confirmationCode: "PLACEHOLDER_A" }];
     expect(render(agg, owner, flight.id)).toContain("Your confirmation code");
     expect(render(agg, editor, flight.id)).not.toContain("Confirmation code");
@@ -189,7 +189,7 @@ describe("details wording", () => {
 
   it("the flight title says where it goes", () => {
     const agg = trip();
-    expect(render(agg, owner, nh159(agg).id)).toContain("NH159 to Tokyo");
+    expect(render(agg, owner, nh147(agg).id)).toContain("NH147 to Tokyo");
   });
 });
 
@@ -202,7 +202,7 @@ describe("WP-10a follow-ups", () => {
 
   it("matches Your confirmation code on the linked user, not the name", () => {
     const agg = renamedAccounts();
-    const page = render(agg, editor, nh159(agg).id);
+    const page = render(agg, editor, nh147(agg).id);
     expect(page).toContain("Your confirmation code");
     expect(page).not.toContain("Kenny&#x27;s code");
   });
@@ -219,28 +219,28 @@ describe("WP-10a follow-ups", () => {
 
   it("makes the back link at least 44px tall and the airline the only subtitle", () => {
     const agg = trip();
-    const cx = fixtureItem(agg, byFlight("CX509"));
+    const cx = fixtureItem(agg, byFlight("CX562"));
     const view = projectTrip(agg, owner);
     const html = renderToStaticMarkup(createElement(ItemDetails, { view, item: present(itemOf(view, cx.id)), nowMs: NOW_MS, viewerTravelerId: null }));
     expect(html).toContain("Cathay Pacific");
-    expect(html.match(/CX509/g)).toHaveLength(1);
+    expect(html.match(/CX562/g)).toHaveLength(1);
   });
 
   it("has no subtitle line when the airline is unknown", () => {
     const agg = trip();
-    const flight = nh159(agg);
+    const flight = nh147(agg);
     if (flight.flight) flight.flight = { ...flight.flight, airline: undefined };
     const view = projectTrip(agg, owner);
     const html = renderToStaticMarkup(createElement(ItemDetails, { view, item: present(itemOf(view, flight.id)), nowMs: NOW_MS, viewerTravelerId: null }));
     expect(html).not.toContain("Unknown");
-    expect(html.match(/NH159/g)).toHaveLength(1);
+    expect(html.match(/NH147/g)).toHaveLength(1);
   });
 });
 
 describe("edit prompts", () => {
   it("offers an editor Add confirmation code on a stay without one, and no viewer anything", () => {
     const agg = trip();
-    const stay = fixtureItem(agg, byTitle("Hotel Resol Ueno")).id;
+    const stay = fixtureItem(agg, byTitle("Hotel Kikyo Asakusa")).id;
     const ownerPage = render(agg, owner, stay);
     expect(ownerPage).toContain("Add confirmation code");
     expect(ownerPage).toContain(`/items/${stay}/edit?focus=code`);
@@ -250,7 +250,7 @@ describe("edit prompts", () => {
 
   it("hides Add confirmation code when the edit form would have no code field to fill", () => {
     const agg = trip();
-    const stay = fixtureItem(agg, byTitle("Hotel Resol Ueno")).id;
+    const stay = fixtureItem(agg, byTitle("Hotel Kikyo Asakusa")).id;
     const view = projectTrip(agg, owner);
     const html = renderToStaticMarkup(createElement(ItemDetails, { view, item: present(itemOf(view, stay)), nowMs: NOW_MS, viewerTravelerId: viewerTravelerOf(agg, owner), codeField: false }));
     expect(html).not.toContain("Add confirmation code");
@@ -259,7 +259,7 @@ describe("edit prompts", () => {
 
   it("offers Add your seat only to the traveler linked to the viewer who has no seat", () => {
     const agg = trip();
-    const flight = nh159(agg);
+    const flight = nh147(agg);
     flight.private = flight.private.map((p) => (p.travelerId === flight.travelerIds[1] ? { ...p, seat: undefined } : p));
     expect(render(agg, editor, flight.id)).toContain("Add your seat");
     expect(render(agg, owner, flight.id)).not.toContain("Add your seat");
@@ -268,8 +268,8 @@ describe("edit prompts", () => {
   it("gives the owner a field for his own code and names Jacob's code as kept", () => {
     const agg = trip();
     const view = projectTrip(agg, owner);
-    const item = present(itemOf(view, nh159(agg).id));
-    const values = itemToFormValues(item, view.travelers, keptCodes(agg, owner, nh159(agg)));
+    const item = present(itemOf(view, nh147(agg).id));
+    const values = itemToFormValues(item, view.travelers, keptCodes(agg, owner, nh147(agg)));
     expect(Object.keys(values.fields).filter((k) => k.startsWith("code:"))).toEqual([`code:${TRAVELERS.kenny}`]);
     expect(values.kept?.lines).toEqual(["Jacob's code is kept. Only Jacob can see it."]);
   });

@@ -17,7 +17,7 @@ describe("checks on the fixture trip", () => {
 
   it("finds exactly the expected problems", () => {
     expect(found).toEqual([
-      "Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Total (USD) $1,183.22'.",
+      "Two stays overlap Dec 10 to 13: Cordis, 555 Shanghai Street and 'Stay at Total (USD) $1,276.45'.",
       "8 hours with no room on Wed Dec 2: land at 5:25am, check-in from 3:00pm.",
       "Probably 8 hours with no room on Tue Dec 15: check-out at 11:00am, be at the airport by 7:55pm.",
       "You land at Haneda on Dec 2 but fly out of Narita on Dec 5.",
@@ -45,7 +45,7 @@ describe("checks on the fixture trip", () => {
 describe("hidden items in checks", () => {
   function withHidden(showAsBusy: boolean) {
     const agg = buildFixtureTrip();
-    const base = fixtureItem(agg, byTitle("Jantzen"));
+    const base = fixtureItem(agg, byTitle("Marlowe"));
     agg.items.push({
       ...base, id: "item-secret", title: "Ring shopping", createdBy: USERS.jacob.id, visibility: "only_me", showAsBusy,
       start: fromLocal("2026-12-05T17:30", "Asia/Hong_Kong"), end: fromLocal("2026-12-05T18:00", "Asia/Hong_Kong"),
@@ -65,17 +65,17 @@ describe("hidden items in checks", () => {
 describe("other checks", () => {
   it("nowhere to sleep, plan outside places and tight connection", () => {
     const agg = buildFixtureTrip();
-    agg.items = agg.items.filter((i) => !i.title.startsWith("Mumian"));
-    const jantzen = fixtureItem(agg, byTitle("Jantzen"));
-    jantzen.start = fromLocal("2026-12-05T14:30", "Asia/Hong_Kong");
+    agg.items = agg.items.filter((i) => !i.title.startsWith("Lychee"));
+    const marlowe = fixtureItem(agg, byTitle("Marlowe"));
+    marlowe.start = fromLocal("2026-12-05T14:30", "Asia/Hong_Kong");
     const s = sentences(agg);
     expect(s).toContain("Nowhere booked for the night of Dec 8 in Hong Kong.");
     expect(s).toContain("You land at 1:25pm and your next plan is at 2:30pm. That may be tight after immigration.");
     const agg2 = buildFixtureTrip();
-    const tailor = fixtureItem(agg2, byTitle("Jantzen"));
+    const tailor = fixtureItem(agg2, byTitle("Marlowe"));
     tailor.start = fromLocal("2026-12-07T17:00", "Asia/Hong_Kong");
     tailor.end = fromLocal("2026-12-07T18:00", "Asia/Hong_Kong");
-    expect(sentences(agg2)).toContain("Jantzen Tailor is in Hong Kong, but you are in Shenzhen at 5:00pm on Dec 7.");
+    expect(sentences(agg2)).toContain("Marlowe Tailor is in Hong Kong, but you are in Shenzhen at 5:00pm on Dec 7.");
   });
 });
 
@@ -90,11 +90,11 @@ describe("importance", () => {
 describe("flagged places", () => {
   it("are reported once, by the place flag, not again as a plan outside the trip", () => {
     const agg = buildFixtureTrip();
-    const jantzen = fixtureItem(agg, byTitle("Jantzen"));
-    jantzen.start = fromLocal("2026-12-07T17:00", "Asia/Hong_Kong");
-    jantzen.end = fromLocal("2026-12-07T18:00", "Asia/Hong_Kong");
-    jantzen.flags = ["We could not tell where this place is."];
-    const found = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.itemIds.includes(jantzen.id));
+    const marlowe = fixtureItem(agg, byTitle("Marlowe"));
+    marlowe.start = fromLocal("2026-12-07T17:00", "Asia/Hong_Kong");
+    marlowe.end = fromLocal("2026-12-07T18:00", "Asia/Hong_Kong");
+    marlowe.flags = ["We could not tell where this place is."];
+    const found = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.itemIds.includes(marlowe.id));
     expect(found.map((f) => f.kind)).toEqual(["unsure_place"]);
   });
 });
@@ -131,16 +131,16 @@ describe("a stay that outlasts its city", () => {
     const view = projectTrip(agg, kenny);
     const past = runChecks(view, { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "stay_after_leaving").map((f) => f.key);
     const found = runChecks(view, { nowMs: FIXTURE_TODAY_MS, dismissedKeys: new Set(past) });
-    expect(found.map((f) => f.sentence)).toContain("Two stays overlap Dec 13 to 14: Cordis, 555 Shanghai Street and 'Hotel Resol Ueno'.");
+    expect(found.map((f) => f.sentence)).toContain("Two stays overlap Dec 13 to 14: Cordis, 555 Shanghai Street and 'Hotel Kikyo Asakusa'.");
     expect(allFindings(wholeTripView(view), { nowMs: FIXTURE_TODAY_MS, dismissedKeys: new Set(past) }).filter((f) => f.kind === "stay_after_leaving")).toHaveLength(1);
   });
 
   it("a stay with a return trip inside it raises nothing", () => {
     const agg = buildFixtureTrip();
-    const cx520 = fixtureItem(agg, byTitle("CX520"));
+    const cx573 = fixtureItem(agg, byTitle("CX573"));
     agg.items.push(
-      { ...cx520, id: "day-trip-out", title: "CX500", flight: { flightNumber: "CX500", airline: "Cathay Pacific", fromAirport: "HKG", toAirport: "NRT" }, start: fromLocal("2026-12-11T08:00", "Asia/Hong_Kong"), end: fromLocal("2026-12-11T13:00", "Asia/Tokyo") },
-      { ...cx520, id: "day-trip-back", title: "CX501", flight: { flightNumber: "CX501", airline: "Cathay Pacific", fromAirport: "NRT", toAirport: "HKG" }, start: fromLocal("2026-12-12T09:00", "Asia/Tokyo"), end: fromLocal("2026-12-12T13:00", "Asia/Hong_Kong") },
+      { ...cx573, id: "day-trip-out", title: "CX500", flight: { flightNumber: "CX500", airline: "Cathay Pacific", fromAirport: "HKG", toAirport: "NRT" }, start: fromLocal("2026-12-11T08:00", "Asia/Hong_Kong"), end: fromLocal("2026-12-11T13:00", "Asia/Tokyo") },
+      { ...cx573, id: "day-trip-back", title: "CX501", flight: { flightNumber: "CX501", airline: "Cathay Pacific", fromAirport: "NRT", toAirport: "HKG" }, start: fromLocal("2026-12-12T09:00", "Asia/Tokyo"), end: fromLocal("2026-12-12T13:00", "Asia/Hong_Kong") },
     );
     expect(runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "stay_after_leaving")).toEqual([]);
   });
@@ -211,8 +211,8 @@ describe("a shared street is not the same booking on its own", () => {
       .filter((f) => f.itemIds.includes("other-stay") && f.itemIds.includes(stay.id))
       .map((f) => f.kind);
 
-  it("two Tokyo hotels that share only 'Tokyo 110-0005' are an overlap, not one booking", () => {
-    const pair = twoStays("Hotel Resol Ueno", "Tokyo", ["Hotel Resol Ueno, Taito-ku, Tokyo 110-0005, Japan", "Mitsui Garden Ueno, Taito-ku, Tokyo 110-0005, Japan"], "Mitsui Garden Ueno");
+  it("two Tokyo hotels that share only 'Tokyo 111-0032' are an overlap, not one booking", () => {
+    const pair = twoStays("Hotel Kikyo Asakusa", "Tokyo", ["Hotel Kikyo Asakusa, Taito-ku, Tokyo 111-0032, Japan", "Mitsui Garden Ueno, Taito-ku, Tokyo 111-0032, Japan"], "Mitsui Garden Ueno");
     expect(kinds(pair)).toEqual(["overlapping_stays"]);
   });
 
@@ -251,7 +251,7 @@ const ofKind = (agg: TripAggregate, kind: CheckKind, nowMs = FIXTURE_TODAY_MS) =
 
 function checkInDay(landAt: string, plans: [title: string, from: string, to: string][]): TripAggregate {
   const agg = buildFixtureTrip();
-  fixtureItem(agg, byFlight("NH159")).end = tokyo(landAt);
+  fixtureItem(agg, byFlight("NH147")).end = tokyo(landAt);
   const spa = fixtureItem(agg, byTitle("Head spa"));
   agg.items = agg.items.filter((i) => i.id !== spa.id);
   plans.forEach(([title, from, to], n) => agg.items.push({ ...spa, id: `check-in-day-${n}`, title, start: tokyo(from), end: tokyo(to) }));
@@ -262,15 +262,15 @@ function withTransferToTokyo(agg: TripAggregate, title: string, fromCity: string
   const spa = fixtureItem(agg, byTitle("Head spa"));
   agg.items.push({
     ...spa, id: `transfer-${agg.items.length}`, type: "transfer", title, deadlines: [], private: [], start, end,
-    location: { name: "Hotel Resol Ueno", city: "Tokyo" },
-    transfer: { mode: "car", fromPlace: { name: fromCity, city: fromCity }, toPlace: { name: "Hotel Resol Ueno", city: "Tokyo" } },
+    location: { name: "Hotel Kikyo Asakusa", city: "Tokyo" },
+    transfer: { mode: "car", fromPlace: { name: fromCity, city: fromCity }, toPlace: { name: "Hotel Kikyo Asakusa", city: "Tokyo" } },
   });
   return agg;
 }
 
-const SPA = "Head spa, Belle Cheveu Hiroo";
-const SPA_LATE = "Your head spa ends at 10:00pm and Hotel Resol Ueno asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.";
-const DECEMBER_SPA_LATE = "Your head spa ends at 9:00pm and Hotel Resol Ueno asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.";
+const SPA = "Head spa, Kaze Scalp Studio";
+const SPA_LATE = "Your head spa ends at 10:00pm and Hotel Kikyo Asakusa asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.";
+const DECEMBER_SPA_LATE = "Your head spa ends at 9:00pm and Hotel Kikyo Asakusa asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.";
 
 describe("late arrival only when you cannot check in first", () => {
   it("is quiet on the December trip: check-in opens at 3:00pm, you landed at 5:25am and the head spa is not until 6:30pm", () => {
@@ -297,7 +297,7 @@ describe("late arrival only when you cannot check in first", () => {
 
   it("still warns about a flight that gets you out of the airport after the cutoff, as before", () => {
     expect(ofKind(checkInDay("2026-12-02T21:00", []), "late_arrival")).toEqual([
-      "Your flight NH159 gets you out of the airport at 10:30pm and Hotel Resol Ueno asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.",
+      "Your flight NH147 gets you out of the airport at 10:30pm and Hotel Kikyo Asakusa asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.",
     ]);
   });
 
@@ -306,7 +306,7 @@ describe("late arrival only when you cannot check in first", () => {
     ["a little after the head spa", "2026-12-02T21:05", "2026-12-02T21:40"],
     ["leaving during the head spa", "2026-12-02T20:50", "2026-12-02T21:20"],
   ])("a taxi to the hotel %s does not bring the warning back", (_when, from, to) => {
-    const agg = withTransferToTokyo(buildFixtureTrip(), "Taxi to Hotel Resol Ueno", "Tokyo", tokyo(from), tokyo(to));
+    const agg = withTransferToTokyo(buildFixtureTrip(), "Taxi to Hotel Kikyo Asakusa", "Tokyo", tokyo(from), tokyo(to));
     expect(ofKind(agg, "late_arrival")).toEqual([]);
   });
 
@@ -333,15 +333,15 @@ describe("late arrival only when you cannot check in first", () => {
   it("a journey into Tokyo with no known start counts as an arrival, so a late arrival is never missed", () => {
     const agg = withTransferToTokyo(buildFixtureTrip(), "Car", "Tokyo", tokyo("2026-12-02T18:00"), tokyo("2026-12-02T18:25"));
     const car = fixtureItem(agg, (i) => i.title === "Car");
-    car.transfer = { mode: "car", toPlace: { name: "Hotel Resol Ueno", city: "Tokyo" } };
+    car.transfer = { mode: "car", toPlace: { name: "Hotel Kikyo Asakusa", city: "Tokyo" } };
     expect(ofKind(agg, "late_arrival")).toEqual([DECEMBER_SPA_LATE]);
   });
 
   describe("when the stay's city is unknown, by zone", () => {
     const placeless = (start: ReturnType<typeof fromLocal>, end: ReturnType<typeof fromLocal>) => {
       const agg = buildFixtureTrip();
-      const resol = fixtureItem(agg, byTitle("Hotel Resol Ueno"));
-      resol.location = null;
+      const kikyo = fixtureItem(agg, byTitle("Hotel Kikyo Asakusa"));
+      kikyo.location = null;
       const spa = fixtureItem(agg, byTitle("Head spa"));
       agg.items.push({ ...spa, id: "placeless-transfer", type: "transfer", title: "Taxi", deadlines: [], private: [], location: null, transfer: { mode: "car" }, start, end });
       return agg;
@@ -361,7 +361,7 @@ describe("late arrival only when you cannot check in first", () => {
     const spa = fixtureItem(agg, byTitle("Head spa"));
     spa.start = tokyo("2026-12-02T17:10");
     expect(ofKind(agg, "late_arrival")).toEqual([
-      "Your head spa ends at 9:00pm and Hotel Resol Ueno asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.",
+      "Your head spa ends at 9:00pm and Hotel Kikyo Asakusa asks to be told about arrivals after 9:00pm. Let them know, or make time to check in first.",
     ]);
   });
 });
@@ -382,22 +382,22 @@ describe("nothing for what is over", () => {
     expect(ofKind(agg, "late_arrival", instantMs(tokyo("2026-12-03T01:00")))).toEqual([]);
   });
 
-  const withJantzen = (start: string, end: string) => {
+  const withMarlowe = (start: string, end: string) => {
     const agg = buildFixtureTrip();
-    const jantzen = fixtureItem(agg, byTitle("Jantzen"));
-    jantzen.start = hongKong(start);
-    jantzen.end = hongKong(end);
+    const marlowe = fixtureItem(agg, byTitle("Marlowe"));
+    marlowe.start = hongKong(start);
+    marlowe.end = hongKong(end);
     return agg;
   };
   const cases: [kind: CheckKind, build: () => TripAggregate, overAt: ReturnType<typeof fromLocal>, about?: string][] = [
     ["airport_switch", () => buildFixtureTrip(), tokyo("2026-12-05T08:50"), "Haneda on Dec 2"],
-    ["tight_connection", () => withJantzen("2026-12-05T14:30", "2026-12-05T15:30"), hongKong("2026-12-05T14:30")],
-    ["plan_outside_places", () => withJantzen("2026-12-07T17:00", "2026-12-07T18:00"), hongKong("2026-12-07T18:00")],
+    ["tight_connection", () => withMarlowe("2026-12-05T14:30", "2026-12-05T15:30"), hongKong("2026-12-05T14:30")],
+    ["plan_outside_places", () => withMarlowe("2026-12-07T17:00", "2026-12-07T18:00"), hongKong("2026-12-07T18:00")],
     [
       "busy_overlap",
       () => {
         const agg = buildFixtureTrip();
-        const base = fixtureItem(agg, byTitle("Jantzen"));
+        const base = fixtureItem(agg, byTitle("Marlowe"));
         agg.items.push({ ...base, id: "item-secret", title: "Ring shopping", createdBy: USERS.jacob.id, visibility: "only_me", showAsBusy: true, start: hongKong("2026-12-05T17:30"), end: hongKong("2026-12-05T18:00") });
         return agg;
       },
@@ -417,9 +417,9 @@ describe("nothing for what is over", () => {
       "risky_connection",
       () => {
         const agg = buildFixtureTrip();
-        const cx509 = fixtureItem(agg, byFlight("CX509"));
+        const cx562 = fixtureItem(agg, byFlight("CX562"));
         agg.items.push({
-          ...cx509, id: "scratch-br892", title: "BR892", travelerIds: [TRAVELERS.kenny], deadlines: [],
+          ...cx562, id: "scratch-br892", title: "BR892", travelerIds: [TRAVELERS.kenny], deadlines: [],
           private: [{ travelerId: null, confirmationCode: "EVA777" }],
           flight: { airline: "EVA Air", flightNumber: "BR892", fromAirport: "HKG", toAirport: "TPE" },
           start: hongKong("2026-12-05T14:20"), end: fromLocal("2026-12-05T16:05", "Asia/Taipei"),
@@ -442,7 +442,7 @@ describe("nothing for what is over", () => {
 
   it("problems with the records stay after the trip: overlaps, two records, a city change with nothing booked and a night with nowhere to sleep", () => {
     const agg = buildFixtureTrip();
-    agg.items = agg.items.filter((i) => !i.title.startsWith("Mumian"));
+    agg.items = agg.items.filter((i) => !i.title.startsWith("Lychee"));
     const afterTheTrip = instantMs(fromLocal("2027-01-15T12:00", "America/New_York"));
     const kept = (nowMs: number) => runChecks(projectTrip(agg, kenny), { nowMs }).filter((f) => LASTING.includes(f.kind)).map((f) => f.key);
     expect(kept(afterTheTrip)).toEqual(kept(FIXTURE_TODAY_MS));
@@ -468,31 +468,31 @@ describe("nothing for what is over", () => {
 });
 
 describe("a stay with no readable city (WP-96)", () => {
-  const SENTENCE = "We can't tell which city Stanford Hotel is in. Add the city so it shows in the right place.";
+  const SENTENCE = "We can't tell which city Kestrel Hotel is in. Add the city so it shows in the right place.";
   const withoutCity = () => {
     const agg = buildFixtureTrip();
-    agg.items = agg.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, location: { name: i.title, address: "118 Soy Street" } } : i));
+    agg.items = agg.items.map((i) => (i.title === "Kestrel Hotel" ? { ...i, location: { name: i.title, address: "42 Fife Street" } } : i));
     return agg;
   };
 
   it("asks for the city, with Edit place opening the place field", () => {
     const agg = withoutCity();
     const finding = allFindings(wholeTripView(projectTrip(agg, kenny)), { nowMs: FIXTURE_TODAY_MS }).find((f) => f.kind === "stay_city_unknown");
-    const stanford = fixtureItem(agg, byTitle("Stanford Hotel"));
-    expect(finding).toMatchObject({ sentence: SENTENCE, itemIds: [stanford.id] });
-    expect(finding?.actions).toEqual({ fixes: [{ kind: "link", label: "Edit place", href: `/trips/${TRIP_ID}/items/${stanford.id}/edit?focus=place` }], dismissLabel: "I know where it is" });
+    const kestrel = fixtureItem(agg, byTitle("Kestrel Hotel"));
+    expect(finding).toMatchObject({ sentence: SENTENCE, itemIds: [kestrel.id] });
+    expect(finding?.actions).toEqual({ fixes: [{ kind: "link", label: "Edit place", href: `/trips/${TRIP_ID}/items/${kestrel.id}/edit?focus=place` }], dismissLabel: "I know where it is" });
   });
 
   it("says nothing for Hong Kong stays whose place is an address only", () => {
     const agg = buildFixtureTrip();
-    agg.items = agg.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, location: { name: i.title, address: "Stanford Hotel, 118 Soy Street, Mong Kok, Kowloon, Hong Kong" } } : i));
+    agg.items = agg.items.map((i) => (i.title === "Kestrel Hotel" ? { ...i, location: { name: i.title, address: "Kestrel Hotel, 42 Fife Street, Mong Kok, Kowloon, Hong Kong" } } : i));
     expect(sentences(agg)).toEqual(sentences());
   });
 
   it("gives a viewer nothing for a stay hidden from them", () => {
     const agg = withoutCity();
-    agg.items = agg.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, createdBy: USERS.jacob.id, visibility: "only_me" as const, showAsBusy: false } : i));
-    expect(sentences(agg).join(" ")).not.toContain("Stanford");
+    agg.items = agg.items.map((i) => (i.title === "Kestrel Hotel" ? { ...i, createdBy: USERS.jacob.id, visibility: "only_me" as const, showAsBusy: false } : i));
+    expect(sentences(agg).join(" ")).not.toContain("Kestrel");
     const jacob: Requester = { kind: "member", userId: USERS.jacob.id, homeZone: NY };
     expect(sentences(agg, jacob)).toContain(SENTENCE);
   });
@@ -505,8 +505,8 @@ describe("a stay with no readable city (WP-96)", () => {
 
   it("stays quiet for a stay already flagged as an unsure place, which gets that line instead", () => {
     const agg = withoutCity();
-    agg.items = agg.items.map((i) => (i.title === "Stanford Hotel" ? { ...i, flags: ["We could not tell where 118 Soy Street is."] } : i));
-    const kinds = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.itemIds.includes(fixtureItem(agg, byTitle("Stanford Hotel")).id)).map((f) => f.kind);
+    agg.items = agg.items.map((i) => (i.title === "Kestrel Hotel" ? { ...i, flags: ["We could not tell where 42 Fife Street is."] } : i));
+    const kinds = runChecks(projectTrip(agg, kenny), { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.itemIds.includes(fixtureItem(agg, byTitle("Kestrel Hotel")).id)).map((f) => f.kind);
     expect(kinds).toContain("unsure_place");
     expect(kinds).not.toContain("stay_city_unknown");
   });
