@@ -76,8 +76,8 @@ async function openDb(): Promise<Db> {
   const db = env.databaseUrl
     ? await createPostgresDb(env.databaseUrl)
     : await createPgliteDb(process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite"));
-  const sealed = await sealLegacyRows(db);
-  if (sealed.itemPrivate + sealed.activity + sealed.imported > 0) console.error("sealed legacy rows", sealed);
+  const { itemPrivate: itemPrivateCount, activity: activityCount, imported: importedCount } = await sealLegacyRows(db);
+  if (itemPrivateCount + activityCount + importedCount > 0) console.error("sealed legacy rows", { itemPrivateCount, activityCount, importedCount });
   return db;
 }
 

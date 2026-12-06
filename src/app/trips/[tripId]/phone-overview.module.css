@@ -154,3 +154,7 @@
 .todayWord {
   color: var(--text);
 }
+
+.neutral {
+  --city: var(--muted);
+}

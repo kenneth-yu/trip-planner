@@ -21,8 +21,8 @@ try {
     const db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
     process.stdout.write("Migrations are up to date.\n");
-    const { settled, skipped } = await settleDecidedImports(db);
-    process.stdout.write(`Decided inbox entries stripped: ${settled}, skipped: ${skipped}.\n`);
+    const { settled: settledCount, skipped: skippedCount } = await settleDecidedImports(db);
+    process.stdout.write(`Decided inbox entries stripped: ${settledCount}, skipped: ${skippedCount}.\n`);
   } finally {
     await pool.end();
   }

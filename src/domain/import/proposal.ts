@@ -26,7 +26,7 @@ export interface ProposedItem {
   problems: string[];
 }
 
-export type ImportSource = "google_calendar" | "ics" | "email" | "manual" | "assistant";
+export type ImportSource = "google_calendar" | "ics" | "email" | "manual" | "assistant" | "gmail";
 
 export type TimeDifference = { field: "start" | "end"; values: string[]; options: ZonedTime[]; preferred?: number };
 export type AirportDifference = { field: "fromAirport" | "toAirport"; values: string[]; options: string[]; preferred?: number };

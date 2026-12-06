@@ -55,9 +55,10 @@ describe("capturing ideas", () => {
     }
   });
 
-  it("leaves a country or a name for one that the trip does not visit in Anywhere, keeping the text as the place", async () => {
+  it("leaves a country in Anywhere, keeping the text as the place, and files Hong Kong SAR under Hong Kong", async () => {
     const { ctx } = await testContext();
-    for (const where of ["Japan", "Hong Kong SAR"]) expect(await createIdea(ctx, TRIP_ID, kenny, { title: `Idea in ${where}`, where })).toMatchObject({ city: null, location: { name: where } });
+    expect(await createIdea(ctx, TRIP_ID, kenny, { title: "Idea in Japan", where: "Japan" })).toMatchObject({ city: null, location: { name: "Japan" } });
+    expect(await createIdea(ctx, TRIP_ID, kenny, { title: "Idea in Hong Kong SAR", where: "Hong Kong SAR" })).toMatchObject({ city: "Hong Kong", location: { name: "Hong Kong SAR" } });
   });
 
   it("makes an idea with no place at all, and trims and limits what is typed", async () => {

@@ -1,7 +1,8 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, type SQL } from "drizzle-orm";
 import * as t from "../db/schema";
-import { saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
+import { deleteItem, lockItemRow, saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
+import { importShownTo, importsShownTo } from "./import-privacy";
 import { placeContextFor } from "./place-service";
 import { NotFound, proposalToItem, requireAggregate, withTravelers } from "./trip-service";
 import { openJson, SealError, sealJson } from "../crypto/sealed";
@@ -137,16 +138,27 @@ export interface InboxEntry {
   namesRemovedTraveler: boolean;
   kept: KeptCodes;
   createdAt: string;
+  intent: "add" | "remove";
 }
 
-export async function countWaiting(ctx: ServiceContext, tripId: string, requester: Requester): Promise<number> {
+async function waitingWhere(ctx: ServiceContext, tripId: string, requester: Requester, from?: SQL): Promise<number> {
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
   const [row] = await ctx.db
     .select({ waiting: count() })
     .from(t.importedItems)
-    .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending")));
+    .innerJoin(t.importBatches, eq(t.importBatches.id, t.importedItems.batchId))
+    .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending"), importsShownTo(requester), from));
   return row?.waiting ?? 0;
+}
+
+export function countWaiting(ctx: ServiceContext, tripId: string, requester: Requester): Promise<number> {
+  return waitingWhere(ctx, tripId, requester);
+}
+
+export function countWaitingFromGmail(ctx: ServiceContext, tripId: string, requester: Requester): Promise<number> {
+  if (requester.kind !== "member") throw new NotFound();
+  return waitingWhere(ctx, tripId, requester, and(eq(t.importBatches.source, "gmail"), eq(t.importBatches.userId, requester.userId)));
 }
 
 function addsNothingNew(existing: Mergeable, incoming: Mergeable): boolean {
@@ -169,7 +181,7 @@ export async function listInbox(ctx: ServiceContext, tripId: string, requester: 
     .select({ e: t.importedItems, b: t.importBatches })
     .from(t.importedItems)
     .innerJoin(t.importBatches, eq(t.importBatches.id, t.importedItems.batchId))
-    .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending")))
+    .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending"), importsShownTo(requester)))
     .orderBy(asc(t.importedItems.createdAt));
   const travelerIds = new Set(agg.travelers.map((x) => x.id));
   return rows.map(({ e, b }) => {
@@ -193,11 +205,12 @@ export async function listInbox(ctx: ServiceContext, tripId: string, requester: 
       unparsed: opened.unparsed,
       kept: keptCodesIn(sealed.proposed.private, hidden, codeAccessOf(agg)),
       createdAt: e.createdAt.toISOString(),
+      intent: e.intent,
     };
     const namesRemovedTraveler =
       sealed.proposed.travelerIds.some((id) => !travelerIds.has(id)) || sealed.proposed.private.some((p) => p.travelerId !== null && !travelerIds.has(p.travelerId));
-    const repeat = visibleMatch?.strength === "strong" && matchDifferences.length === 0 && !e.differences.length && addsNothingNew(visibleMatch.item, sealed.proposed);
-    return { ...entry, repeat, namesRemovedTraveler, clean: (isClean(entry) || repeat) && !namesRemovedTraveler };
+    const repeat = e.intent === "add" && visibleMatch?.strength === "strong" && matchDifferences.length === 0 && !e.differences.length && addsNothingNew(visibleMatch.item, sealed.proposed);
+    return { ...entry, repeat, namesRemovedTraveler, clean: e.intent === "add" && (isClean(entry) || repeat) && !namesRemovedTraveler };
   });
 }
 
@@ -206,15 +219,16 @@ type StoredState = typeof t.importedItems.$inferSelect["state"];
 const STATE_OF_STORED: Record<StoredState, InboxEntryState> = { pending: "Pending", approved: "Approved", merged: "Merged", discarded: "Discarded" };
 const STORED_OF_STATE: Record<InboxEntryState, StoredState> = { Pending: "pending", Approved: "approved", Merged: "merged", Discarded: "discarded" };
 
-async function loadEntry(db: DbOrTx, tripId: string, entryId: string, event: InboxEntryEvent) {
+async function loadEntry(db: DbOrTx, tripId: string, entryId: string, event: InboxEntryEvent, requester: Requester) {
   const [found] = await db
-    .select({ row: t.importedItems, importerId: t.importBatches.userId })
+    .select({ row: t.importedItems, importerId: t.importBatches.userId, source: t.importBatches.source })
     .from(t.importedItems)
     .innerJoin(t.importBatches, eq(t.importBatches.id, t.importedItems.batchId))
     .where(and(eq(t.importedItems.id, entryId), eq(t.importedItems.tripId, tripId)));
-  if (!found) throw new EntryGone();
+  if (!found || !importShownTo({ source: found.source, userId: found.importerId }, requester)) throw new EntryGone();
   const { row, importerId } = found;
   transition(inboxEntry, STATE_OF_STORED[row.state], event);
+  if (row.intent === "remove" && event !== "discard") throw new NeedsDecision(CANCELLED_CHOICE);
   const proposed = openImport(row).proposed;
   return { ...row, importerId, proposed: { ...proposed, private: proposed.private.map((p) => ({ ...p, addedBy: p.addedBy ?? importerId })) } };
 }
@@ -284,7 +298,7 @@ async function approveOnce(ctx: ServiceContext, tripId: string, entryId: string,
   const saved = await ctx.db.transaction(async (tx) => {
     const agg = await requireAggregate(tx, tripId);
     assertCanEditTrip(agg, requester);
-    const row = await loadEntry(tx, tripId, entryId, "add");
+    const row = await loadEntry(tx, tripId, entryId, "add", requester);
     const edited = decision.edits
       ? { ...row.proposed, ...decision.edits, status: "confirmed" as const, problems: [] }
       : resolveImportDifferences(row.proposed, row.differences, decision.choices ?? {});
@@ -317,7 +331,7 @@ async function mergeOnce(
   const saved = await ctx.db.transaction(async (tx) => {
     const agg = await requireAggregate(tx, tripId);
     assertCanEditTrip(agg, requester);
-    const row = await loadEntry(tx, tripId, entryId, "merge");
+    const row = await loadEntry(tx, tripId, entryId, "merge", requester);
     const target = agg.items.find((i) => i.id === (decision.intoItemId ?? row.matchItemId));
     if (!target) throw new NotFound("There is nothing to merge this into.");
     assertCanEditItem(agg, requester, target);
@@ -403,7 +417,7 @@ export async function decideEdited(ctx: ServiceContext, tripId: string, entryId:
   if (requester.kind !== "member") throw new NotFound();
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
-  const row = await loadEntry(ctx.db, tripId, entryId, intent === "add" ? "add" : "merge");
+  const row = await loadEntry(ctx.db, tripId, entryId, intent === "add" ? "add" : "merge", requester);
   const view = projectTrip(agg, requester);
   const known = new Set(agg.travelers.map((x) => x.id));
   const travelerIds = row.proposed.travelerIds.filter((id) => known.has(id));
@@ -439,7 +453,7 @@ export async function keepEntry(ctx: ServiceContext, tripId: string, entryId: st
   if (requester.kind !== "member") throw new NotFound();
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
-  const row = await loadEntry(ctx.db, tripId, entryId, "discard");
+  const row = await loadEntry(ctx.db, tripId, entryId, "discard", requester);
   const target = row.matchItemId ? agg.items.find((i) => i.id === row.matchItemId) : undefined;
   if (!target || !canSeeItem(target, requester)) throw new NotFound("There is nothing to keep this against.");
   await ctx.db.transaction(async (tx) => {
@@ -453,7 +467,7 @@ export async function discardEntry(ctx: ServiceContext, tripId: string, entryId:
   if (requester.kind !== "member") throw new NotFound();
   const agg = await requireAggregate(ctx.db, tripId);
   assertCanEditTrip(agg, requester);
-  const row = await loadEntry(ctx.db, tripId, entryId, "discard");
+  const row = await loadEntry(ctx.db, tripId, entryId, "discard", requester);
   const matched = row.matchItemId ? (agg.items.find((i) => i.id === row.matchItemId) ?? null) : null;
   await ctx.db.transaction(async (tx) => {
     await claimEntry(tx, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
@@ -515,8 +529,14 @@ export interface DecidedEntry {
 export async function decidedEntry(ctx: ServiceContext, tripId: string, entryId: string, requester: Requester): Promise<DecidedEntry | null> {
   if (requester.kind !== "member") throw new NotFound();
   assertCanEditTrip(await requireAggregate(ctx.db, tripId), requester);
-  const [row] = await ctx.db.select().from(t.importedItems).where(and(eq(t.importedItems.id, entryId), eq(t.importedItems.tripId, tripId)));
-  if (!row || row.state === "pending") return null;
+  const [found] = await ctx.db
+    .select({ row: t.importedItems, source: t.importBatches.source, importerId: t.importBatches.userId })
+    .from(t.importedItems)
+    .innerJoin(t.importBatches, eq(t.importBatches.id, t.importedItems.batchId))
+    .where(and(eq(t.importedItems.id, entryId), eq(t.importedItems.tripId, tripId)));
+  if (!found || !importShownTo({ source: found.source, userId: found.importerId }, requester)) return null;
+  const { row } = found;
+  if (row.state === "pending") return null;
   const [member] = row.decidedBy
     ? await ctx.db
         .select({ name: t.users.name })
@@ -546,8 +566,166 @@ export async function disagreementFindings(ctx: ServiceContext, tripId: string, 
     );
 }
 
-export async function pendingCount(ctx: ServiceContext, tripIds: string[]) {
-  if (!tripIds.length) return 0;
-  const rows = await ctx.db.select({ id: t.importedItems.id }).from(t.importedItems).where(and(inArray(t.importedItems.tripId, tripIds), eq(t.importedItems.state, "pending")));
-  return rows.length;
+export const CANCELLED_CHOICE = "Gmail says this booking was cancelled. Delete it or keep it.";
+export const GMAIL_BATCH_LABEL = "Gmail bookings";
+
+export interface GmailPlan {
+  add: { key: string; event: CalendarEvent; matchTo: string | null; replaces: string | null }[];
+  remove: string[];
+  cancel: { key: string; itemId: string }[];
+}
+
+export type GmailWritten =
+  | { key: string; kind: "entry"; importedItemId: string; itemId: string | null; matched: boolean }
+  | { key: string; kind: "already"; itemId: string }
+  | { key: string; kind: "unchanged" }
+  | { key: string; kind: "unreadable" }
+  | { key: string; kind: "cancelEntry"; importedItemId: string; itemId: string }
+  | { key: string; kind: "cancelQuiet"; itemId: string | null };
+
+type GmailDraft = { key: string; draft: InboxEntryDraft; intent: "add" | "remove"; id: string };
+
+const sharedWithEveryone = (item: Item) => item.visibility === "everyone";
+
+function cancelledProposal(item: Item): ProposedItem {
+  return {
+    type: item.type,
+    title: item.title,
+    start: item.start,
+    end: item.end,
+    startIsEstimated: item.startIsEstimated,
+    endIsEstimated: item.endIsEstimated,
+    location: null,
+    flight: item.flight,
+    stay: item.stay,
+    transfer: item.transfer,
+    travelerIds: item.travelerIds,
+    private: [],
+    deadlines: [],
+    notes: "",
+    status: "confirmed",
+    problems: [],
+  };
+}
+
+export async function importGmailBookings(
+  ctx: ServiceContext,
+  tripId: string,
+  requester: Requester,
+  plan: GmailPlan,
+  record: (tx: DbOrTx, written: GmailWritten[]) => Promise<void>,
+  placeBudget?: AbortSignal,
+): Promise<GmailWritten[]> {
+  if (requester.kind !== "member") throw new NotFound();
+  const agg = await requireAggregate(ctx.db, tripId);
+  assertCanEditTrip(agg, requester);
+  const view = projectTrip(agg, requester);
+  const me = agg.travelers.find((x) => x.userId === requester.userId);
+  const everyone = agg.travelers.map((x) => x.id);
+  const places = await placeContextFor(ctx, view.items, requester.homeZone, plan.add.map((a) => ({ address: a.event.location || undefined })), { budget: placeBudget, stopOnError: true });
+  const written: GmailWritten[] = [];
+  const drafts: GmailDraft[] = [];
+  const visible = (id: string | null) => (id ? agg.items.find((i) => i.id === id && canSeeItem(i, requester)) : undefined);
+  const replaced: string[] = [];
+  for (const { key, event, matchTo, replaces } of plan.add) {
+    let draft: InboxEntryDraft | undefined;
+    try {
+      [draft] = planCalendarImport([event], view.items, { calendarTravelers: {}, defaultTravelerIds: me ? [me.id] : everyone, groupTravelerIds: everyone, homeZone: requester.homeZone, geocode: places.geocode });
+    } catch (e) {
+      if (!(e instanceof InputProblem)) throw e;
+    }
+    if (!draft) {
+      written.push({ key, kind: "unreadable" });
+      continue;
+    }
+    const linked = matchTo ? agg.items.find((i) => i.id === matchTo) : undefined;
+    if (linked && !sharedWithEveryone(linked)) {
+      if (replaces) replaced.push(replaces);
+      written.push({ key, kind: "unchanged" });
+      continue;
+    }
+    const matchedId = draft.match?.itemId;
+    const candidate = matchedId ? agg.items.find((i) => i.id === matchedId) : undefined;
+    if (candidate && !sharedWithEveryone(candidate)) {
+      if (replaces) replaced.push(replaces);
+      if (draft.match?.strength === "strong") {
+        written.push({ key, kind: "already", itemId: candidate.id });
+        continue;
+      }
+      draft = { ...draft, match: null };
+    }
+    const forced = visible(matchTo);
+    const target = forced ?? (draft.match?.strength === "strong" && !draft.differences.length ? visible(draft.match.itemId) : undefined);
+    const same = target !== undefined && sharedDifferences(target, draft.proposed).length === 0 && addsNothingNew(target, draft.proposed);
+    if (forced && same) {
+      written.push({ key, kind: "unchanged" });
+      continue;
+    }
+    if (replaces) replaced.push(replaces);
+    if (!forced && target && same) {
+      written.push({ key, kind: "already", itemId: target.id });
+      continue;
+    }
+    const entry = forced ? { ...draft, match: { itemId: forced.id, strength: "strong" as const, differences: sharedDifferences(forced, draft.proposed) } } : draft;
+    const id = ctx.newId();
+    drafts.push({ key, draft: entry, intent: "add", id });
+    written.push({ key, kind: "entry", importedItemId: id, itemId: forced?.id ?? null, matched: entry.match !== null });
+  }
+  for (const { key, itemId } of plan.cancel) {
+    const item = visible(itemId);
+    if (!item || !sharedWithEveryone(item)) {
+      written.push({ key, kind: "cancelQuiet", itemId: item?.id ?? null });
+      continue;
+    }
+    const id = ctx.newId();
+    drafts.push({ key, intent: "remove", id, draft: { proposed: cancelledProposal(item), raw: [], match: { itemId: item.id, strength: "strong", differences: [] }, differences: [], unparsed: [] } });
+    written.push({ key, kind: "cancelEntry", importedItemId: id, itemId: item.id });
+  }
+  await ctx.db.transaction(async (tx) => {
+    const removed = [...plan.remove, ...replaced];
+    if (removed.length) await tx.delete(t.importedItems).where(and(eq(t.importedItems.tripId, tripId), inArray(t.importedItems.id, removed), eq(t.importedItems.state, "pending")));
+    if (drafts.length) {
+      const batchId = ctx.newId();
+      await tx.insert(t.importBatches).values({ id: batchId, tripId, userId: requester.userId, source: "gmail", label: GMAIL_BATCH_LABEL });
+      await tx.insert(t.importedItems).values(
+        drafts.map(({ draft: d, intent, id }) => ({
+          id,
+          batchId,
+          tripId,
+          intent,
+          sealed: sealJson({ raw: d.raw, proposed: d.proposed, unparsed: d.unparsed }, "import", id),
+          matchItemId: d.match?.itemId ?? null,
+          matchStrength: d.match?.strength ?? null,
+          differences: d.differences,
+          matchDifferences: d.match?.differences ?? [],
+        })),
+      );
+      await insertActivity(tx, { tripId, actorId: requester.userId, action: "imported", via: `import:${batchId}`, after: { batchId, count: drafts.length, source: "gmail" } });
+    }
+    await record(tx, written);
+  });
+  return written;
+}
+
+export type CancelledDecision = { kind: "deleted"; title: string; activityId: string } | { kind: "gone"; title: string };
+
+export async function deleteCancelledItem(ctx: ServiceContext, tripId: string, entryId: string, requester: Requester): Promise<CancelledDecision> {
+  if (requester.kind !== "member") throw new NotFound();
+  const decided = await ctx.db.transaction(async (tx): Promise<CancelledDecision> => {
+    const agg = await requireAggregate(tx, tripId);
+    assertCanEditTrip(agg, requester);
+    const row = await loadEntry(tx, tripId, entryId, "discard", requester);
+    if (row.intent !== "remove") throw new NeedsDecision("This entry adds a booking. Add it or discard it.");
+    const target = row.matchItemId ? agg.items.find((i) => i.id === row.matchItemId && canSeeItem(i, requester)) : undefined;
+    await claimEntry(tx, entryId, "discard", { decidedBy: requester.userId, decidedAt: ctx.now() });
+    if (!target) return { kind: "gone", title: row.proposed.title };
+    await lockItemRow(tx, tripId, target.id);
+    assertCanEditItem(agg, requester, target);
+    await deleteItem(tx, tripId, target.id);
+    await touchTrip(tx, tripId);
+    const activityId = await insertActivity(tx, { tripId, actorId: requester.userId, action: "deleted", itemId: target.id, before: target });
+    return { kind: "deleted", title: target.title, activityId };
+  });
+  if (decided.kind === "deleted") await ctx.onTripChanged(tripId);
+  return decided;
 }

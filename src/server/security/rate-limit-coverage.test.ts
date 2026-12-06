@@ -14,6 +14,7 @@ const ROUTE_ALLOWLIST: Record<string, string> = {
   "/api/dev/sign-in": "Answers 404 unless DEV_SIGN_IN is on; never reachable in production.",
   "/api/google/connect": "Signed in redirect to Google carrying a sealed, 10 minute state; reveals nothing and tries no secret.",
   "/api/google/callback": "Needs a sealed state minted for the signed in user and a Google code; nothing here can be guessed by repeated calls.",
+  "/api/cron/daily": "Called once a day by Vercel Cron. Answers 503 unless CRON_SECRET is set and 401 to any other bearer, compared in constant time on SHA-256 digests, before any work; a per client limit would only let others spend the cron's budget.",
 };
 
 const ACTION_ALLOWLIST: Record<string, string> = {
@@ -167,7 +168,7 @@ describe("rate limit coverage", () => {
   });
 
   it("still limits the Auth.js sign in, callback and email paths that the nextauth allowlist relies on", () => {
-    for (const p of ["/api/auth/signin/google", "/api/auth/callback/google", "/api/auth/email"]) expect(ruleForRequest("POST", p)?.name, p).toBe("signIn");
+    for (const p of ["/api/auth/signin/google", "/api/auth/callback/google", "/api/auth/email"]) expect(ruleForRequest("POST", p)?.id, p).toBe("signIn");
   });
 
   it("detects an unguarded handler and an unguarded action in source it is given", () => {

@@ -175,6 +175,8 @@ Every state chart is generated from the transition tables in `src/domain/state/*
 | `session` | Specification, checked | `adapter.ts` `lookupSession` derives the state from the stored row; `session-machine.test.ts` walks the machine against real rows |
 | `invite` | Specification | Invites are not built yet (WP-09) |
 | `view-link` | Specification | The view link is not built yet (WP-16) |
+| `gmail-sync` | Enforced | `gmail-sync-service.ts` and `pauseGmailSync`: the connection's `state` (ok or reconnect) and its trip rows give Off, On and Paused; connect, a refused refresh and disconnect go through `transition` |
+| `gmail-sync-event` | Enforced | `reconcile` in `services/gmail-sync.ts` takes each event's next state from `transition`, reading what became of its inbox entry (added, merged, kept, discarded) and whether its item is still there on the next sync. `settle` maps what one sync wrote to the next state, and `persist` writes it with a conditional update on the version and state it read, so a concurrent check loses with `SyncRaced` instead of writing twice. The sync first marks its trip row in the same transaction, so a role change or removal that deletes the row makes the sync write nothing |
 
 - Inbox entry: the second of two concurrent decisions finds nothing to claim and fails. "Add all without conflicts" applies Add only to entries with no match, no differences and no problems.
 - Item visibility: the chart is the creator's setting, `visibility` (everyone, only me, specific people) plus `showAsBusy`. A hidden item is a Busy block for people who cannot see it when `showAsBusy` is on, and absent for them when it is off. Only the creator can change it, and that includes the owner, who cannot see or edit an item someone else hid from them.
@@ -229,6 +231,30 @@ sequenceDiagram
 ```
 
 The scope `calendar.app.created` lets the app manage only calendars it created. It cannot read or change anything else in the person's Google Calendar.
+
+### Keeping a trip in sync with Gmail bookings (WP-51)
+
+```mermaid
+sequenceDiagram
+  actor Kenny
+  participant App
+  participant Google as Google OAuth
+  participant GCal as Google Calendar API
+  Kenny->>App: Keep in sync with Gmail
+  App->>Google: authorize (calendar.readonly, offline, no identity scopes, signed state, mode sync)
+  Google-->>App: code
+  App->>Google: exchange code (refresh token; access token dropped)
+  App->>App: seal refresh token, store, turn on for this trip
+  Kenny->>App: open the trip (or Check now, or the daily cron)
+  App->>GCal: events.list primary, fromGmail, trip dates +-2 days, fields mask
+  GCal-->>App: bookings (id, status, updated, summary, times, place)
+  App->>App: reconcile by HMAC of id and updated time
+  App->>App: new, changed and cancelled bookings to the review inbox
+```
+
+The Gmail read uses a separate grant from the mirror (`calendar.readonly`), asked for only when a person turns sync on. The sync on open is registered by the trip layout before any await and runs after the response (`after()` in `syncGmailAfterOpen`). A layout is reused across soft navigations, so it runs when the trip layout renders (a hard load, entering the trip, or a revalidation after an action), not on every page. It is throttled to once in 15 minutes per person and trip by a conditional update on `last_checked_at`, so two tabs never read twice. The daily cron (`/api/cron/daily`, `vercel.json`) reads every on pair, oldest full read first, within 200 pairs and 50 seconds; each pair's token refresh and reads get only the time left (an `AbortSignal`), and the refresh has its own 10 second limit. When Google cannot be reached on open the next try is 3 minutes later; more than 500 events keeps the full 15 minute wait.
+
+Layers: the deciding code is a service (`src/server/services/gmail-sync.ts`), the row helpers that other services share (`deleteTripSync`, `deleteUserGmailRows`, `markConnectionPaused`, `takeUnusedConnection`) are in `src/server/repo/gmail-sync-repo.ts`, and Google is reached only through `ctx.gmail` (`GmailGoogle` from `calendar-api.ts`), the same seam the mirror uses. Nothing in `src/server/google/` imports a Gmail sync service. Who sees Gmail entries has one point of truth, `src/server/services/import-privacy.ts`: `importsShownTo` (the SQL filter for lists and counts), `importShownTo` (one entry or batch: open, decide, decided), `batchesHiddenFrom` (activity lines) and `forgetPersonalImports` (leaving a trip, deleting an account, through the repo helpers `deleteTripGmailEntries` and `deleteGmailBatches`). `leaveTripSync` in `gmail-sync.ts` pairs it with `deleteTripSync` for every path that takes a person off a trip. `placeContextFor` takes an optional `AbortSignal`, so a sync's address lookups share its time budget.
 
 ## Screens and layout
 
@@ -321,6 +347,11 @@ erDiagram
   users ||--o| google_connections : has
   trips ||--o{ calendar_mirrors : "one per member"
   calendar_mirrors ||--o{ mirror_events : "event map"
+  users ||--o| gmail_sync_connections : "sealed read only token"
+  trips ||--o{ gmail_sync_trips : "per person with sync on"
+  gmail_sync_trips ||--o{ gmail_sync_events : "event key and version"
+  gmail_sync_events }o--o| imported_items : "entry it made"
+  gmail_sync_events }o--o| items : "item it became"
 ```
 
 ## Decisions
@@ -332,6 +363,9 @@ erDiagram
 | Assistant auth is a secret link (token in the URL), also accepted as a Bearer header | Claude and ChatGPT custom connectors accept a URL with no auth or with OAuth; a secret URL works in both today. Tokens are hashed, scoped to a trip, read or propose, and revocable | Add OAuth 2.1 to the MCP endpoint so connectors can sign in without a secret link |
 | Google mirror is one way, app to Google, one calendar per member | One source of truth. Per member, because visibility differs per member | Two way sync is not planned: edits belong in the app |
 | Mirror scope `calendar.app.created` | Least privilege: no access to the person's other calendars | n/a |
+| Gmail sync reads `events.list` with `eventTypes=fromGmail` and `updatedMin`, never a sync token, under its own `calendar.readonly` grant without identity scopes (WP-51) | Google does not allow a sync token with `eventTypes`; the window is small (one trip plus 2 days), so a full read once a day plus `updatedMin` reads on open are cheap. Keeping no Google email or account id is least data | Google lets `syncToken` work with `eventTypes`, or the app gets Gmail API access (it should not) |
+| A cancelled Gmail booking that was added is a remove entry in the inbox, never a silent delete (WP-51) | "Imports never overwrite silently": Delete (with Undo) or Keep is the person's choice; the entry is made only for an item everyone can see, and changes or matches to an item that is not visible to everyone are recorded quietly, so no entry or count names a hidden item | n/a |
+| Gmail sync entries are visible only to the person whose Gmail they came from until they act on them (Dec 5, decided for the owner) | Privacy first: every booking in that person's Gmail for those dates, personal ones included, would otherwise reach every editor without a tap | The owner wants everyone on the trip to see synced bookings at once: flip `GMAIL_INBOX.onlyForImporter` in `import-privacy.ts` |
 | Mirrored events have no reminders and do not include codes or seats by default | v1 has no notifications; a Google calendar can be shared beyond the app's permissions | Per member setting `includeSensitive` exists and is off |
 | Places resolve offline first (airports, city-timezones, countries-and-timezones), then optionally by address lookup (OpenStreetMap, cached, `ADDRESS_LOOKUP=openstreetmap`); unclear results are saved as flags on the item and shown as checks | Times must be right without asking for offsets; when unsure, say so rather than guess | Off by default because it sends booking addresses to OpenStreetMap |
 | PGlite for dev and tests, Postgres in production | Same SQL and migrations; nobody installs a database to run tests. Each test process migrates one in-memory database, snapshots it, and every test database starts from that snapshot, so tests do not each rerun every migration. Vitest runs one worker per two logical cores: every worker starts its own WebAssembly Postgres, and with one per logical core those starts competed until first tests timed out. Within a test file, `testContext` reuses one PGlite and empties every table before each test (`src/server/db/test-pglite.ts`): starting a PGlite costs about a second, emptying and reseeding a few hundred milliseconds. A second database in the same test still gets its own instance | Never for prod: PGlite is single process |
@@ -360,7 +394,7 @@ erDiagram
 
 `item_private.sealed`, `activity.sealed` and `imported_items.sealed` hold AES-256-GCM envelopes (`k1.iv.tag.body`) keyed by `DATA_ENCRYPTION_KEY`, with the purpose and row id as authenticated data. The key is checked when the database opens, so a missing or all-zero key stops the process at start with the setup message. Rows written by older code are sealed on start by `sealLegacyRows`. Inbox entries decided before deciding stripped the import payload are stripped by `settleDecidedImports` in the deploy step (`scripts/migrate.ts`, which `vercel-build` runs before the build), never at database open, the same way `claimEntry` strips a new decision: no raw records, unread lines, codes, notes or address, only the name, kind and time. It walks decided rows in id order, 200 to a batch and one transaction per batch, writes only rows not yet stripped (so a second deploy writes nothing), and skips a row that will not open or parse, logging its id only, so one bad row never stops a deploy.
 
-A failed query never carries its values. drizzle builds its query error with the SQL and its `params`, and the driver's error can quote a value, so anything that escaped a server action would put typed text and ids in the function log. `src/server/db/query-errors.ts`, installed when `src/server/db/client.ts` loads, wraps the one place drizzle runs every query on both drivers (`PgPreparedQuery.queryWithCache`, transactions included) and rethrows `QueryFailed`: a fixed message naming only the SQLSTATE or network error code and, for builder queries, the statement kind and table names from drizzle's `queryMetadata` (for example `A database query failed (23505) on insert into trips.`), which are schema, not data; no SQL, no params, no cause. `src/server/db/query-errors.test.ts` proves a failed insert of personal text leaves none of it in anything a log would print.
+A failed query never carries its values. drizzle builds its query error with the SQL and its `params`, and the driver's error can quote a value, so anything that escaped a server action would put typed text and ids in the function log. `src/server/db/query-errors.ts`, installed when `src/server/db/client.ts` loads, wraps the one place drizzle runs every query on both drivers (`PgPreparedQuery.queryWithCache`, transactions included) and rethrows `QueryFailed`: a fixed message naming only the SQLSTATE or network error code and, for builder queries, the statement kind and table names (for example `A database query failed (23505) on insert into trips.`), which are schema, not data; no SQL, no params, no cause. The tables come from drizzle's `queryMetadata`; the kind comes from the first keyword of the SQL text (`select`, `insert`, `update` or `delete`, else no statement is named), because drizzle 0.45 tags its update builder's metadata `insert`. Only that keyword is read, and the SQL is never kept. `src/server/db/query-errors.test.ts` proves a failed insert or update of personal text leaves none of it in anything a log would print, and that an update is labelled an update.
 
 Imported free text is never copied into a plaintext column. A denylist of wordings ("confirmation code is", "Booking ID", hyphenated codes) will always miss one, so the design avoids the question:
 

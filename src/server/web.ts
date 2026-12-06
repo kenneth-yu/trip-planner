@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { currentUser } from "./auth/session";
 import { requestContext } from "./app-context";
@@ -10,6 +11,8 @@ import { REQUEST_PATH_HEADER } from "./security/request-path";
 import { loadViewLinkTrip } from "./services/view-link-service";
 import { FALLBACK_ZONE } from "@/domain/time/zone-hint";
 import type { Requester } from "@/domain/types";
+import type { ServiceContext } from "./services/context";
+import { syncOnOpen } from "./services/gmail-sync-service";
 
 export const NOT_ON_ACCOUNT_PATH = "/not-on-your-account";
 
@@ -44,4 +47,16 @@ export async function loadLinkPage(token: string, zoneHint: string | null) {
   const ctx = await requestContext();
   const view = await loadViewLinkTrip(ctx, token, zoneHint ?? FALLBACK_ZONE);
   return view ? { ctx, view, zoneKnown: zoneHint !== null } : null;
+}
+
+export function syncGmailAfterOpen(ctx: ServiceContext, tripId: string, requester: Requester, canEdit: boolean): void {
+  if (!canEdit || requester.kind !== "member") return;
+  const userId = requester.userId;
+  after(async () => {
+    try {
+      await syncOnOpen(ctx, tripId, userId);
+    } catch (e) {
+      console.error("Gmail sync on open failed", { tripId, error: e instanceof Error ? e.name : "unknown" });
+    }
+  });
 }

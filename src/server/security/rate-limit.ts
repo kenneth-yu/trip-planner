@@ -5,7 +5,7 @@ import { appSecret } from "../auth/tokens";
 import type { DbOrTx } from "../repo/trip-repo";
 
 export interface RateRule {
-  name: "signIn" | "inviteAccept" | "inviteLookup" | "viewLink" | "feed" | "assistant" | "quickAdd" | "placeHint" | "travelerAdd" | "inviteCreate" | "viewLinkChange" | "dataExport" | "assistantLink" | "ideaChange" | "googleImport" | "icsUrl" | "emailImport" | "flagChange";
+  id: "signIn" | "inviteAccept" | "inviteLookup" | "viewLink" | "feed" | "assistant" | "quickAdd" | "placeHint" | "travelerAdd" | "inviteCreate" | "viewLinkChange" | "dataExport" | "assistantLink" | "ideaChange" | "googleImport" | "icsUrl" | "emailImport" | "flagChange" | "gmailSync" | "gmailSyncStop";
   limit: number;
   windowMs: number;
 }
@@ -13,32 +13,34 @@ export interface RateRule {
 const MINUTE = 60_000;
 const PRUNE_AFTER_MS = 24 * 60 * MINUTE;
 
-export const RATE_RULES: Record<RateRule["name"], RateRule> = {
-  signIn: { name: "signIn", limit: 10, windowMs: 15 * MINUTE },
-  inviteAccept: { name: "inviteAccept", limit: 20, windowMs: 15 * MINUTE },
-  inviteLookup: { name: "inviteLookup", limit: 60, windowMs: 15 * MINUTE },
-  viewLink: { name: "viewLink", limit: 120, windowMs: MINUTE },
-  feed: { name: "feed", limit: 60, windowMs: MINUTE },
-  assistant: { name: "assistant", limit: 120, windowMs: MINUTE },
-  quickAdd: { name: "quickAdd", limit: 30, windowMs: MINUTE },
-  placeHint: { name: "placeHint", limit: 60, windowMs: MINUTE },
-  viewLinkChange: { name: "viewLinkChange", limit: 20, windowMs: MINUTE },
-  travelerAdd: { name: "travelerAdd", limit: 30, windowMs: MINUTE },
-  inviteCreate: { name: "inviteCreate", limit: 30, windowMs: MINUTE },
-  dataExport: { name: "dataExport", limit: 6, windowMs: 15 * MINUTE },
-  assistantLink: { name: "assistantLink", limit: 10, windowMs: 60 * MINUTE },
-  ideaChange: { name: "ideaChange", limit: 60, windowMs: MINUTE },
-  googleImport: { name: "googleImport", limit: 30, windowMs: 15 * MINUTE },
-  icsUrl: { name: "icsUrl", limit: 10, windowMs: 15 * MINUTE },
-  emailImport: { name: "emailImport", limit: 20, windowMs: 15 * MINUTE },
-  flagChange: { name: "flagChange", limit: 60, windowMs: MINUTE },
+export const RATE_RULES: Record<RateRule["id"], RateRule> = {
+  signIn: { id: "signIn", limit: 10, windowMs: 15 * MINUTE },
+  inviteAccept: { id: "inviteAccept", limit: 20, windowMs: 15 * MINUTE },
+  inviteLookup: { id: "inviteLookup", limit: 60, windowMs: 15 * MINUTE },
+  viewLink: { id: "viewLink", limit: 120, windowMs: MINUTE },
+  feed: { id: "feed", limit: 60, windowMs: MINUTE },
+  assistant: { id: "assistant", limit: 120, windowMs: MINUTE },
+  quickAdd: { id: "quickAdd", limit: 30, windowMs: MINUTE },
+  placeHint: { id: "placeHint", limit: 60, windowMs: MINUTE },
+  viewLinkChange: { id: "viewLinkChange", limit: 20, windowMs: MINUTE },
+  travelerAdd: { id: "travelerAdd", limit: 30, windowMs: MINUTE },
+  inviteCreate: { id: "inviteCreate", limit: 30, windowMs: MINUTE },
+  dataExport: { id: "dataExport", limit: 6, windowMs: 15 * MINUTE },
+  assistantLink: { id: "assistantLink", limit: 10, windowMs: 60 * MINUTE },
+  ideaChange: { id: "ideaChange", limit: 60, windowMs: MINUTE },
+  googleImport: { id: "googleImport", limit: 30, windowMs: 15 * MINUTE },
+  icsUrl: { id: "icsUrl", limit: 10, windowMs: 15 * MINUTE },
+  emailImport: { id: "emailImport", limit: 20, windowMs: 15 * MINUTE },
+  flagChange: { id: "flagChange", limit: 60, windowMs: MINUTE },
+  gmailSync: { id: "gmailSync", limit: 10, windowMs: 15 * MINUTE },
+  gmailSyncStop: { id: "gmailSyncStop", limit: 30, windowMs: 15 * MINUTE },
 };
 
 const GOOGLE_IMPORT_PAGE = /^\/trips\/[^/]+\/import\/google\/?$/;
 
 const INVITE_TOKEN_OPEN = /^\/invite\/(?!(?:accept|join|lost|problem)(?:\/|$))[^/]+\/?$/;
 
-const REQUEST_RULES: ReadonlyArray<{ rule: RateRule["name"]; test: (method: string, path: string) => boolean }> = [
+const REQUEST_RULES: ReadonlyArray<{ rule: RateRule["id"]; test: (method: string, path: string) => boolean }> = [
   { rule: "signIn", test: (_m, p) => ["/api/auth/signin", "/api/auth/callback", "/api/auth/email"].some((s) => p === s || p.startsWith(`${s}/`)) },
   { rule: "inviteAccept", test: (_m, p) => INVITE_TOKEN_OPEN.test(p) },
   { rule: "inviteLookup", test: (_m, p) => p === "/invite/join" || p === "/invite/accept" },
@@ -54,7 +56,7 @@ export function ruleForRequest(method: string, pathname: string): RateRule | nul
 }
 
 function rateLimitKey(rule: RateRule, subject: string): string {
-  return createHmac("sha256", appSecret()).update(`ratelimit:${rule.name}:${subject}`).digest("hex");
+  return createHmac("sha256", appSecret()).update(`ratelimit:${rule.id}:${subject}`).digest("hex");
 }
 
 export async function resetRateLimits(db: DbOrTx): Promise<void> {
