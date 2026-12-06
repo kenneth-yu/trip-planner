@@ -299,7 +299,7 @@ const isMove = (i: VisibleItem) => i.type === "flight" || i.type === "transfer";
 export function cityChangeNoTransport(view: PersonalTripView): Finding[] {
   const stays = of(view, "stay").filter((s) => itemCity(s));
   const yours = view.items.filter(isMove);
-  const forOthers = view.notYours.filter((m) => isMove(m) && m.booked);
+  const forOthers = view.notYours.filter((m) => isMove(m) && m.booked && m.status === "confirmed");
   const out: Finding[] = [];
   for (let i = 1; i < stays.length; i++) {
     const [prev, next] = [stays[i - 1], stays[i]];

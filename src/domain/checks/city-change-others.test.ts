@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { buildFixtureTrip, fixtureUuid, FIXTURE_TODAY_MS, TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { fcParams } from "@/testing/arbitraries";
+import { fromLocal } from "../time/format";
 import { projectTrip } from "../visibility/project";
 import type { Item, Requester, TripAggregate } from "../types";
 import { allFindings } from "./checks";
@@ -61,6 +62,50 @@ describe("a move booked for others covers the city change (WP-101)", () => {
     const agg = withLwin();
     agg.items = agg.items.map((i) => (i.flight?.flightNumber === "CX509" ? { ...i, flight: { ...i.flight, toAirport: "KIX" } } : i));
     expect(cityChanges(agg, "lwin")).toContain("Nothing booked to get from Tokyo to Hong Kong on Dec 5.");
+  });
+
+  const TOKYO_TO_HONG_KONG = "Nothing booked to get from Tokyo to Hong Kong on Dec 5.";
+  const withCx509 = (change: (i: Item) => Item) => {
+    const agg = withLwin();
+    agg.items = agg.items.map((i) => (i.flight?.flightNumber === "CX509" ? change(i) : i));
+    return agg;
+  };
+
+  it("Lwin's own ferry from Tokyo to Hong Kong covers the change, with or without CX509", () => {
+    const ferry = (agg: TripAggregate): TripAggregate => {
+      const cx509 = withLwin().items.find((i) => i.flight?.flightNumber === "CX509");
+      if (!cx509) throw new Error("CX509 is missing from the fixture");
+      const own: Item = {
+        ...cx509,
+        flight: undefined,
+        id: fixtureUuid(4, 901),
+        type: "transfer",
+        title: "Ferry to Hong Kong",
+        location: null,
+        transfer: { mode: "ferry", fromPlace: { name: "Tokyo", city: "Tokyo" }, toPlace: { name: "Hong Kong", city: "Hong Kong" } },
+        travelerIds: [LWIN_TRAVELER],
+        private: [],
+        deadlines: [],
+      };
+      return { ...agg, items: [...agg.items, own] };
+    };
+    const without = withLwin();
+    without.items = without.items.filter((i) => i.flight?.flightNumber !== "CX509");
+    expect(cityChanges(without, "lwin")).toContain(TOKYO_TO_HONG_KONG);
+    for (const agg of [ferry(withLwin()), ferry(without)]) expect(cityChanges(agg, "lwin")).not.toContain(TOKYO_TO_HONG_KONG);
+  });
+
+  it("a move for others that ends after the next stay does not cover the change", () => {
+    const later = withCx509((i) => ({ ...i, start: fromLocal("2026-12-06T12:00", "Asia/Tokyo"), end: fromLocal("2026-12-06T16:35", "Asia/Hong_Kong") }));
+    expect(cityChanges(later, "lwin")).toContain(TOKYO_TO_HONG_KONG);
+  });
+
+  it("an unbooked move for others does not cover the change", () => {
+    expect(cityChanges(withCx509((i) => ({ ...i, booked: false })), "lwin")).toContain(TOKYO_TO_HONG_KONG);
+  });
+
+  it("a Not sure yet move for others does not cover the change", () => {
+    expect(cityChanges(withCx509((i) => ({ ...i, status: "needs_review" })), "lwin")).toContain(TOKYO_TO_HONG_KONG);
   });
 
   it("Kenny's and Jacob's findings are unchanged", () => {
