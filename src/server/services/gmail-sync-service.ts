@@ -139,7 +139,7 @@ export async function syncOnOpen(ctx: ServiceContext, tripId: string, userId: st
     .where(and(pair, previous ? eq(t.gmailSyncTrips.lastCheckedAt, previous) : isNull(t.gmailSyncTrips.lastCheckedAt)))
     .returning({ tripId: t.gmailSyncTrips.tripId });
   if (claimed.length === 0) return null;
-  const outcome = await syncGmailTrip(ctx, tripId, userId, { since: previous });
+  const outcome = await syncGmailTrip(ctx, tripId, userId, { since: row.lastReadAt });
   if (RETRY_LATER.has(outcome.kind)) {
     const retryAt = new Date(now.getTime() - OPEN_INTERVAL_MS + OPEN_RETRY_MS);
     await ctx.db.update(t.gmailSyncTrips).set({ lastCheckedAt: retryAt }).where(and(pair, eq(t.gmailSyncTrips.lastCheckedAt, now)));

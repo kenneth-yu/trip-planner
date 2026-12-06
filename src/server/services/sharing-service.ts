@@ -5,8 +5,7 @@ import { generateToken, hashToken } from "../auth/tokens";
 import type { DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
 import { dropOwnCodes } from "./leaving-codes";
-import { deleteTripSync } from "../repo/gmail-sync-repo";
-import { releaseUnusedConnection } from "./gmail-sync";
+import { leaveTripSync, releaseUnusedConnection } from "./gmail-sync";
 import { listTripMembers } from "./member-service";
 import { NotFound, requireAggregate } from "./trip-service";
 import { InputProblem } from "@/domain/import/quick-add";
@@ -229,7 +228,7 @@ export async function changeRole(ctx: ServiceContext, tripId: string, requester:
       .update(t.memberships)
       .set({ role: parsed.data })
       .where(and(eq(t.memberships.tripId, tripId), eq(t.memberships.userId, userId)));
-    if (parsed.data === "viewer") await deleteTripSync(tx, tripId, userId);
+    if (parsed.data === "viewer") await leaveTripSync(tx, tripId, userId);
   });
   if (parsed.data === "viewer") await releaseUnusedConnection(ctx, userId);
   await ctx.onTripChanged(tripId);
@@ -272,7 +271,7 @@ export async function removeMember(ctx: ServiceContext, tripId: string, requeste
     const tripItems = tx.select({ id: t.items.id }).from(t.items).where(eq(t.items.tripId, tripId));
     await tx.update(t.itemPrivate).set({ addedBy: agg.trip.ownerId }).where(and(eq(t.itemPrivate.addedBy, userId), inArray(t.itemPrivate.itemId, tripItems)));
     await tx.delete(t.attentionSeen).where(and(eq(t.attentionSeen.tripId, tripId), eq(t.attentionSeen.userId, userId)));
-    await deleteTripSync(tx, tripId, userId);
+    await leaveTripSync(tx, tripId, userId);
     await tx.delete(t.flagDismissals).where(and(eq(t.flagDismissals.tripId, tripId), eq(t.flagDismissals.userId, userId)));
     await tx.delete(t.memberships).where(and(eq(t.memberships.tripId, tripId), eq(t.memberships.userId, userId)));
     return hiddenIds.length;

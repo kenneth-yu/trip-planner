@@ -281,6 +281,7 @@ export const gmailSyncTrips = pgTable(
     userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     lastCheckedAt: ts("last_checked_at"),
     lastFullAt: ts("last_full_at"),
+    lastReadAt: ts("last_read_at"),
     createdAt: created(),
   },
   (t) => [primaryKey({ columns: [t.tripId, t.userId] }), index("gmail_sync_trips_user_idx").on(t.userId)],

@@ -1,7 +1,8 @@
-import { and, asc, count, eq, inArray, ne, or } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import * as t from "../db/schema";
 import { deleteItem, lockItemRow, saveItem, touchTrip, UnknownTraveler, type DbOrTx } from "../repo/trip-repo";
 import type { ServiceContext } from "./context";
+import { importShownTo, importsShownTo } from "./import-privacy";
 import { placeContextFor } from "./place-service";
 import { NotFound, proposalToItem, requireAggregate, withTravelers } from "./trip-service";
 import { openJson, SealError, sealJson } from "../crypto/sealed";
@@ -37,17 +38,6 @@ export class EntryGone extends NotFound {
     super("That item is no longer in the inbox.");
     this.name = "EntryGone";
   }
-}
-
-export const GMAIL_INBOX = { onlyForImporter: true };
-
-function waitingFor(requester: Requester) {
-  if (!GMAIL_INBOX.onlyForImporter) return undefined;
-  return requester.kind === "member" ? or(ne(t.importBatches.source, "gmail"), eq(t.importBatches.userId, requester.userId)) : ne(t.importBatches.source, "gmail");
-}
-
-function entryShownTo(source: ImportSource, importerId: string, requester: Requester): boolean {
-  return !GMAIL_INBOX.onlyForImporter || source !== "gmail" || (requester.kind === "member" && requester.userId === importerId);
 }
 
 export interface BatchInput {
@@ -158,7 +148,7 @@ export async function countWaiting(ctx: ServiceContext, tripId: string, requeste
     .select({ waiting: count() })
     .from(t.importedItems)
     .innerJoin(t.importBatches, eq(t.importBatches.id, t.importedItems.batchId))
-    .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending"), waitingFor(requester)));
+    .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending"), importsShownTo(requester)));
   return row?.waiting ?? 0;
 }
 
@@ -182,7 +172,7 @@ export async function listInbox(ctx: ServiceContext, tripId: string, requester: 
     .select({ e: t.importedItems, b: t.importBatches })
     .from(t.importedItems)
     .innerJoin(t.importBatches, eq(t.importBatches.id, t.importedItems.batchId))
-    .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending"), waitingFor(requester)))
+    .where(and(eq(t.importedItems.tripId, tripId), eq(t.importedItems.state, "pending"), importsShownTo(requester)))
     .orderBy(asc(t.importedItems.createdAt));
   const travelerIds = new Set(agg.travelers.map((x) => x.id));
   return rows.map(({ e, b }) => {
@@ -226,7 +216,7 @@ async function loadEntry(db: DbOrTx, tripId: string, entryId: string, event: Inb
     .from(t.importedItems)
     .innerJoin(t.importBatches, eq(t.importBatches.id, t.importedItems.batchId))
     .where(and(eq(t.importedItems.id, entryId), eq(t.importedItems.tripId, tripId)));
-  if (!found || !entryShownTo(found.source, found.importerId, requester)) throw new EntryGone();
+  if (!found || !importShownTo({ source: found.source, userId: found.importerId }, requester)) throw new EntryGone();
   const { row, importerId } = found;
   transition(inboxEntry, STATE_OF_STORED[row.state], event);
   if (row.intent === "remove" && event !== "discard") throw new NeedsDecision(CANCELLED_CHOICE);
@@ -530,8 +520,14 @@ export interface DecidedEntry {
 export async function decidedEntry(ctx: ServiceContext, tripId: string, entryId: string, requester: Requester): Promise<DecidedEntry | null> {
   if (requester.kind !== "member") throw new NotFound();
   assertCanEditTrip(await requireAggregate(ctx.db, tripId), requester);
-  const [row] = await ctx.db.select().from(t.importedItems).where(and(eq(t.importedItems.id, entryId), eq(t.importedItems.tripId, tripId)));
-  if (!row || row.state === "pending") return null;
+  const [found] = await ctx.db
+    .select({ row: t.importedItems, source: t.importBatches.source, importerId: t.importBatches.userId })
+    .from(t.importedItems)
+    .innerJoin(t.importBatches, eq(t.importBatches.id, t.importedItems.batchId))
+    .where(and(eq(t.importedItems.id, entryId), eq(t.importedItems.tripId, tripId)));
+  if (!found || !importShownTo({ source: found.source, userId: found.importerId }, requester)) return null;
+  const { row } = found;
+  if (row.state === "pending") return null;
   const [member] = row.decidedBy
     ? await ctx.db
         .select({ name: t.users.name })
@@ -559,12 +555,6 @@ export async function disagreementFindings(ctx: ServiceContext, tripId: string, 
         actions: recordsDisagreeActions(tripId, e.id),
       })),
     );
-}
-
-export async function pendingCount(ctx: ServiceContext, tripIds: string[]) {
-  if (!tripIds.length) return 0;
-  const rows = await ctx.db.select({ id: t.importedItems.id }).from(t.importedItems).where(and(inArray(t.importedItems.tripId, tripIds), eq(t.importedItems.state, "pending")));
-  return rows.length;
 }
 
 export const CANCELLED_CHOICE = "Gmail says this booking was cancelled. Delete it or keep it.";
@@ -615,6 +605,7 @@ export async function importGmailBookings(
   requester: Requester,
   plan: GmailPlan,
   record: (tx: DbOrTx, written: GmailWritten[]) => Promise<void>,
+  placeBudget?: AbortSignal,
 ): Promise<GmailWritten[]> {
   if (requester.kind !== "member") throw new NotFound();
   const agg = await requireAggregate(ctx.db, tripId);
@@ -622,7 +613,7 @@ export async function importGmailBookings(
   const view = projectTrip(agg, requester);
   const me = agg.travelers.find((x) => x.userId === requester.userId);
   const everyone = agg.travelers.map((x) => x.id);
-  const places = await placeContextFor(ctx, view.items, requester.homeZone, plan.add.map((a) => ({ address: a.event.location || undefined })));
+  const places = await placeContextFor(ctx, view.items, requester.homeZone, plan.add.map((a) => ({ address: a.event.location || undefined })), placeBudget);
   const written: GmailWritten[] = [];
   const drafts: GmailDraft[] = [];
   const visible = (id: string | null) => (id ? agg.items.find((i) => i.id === id && canSeeItem(i, requester)) : undefined);
@@ -700,7 +691,7 @@ export async function importGmailBookings(
           matchDifferences: d.match?.differences ?? [],
         })),
       );
-      await insertActivity(tx, { tripId, actorId: requester.userId, action: "imported", after: { batchId, count: drafts.length, source: "gmail" } });
+      await insertActivity(tx, { tripId, actorId: requester.userId, action: "imported", via: `import:${batchId}`, after: { batchId, count: drafts.length, source: "gmail" } });
     }
     await record(tx, written);
   });

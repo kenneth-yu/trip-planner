@@ -3,7 +3,9 @@ import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import * as t from "../db/schema";
 import type { ServiceContext } from "./context";
 import { deleteUserGmailRows } from "../repo/gmail-sync-repo";
+import { releaseUnusedConnection } from "./gmail-sync";
 import { revokeGmailSync } from "./gmail-sync-service";
+import { forgetPersonalImports } from "./import-privacy";
 import { dropOwnCodes } from "./leaving-codes";
 import { syncTripMirrors, teardownMirror } from "./mirror-service";
 import { NotFound, requireAggregate } from "./trip-service";
@@ -46,7 +48,11 @@ export async function deleteTrip(ctx: ServiceContext, tripId: string, requester:
   const agg = await requireAggregate(ctx.db, tripId);
   if (permissionsFor(agg, requester).role !== "owner") throw new AccessDenied("Only the trip owner can delete a trip.");
   await teardownTripMirrors(ctx, tripId);
+  const synced = await ctx.db.select({ userId: t.gmailSyncTrips.userId }).from(t.gmailSyncTrips).where(eq(t.gmailSyncTrips.tripId, tripId));
   await ctx.db.transaction((tx) => deleteTripRows(tx, tripId));
+  for (const { userId } of synced) {
+    if ((await releaseUnusedConnection(ctx, userId)) === "unreachable") console.error("Gmail sync access was not confirmed revoked after a trip deletion");
+  }
 }
 
 export interface AccountDeletion {
@@ -176,6 +182,7 @@ export async function deleteAccount(ctx: ServiceContext, userId: string, opts: {
       .update(t.itemPrivate)
       .set({ addedBy: sql`(select ${t.trips.ownerId} from ${t.items} join ${t.trips} on ${t.trips.id} = ${t.items.tripId} where ${t.items.id} = ${t.itemPrivate.itemId})` })
       .where(eq(t.itemPrivate.addedBy, userId));
+    await forgetPersonalImports(tx, userId, "account");
     await tx.update(t.importBatches).set({ userId: ownerOfTrip(t.importBatches.tripId) }).where(eq(t.importBatches.userId, userId));
     await tx.update(t.checkDismissals).set({ dismissedBy: ownerOfTrip(t.checkDismissals.tripId) }).where(eq(t.checkDismissals.dismissedBy, userId));
     await tx.update(t.activity).set({ actorId: ownerOfTrip(t.activity.tripId) }).where(eq(t.activity.actorId, userId));

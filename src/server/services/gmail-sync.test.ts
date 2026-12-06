@@ -12,8 +12,8 @@ import { deleteTripSync } from "../repo/gmail-sync-repo";
 import { gmailEventKey, gmailWindow, syncGmailTrip } from "./gmail-sync";
 import { MAX_EVENTS } from "../google/import";
 import { connectGmailSync, syncOnOpen } from "./gmail-sync-service";
-import { approveAllClean, approveEntry, countWaiting, deleteCancelledItem, discardEntry, EntryGone, keepEntry, listInbox, NeedsDecision } from "./inbox-service";
-import { undoActivity } from "./activity-service";
+import { approveAllClean, approveEntry, countWaiting, decidedEntry, deleteCancelledItem, discardEntry, EntryGone, keepEntry, listInbox, NeedsDecision } from "./inbox-service";
+import { listActivityLines, undoActivity } from "./activity-service";
 import { getTripView, updateItem } from "./trip-service";
 import type { CalendarEvent } from "@/domain/import/calendar-event";
 
@@ -385,6 +385,19 @@ describe("on open", () => {
     expect(gmail.requests).toHaveLength(2);
   });
 
+  it("after a failed read, the next read on open asks for what changed since the last read that worked, so nothing changed during the outage is skipped", async () => {
+    const { gmail, open, at, failAs } = await failing();
+    failAs(null);
+    expect(await open()).toMatchObject({ kind: "checked" });
+    at("2026-11-27T12:16:00Z");
+    failAs(new GoogleApiError(503, "Google Calendar GET could not be reached: TimeoutError"));
+    expect(await open()).toEqual({ kind: "unreachable" });
+    at("2026-11-27T12:19:00Z");
+    failAs(null);
+    expect(await open()).toMatchObject({ kind: "checked" });
+    expect(gmail.requests.map((r) => r.updatedMin)).toEqual([undefined, "2026-11-27T11:50:00.000Z", "2026-11-27T11:50:00.000Z"]);
+  });
+
   it("more than 500 bookings keeps the 15 minute wait, so a trip that is always over the limit is not read on every open", async () => {
     const { gmail, open, at, failAs } = await failing();
     failAs(new EventLimitExceeded(MAX_EVENTS));
@@ -483,6 +496,39 @@ describe("hidden items and other editors", () => {
     const [row] = await made.db.select().from(schema.gmailSyncEvents).where(eq(schema.gmailSyncEvents.eventKey, gmailEventKey("dinner")));
     expect(present(row).state).toBe("cancelled");
     expect((await getTripView(made.ctx, TRIP_ID, kenny)).items.some((i) => i.id === itemId)).toBe(true);
+  });
+
+  it("the activity log shows another editor no line about Gmail entries: not the import, its count, a discard or a keep", async () => {
+    const made = await world();
+    made.gmail.bookings = [booking("dinner", "2026-11-20T00:00:00Z", DINNER), booking("cx509", "2026-11-20T00:00:00Z", CX509_GMAIL)];
+    await made.sync();
+    const entries = await made.inbox();
+    await discardEntry(made.ctx, TRIP_ID, present(entries.find((e) => e.match === null)).id, kenny);
+    await keepEntry(made.ctx, TRIP_ID, present(entries.find((e) => e.match !== null)).id, kenny);
+    const mine = (await listActivityLines(made.ctx, TRIP_ID, kenny)).lines;
+    expect(mine.map((l) => [l.kind, l.source ?? l.title])).toEqual(expect.arrayContaining([["imported", "Gmail"], ["discarded", "Reservation at Sushi Placeholder"], ["kept", expect.any(String)]]));
+    const theirs = (await listActivityLines(made.ctx, TRIP_ID, jacob)).lines;
+    expect(theirs.filter((l) => ["imported", "discarded", "kept"].includes(l.kind))).toEqual([]);
+    expect(JSON.stringify(theirs)).not.toMatch(/Sushi|Gmail/);
+  });
+
+  it("an added Gmail booking is an ordinary line everyone sees", async () => {
+    const made = await world();
+    made.gmail.bookings = [booking("dinner", "2026-11-20T00:00:00Z", DINNER)];
+    await made.sync();
+    await approveEntry(made.ctx, TRIP_ID, present((await made.inbox())[0]).id, kenny);
+    const theirs = (await listActivityLines(made.ctx, TRIP_ID, jacob)).lines;
+    expect(theirs.find((l) => l.kind === "created" && l.title === "Reservation at Sushi Placeholder")).toBeDefined();
+  });
+
+  it("a decided Gmail entry tells another editor nothing, even with its id", async () => {
+    const made = await world();
+    made.gmail.bookings = [booking("dinner", "2026-11-20T00:00:00Z", DINNER)];
+    await made.sync();
+    const id = present((await made.inbox())[0]).id;
+    await discardEntry(made.ctx, TRIP_ID, id, kenny);
+    expect(await decidedEntry(made.ctx, TRIP_ID, id, jacob)).toBeNull();
+    expect(await decidedEntry(made.ctx, TRIP_ID, id, kenny)).toMatchObject({ state: "discarded", by: "You" });
   });
 
   it("a sync that loses the person's trip row while it reads writes nothing, so a role change cannot leave rows behind", async () => {

@@ -6,6 +6,7 @@ import type { DbOrTx } from "../repo/trip-repo";
 import { deleteTripSync, markConnectionPaused, takeUnusedConnection } from "../repo/gmail-sync-repo";
 import { EventLimitExceeded, GMAIL_MAX_EVENTS, GoogleApiError, GoogleAuthorizationError, ReadBudgetSpent, type GmailBooking } from "../google/calendar-api";
 import type { ServiceContext } from "./context";
+import { forgetPersonalImports } from "./import-privacy";
 import { importGmailBookings, type GmailPlan, type GmailWritten } from "./inbox-service";
 import { requireAggregate } from "./trip-service";
 import { projectTrip } from "@/domain/visibility/project";
@@ -76,6 +77,11 @@ export async function revokeReplaced(ctx: ServiceContext, sealed: string, curren
 export async function releaseUnusedConnection(ctx: ServiceContext, userId: string): Promise<Revoke> {
   const sealed = await takeUnusedConnection(ctx.db, userId);
   return sealed === null ? "none" : revokeSealed(ctx, sealed);
+}
+
+export async function leaveTripSync(tx: DbOrTx, tripId: string, userId: string): Promise<void> {
+  await forgetPersonalImports(tx, userId, { tripId });
+  await deleteTripSync(tx, tripId, userId);
 }
 
 export async function pauseGmailSync(ctx: ServiceContext, userId: string): Promise<void> {
@@ -166,6 +172,8 @@ function settle(written: GmailWritten[], pending: Map<string, { from: Known | nu
   return out;
 }
 
+export const PLACE_LOOKUP_MS = 20_000;
+
 export interface SyncOptions {
   since: Date | null;
   skipEnded?: boolean;
@@ -177,7 +185,7 @@ async function editorOrDropped(ctx: ServiceContext, tripId: string, userId: stri
   const agg = await requireAggregate(ctx.db, tripId);
   const member = agg.memberships.find((m) => m.userId === userId);
   if (user && member && member.role !== "viewer") return { agg, requester: { kind: "member", userId, homeZone: user.homeZone } satisfies Requester };
-  await ctx.db.transaction((tx) => deleteTripSync(tx, tripId, userId));
+  await ctx.db.transaction((tx) => leaveTripSync(tx, tripId, userId));
   await releaseUnusedConnection(ctx, userId);
   return null;
 }
@@ -263,7 +271,7 @@ export async function syncGmailTrip(ctx: ServiceContext, tripId: string, userId:
   const mark = async (tx: DbOrTx) => {
     const marked = await tx
       .update(t.gmailSyncTrips)
-      .set(opts.since ? { lastCheckedAt: checkedAt } : { lastCheckedAt: checkedAt, lastFullAt: checkedAt })
+      .set(opts.since ? { lastCheckedAt: checkedAt, lastReadAt: checkedAt } : { lastCheckedAt: checkedAt, lastReadAt: checkedAt, lastFullAt: checkedAt })
       .where(and(eq(t.gmailSyncTrips.tripId, tripId), eq(t.gmailSyncTrips.userId, userId)))
       .returning({ tripId: t.gmailSyncTrips.tripId });
     if (marked.length === 0) throw new SyncRaced();
@@ -271,10 +279,18 @@ export async function syncGmailTrip(ctx: ServiceContext, tripId: string, userId:
   let written: GmailWritten[] = [];
   try {
     if (plan.add.length || plan.remove.length || plan.cancel.length) {
-      written = await importGmailBookings(ctx, tripId, requester, plan, async (tx, w) => {
-        await mark(tx);
-        await persist(tx, tripId, userId, [...settle(w, pending), ...quiet]);
-      });
+      const placeLimit = AbortSignal.timeout(PLACE_LOOKUP_MS);
+      written = await importGmailBookings(
+        ctx,
+        tripId,
+        requester,
+        plan,
+        async (tx, w) => {
+          await mark(tx);
+          await persist(tx, tripId, userId, [...settle(w, pending), ...quiet]);
+        },
+        opts.budget ? AbortSignal.any([placeLimit, opts.budget]) : placeLimit,
+      );
     } else {
       await ctx.db.transaction(async (tx) => {
         await mark(tx);

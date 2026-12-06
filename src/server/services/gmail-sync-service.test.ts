@@ -13,7 +13,8 @@ import { checkGmailNow, connectGmailSync, disconnectGmailSync, gmailSyncPausedOn
 import { changeRole, removeMember } from "./sharing-service";
 import { deleteAccount, deleteTrip } from "./deletion-service";
 import { createTrip, quickAddItem } from "./trip-service";
-import { listInbox } from "./inbox-service";
+import { countWaiting, listInbox } from "./inbox-service";
+import { listActivityLines } from "./activity-service";
 
 beforeAll(() => {
   process.env.SESSION_SECRET = "test-secret-test-secret-test-secret-0123";
@@ -225,6 +226,18 @@ describe("stopping and disconnecting", () => {
     expect(await rowsFor(db, USERS.jacob.id)).toEqual(NOTHING);
   });
 
+  it("a role change to viewer or a removal deletes the person's waiting Gmail entries on that trip, so none is left for no one", async () => {
+    for (const leave of [(ctx: Awaited<ReturnType<typeof world>>["ctx"]) => changeRole(ctx, TRIP_ID, kenny, USERS.jacob.id, "viewer"), (ctx: Awaited<ReturnType<typeof world>>["ctx"]) => removeMember(ctx, TRIP_ID, kenny, USERS.jacob.id)]) {
+      const { ctx, db, gmail } = await world();
+      gmail.bookings = [DINNER];
+      await connectGmailSync(ctx, TRIP_ID, jacob, TOKEN);
+      await checkGmailNow(ctx, TRIP_ID, jacob);
+      expect(await db.select().from(t.importedItems).where(eq(t.importedItems.state, "pending"))).toHaveLength(1);
+      await leave(ctx);
+      expect(await db.select().from(t.importedItems).where(eq(t.importedItems.state, "pending"))).toEqual([]);
+    }
+  });
+
   it("a sync for someone who became a viewer reads nothing and deletes their rows", async () => {
     const { ctx, db, gmail } = await world();
     await connectGmailSync(ctx, TRIP_ID, jacob, TOKEN);
@@ -245,6 +258,39 @@ describe("deletion", () => {
     const rows = await rowsFor(db, USERS.kenny.id);
     expect(rows.trips).toEqual([]);
     expect(rows.events).toEqual([]);
+  });
+
+  it("deleting the person's last synced trip revokes the token and deletes the connection, for everyone who synced it", async () => {
+    const { ctx, db, revoked } = await world();
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    await connectGmailSync(ctx, TRIP_ID, jacob, "refresh-token-jacob");
+    await deleteTrip(ctx, TRIP_ID, kenny);
+    expect(revoked.sort()).toEqual([TOKEN, "refresh-token-jacob"].sort());
+    expect(await rowsFor(db, USERS.kenny.id)).toEqual(NOTHING);
+    expect(await rowsFor(db, USERS.jacob.id)).toEqual(NOTHING);
+  });
+
+  it("deleting a trip keeps the connection while the person still syncs another trip", async () => {
+    const { ctx, db, revoked } = await world();
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    const second = await createTrip(ctx, { id: USERS.kenny.id, name: USERS.kenny.name }, "Lisbon");
+    await turnOnGmailSync(ctx, second, kenny);
+    await deleteTrip(ctx, TRIP_ID, kenny);
+    expect(revoked).toEqual([]);
+    expect((await rowsFor(db, USERS.kenny.id)).connections).toHaveLength(1);
+  });
+
+  it("deleting the account deletes the person's Gmail entries and their inbox lines, so none passes to the owner", async () => {
+    const { ctx, db, gmail } = await world();
+    gmail.bookings = [DINNER];
+    await connectGmailSync(ctx, TRIP_ID, jacob, TOKEN);
+    await checkGmailNow(ctx, TRIP_ID, jacob);
+    expect(await countWaiting(ctx, TRIP_ID, jacob)).toBe(1);
+    await deleteAccount(ctx, USERS.jacob.id, { removeHiddenItemsInSharedTrips: true });
+    expect(await listInbox(ctx, TRIP_ID, kenny)).toEqual([]);
+    expect(await countWaiting(ctx, TRIP_ID, kenny)).toBe(0);
+    expect(await db.select().from(t.importBatches).where(eq(t.importBatches.source, "gmail"))).toEqual([]);
+    expect((await listActivityLines(ctx, TRIP_ID, kenny)).lines.filter((l) => l.kind === "imported")).toEqual([]);
   });
 
   it("deleting the account revokes first, then leaves no row for the person", async () => {
@@ -289,6 +335,23 @@ describe("the daily run", () => {
     await runDailyGmailSync(ctx, () => 0, { maxPairs: 200, budgetMs: 50_000 });
     expect(budgets).toHaveLength(1);
     expect(present(budgets[0]).aborted).toBe(false);
+  });
+
+  it("address lookups count against the run's time: a hung lookup ends with the budget, and the booking still lands without a place", async () => {
+    const gmail = new FakeGmailBookings();
+    gmail.bookings = [{ ...DINNER, event: { ...DINNER.event, location: "1-2-3 Placeholder-dori, Chuo" } }, { ...DINNER, id: "lunch", event: { ...DINNER.event, summary: "Lunch at Placeholder", location: "4-5-6 Placeholder-cho, Minato" } }];
+    const asked: string[] = [];
+    const geocoder = {
+      lookup: (query: string, signal?: AbortSignal) => {
+        asked.push(query);
+        return new Promise<null>((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)));
+      },
+    };
+    const { ctx } = await testContext({ withItems: true, overrides: { geocoder, gmail: { reader: () => gmail, revoke: async () => "revoked" } } });
+    await connectGmailSync(ctx, TRIP_ID, kenny, TOKEN);
+    expect(await runDailyGmailSync(ctx, () => 0, { maxPairs: 200, budgetMs: 300 })).toMatchObject({ checked: 1, failed: 0 });
+    expect(asked).toHaveLength(1);
+    expect(await listInbox(ctx, TRIP_ID, kenny)).toHaveLength(2);
   });
 
   it("stops when the time budget is spent", async () => {
