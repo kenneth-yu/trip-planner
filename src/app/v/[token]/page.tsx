@@ -8,7 +8,8 @@ import { loadLinkPage } from "@/server/web";
 import { DateTime } from "@/domain/time/luxon";
 import { buildDays } from "@/domain/time/days";
 import { parseZoneHint } from "@/domain/time/zone-hint";
-import { buildTripGrid, dayStrip, pickDay, tripSpan, upNext } from "@/domain/timeline/trip-grid";
+import { dayStrip, pickDay, tripSpan, upNext } from "@/domain/timeline/trip-grid";
+import { tripGrid } from "@/server/trip-grid";
 import { loadVisitorSleepPlan } from "@/server/services/flag-service";
 import { visitorStatus } from "@/domain/timeline/visitor-status";
 import { openDeadlines } from "@/domain/attention/counts";
@@ -39,7 +40,7 @@ export default async function VisitorPage({ params, searchParams }: PageProps<"/
   const { ctx, view, zoneKnown } = loaded;
   const nowMs = ctx.now().getTime();
   const days = buildDays(view, { homeLabel: YOUR_TIME, homeReferences: zoneKnown });
-  const rawGrid = buildTripGrid(view, nowMs, await loadVisitorSleepPlan(ctx, view));
+  const rawGrid = tripGrid(view, nowMs, await loadVisitorSleepPlan(ctx, view));
   const grid = rawGrid ? { ...rawGrid, travel: rawGrid.travel.map((cell) => cell.filter((e) => e.kind !== "missing")) } : null;
   const selected = grid ? pickDay(grid.days, query.day ?? null) : null;
   const todayKey = DateTime.fromMillis(nowMs, { zone: view.homeZone }).toISODate();

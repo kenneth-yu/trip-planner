@@ -61,6 +61,12 @@ const nextLinkOnlyInUiLink = {
   message: "Import Link from @/app/ui/link. It tells the page a navigation is still loading, so a slow one shows the loading cue instead of nothing. See docs/ARCHITECTURE.md, Bad connections.",
 };
 
+const tripGridThroughGuard = {
+  name: "@/domain/timeline/trip-grid",
+  importNames: ["buildTripGrid"],
+  message: "Build the trip grid with tripGrid from @/server/trip-grid. It logs grid_invariant_fallback when the guard had to draw a night, so live trips show it. See docs/ARCHITECTURE.md, Trip grid.",
+};
+
 const domainPatterns = [
   { group: outsideLayer(["server", "app"]), message: "src/domain is pure and sits at the center. Move the logic into src/domain or pass what it needs in as data. See docs/ARCHITECTURE.md, Layers." },
   { group: ["next", "next/*", "drizzle-orm", "drizzle-orm/*", "pg", "@electric-sql/*", "node:*", "react", "react-dom"], message: "src/domain does no I/O and knows no framework. Do the I/O in a service and pass the result in. See docs/ARCHITECTURE.md, Layers." },
@@ -89,7 +95,7 @@ export default defineConfig([
   {
     files: ["src/app/**/*.{ts,tsx}"],
     ignores: ["src/app/ui/link.tsx"],
-    rules: { "no-restricted-imports": ["error", { paths: [{ name: "luxon", message: "Import DateTime from src/domain/time/luxon, which turns on throwOnInvalid." }, icalOnlyInIcs, postalMimeOnlyInEml, nextLinkOnlyInUiLink], patterns: [icalSubpaths] }] },
+    rules: { "no-restricted-imports": ["error", { paths: [{ name: "luxon", message: "Import DateTime from src/domain/time/luxon, which turns on throwOnInvalid." }, icalOnlyInIcs, postalMimeOnlyInEml, nextLinkOnlyInUiLink, tripGridThroughGuard], patterns: [icalSubpaths] }] },
   },
   {
     files: ["src/**/*.{ts,tsx}"],

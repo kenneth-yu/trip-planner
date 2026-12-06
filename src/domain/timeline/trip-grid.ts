@@ -96,6 +96,7 @@ export interface TripGrid {
   nights: ("bed" | "plane" | null)[];
   cities: string[];
   route: string[];
+  fallbackNights: number;
 }
 
 const byStart = (a: VisibleItem, b: VisibleItem) => instantMs(a.start) - instantMs(b.start);
@@ -122,10 +123,38 @@ function nightKeys(stay: VisibleItem): string[] {
   return out;
 }
 
+interface NightStay {
+  stay: VisibleItem;
+  city: string | null;
+}
+
+export interface SleepRow {
+  sleep: SleepSpan[];
+  fallbackNights: number;
+}
+
+export function sleepRow(stays: VisibleItem[], keys: string[], cities: string[]): SleepRow {
+  const sleep = sleepSpans(stays.filter(isConfirmed), keys, cities);
+  const blank = keys.map((key, i): NightStay | null => {
+    if (sleep.some((s) => s.from <= i && i < s.to)) return null;
+    const stay = stays.find((s) => isConfirmed(s) && nightKeys(s).includes(key)) ?? stays.find((s) => nightKeys(s).includes(key));
+    return stay ? { stay, city: null } : null;
+  });
+  const fallbackNights = blank.filter(Boolean).length;
+  if (!fallbackNights) return { sleep, fallbackNights };
+  return { sleep: [...sleep, ...finishRuns(nightRuns(blank, keys, cities), keys)].sort((a, b) => a.from - b.from), fallbackNights };
+}
+
 function sleepSpans(stays: VisibleItem[], keys: string[], cities: string[]): SleepSpan[] {
   const placed = stays.map((stay) => ({ stay, nights: new Set(nightKeys(stay)), city: itemCity(stay) }));
   const byNight = keys.map((key) => placed.find((p) => p.city && p.nights.has(key)) ?? placed.find((p) => p.nights.has(key)) ?? null);
-  const runs: Omit<SleepSpan, "start" | "end" | "dates" | "checkOut" | "label">[] = [];
+  return finishRuns(nightRuns(byNight, keys, cities), keys);
+}
+
+type SleepRun = Omit<SleepSpan, "start" | "end" | "dates" | "checkOut" | "label">;
+
+function nightRuns(byNight: (NightStay | null)[], keys: string[], cities: string[]): SleepRun[] {
+  const runs: SleepRun[] = [];
   byNight.forEach((night, i) => {
     if (!night) return;
     const { stay, city } = night;
@@ -141,6 +170,10 @@ function sleepSpans(stays: VisibleItem[], keys: string[], cities: string[]): Sle
     }
     runs.push({ key: `sleep:${keys[i]}`, from: i, to: i + 1, city, cityIndex: city ? cities.indexOf(city) : null, where: city ?? name, stayId, nights: 1, stays: [name], draft: !stay.booked });
   });
+  return runs;
+}
+
+function finishRuns(runs: SleepRun[], keys: string[]): SleepSpan[] {
   return runs.map((run) => {
     const checkOut = dayLabel(DateTime.fromISO(keys[run.to - 1]).plus({ days: 1 }).toISODate());
     const dates = `${dayLabel(keys[run.from])} to ${checkOut}`;
@@ -257,8 +290,7 @@ export function buildTripGrid(view: TripView, nowMs: number, plan: SleepPlan, ot
   const keys = days.map((d) => d.key);
   const items = [...view.items].sort(byStart);
   const cities = stayCities(view);
-  const confirmedStays = items.filter((i) => i.type === "stay" && isConfirmed(i));
-  const sleep = sleepSpans(confirmedStays, keys, cities);
+  const { sleep, fallbackNights } = sleepRow(items.filter((i) => i.type === "stay"), keys, cities);
   const gaps = missingTransfers(items);
   const todayKey = DateTime.fromMillis(nowMs, { zone: whereAt(nowMs, items, view.homeZone).zone }).toISODate();
 
@@ -290,6 +322,7 @@ export function buildTripGrid(view: TripView, nowMs: number, plan: SleepPlan, ot
     nights: nightMarks(plan, keys),
     cities,
     route: routeOf(view),
+    fallbackNights,
   };
 }
 
