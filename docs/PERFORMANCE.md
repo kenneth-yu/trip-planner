@@ -70,21 +70,21 @@ These are slower than they look necessary because every time conversion goes thr
 
 Profiling the December grid showed where the time went: 44 percent in `itemCity` resolving an address-only stay through city-timezones (`resolvePlace`), once per day per stay, and most of the rest in `localDateKey` and `instantMs` converting the same instants again for every day. The fix keeps the budget and the output:
 
-- `localDateKey`, `instantMs` and the city of an address-only item are remembered by `memo` (`src/domain/time/memo.ts`), keyed on the text they read; see the Decisions table in ARCHITECTURE.md.
-- `sleepSpans` works out each stay's nights once, not once per day, and `travelOn` works out a flight's clock change only on the day it lands.
+- `buildDays`, `buildTripGrid` and `nightStatuses` (which `sleepPlan` and the nowhere to sleep check use) each make one set of lookups per call (`lookups()`, `src/domain/time/lookups.ts`) and pass it down, so within that call `localDateKey`, `instantMs` and the city of an address-only item are worked out once per distinct text. Nothing is kept once the call returns; see the Decisions table in ARCHITECTURE.md. `nightStatuses` also works out each stay's nights once, not once per night.
+- `travelOn` works out a flight's clock change only on the day it lands.
+- Working out each stay's nights once in `sleepSpans` is main's code (WP-96, #175), not this change; WP-93 had made the same change, and the merge kept main's version, which also adds the blocks for stays with no city.
 
-`src/domain/timeline/trip-grid.golden.test.ts` holds the grid, day strip, phone overview, days and sleep plan as main produced them before the change, for the December trip (Kenny, Jacob, and Kenny mid trip) and the three demo trips, and checks a second call gives the same answer as the first.
+`src/domain/timeline/trip-grid.golden.test.ts` holds the grid, day strip, phone overview, days and sleep plan as main's own code produced them (main's `days.ts`, `trip-grid.ts` and `format.ts`), for the December trip (Kenny, Jacob, and Kenny mid trip), the December trip with an address-only stay only Kenny can see (as Kenny and as Jacob, so the two differ, and Jacob's never names it), and the three demo trips. It checks a second call gives the same answer as the first.
 
-Local numbers, on a WSL2 machine at a load average of 13 to 21, so only the comparison within a session counts. The perf test (`perf/hot-paths.perf.test.ts`), main and this change run alternately three times each:
+Per call, on one WSL2 machine at a load average under 1, main and this change alternating, five fresh processes each. Cold is the first call in a fresh process after `projectTrip`, as on a server's first request for a trip; warm is the harness median of the calls after it in the same process. Every call starts with nothing remembered, so warm means only that the JIT and Luxon are warm. `buildTripGrid` includes `sleepPlan`, as in the perf test:
 
-| Measure | Main | This change |
-|---|---|---|
-| buildTripGrid/december | 102.4, 120.6, 227.1 ms | 24.4, 27.3, 17.0 ms |
-| buildDays/december | 37.5, 62.8, 48.1 ms | 7.2, 9.5, 8.4 ms |
-| runChecks/december | 59.1, 71.9, 139.1 ms | 12.5, 7.5, 6.1 ms |
-| reference workload | 39.3, 40.1, 48.9 ms | 54.0, 42.7, 43.9 ms |
+| Measure | Main, cold | This change, cold | Main, warm | This change, warm |
+|---|---|---|---|---|
+| buildTripGrid/december | 68.0 to 78.1 ms | 24.8 to 26.9 ms | 28.2 to 29.5 ms | 6.3 to 6.8 ms |
+| buildDays/december | 35.4 to 38.0 ms | 13.1 to 15.3 ms | 13.1 to 14.2 ms | 3.6 to 3.9 ms |
+| runChecks/december | 49.3 to 62.4 ms | 36.2 to 42.7 ms | 19.5 to 20.2 ms | 11.1 to 11.4 ms |
 
-A first call on a fresh process, with nothing remembered for the December trip yet, took 20 to 68 ms against 123 to 254 ms on main (five alternate runs each), so the gain comes from not repeating work inside one call, not from earlier calls. The first load JavaScript of `/trips/[tripId]` is unchanged at 151,058 B; `/trips/[tripId]/add` and the edit page grow by 97 B (171,093 to 171,190 B) because the item form imports `offsetAt` from `format.ts`.
+`runChecks` gains only through `nightStatuses`; its other checks are unchanged. The first load JavaScript of `/trips/[tripId]` is 151,073 B on main and on this change (budget 151,200 B), and the add and edit pages are unchanged at 171,093 B.
 
 No number in `perf/budgets.json` changed. The hosted medians after this change should be measured before any budget is lowered.
 

@@ -2,9 +2,8 @@ import { DateTime } from "./luxon";
 import type { BusyBlock, TripView, VisibleItem } from "../visibility/project";
 import type { Zone } from "../types";
 import { buildFlightCard, flightCities, flightLabel, type FlightCard } from "./flight-card";
-import { formatClock, formatDayHeader, homeReference, instantMs, localDateKey, toLocal } from "./format";
-import { memo } from "./memo";
-import { resolvePlace } from "./resolve-place";
+import { formatClock, formatDayHeader, homeReference, toLocal } from "./format";
+import { direct, lookups, type Lookups } from "./lookups";
 import { leadMs, minutesMs } from "../timeline/travel-times";
 
 export interface Whereabouts {
@@ -13,57 +12,48 @@ export interface Whereabouts {
   zone: Zone;
 }
 
-const cityIn = memo(
-  1000,
-  (text: string) => text,
-  (text: string): string | null => {
-    const r = resolvePlace({ address: text });
-    return r.status === "unknown" ? null : r.city;
-  },
-);
-
-export function itemCity(item: VisibleItem): string | null {
+export function itemCity(item: VisibleItem, look: Lookups = direct): string | null {
   if (item.type === "flight") return flightCities(item).to;
   if (item.location?.city) return item.location.city;
   const text = [item.location?.address, item.location?.name].filter(Boolean).join(", ");
-  return text ? cityIn(text) : null;
+  return text ? look.placeCity(text) : null;
 }
 
-export function cityAfter(item: VisibleItem): string | null {
+export function cityAfter(item: VisibleItem, look: Lookups = direct): string | null {
   if (item.type === "flight") return flightCities(item).to;
-  if (item.type === "transfer") return item.transfer?.toPlace?.city ?? itemCity(item);
-  return itemCity(item);
+  if (item.type === "transfer") return item.transfer?.toPlace?.city ?? itemCity(item, look);
+  return itemCity(item, look);
 }
 
-export function cityBefore(item: VisibleItem): string | null {
+export function cityBefore(item: VisibleItem, look: Lookups = direct): string | null {
   if (item.type === "flight") return flightCities(item).from;
-  if (item.type === "transfer") return item.transfer?.fromPlace?.city ?? itemCity(item);
-  return itemCity(item);
+  if (item.type === "transfer") return item.transfer?.fromPlace?.city ?? itemCity(item, look);
+  return itemCity(item, look);
 }
 
-function arrivals(items: VisibleItem[]) {
+function arrivals(items: VisibleItem[], look: Lookups) {
   return items
     .filter((i) => i.type === "flight" || i.type === "transfer")
     .map((i) => ({
-      at: instantMs(i.end),
+      at: look.ms(i.end),
       zone: i.end.zone,
-      city: i.type === "flight" ? flightCities(i).to : (i.transfer?.toPlace?.city ?? itemCity(i)),
+      city: i.type === "flight" ? flightCities(i).to : (i.transfer?.toPlace?.city ?? itemCity(i, look)),
     }));
 }
 
-export function whereAt(atMs: number, items: VisibleItem[], homeZone: Zone): Whereabouts {
-  const flying = items.find((i) => i.type === "flight" && instantMs(i.start) <= atMs && atMs < instantMs(i.end));
+export function whereAt(atMs: number, items: VisibleItem[], homeZone: Zone, look: Lookups = direct): Whereabouts {
+  const flying = items.find((i) => i.type === "flight" && look.ms(i.start) <= atMs && atMs < look.ms(i.end));
   if (flying) return { kind: "air", city: flightCities(flying).from, zone: flying.start.zone };
 
-  const lastArrival = arrivals(items)
+  const lastArrival = arrivals(items, look)
     .filter((a) => a.at <= atMs)
     .sort((a, b) => b.at - a.at)[0];
   const stay = items
-    .filter((i) => i.type === "stay" && itemCity(i) !== null && instantMs(i.start) <= atMs && atMs < instantMs(i.end))
-    .sort((a, b) => instantMs(b.start) - instantMs(a.start))[0];
+    .filter((i) => i.type === "stay" && itemCity(i, look) !== null && look.ms(i.start) <= atMs && atMs < look.ms(i.end))
+    .sort((a, b) => look.ms(b.start) - look.ms(a.start))[0];
 
-  if (stay && (!lastArrival || instantMs(stay.start) > lastArrival.at)) {
-    return { kind: "ground", city: itemCity(stay), zone: stay.start.zone };
+  if (stay && (!lastArrival || look.ms(stay.start) > lastArrival.at)) {
+    return { kind: "ground", city: itemCity(stay, look), zone: stay.start.zone };
   }
   if (lastArrival) return { kind: "ground", city: lastArrival.city, zone: lastArrival.zone };
   return { kind: "ground", city: null, zone: homeZone };
@@ -93,17 +83,17 @@ export interface Day {
   isFree: boolean;
 }
 
-function placeLine(item: VisibleItem): string | null {
-  const city = itemCity(item);
+function placeLine(item: VisibleItem, look: Lookups): string | null {
+  const city = itemCity(item, look);
   const name = item.location?.name && item.location.name !== item.title ? item.location.name : null;
   return [name, city].filter(Boolean).join(", ") || null;
 }
 
-function entriesFor(item: VisibleItem, tripHomeZone: Zone, homeLabel?: string, withoutHome = false): { day: string; entry: DayEntry }[] {
+function entriesFor(item: VisibleItem, look: Lookups, tripHomeZone: Zone, homeLabel?: string, withoutHome = false): { day: string; entry: DayEntry }[] {
   const homeZone = withoutHome ? null : tripHomeZone;
   const out: { day: string; entry: DayEntry }[] = [];
-  const startDay = localDateKey(item.start);
-  const endDay = localDateKey(item.end);
+  const startDay = look.dateKey(item.start);
+  const endDay = look.dateKey(item.end);
   const startTime = formatClock(toLocal(item.start));
   const endTime = formatClock(toLocal(item.end));
 
@@ -125,7 +115,7 @@ function entriesFor(item: VisibleItem, tripHomeZone: Zone, homeLabel?: string, w
   }
 
   if (item.type === "stay") {
-    const place = itemCity(item);
+    const place = itemCity(item, look);
     out.push({
       day: startDay,
       entry: {
@@ -151,14 +141,14 @@ function entriesFor(item: VisibleItem, tripHomeZone: Zone, homeLabel?: string, w
     day: startDay,
     entry: {
       kind: "event", at: item.start.at, itemId: item.id, time: startTime, title: item.title,
-      place: placeLine(item), home: homeReference(item.start, homeZone, homeLabel), itemType: item.type,
+      place: placeLine(item, look), home: homeReference(item.start, homeZone, homeLabel), itemType: item.type,
     },
   });
   return out;
 }
 
-function busyEntry(b: BusyBlock): { day: string; entry: DayEntry } {
-  return { day: localDateKey(b.start), entry: { kind: "busy", at: b.start.at, key: b.key, time: formatClock(toLocal(b.start)) } };
+function busyEntry(b: BusyBlock, look: Lookups): { day: string; entry: DayEntry } {
+  return { day: look.dateKey(b.start), entry: { kind: "busy", at: b.start.at, key: b.key, time: formatClock(toLocal(b.start)) } };
 }
 
 const sameCity = (a: string | null, b: string | null) => a !== null && b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -175,22 +165,22 @@ function airportMinutes(stay: VisibleItem): number | null {
   return typeof minutes === "number" && minutes > 0 ? minutes : null;
 }
 
-function leaveMs(stay: VisibleItem, departure: VisibleItem): number {
-  if (departure.type !== "flight") return instantMs(departure.start);
-  return instantMs(departure.start) - leadMs(departure) - minutesMs(airportMinutes(stay) ?? 0);
+function leaveMs(stay: VisibleItem, departure: VisibleItem, look: Lookups): number {
+  if (departure.type !== "flight") return look.ms(departure.start);
+  return look.ms(departure.start) - leadMs(departure) - minutesMs(airportMinutes(stay) ?? 0);
 }
 
-function checkOutWords(stay: VisibleItem, departure: VisibleItem): { text: string; note: string } {
+function checkOutWords(stay: VisibleItem, departure: VisibleItem, look: Lookups): { text: string; note: string } {
   const note = `Check-out is ${stay.endIsEstimated ? "usually " : ""}by ${formatClock(toLocal(stay.end))}`;
   if (departure.type === "flight" && airportMinutes(stay) !== null) {
-    const leave = DateTime.fromMillis(leaveMs(stay, departure), { zone: departure.start.zone });
+    const leave = DateTime.fromMillis(leaveMs(stay, departure, look), { zone: departure.start.zone });
     return { text: `Check out of ${stay.title} before you leave, around ${formatClock(leave)}`, note };
   }
   return { text: `Check out of ${stay.title} before you leave${departure.type === "flight" ? " for the airport" : ""}`, note };
 }
 
-function checkInWords(stay: VisibleItem, arrival: VisibleItem): { text: string; lead: string | null } {
-  if (instantMs(arrival.end) >= instantMs(stay.start)) return { text: `Check in at ${stay.title}`, lead: "after" };
+function checkInWords(stay: VisibleItem, arrival: VisibleItem, look: Lookups): { text: string; lead: string | null } {
+  if (look.ms(arrival.end) >= look.ms(stay.start)) return { text: `Check in at ${stay.title}`, lead: "after" };
   return { text: stay.startIsEstimated ? `Check in at ${stay.title}, usually from ${formatClock(toLocal(stay.start))}` : `Check in at ${stay.title}`, lead: null };
 }
 
@@ -206,27 +196,27 @@ function moveNextTo(entries: DayEntry[], moving: (e: DayEntry) => boolean, ancho
   return [...rest.slice(0, target), entries[from], ...rest.slice(target)];
 }
 
-export function inTravelOrder(key: string, entries: DayEntry[], items: VisibleItem[]): { entries: DayEntry[]; summary: string | null } {
+export function inTravelOrder(key: string, entries: DayEntry[], items: VisibleItem[], look: Lookups = direct): { entries: DayEntry[]; summary: string | null } {
   const stays = items.filter((i) => i.type === "stay");
-  const departures = items.filter((i) => isMove(i) && localDateKey(i.start) === key).sort((a, b) => instantMs(a.start) - instantMs(b.start));
+  const departures = items.filter((i) => isMove(i) && look.dateKey(i.start) === key).sort((a, b) => look.ms(a.start) - look.ms(b.start));
   const leaving = stays.flatMap((stay) => {
-    const departure = localDateKey(stay.end) === key ? departures.find((d) => sameCity(cityBefore(d), itemCity(stay))) : undefined;
-    return departure && instantMs(stay.end) >= leaveMs(stay, departure) ? [{ stay, departure }] : [];
+    const departure = look.dateKey(stay.end) === key ? departures.find((d) => sameCity(cityBefore(d, look), itemCity(stay, look))) : undefined;
+    return departure && look.ms(stay.end) >= leaveMs(stay, departure, look) ? [{ stay, departure }] : [];
   });
   if (!leaving.length) return { entries, summary: null };
-  const arrivals = items.filter((i) => isMove(i) && localDateKey(i.end) === key).sort((a, b) => instantMs(b.end) - instantMs(a.end));
+  const arrivals = items.filter((i) => isMove(i) && look.dateKey(i.end) === key).sort((a, b) => look.ms(b.end) - look.ms(a.end));
   const arriving = stays.flatMap((stay) => {
-    const arrival = localDateKey(stay.start) === key ? arrivals.find((a) => sameCity(cityAfter(a), itemCity(stay))) : undefined;
+    const arrival = look.dateKey(stay.start) === key ? arrivals.find((a) => sameCity(cityAfter(a, look), itemCity(stay, look))) : undefined;
     return arrival ? [{ stay, arrival }] : [];
   });
   let out = entries.map((e): DayEntry => {
     if (e.kind === "check_out") {
       const leave = leaving.find((l) => l.stay.id === e.itemId);
-      return leave ? { ...e, ...checkOutWords(leave.stay, leave.departure), lead: "" } : e;
+      return leave ? { ...e, ...checkOutWords(leave.stay, leave.departure, look), lead: "" } : e;
     }
     if (e.kind === "check_in") {
       const come = arriving.find((a) => a.stay.id === e.itemId);
-      return come ? { ...e, ...checkInWords(come.stay, come.arrival) } : e;
+      return come ? { ...e, ...checkInWords(come.stay, come.arrival, look) } : e;
     }
     return e;
   });
@@ -254,9 +244,10 @@ function othersPlaced(others: OthersInDays | undefined): { day: string; entry: D
   return s ? [...lines, { day: s.dayKey, entry: { kind: "staying" as const, at: s.at, itemId: s.itemId, title: s.title, place: s.place } }] : lines;
 }
 
-export function buildDays(view: TripView, opts: { travelerIds?: string[]; homeLabel?: string; homeReferences?: boolean; others?: OthersInDays } = {}): Day[] {
+export function buildDays(view: TripView, opts: { travelerIds?: string[]; homeLabel?: string; homeReferences?: boolean; others?: OthersInDays; lookups?: Lookups } = {}): Day[] {
+  const look = opts.lookups ?? lookups();
   const items = filterByTravelers(view.items, opts.travelerIds);
-  const placed = [...items.flatMap((i) => entriesFor(i, view.homeZone, opts.homeLabel, opts.homeReferences === false)), ...view.busy.map(busyEntry), ...othersPlaced(opts.others)];
+  const placed = [...items.flatMap((i) => entriesFor(i, look, view.homeZone, opts.homeLabel, opts.homeReferences === false)), ...view.busy.map((b) => busyEntry(b, look)), ...othersPlaced(opts.others)];
   if (!placed.length) return [];
 
   const keys = placed.map((p) => p.day).sort();
@@ -272,16 +263,16 @@ export function buildDays(view: TripView, opts: { travelerIds?: string[]; homeLa
     const byClock = (byDay.get(key) ?? []).sort((a, b) => {
       if (a.kind === "arrival" && b.kind !== "arrival") return -1;
       if (b.kind === "arrival" && a.kind !== "arrival") return 1;
-      return instantMs(a.at) - instantMs(b.at);
+      return look.ms(a.at) - look.ms(b.at);
     });
-    const { entries, summary } = inTravelOrder(key, byClock, items);
+    const { entries, summary } = inTravelOrder(key, byClock, items, look);
     const noon = DateTime.fromISO(`${key}T12:00`, { zone }).toMillis();
-    const where = whereAt(noon, items, view.homeZone);
+    const where = whereAt(noon, items, view.homeZone, look);
     zone = where.zone;
 
     const departures = items
-      .filter((i) => i.type === "flight" && localDateKey(i.start) === key)
-      .sort((a, b) => instantMs(a.start) - instantMs(b.start));
+      .filter((i) => i.type === "flight" && look.dateKey(i.start) === key)
+      .sort((a, b) => look.ms(a.start) - look.ms(b.start));
     let place = where.city;
     if (departures.length) {
       const from = flightCities(departures[0]).from;
