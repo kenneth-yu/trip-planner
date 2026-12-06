@@ -5,6 +5,7 @@ import { flightCities } from "../time/flight-card";
 import { formatClock, formatDayHeader, formatShortDate, fromLocal, instantMs, localDateKey, toLocal } from "../time/format";
 import { lookups, type Lookups } from "../time/lookups";
 import { sameBookingSignal } from "../import/matching";
+import { sharesTraveler } from "../people/share";
 import { USUAL_CHECK_OUT } from "../timeline/travel-times";
 import { airportByCode, airportShortName, differentCities, sameCity } from "../time/places";
 import { gapWindow, moveBetweenStays } from "./move-between";
@@ -78,8 +79,6 @@ export function findingKey(kind: CheckKind, items: Pick<VisibleItem, "id" | "upd
 const byStart = (a: VisibleItem, b: VisibleItem) => instantMs(a.start) - instantMs(b.start);
 const of = (view: Pick<TripView, "items">, type: VisibleItem["type"]) => view.items.filter((i) => i.type === type).sort(byStart);
 const label = stayLabel;
-const shareTraveler = (a: VisibleItem, b: VisibleItem) =>
-  !a.travelerIds.length || !b.travelerIds.length || a.travelerIds.some((t) => b.travelerIds.includes(t));
 const airportName = (code: string) => {
   const a = airportByCode(code);
   return a ? airportShortName(a) : code;
@@ -108,7 +107,7 @@ const sharedNights = (a: VisibleItem, b: VisibleItem) => {
 };
 
 function isSameBooking(a: VisibleItem, b: VisibleItem): boolean {
-  return sameCity(itemCity(a), itemCity(b)) && shareTraveler(a, b) && sharedNights(a, b).length > 0 && sameBookingSignal(a, b);
+  return sameCity(itemCity(a), itemCity(b)) && sharesTraveler(a, b) && sharedNights(a, b).length > 0 && sameBookingSignal(a, b);
 }
 
 interface StayPastLeaving {
@@ -126,12 +125,12 @@ function staysPastLeaving(view: TripView): StayPastLeaving[] {
     if (!city) continue;
     const [inMs, outMs] = [instantMs(stay.start), instantMs(stay.end)];
     const leave = moves.find(
-      (m) => shareTraveler(stay, m) && instantMs(m.start) > inMs && instantMs(m.start) < outMs && sameCity(cityBefore(m), city) && differentCities(cityAfter(m), city),
+      (m) => sharesTraveler(stay, m) && instantMs(m.start) > inMs && instantMs(m.start) < outMs && sameCity(cityBefore(m), city) && differentCities(cityAfter(m), city),
     );
     if (!leave) continue;
     const leaveDay = toLocal({ at: leave.start.at, zone: stay.end.zone }).toISODate() ?? "";
     if (leaveDay >= localDateKey(stay.end)) continue;
-    const back = moves.some((m) => shareTraveler(stay, m) && instantMs(m.start) >= instantMs(leave.end) && instantMs(m.end) <= outMs && sameCity(cityAfter(m), city));
+    const back = moves.some((m) => sharesTraveler(stay, m) && instantMs(m.start) >= instantMs(leave.end) && instantMs(m.end) <= outMs && sameCity(cityAfter(m), city));
     if (back) continue;
     out.push({ stay, leave, leaveDay, key: findingKey("stay_after_leaving", [stay, leave]) });
   }
@@ -180,7 +179,7 @@ export function overlappingStays(view: TripView): Finding[] {
   for (let i = 0; i < stays.length; i++) {
     for (let j = i + 1; j < stays.length; j++) {
       const [a, b] = [stays[i], stays[j]];
-      if (!shareTraveler(a, b)) continue;
+      if (!sharesTraveler(a, b)) continue;
       const shared = sharedNights(a, b);
       if (!shared.length) continue;
       const covers = past.filter((p) => (p.stay.id === a.id || p.stay.id === b.id) && shared.every((n) => n >= p.leaveDay)).map((p) => p.key);

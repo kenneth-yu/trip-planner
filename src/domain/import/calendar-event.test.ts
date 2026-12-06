@@ -5,7 +5,7 @@ import { projectTrip } from "../visibility/project";
 import { toLocal } from "../time/format";
 import { DATES_DISAGREE, mapCalendarEvent, type CalendarEvent } from "./calendar-event";
 import { planCalendarImport } from "./pipeline";
-import { streetOf } from "./matching";
+import { streetOf } from "../places/property";
 import { extractStayTimes, sentences } from "./patterns";
 import type { Difference, TimeDifference } from "./proposal";
 

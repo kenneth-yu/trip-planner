@@ -19,7 +19,7 @@ export const TIP_KIND_NAMES: Record<TipKind, string> = {
   sleep: "Sleep",
   arrival: "Arrival day",
   border: "Border crossing",
-  same_room: "Same room",
+  same_room: "Back-to-back booking",
 };
 
 export function kindsOffAfterSave(currentOff: readonly TipKind[], shown: readonly string[]): TipKind[] {

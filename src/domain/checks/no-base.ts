@@ -1,6 +1,6 @@
 import { DateTime } from "../time/luxon";
 import type { TripView, VisibleItem } from "../visibility/project";
-import { cityAfter, cityBefore, itemCity, sameHotelHandover } from "../time/days";
+import { cityAfter, cityBefore, handoverScope, itemCity, sameHotelHandover, type HandoverScope } from "../time/days";
 import { formatClock, formatDayHeader, instantMs, toLocal } from "../time/format";
 import { exitMs, leadMs, minutesMs } from "../timeline/travel-times";
 import { presenceOf, type Perspective } from "../people/personal";
@@ -90,7 +90,7 @@ function estimatedEnds(before: VisibleItem, after: VisibleItem): boolean {
   return (before.type === "stay" && before.endIsEstimated) || (after.type === "stay" && after.startIsEstimated);
 }
 
-function windowsOf(items: VisibleItem[], bounds: { from: number | null; to: number | null }): NoBaseWindow[] {
+function windowsOf(items: VisibleItem[], bounds: { from: number | null; to: number | null }, scope: HandoverScope): NoBaseWindow[] {
   const moves = items.filter((i) => i.type === "flight" || i.type === "transfer");
   const spans = items.map((i) => spanOf(i, moves)).filter((s): s is Span => s !== null).sort(byFrom);
   const plans = items.filter((i) => i.type === "plan");
@@ -108,7 +108,7 @@ function windowsOf(items: VisibleItem[], bounds: { from: number | null; to: numb
       const city = cityAfter(before) ?? cityBefore(after);
       const crossing = differentCities(cityAfter(before), cityBefore(after));
       const between = !crossing || (before.type === "stay" && after.type === "stay");
-      if (toMs - fromMs >= NO_BASE_TIP_HOURS * HOUR && inside && between && !overnight(fromMs, toMs, zone) && !sameHotelHandover(before, after)) {
+      if (toMs - fromMs >= NO_BASE_TIP_HOURS * HOUR && inside && between && !overnight(fromMs, toMs, zone) && !sameHotelHandover(before, after, scope)) {
         const planned = plannedMs(plans, fromMs, toMs) >= NO_BASE_PLANNED_SHARE * (toMs - fromMs);
         out.push({ before, after, fromMs, toMs, zone, city, estimated: estimatedEnds(before, after), planned, crossing });
       }
@@ -118,9 +118,9 @@ function windowsOf(items: VisibleItem[], bounds: { from: number | null; to: numb
   return out;
 }
 
-export function noBaseWindows(view: Pick<TripView, "items" | "travelers"> & { perspective: Perspective }): NoBaseWindow[] {
+export function noBaseWindows(view: Pick<TripView, "items" | "travelers" | "permissions"> & { perspective: Perspective }): NoBaseWindow[] {
   const ids = view.perspective.travelerIds.length ? view.perspective.travelerIds : view.travelers.map((t) => t.id);
-  if (!ids.length) return windowsOf(view.items, { from: null, to: null });
+  if (!ids.length) return windowsOf(view.items, { from: null, to: null }, handoverScope(view));
   const presence = new Map(ids.map((id) => [id, presenceOf(view.items, id)]));
   const someoneFlies = [...presence.values()].some((p) => p.flights);
   const seen = new Map<string, NoBaseWindow>();
@@ -128,7 +128,7 @@ export function noBaseWindows(view: Pick<TripView, "items" | "travelers"> & { pe
     const p = presence.get(id);
     if (!p || (someoneFlies && !p.flights)) continue;
     const own = view.items.filter((i) => !i.travelerIds.length || i.travelerIds.includes(id));
-    for (const w of windowsOf(own, p)) {
+    for (const w of windowsOf(own, p, handoverScope(view, [id]))) {
       const key = `${w.before.id}|${w.after.id}|${w.fromMs}|${w.toMs}`;
       if (!seen.has(key)) seen.set(key, w);
     }

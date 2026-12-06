@@ -194,9 +194,9 @@ describe("warnings make sense (WP-98)", () => {
   });
 
   describe("metamorphic: back-to-back bookings at one hotel (WP-121)", () => {
-    it("splitting a stay into two bookings at the same hotel on a middle day never asks about hours with no room between them", () => {
+    it("splitting a stay into two bookings at the same hotel on a middle day never asks a member about hours with no room between them", () => {
       fc.assert(
-        fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.nat(), (agg, viewer, pick) => {
+        fc.property(shapedTripArb, fc.constantFrom(...VIEWERS.filter((v) => v.kind === "member")), fc.nat(), (agg, viewer, pick) => {
           const visible = projectTrip(agg, viewer).items.filter((i) => i.type === "stay" && itemCity(i) !== null);
           const long = visible.filter((s) => DateTime.fromISO(localDateKey(s.start)).plus({ days: 1 }).toISODate() < localDateKey(s.end));
           fc.pre(long.length > 0);

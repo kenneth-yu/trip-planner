@@ -1,5 +1,6 @@
 import { DateTime } from "../time/luxon";
-import { itemCity, sameHotelHandovers } from "../time/days";
+import { handoverScope, itemCity, sameHotelHandovers } from "../time/days";
+import type { Perspective } from "../people/personal";
 import { flightCities } from "../time/flight-card";
 import { sameCity } from "../time/places";
 import { formatClock, formatDayHeader, instantMs, localDateKey, toLocal } from "../time/format";
@@ -8,6 +9,8 @@ import type { TripView, VisibleItem } from "../visibility/project";
 import { TIP_KINDS, type TipKind } from "./kinds";
 import { sleepWindow } from "./sleep-window";
 import { NO_BASE_CHECK_HOURS, NO_BASE_TIP_HOURS } from "../checks/no-base";
+import { sharesTraveler } from "../people/share";
+import { propertyTitle } from "../places/property";
 
 export { TIP_KINDS, type TipKind };
 
@@ -24,8 +27,6 @@ export interface SmartTip {
 const HOUR = 3600_000;
 const tipOnly = (wait: number) => wait >= NO_BASE_TIP_HOURS * HOUR && wait < NO_BASE_CHECK_HOURS * HOUR;
 
-const sharesTraveler = (a: VisibleItem, b: VisibleItem) => !a.travelerIds.length || !b.travelerIds.length || a.travelerIds.some((t) => b.travelerIds.includes(t));
-const stayName = (stay: VisibleItem) => stay.stay?.propertyName ?? stay.title;
 
 function tipKey(kind: TipKind, row: SmartTip["row"], items: Pick<VisibleItem, "id" | "updatedAt">[]): string {
   return ["tip", kind, row, ...items.map((i) => `${i.id}@${i.updatedAt}`).sort()].join("|");
@@ -76,7 +77,7 @@ export function leaveByTips(view: TripView): SmartTip[] {
       itemIds: [flight.id, stay.id],
       line: leave ? `Leave the hotel by ${formatClock(leave)}.` : `Be at the airport by ${formatClock(there)}.`,
       why: leave && minutes !== null
-        ? `${base} ${stayName(stay)} to the airport takes ${aboutTime(minutes)} (your estimate).`
+        ? `${base} ${propertyTitle(stay)} to the airport takes ${aboutTime(minutes)} (your estimate).`
         : `${base} Add how long it takes to get there on the stay, and this will say when to leave.`,
     });
   }
@@ -118,7 +119,7 @@ export function bagTips(view: TripView): SmartTip[] {
           row: "check_in",
           itemIds: [arriving.id, stay.id],
           line: `About ${hoursWord(hours)} before check-in. Store your bags?`,
-          why: `You land at ${formatClock(toLocal(arriving.end))} and should be at ${stayName(stay)} around ${formatClock(readyLocal)}. Check-in is ${stay.startIsEstimated ? "usually " : ""}from ${formatClock(checkIn)}. Most hotels hold bags at the front desk, or ask for an early check-in.`,
+          why: `You land at ${formatClock(toLocal(arriving.end))} and should be at ${propertyTitle(stay)} around ${formatClock(readyLocal)}. Check-in is ${stay.startIsEstimated ? "usually " : ""}from ${formatClock(checkIn)}. Most hotels hold bags at the front desk, or ask for an early check-in.`,
         });
       }
     }
@@ -160,18 +161,18 @@ export function sleepTips(view: TripView): SmartTip[] {
   return out;
 }
 
-export function sameRoomTips(view: TripView): SmartTip[] {
-  return sameHotelHandovers(view.items).map(({ before, after }) => ({
+export function sameRoomTips(view: TripView & { perspective?: Pick<Perspective, "travelerIds"> }): SmartTip[] {
+  return sameHotelHandovers(view.items, handoverScope(view)).map(({ before, after }) => ({
     key: tipKey("same_room", "check_in", [before, after]),
     kind: "same_room",
     itemId: after.id,
     row: "check_in",
     itemIds: [before.id, after.id],
-    line: `Back-to-back bookings at ${after.title}: ask to keep the same room.`,
-    why: `One booking checks out ${before.endIsEstimated ? "usually " : ""}at ${formatClock(toLocal(before.end))} and the next checks in ${after.startIsEstimated ? "usually " : ""}from ${formatClock(toLocal(after.start))} on ${formatDayHeader(toLocal(after.start))}. Most front desks can keep you in the same room, or merge the two bookings, if you ask ahead.`,
+    line: `Back-to-back bookings at ${propertyTitle(after)}: ask to keep the same room.`,
+    why: `One booking ${before.endIsEstimated ? "usually " : ""}checks out at ${formatClock(toLocal(before.end))} and the next ${after.startIsEstimated ? "usually " : ""}checks in from ${formatClock(toLocal(after.start))} on ${formatDayHeader(toLocal(after.start))}. Most front desks can keep you in the same room, or merge the two bookings, if you ask ahead.`,
   }));
 }
 
-export function smartTips(view: TripView): SmartTip[] {
+export function smartTips(view: TripView & { perspective?: Pick<Perspective, "travelerIds"> }): SmartTip[] {
   return [...leaveByTips(view), ...sleepTips(view), ...bagTips(view), ...sameRoomTips(view)];
 }

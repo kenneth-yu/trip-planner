@@ -5,8 +5,9 @@ import { buildFlightCard, flightCities, flightLabel, type FlightCard } from "./f
 import { formatClock, formatDayHeader, homeReference, toLocal } from "./format";
 import { direct, lookups, type Lookups } from "./lookups";
 import { leadMs, minutesMs } from "../timeline/travel-times";
-import { sameCity } from "./places";
-import { sameProperty } from "../import/matching";
+import { differentCities, sameCity } from "./places";
+import { propertyTitle, sameProperty } from "../places/property";
+import type { Perspective } from "../people/personal";
 
 export interface Whereabouts {
   kind: "air" | "ground";
@@ -247,21 +248,46 @@ export function inTravelOrder(key: string, entries: DayEntry[], items: VisibleIt
   return { entries: out, summary: story[0] ?? null };
 }
 
-const sharesTraveler = (a: VisibleItem, b: VisibleItem) => !a.travelerIds.length || !b.travelerIds.length || a.travelerIds.some((t) => b.travelerIds.includes(t));
-
 export interface Handover {
   before: VisibleItem;
   after: VisibleItem;
 }
 
-export function sameHotelHandover(a: VisibleItem, b: VisibleItem, look: Lookups = direct): boolean {
-  if (a.type !== "stay" || b.type !== "stay" || look.ms(a.start) >= look.ms(b.start) || look.dateKey(a.end) !== look.dateKey(b.start)) return false;
-  return sharesTraveler(a, b) && sameCity(itemCity(a, look), itemCity(b, look)) && sameProperty(a, b);
+export type HandoverScope = "link" | "trip" | readonly string[];
+
+export function handoverScope(view: Pick<TripView, "permissions"> & { perspective?: Pick<Perspective, "travelerIds"> }, travelerIds?: readonly string[]): HandoverScope {
+  if (view.permissions.role === "link") return "link";
+  const ids = travelerIds?.length ? travelerIds : (view.perspective?.travelerIds ?? []);
+  return ids.length ? ids : "trip";
 }
 
-export function sameHotelHandovers(items: VisibleItem[], look: Lookups = direct): Handover[] {
-  const stays = items.filter((i) => i.type === "stay");
-  return stays.flatMap((before) => stays.filter((after) => sameHotelHandover(before, after, look)).map((after) => ({ before, after })));
+function travelersIn(stay: VisibleItem, scope: "trip" | readonly string[]): string {
+  if (scope === "trip") return [...stay.travelerIds].sort().join(",");
+  return (stay.travelerIds.length ? stay.travelerIds.filter((t) => scope.includes(t)) : [...scope]).sort().join(",");
+}
+
+function sameTravelers(a: VisibleItem, b: VisibleItem, scope: HandoverScope): boolean {
+  if (scope === "link") return false;
+  const on = travelersIn(a, scope);
+  return (scope === "trip" || on !== "") && on === travelersIn(b, scope);
+}
+
+export function sameHotelHandover(a: VisibleItem, b: VisibleItem, scope: HandoverScope, look: Lookups = direct): boolean {
+  if (a.type !== "stay" || b.type !== "stay" || look.ms(a.start) >= look.ms(b.start) || look.dateKey(a.end) !== look.dateKey(b.start)) return false;
+  return sameTravelers(a, b, scope) && !differentCities(itemCity(a, look), itemCity(b, look)) && sameProperty(a, b);
+}
+
+export function sameHotelHandovers(items: VisibleItem[], scope: HandoverScope, look: Lookups = direct): Handover[] {
+  const stays = items.filter((i) => i.type === "stay").sort((x, y) => look.ms(x.start) - look.ms(y.start));
+  const taken = new Set<string>();
+  const out: Handover[] = [];
+  for (const after of stays) {
+    const before = stays.filter((s) => !taken.has(s.id) && sameHotelHandover(s, after, scope, look)).at(-1);
+    if (!before) continue;
+    taken.add(before.id);
+    out.push({ before, after });
+  }
+  return out;
 }
 
 function asOneStay(entries: DayEntry[], handovers: Handover[]): DayEntry[] {
@@ -269,7 +295,7 @@ function asOneStay(entries: DayEntry[], handovers: Handover[]): DayEntry[] {
     if (e.kind === "check_in" && handovers.some((h) => h.after.id === e.itemId)) return [];
     const h = e.kind === "check_out" ? handovers.find((x) => x.before.id === e.itemId) : undefined;
     if (!h || e.kind !== "check_out") return [e];
-    return [{ ...e, kind: "check_in", itemId: h.after.id, text: `Staying at ${h.after.title} (second booking)`, lead: "", note: null }];
+    return [{ ...e, kind: "check_in", itemId: h.after.id, text: `Staying on at ${propertyTitle(h.after)} (next booking)`, lead: "", note: null }];
   });
 }
 
@@ -285,7 +311,7 @@ function othersPlaced(others: OthersInDays | undefined): { day: string; entry: D
   return s ? [...lines, { day: s.dayKey, entry: { kind: "staying" as const, at: s.at, itemId: s.itemId, title: s.title, place: s.place } }] : lines;
 }
 
-export function buildDays(view: TripView, opts: { travelerIds?: string[]; homeLabel?: string; homeReferences?: boolean; others?: OthersInDays; lookups?: Lookups } = {}): Day[] {
+export function buildDays(view: TripView & { perspective?: Pick<Perspective, "travelerIds"> }, opts: { travelerIds?: string[]; homeLabel?: string; homeReferences?: boolean; others?: OthersInDays; lookups?: Lookups } = {}): Day[] {
   const look = opts.lookups ?? lookups();
   const items = filterByTravelers(view.items, opts.travelerIds);
   const placed = [...items.flatMap((i) => entriesFor(i, look, view.homeZone, opts.homeLabel, opts.homeReferences === false)), ...view.busy.map((b) => busyEntry(b, look)), ...othersPlaced(opts.others)];
@@ -298,7 +324,7 @@ export function buildDays(view: TripView, opts: { travelerIds?: string[]; homeLa
   for (const p of placed) byDay.set(p.day, [...(byDay.get(p.day) ?? []), p.entry]);
 
   const days: Day[] = [];
-  const handovers = sameHotelHandovers(items, look);
+  const handovers = sameHotelHandovers(items, handoverScope(view, opts.travelerIds), look);
   let zone: Zone = view.homeZone;
   for (let d = first; d <= last; d = d.plus({ days: 1 })) {
     const key = d.toISODate();
@@ -307,7 +333,8 @@ export function buildDays(view: TripView, opts: { travelerIds?: string[]; homeLa
       if (b.kind === "arrival" && a.kind !== "arrival") return 1;
       return look.ms(a.at) - look.ms(b.at);
     });
-    const ordered = inTravelOrder(key, byClock, items, look);
+    const handingOver = new Set(handovers.filter((h) => look.dateKey(h.before.end) === key).flatMap((h) => [h.before.id, h.after.id]));
+    const ordered = inTravelOrder(key, byClock, items.filter((i) => !handingOver.has(i.id)), look);
     const [entries, summary] = [asOneStay(ordered.entries, handovers), ordered.summary];
     const noon = DateTime.fromISO(`${key}T12:00`, { zone }).toMillis();
     const where = whereAt(noon, items, view.homeZone, look);
