@@ -27,7 +27,7 @@ Sharing has to be the easiest part of the app. One tap to share, nothing to expl
 * See Now, Trip (day by day) and Timeline
 * See deadlines only if the owner allowed it (separate switches for invited viewers and for the view link)
 * Never see sensitive fields
-* Cannot edit anything
+* Cannot edit anything. An invited viewer changes only their own settings: their tip and sleep warning dismissals (Got it, Undo, Show again) and their own travel tip switches. The only tip a viewer gets is the back-to-back bookings one, when they are a traveller on both bookings (WP-122), so Hide tips like this works for that kind only; the server refuses any other kind, any flag not computed for them, and never writes a row for anyone else or for the trip.
 
 Inviting is owner only in v1.
 

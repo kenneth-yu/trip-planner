@@ -39,7 +39,7 @@ export function SmartRow({ tripId, row, canEdit }: { tripId: string; row: RowLin
   return (
     <SmartLine key={main.anchor} kind={isCheck ? "check" : "tip"} tipKind={isCheck ? undefined : main.tipKind} line={main.line} why={main.why} also={row.also} flag={isCheck ? undefined : { tripId, anchor: main.anchor }}>
       {isCheck && main.actions && <CheckActions tripId={tripId} anchor={main.anchor} sentence={main.line} actions={main.actions} canEdit={canEdit} />}
-      {canEdit && !isCheck && main.tipKind && <TipButtons tripId={tripId} kind={main.tipKind} />}
+      {!isCheck && main.tipKind && <TipButtons tripId={tripId} kind={main.tipKind} />}
     </SmartLine>
   );
 }

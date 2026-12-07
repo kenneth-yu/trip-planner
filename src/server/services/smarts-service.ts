@@ -1,9 +1,9 @@
 import type { ServiceContext } from "./context";
 import { CheckAnchor, CheckGone, findAnchored, loadChecks } from "./check-service";
 import { flagAnchor, hiddenFlags } from "./flag-store";
-import { loadTipPreferences, markTipsIntroSeen } from "./preference-service";
+import { hideTipKind, loadTipPreferences, markTipsIntroSeen } from "./preference-service";
 import { changeItem, NotFound, removeItem, updateItem, type ItemPatch } from "./trip-service";
-import { smartTips, type SmartTip } from "@/domain/smarts/tips";
+import { tipKindsFor, tipsFor, type SmartTip, type TipKind } from "@/domain/smarts/tips";
 import type { Item, Requester, TripAggregate } from "@/domain/types";
 import { AccessDenied, type TripView } from "@/domain/visibility/project";
 
@@ -22,10 +22,10 @@ export interface PersonTips {
 }
 
 export async function tipsForPerson(ctx: ServiceContext, view: TripView, requester: Requester): Promise<PersonTips> {
-  if (requester.kind !== "member" || !view.permissions.canEdit) return { tips: [], introSeen: true };
+  if (requester.kind !== "member" || tipKindsFor(view.permissions).length === 0) return { tips: [], introSeen: true };
   const prefs = await loadTipPreferences(ctx, requester.userId);
   if (!prefs.tipsOn) return { tips: [], introSeen: true };
-  const tips = smartTips(view)
+  const tips = tipsFor(view)
     .filter((tip) => !prefs.kindsOff.includes(tip.kind))
     .map((tip) => ({ ...tip, anchor: flagAnchor(view.trip.id, tip.key) }));
   return { tips, introSeen: prefs.introSeen };
@@ -36,6 +36,11 @@ export async function loadTipsForPage(ctx: ServiceContext, view: TripView, reque
   const hidden = await hiddenFlags(ctx, view.trip.id, requester);
   const tips = all.tips.filter((tip) => !hidden.has(tip.anchor));
   return { tips, showIntro: tips.length > 0 && !all.introSeen };
+}
+
+export async function hideTipKindOnTrip(ctx: ServiceContext, view: TripView, requester: Requester, kind: TipKind): Promise<void> {
+  if (requester.kind !== "member" || !tipKindsFor(view.permissions).includes(kind)) throw new AccessDenied();
+  await hideTipKind(ctx, requester.userId, kind);
 }
 
 export async function acknowledgeTipsIntro(ctx: ServiceContext, requester: Requester): Promise<void> {

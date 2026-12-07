@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { loadTripPage } from "@/server/web";
 import { CheckAnchor, CheckGone } from "@/server/services/check-service";
-import { hideTipKind, TipKindSchema } from "@/server/services/preference-service";
-import { applyCheckFix, type AppliedFix } from "@/server/services/smarts-service";
+import { TipKindSchema } from "@/server/services/preference-service";
+import { applyCheckFix, hideTipKindOnTrip, type AppliedFix } from "@/server/services/smarts-service";
 import { undoActivity, UndoRefused } from "@/server/services/activity-service";
 import { dismissFlag, FlagGone, restoreFlag } from "@/server/services/flag-service";
 import { FlagAnchor } from "@/server/services/flag-store";
@@ -68,13 +68,12 @@ export async function flagAction(raw: unknown): Promise<string> {
   const input = Choice.parse(raw);
   const { ctx, user, requester, view } = await loadTripPage(input.tripId);
   if (!(await consumeRateLimit(ctx.db, RATE_RULES.flagChange, user.id, ctx.now())).allowed) return MESSAGES.tooMany;
-  if ("kind" in input) {
-    if (!view.permissions.canEdit) return FLAG_FAILED;
-    await hideTipKind(ctx, user.id, input.kind);
-    await finish(input.tripId, TIP_HIDDEN_FLASH[input.kind]);
-    return "";
-  }
   try {
+    if ("kind" in input) {
+      await hideTipKindOnTrip(ctx, view, requester, input.kind);
+      await finish(input.tripId, TIP_HIDDEN_FLASH[input.kind]);
+      return "";
+    }
     await (input.hide ? dismissFlag : restoreFlag)(ctx, view, requester, input.anchor);
   } catch (e) {
     if (e instanceof FlagGone || e instanceof AccessDenied) return FLAG_FAILED;

@@ -11,9 +11,10 @@ vi.mock("./deadlines/actions", () => ({ dismissCheckAction: vi.fn(), restoreChec
 const rows = arrangeRows([
   { source: "check", anchor: "a".repeat(16), itemId: "p1", row: "event", line: "Dinner at 6:30am? Did you mean 6:30pm?", why: "Why", actions: { fixes: [{ kind: "apply", label: "Change to 6:30pm", index: 0 }], dismissLabel: "That's right" } },
   { source: "tip", anchor: "b".repeat(16), itemId: "f1", row: "flight", line: "Leave the hotel by noon.", why: "Why", tipKind: "airport" },
+  { source: "tip", anchor: "c".repeat(16), itemId: "s2", row: "check_in", line: "Back-to-back bookings at Hotel Kappa Ueno: ask to keep the same room.", why: "Why", tipKind: "same_room" },
 ]);
 
-const render = (id: string, row: "event" | "flight", canEdit: boolean) => renderToStaticMarkup(createElement(SmartRow, { tripId: "t", row: rows.get(rowKey(id, row)), canEdit }));
+const render = (id: string, row: "event" | "flight" | "check_in", canEdit: boolean) => renderToStaticMarkup(createElement(SmartRow, { tripId: "t", row: rows.get(rowKey(id, row)), canEdit }));
 
 describe("who sees the buttons under a line", () => {
   it("an editor sees the fix and the worded dismiss on a check, and Hide tips like this on a tip", () => {
@@ -24,13 +25,18 @@ describe("who sees the buttons under a line", () => {
     expect(render("f1", "flight", true)).toContain("Hide tips like this");
   });
 
-  it("a viewer sees the line and Why? but no buttons", () => {
+  it("a viewer sees a check's line and Why? but no buttons", () => {
     const check = render("p1", "event", false);
     expect(check).toContain("Dinner at 6:30am? Did you mean 6:30pm?");
     expect(check).toContain("Why?");
     expect(check).not.toContain("Change to");
     expect(check).not.toContain("That&#x27;s right");
-    expect(render("f1", "flight", false)).not.toContain("Hide tips like this");
+  });
+
+  it("a tip carries Got it and Hide tips like this for whoever it reaches, since the server sends a viewer only the kinds they may hide", () => {
+    const tip = render("s2", "check_in", false);
+    expect(tip).toContain("Got it");
+    expect(tip).toContain("Hide tips like this");
   });
 });
 
