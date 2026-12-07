@@ -59,9 +59,9 @@ The layers in `docs/ARCHITECTURE.md` are enforced by imports, not by good intent
 - `src/domain` is pure. No I/O, no framework, no imports from `src/server` or `src/app`.
 - `src/server` never imports from `src/app`.
 - Time math goes through `src/domain/time/luxon.ts`, never `luxon` directly.
-- `src/domain/time` never imports the import layer (`src/domain/import`, `src/server/import`, `src/server/import-trip`), by relative path, the `@/` alias or an index file, type imports and re-exports included. Import depends on time, never the other way round: move a shared helper into `src/domain/time` or a neutral module, and test import behaviour under `src/domain/import`.
+- `src/domain/time` never imports the import layer (`src/domain/import`, `src/server/import`, `src/server/import-trip`). Import depends on time, never the other way round: move a shared helper into `src/domain/time` or a neutral module, and test import behaviour under `src/domain/import`.
 
-Enforced by `no-restricted-imports`, configured per directory. The time rule has its own lint test, `src/lint/time-layer-rule.test.ts`.
+Enforced by `no-restricted-imports`, configured per directory. For the time rule that covers relative paths, the `@/` alias and index files, in `import`, `import type`, `export ... from` and `import x = require(...)`; a `no-restricted-syntax` selector also bans inline import types (`type T = import("../import/x").T`) in `src/domain/time`. Not caught: dynamic `import()` and reaching the import layer through a neutral module that re-exports it. The time rule has its own lint test, `src/lint/time-layer-rule.test.ts`.
 
 ### 6. Make the wrong thing impossible to write
 
@@ -121,7 +121,7 @@ People and agents copy what they see. Delete dead code, deprecated paths, scaffo
 | 2. No comments | `principles/no-comments`, inline config disabled | `eslint.config.mjs` |
 | 3. No swallowed errors | `no-empty`, `no-useless-catch`, `no-empty-function`, `.catch(() => ...)` ban | `eslint.config.mjs` |
 | 4. Types tell the truth | cast and `!` bans, `no-explicit-any`, `ban-ts-comment`, TypeScript strict | `eslint.config.mjs`, `tsconfig.json` |
-| 5. Boundaries | `no-restricted-imports` per directory, including time never importing import | `eslint.config.mjs`, `src/lint/time-layer-rule.test.ts` |
+| 5. Boundaries | `no-restricted-imports` per directory, including time never importing import (plus a `no-restricted-syntax` ban on inline import types of the import layer in `src/domain/time`) | `eslint.config.mjs`, `src/lint/time-layer-rule.test.ts` |
 | 6. Wrong thing impossible | Types and APIs in `src/domain` and `src/server/services` | code |
 | 7. Verified | 100+ tests, `npm run check` | CI on every ready pull request (the full run) and every draft push (`test` only), nightly on main; see "When CI runs" below |
 | 7. Rate limits cannot be forgotten | A test lists every route handler and server action and fails when one has no rate limit rule, unless it is in the reasoned allowlist | `src/server/security/rate-limit-coverage.test.ts` |

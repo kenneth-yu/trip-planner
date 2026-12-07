@@ -67,15 +67,49 @@ const tripGridThroughGuard = {
   message: "Build the trip grid with tripGrid from @/server/trip-grid. It logs grid_invariant_fallback when the guard had to draw a night, so live trips show it. See docs/ARCHITECTURE.md, Trip grid.",
 };
 
-const domainPatterns = [
-  { group: outsideLayer(["server", "app"]), message: "src/domain is pure and sits at the center. Move the logic into src/domain or pass what it needs in as data. See docs/ARCHITECTURE.md, Layers." },
-  { group: ["next", "next/*", "drizzle-orm", "drizzle-orm/*", "pg", "@electric-sql/*", "node:*", "react", "react-dom"], message: "src/domain does no I/O and knows no framework. Do the I/O in a service and pass the result in. See docs/ARCHITECTURE.md, Layers." },
-];
+const domainOutsideLayerMessage = "src/domain is pure and sits at the center. Move the logic into src/domain or pass what it needs in as data. See docs/ARCHITECTURE.md, Layers.";
 
-const timeNeverImportsImport = {
-  group: ["**/import", "**/import/**", "**/server/import-trip"],
-  message: "src/domain/time must not import the import layer (src/domain/import, src/server/import). Import depends on time, never the other way round. Move the shared helper into src/domain/time or a neutral module, and test import behaviour under src/domain/import. See docs/ARCHITECTURE.md, Layers.",
-};
+const domainNoIo = { group: ["next", "next/*", "drizzle-orm", "drizzle-orm/*", "pg", "@electric-sql/*", "node:*", "react", "react-dom"], message: "src/domain does no I/O and knows no framework. Do the I/O in a service and pass the result in. See docs/ARCHITECTURE.md, Layers." };
+
+const domainPatterns = [{ group: outsideLayer(["server", "app"]), message: domainOutsideLayerMessage }, domainNoIo];
+
+const timeNeverImportsImportMessage =
+  "src/domain/time must not import the import layer (src/domain/import, src/server/import, src/server/import-trip). Import depends on time, never the other way round. Move the shared helper into src/domain/time or a neutral module, and test import behaviour under src/domain/import. See docs/ARCHITECTURE.md, Layers.";
+
+const timeNeverImportsImport = { group: ["**/import", "**/import/**", "**/server/import-trip", "**/server/import-trip.ts"], message: timeNeverImportsImportMessage };
+
+const timeOutsideLayerExceptImport = { regex: "(^|/)(app/|server/(?!import(/|$)|import-trip(\\.ts)?$))", message: domainOutsideLayerMessage };
+
+const timeImportPatterns = [timeNeverImportsImport, timeOutsideLayerExceptImport, domainNoIo, icalSubpaths];
+
+const timeInlineImportType = { selector: "TSImportType[argument.literal.value=/(^|\\x2F)import(\\x2F|$)|server\\x2Fimport-trip/]", message: timeNeverImportsImportMessage };
+
+const testClockSyntax = [
+  {
+    selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+    message: "Tests run on a frozen clock (src/testing/clock.ts). Use frozenNow() or FROZEN_NOW_MS, or realNow() inside withRealClock when real time is the point.",
+  },
+  {
+    selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+    message: "Tests run on a frozen clock (src/testing/clock.ts). Use frozenNow(), or pass the instant you mean to new Date(...).",
+  },
+  {
+    selector: "CallExpression[callee.object.object.name='globalThis'][callee.object.property.name='Date'][callee.property.name='now']",
+    message: "Tests run on a frozen clock (src/testing/clock.ts). Use frozenNow() or FROZEN_NOW_MS, or realNow() inside withRealClock when real time is the point.",
+  },
+  {
+    selector: "CallExpression[callee.object.name='performance'][callee.property.name='now']",
+    message: "Timing belongs in perf/. In a unit test use the frozen clock, or fake timers and advance them.",
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^toBeLessThan(OrEqual)?$/][callee.object.callee.name='expect'][callee.object.arguments.0.property.name=/elapsed|duration|took|latency/i]",
+    message: "A wall clock timing assertion is flaky on a busy runner. Put it in perf/, or assert the behavior with fake timers.",
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^toBeLessThan(OrEqual)?$/][callee.object.callee.name='expect'][callee.object.arguments.0.name=/elapsed|duration|took|latency/i]",
+    message: "A wall clock timing assertion is flaky on a busy runner. Put it in perf/, or assert the behavior with fake timers.",
+  },
+];
 
 export default defineConfig([
   ...nextVitals,
@@ -138,36 +172,7 @@ export default defineConfig([
   {
     files: ["**/*.test.ts"],
     ignores: ["perf/**"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...restrictedSyntax,
-        {
-          selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
-          message: "Tests run on a frozen clock (src/testing/clock.ts). Use frozenNow() or FROZEN_NOW_MS, or realNow() inside withRealClock when real time is the point.",
-        },
-        {
-          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
-          message: "Tests run on a frozen clock (src/testing/clock.ts). Use frozenNow(), or pass the instant you mean to new Date(...).",
-        },
-        {
-          selector: "CallExpression[callee.object.object.name='globalThis'][callee.object.property.name='Date'][callee.property.name='now']",
-          message: "Tests run on a frozen clock (src/testing/clock.ts). Use frozenNow() or FROZEN_NOW_MS, or realNow() inside withRealClock when real time is the point.",
-        },
-        {
-          selector: "CallExpression[callee.object.name='performance'][callee.property.name='now']",
-          message: "Timing belongs in perf/. In a unit test use the frozen clock, or fake timers and advance them.",
-        },
-        {
-          selector: "CallExpression[callee.property.name=/^toBeLessThan(OrEqual)?$/][callee.object.callee.name='expect'][callee.object.arguments.0.property.name=/elapsed|duration|took|latency/i]",
-          message: "A wall clock timing assertion is flaky on a busy runner. Put it in perf/, or assert the behavior with fake timers.",
-        },
-        {
-          selector: "CallExpression[callee.property.name=/^toBeLessThan(OrEqual)?$/][callee.object.callee.name='expect'][callee.object.arguments.0.name=/elapsed|duration|took|latency/i]",
-          message: "A wall clock timing assertion is flaky on a busy runner. Put it in perf/, or assert the behavior with fake timers.",
-        },
-      ],
-    },
+    rules: { "no-restricted-syntax": ["error", ...restrictedSyntax, ...testClockSyntax] },
   },
   {
     // The root not-found boundary is its own client entry. Importing next/link there gave it a chunk holding only next/link,
@@ -190,7 +195,14 @@ export default defineConfig([
   },
   {
     files: ["src/domain/time/**"],
-    rules: { "no-restricted-imports": ["error", { paths: [luxonPath, icalOnlyInIcs, postalMimeOnlyInEml], patterns: [timeNeverImportsImport, ...domainPatterns, icalSubpaths] }] },
+    rules: {
+      "no-restricted-imports": ["error", { paths: [luxonPath, icalOnlyInIcs, postalMimeOnlyInEml], patterns: timeImportPatterns }],
+      "no-restricted-syntax": ["error", ...restrictedSyntax, timeInlineImportType],
+    },
+  },
+  {
+    files: ["src/domain/time/**/*.test.ts"],
+    rules: { "no-restricted-syntax": ["error", ...restrictedSyntax, ...testClockSyntax, timeInlineImportType] },
   },
   {
     files: ["src/domain/time/luxon.ts"],
