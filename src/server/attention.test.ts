@@ -1,9 +1,10 @@
 import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { describe, expect, it } from "vitest";
 import { present } from "@/testing/present";
-import { buildFixtureTrip, byFlight, fixtureItem, fixtureUuid, FIXTURE_TODAY, USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, byFlight, fixtureItem, fixtureUuid, FIXTURE_TODAY, TRAVELERS, USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { buildDemoTrip, EMPTY_TRIP, PACKED_TRIP, SPARSE_TRIP } from "@/fixtures/demo-trips";
-import { runChecks, byImportance } from "@/domain/checks/checks";
+import { allFindings, runChecks, byImportance } from "@/domain/checks/checks";
+import { personalView } from "@/domain/people/personal";
 import { buildDeadlineLines, withDone } from "@/domain/deadlines/deadlines";
 import { fromLocal, instantMs } from "@/domain/time/format";
 import { buildTripGrid, dayStrip } from "@/domain/timeline/trip-grid";
@@ -104,6 +105,73 @@ describe("a one-way train out of Hong Kong on Dec 12 (WP-120)", () => {
     const without = bubbleLinks({ ...buildFixtureTrip(), items: [...buildFixtureTrip().items, oneWay] });
     expect(without.links["gap:2026-12-12:Hong Kong"]).toBe(present(without.anchorOf("Nothing booked to get from Shenzhen to Hong Kong on Dec 13.")));
     expect(without.links["gap:2026-12-10:Hong Kong"]).toBe(present(without.anchorOf("Nothing booked to get from Shenzhen to Hong Kong on Dec 10.")));
+  });
+});
+
+describe("a car to Hong Kong that leaves after the Dec 10 check-in (WP-126)", () => {
+  const jacob: Requester = { kind: "member", userId: USERS.jacob.id, homeZone: USERS.jacob.homeZone };
+  const car = (leaves: string, arrives: string, change: Partial<Item> = {}): Item => {
+    const base = fixtureItem(buildFixtureTrip(), byFlight("CX562"));
+    return {
+      ...base,
+      id: fixtureUuid(4, 1261),
+      type: "transfer",
+      title: "Car to Hong Kong",
+      flight: undefined,
+      location: null,
+      start: fromLocal(`2026-12-10T${leaves}`, "Asia/Shanghai"),
+      end: fromLocal(`2026-12-10T${arrives}`, "Asia/Hong_Kong"),
+      transfer: { mode: "car", fromPlace: { city: "Shenzhen" }, toPlace: { city: "Hong Kong" } },
+      travelerIds: [TRAVELERS.kenny, TRAVELERS.jacob],
+      booked: true,
+      status: "confirmed",
+      private: [],
+      deadlines: [],
+      ...change,
+    };
+  };
+  const withCar = (item: Item): TripAggregate => ({ ...buildFixtureTrip(), items: [...buildFixtureTrip().items, item] });
+  const screen = (agg: TripAggregate, requester: Requester) => {
+    const mine = personalView(projectTrip(agg, requester)).mine;
+    const open: OpenCheck[] = byImportance(allFindings(mine, { nowMs: FIXTURE_TODAY_MS })).map((f) => ({ ...f, anchor: anchorOf(mine.trip.id, f.key) }));
+    const grid = present(buildTripGrid(mine, now, sleepPlan(mine)));
+    const shown = withoutHiddenBubbles(grid, gridChecks(mine, grid, open, open).hidden);
+    return {
+      bubbles: shown.travel.flat().filter((t) => t.kind === "missing").map((t) => t.key),
+      lines: open.filter((f) => f.kind === "city_change_no_transport").map((f) => f.sentence),
+    };
+  };
+  const both = { bubbles: ["gap:2026-12-06:Shenzhen", "gap:2026-12-10:Hong Kong"], lines: ["Nothing booked to get from Hong Kong to Shenzhen on Dec 6.", "Nothing booked to get from Shenzhen to Hong Kong on Dec 10."] };
+  const dec6Only = { bubbles: ["gap:2026-12-06:Shenzhen"], lines: ["Nothing booked to get from Hong Kong to Shenzhen on Dec 6."] };
+
+  it("without it, both travellers see the Dec 10 line and its bubble", () => {
+    for (const r of [kenny, jacob]) expect(screen(buildFixtureTrip(), r)).toEqual(both);
+  });
+
+  it("4:00pm to 5:30pm after the 2:00pm check-in clears the line and the bubble, and adds no bubble back to Shenzhen", () => {
+    for (const r of [kenny, jacob]) expect(screen(withCar(car("16:00", "17:30")), r)).toEqual(dec6Only);
+  });
+
+  it("11:00am to 12:30pm still clears both", () => {
+    for (const r of [kenny, jacob]) expect(screen(withCar(car("11:00", "12:30")), r)).toEqual(dec6Only);
+  });
+
+  it("booked for Kenny only, it clears Jacob's line and bubble too", () => {
+    const agg = withCar(car("16:00", "17:30", { travelerIds: [TRAVELERS.kenny] }));
+    expect(screen(agg, kenny)).toEqual(dec6Only);
+    expect(screen(agg, jacob)).toEqual(dec6Only);
+  });
+
+  it("not booked and for Kenny only, it clears Kenny's but leaves Jacob's line and bubble", () => {
+    const agg = withCar(car("16:00", "17:30", { travelerIds: [TRAVELERS.kenny], booked: false }));
+    expect(screen(agg, kenny)).toEqual(dec6Only);
+    expect(screen(agg, jacob)).toEqual(both);
+  });
+
+  it("hidden from Jacob, it counts as no move for him, line and bubble alike", () => {
+    const agg = withCar(car("16:00", "17:30", { visibility: "only_me", visibleToUserIds: [], createdBy: USERS.kenny.id }));
+    expect(screen(agg, kenny)).toEqual(dec6Only);
+    expect(screen(agg, jacob)).toEqual(both);
   });
 });
 

@@ -10,8 +10,10 @@ import { cityAfter, cityBefore, itemCity } from "../time/days";
 import { differentCities, sameCity } from "../time/places";
 import { projectTrip, type VisibleItem } from "../visibility/project";
 import type { Item, Requester, TripAggregate } from "../types";
-import { wholeTripView } from "../people/personal";
-import { CHECK_KINDS, FLIGHT_EXIT_MS, liveFindings, runChecks, type CheckKind, type Finding } from "./checks";
+import { perspectives, wholeTripView } from "../people/personal";
+import { buildTripGrid, missingTransfers } from "../timeline/trip-grid";
+import { sleepPlan } from "../timeline/sleep-plan";
+import { CHECK_KINDS, cityChangeNoTransport, FLIGHT_EXIT_MS, liveFindings, runChecks, type CheckKind, type Finding } from "./checks";
 
 const OWNER: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: USERS.kenny.homeZone };
 const MINUTE = 60_000;
@@ -269,6 +271,36 @@ describe("warnings make sense (WP-98)", () => {
       );
     }, 20_000);
   });
+
+  it("the grid's stay-to-stay transfer bubbles are exactly the city change lines, pair and leg, for every perspective (WP-126)", () => {
+    let paired = 0;
+    fc.assert(
+      fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.nat(), (generated, viewer, keep) => {
+        const moves = generated.items.filter((i) => i.type === "flight" || i.type === "transfer");
+        const agg = { ...generated, items: generated.items.filter((i) => !moves.includes(i) || (keep >> moves.indexOf(i) % 30) % 2 === 1) };
+        for (const mine of perspectives(projectTrip(agg, viewer))) {
+          const gaps = missingTransfers(mine);
+          const between = gaps.flatMap((g) => (g.between ? [{ ...g, between: g.between }] : []));
+          const lines = cityChangeNoTransport(mine);
+          expect(between.map((g) => `${g.between.join(" ")} to ${g.to}`).sort()).toEqual(lines.map((f) => `${f.itemIds.join(" ")} to ${f.leg?.to}`).sort());
+          for (const g of between) {
+            const line = present(lines.find((f) => f.itemIds.join(" ") === g.between.join(" ")));
+            expect(line.sentence.startsWith(`Nothing booked to get from ${g.from} to ${g.to} on `), line.sentence).toBe(true);
+            expect(g.dayKey <= present(line.leg).dayKey, `${g.dayKey} after ${line.sentence}`).toBe(true);
+          }
+          paired += between.length;
+          const grid = buildTripGrid(mine, FIXTURE_TODAY_MS, sleepPlan(mine));
+          if (!grid) continue;
+          const days = new Set(grid.days.map((d) => d.key));
+          const bubbles = grid.travel.flat().filter((t) => t.kind === "missing").map((t) => t.key);
+          expect(new Set(bubbles).size).toBe(bubbles.length);
+          expect(new Set(bubbles)).toEqual(new Set(gaps.filter((g) => days.has(g.dayKey)).map((g) => `gap:${g.dayKey}:${g.to}`)));
+        }
+      }),
+      fcParams(100),
+    );
+    expect(paired, "no generated case had a stay-to-stay bubble").toBeGreaterThan(0);
+  }, 30_000);
 
   describe("metamorphic: back-to-back bookings at one hotel (WP-121)", () => {
     it("splitting a stay into two bookings at the same hotel on a middle day never asks a member about hours with no room between them", () => {
