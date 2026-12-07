@@ -13,7 +13,7 @@ export function TravelTipsSection({ tipsOn, kindsOff }: { tipsOn: boolean; kinds
   return (
     <section id="travel-smarts" className={styles.section}>
       <h2 className={pageStyles.sectionTitle}>Travel smarts</h2>
-      <p>Small suggestions under your flights and stays, like when to leave for the airport. They only show to people who can edit a trip.</p>
+      <p>Small suggestions under your flights and stays, like when to leave for the airport. People who can edit a trip get them all. On a trip you can only view, you get the back-to-back bookings tip when you are on both bookings. These switches apply to all your trips.</p>
       <form action={action} className={styles.stack}>
         <label className={styles.choice}>
           <input type="checkbox" role="switch" name="tipsOn" checked={on} aria-checked={on} onChange={(e) => setOn(e.currentTarget.checked)} /> Travel tips

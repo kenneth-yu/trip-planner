@@ -24,6 +24,14 @@ describe("the Travel tips section of the account page", () => {
     expect(html).not.toContain("Plans right after a long flight");
   });
 
+  it("says who gets tips, including a viewer on both back-to-back bookings, and that the switches cover every trip (WP-122)", () => {
+    const html = render(true, []);
+    expect(html).not.toContain("only show to people who can edit");
+    expect(html).toContain("People who can edit a trip get them all.");
+    expect(html).toContain("On a trip you can only view, you get the back-to-back bookings tip when you are on both bookings.");
+    expect(html).toContain("These switches apply to all your trips.");
+  });
+
   it("reflects what is saved", () => {
     const html = render(false, ["bags"]);
     expect(html).not.toMatch(/name="tipsOn"[^>]*checked/);

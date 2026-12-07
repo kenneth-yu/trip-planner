@@ -5,6 +5,11 @@ import { loadTipPreferences, saveTipPreferences } from "@/server/services/prefer
 import { testContext } from "@/server/testing";
 import type { ServiceContext } from "@/server/services/context";
 import { saveTravelTipsAction, type TravelTipsState } from "./travel-tips-actions";
+import { TRIP_ID } from "@/fixtures/december-trip";
+import { personalView } from "@/domain/people/personal";
+import { getTripView } from "@/server/services/trip-service";
+import { hideTipKindAccountWide, loadTipsForPage } from "@/server/services/smarts-service";
+import { firstBooking, mom, MOM, nextBooking, SAME_ROOM_LINE, sameRoomWorld } from "@/server/same-room-testing";
 
 const world = vi.hoisted(() => {
   const state: { ctx: ServiceContext | null; user: { id: string } | null } = { ctx: null, user: null };
@@ -64,5 +69,20 @@ describe("saving the Travel smarts section", () => {
     world.user = null;
     await expect(saveTravelTipsAction(idle, form([["tipsOn", "on"]]))).rejects.toThrow("redirect:/sign-in");
     expect(await loadTipPreferences(present(world.ctx), USERS.kenny.id)).toMatchObject({ tipsOn: true, kindsOff: [] });
+  });
+});
+
+describe("a viewer turns the back-to-back bookings tip back on in Account (WP-122)", () => {
+  it("after Hide tips like this on the trip, ticking the kind on Account brings the tip back", async () => {
+    const w = await sameRoomWorld([firstBooking(), nextBooking()]);
+    world.ctx = w.ctx;
+    world.user = { id: MOM.id };
+    const lines = async () => (await loadTipsForPage(w.ctx, personalView(await getTripView(w.ctx, TRIP_ID, mom)).mine, mom)).tips.map((tip) => tip.line);
+    expect(await lines()).toEqual([SAME_ROOM_LINE]);
+    await hideTipKindAccountWide(w.ctx, await getTripView(w.ctx, TRIP_ID, mom), mom, "same_room");
+    expect(await lines()).toEqual([]);
+    expect(await saveTravelTipsAction(idle, form([["tipsOn", "on"], ["kind", "airport"], ["kind", "bags"], ["kind", "sleep"], ["kind", "same_room"]]))).toEqual({ status: "saved" });
+    expect((await loadTipPreferences(w.ctx, MOM.id)).kindsOff).toEqual([]);
+    expect(await lines()).toEqual([SAME_ROOM_LINE]);
   });
 });
