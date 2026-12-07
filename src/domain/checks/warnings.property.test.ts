@@ -191,6 +191,38 @@ describe("warnings make sense (WP-98)", () => {
         fcParams(120),
       );
     }, 20_000);
+
+    it("a one-way move out of a stay's city never makes the line name that stay's covered change; it names the way back (WP-120)", () => {
+      const lineFrom = (agg: TripAggregate, viewer: Requester, stayId: string) =>
+        runChecks(projectTrip(agg, viewer), { nowMs: FIXTURE_TODAY_MS }).find((f) => f.kind === "city_change_no_transport" && f.itemIds[0] === stayId)?.sentence;
+      fc.assert(
+        fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.nat(), (agg, viewer, pick) => {
+          const stays = projectTrip(agg, viewer).items.filter((i) => i.type === "stay" && itemCity(i) !== null && instantMs(i.end) - instantMs(i.start) > 4 * HOUR);
+          const covered = stays.filter((s) => lineFrom(agg, viewer, s.id) === undefined);
+          fc.pre(covered.length > 0);
+          const visibleStay = covered[pick % covered.length];
+          const city = present(itemCity(visibleStay));
+          const stay = present(agg.items.find((i) => i.id === visibleStay.id));
+          const time = (ms: number) => ({ at: new Date(instantMs(stay.start) + ms).toISOString(), zone: stay.start.zone });
+          const away: Item = {
+            ...stay,
+            id: "00000000-0000-4000-8400-000000009903",
+            type: "transfer",
+            title: "Train to Guangzhou",
+            start: time(HOUR + 17 * MINUTE),
+            end: time(2 * HOUR + 17 * MINUTE),
+            stay: undefined,
+            location: null,
+            transfer: { mode: "train", fromPlace: { city }, toPlace: { city: "Guangzhou" } },
+            deadlines: [],
+            private: [],
+          };
+          const line = lineFrom({ ...agg, items: [...agg.items, away] }, viewer, stay.id);
+          if (line !== undefined) expect(line.startsWith(`Nothing booked to get from Guangzhou to ${city} on `), line).toBe(true);
+        }),
+        fcParams(120),
+      );
+    }, 20_000);
   });
 
   describe("metamorphic: back-to-back bookings at one hotel (WP-121)", () => {

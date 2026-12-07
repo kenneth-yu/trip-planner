@@ -257,6 +257,48 @@ describe("an unreadable arrival from the next stay's city, off the moving day, l
   });
 });
 
+describe("the line names the leg that is really open (WP-120)", () => {
+  const HONG_KONG = "Asia/Hong_Kong";
+  const HONG_KONG_TO_SHENZHEN = "Nothing booked to get from Hong Kong to Shenzhen on Dec 6.";
+  const WAY_BACK = "Nothing booked to get from Shenzhen to Hong Kong on Dec 13.";
+  const oneWay = () => train("Hong Kong", "Shenzhen", "2026-12-12T10:00", "2026-12-12T11:00", HONG_KONG);
+  const dec6Train = () => train("Hong Kong", "Shenzhen", "2026-12-06T12:00", "2026-12-06T12:45", HONG_KONG);
+  const onDec13 = (agg: TripAggregate, user: keyof typeof USERS = "kenny") => findings(agg, user).filter((f) => f.kind === "city_change_no_transport" && f.sentence.endsWith("on Dec 13."));
+
+  it("a one-way train from Hong Kong to Shenzhen on Dec 12 names the way back, not the booked Dec 13 flight to Tokyo", () => {
+    const agg = withItems(buildFixtureTrip(), oneWay());
+    expect(cityChanges(agg)).toEqual([HONG_KONG_TO_SHENZHEN, SHENZHEN_TO_HONG_KONG, WAY_BACK]);
+    expect(cityChanges(agg).some((s) => s.includes("Tokyo"))).toBe(false);
+    const [line] = onDec13(agg);
+    expect(line.question).toBe("How are you getting to Hong Kong?");
+    expect(JSON.stringify(line.actions)).not.toContain("Tokyo");
+  });
+
+  it("with two gaps, one booked and one open, only the open one is named", () => {
+    expect(cityChanges(withItems(buildFixtureTrip(), directTrain()))).toEqual([HONG_KONG_TO_SHENZHEN]);
+    expect(cityChanges(withItems(buildFixtureTrip(), directTrain(), oneWay()))).toEqual([HONG_KONG_TO_SHENZHEN, WAY_BACK]);
+  });
+
+  it("a round trip with every leg booked has no line, with or without a booked day trip to Shenzhen and back on Dec 12", () => {
+    const back = train("Shenzhen", "Hong Kong", "2026-12-12T18:00", "2026-12-12T19:00");
+    expect(cityChanges(withItems(buildFixtureTrip(), dec6Train(), directTrain()))).toEqual([]);
+    expect(cityChanges(withItems(buildFixtureTrip(), dec6Train(), directTrain(), oneWay(), back))).toEqual([]);
+  });
+
+  it("a one-way train hidden from the viewer is the same as no train, and Shenzhen is not named on Dec 13", () => {
+    const hidden = { ...oneWay(), visibility: "specific" as const, visibleToUserIds: [USERS.kenny.id] };
+    expect(sentences(withItems(buildFixtureTrip(), hidden), "jacob")).toEqual(sentences(buildFixtureTrip(), "jacob"));
+    expect(onDec13(withItems(buildFixtureTrip(), hidden), "jacob")).toEqual([]);
+    expect(cityChanges(withItems(buildFixtureTrip(), hidden), "kenny")).toContain(WAY_BACK);
+  });
+
+  it("a trip that ends at a stay with no move out and no flight home invents no leg", () => {
+    const agg = buildFixtureTrip();
+    agg.items = agg.items.filter((i) => i.flight?.flightNumber !== "NH148");
+    expect(cityChanges(agg)).toEqual(cityChanges(buildFixtureTrip()));
+  });
+});
+
 describe("the way back from anywhere, for your moves and for others' (WP-116 round 5)", () => {
   const HONG_KONG = "Asia/Hong_Kong";
   const dayTripBackToLoWu = (change: Partial<Item> = {}) => [

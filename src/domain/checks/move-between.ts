@@ -48,15 +48,25 @@ function whereAfterUnreadable(leg: Leg, here: string | null, stays: Stays): stri
   return sameCity(here, stays.to) && !onMovingDay(stays, leg) ? null : here;
 }
 
-function arrivesForStay(legs: Leg[], stays: Stays, follows: (leg: Leg) => boolean): boolean {
-  let here: string | null = stays.from;
-  for (const leg of legs) {
-    if (leg.startMs >= stays.checkInMs && sameCity(leg.from, stays.to)) break;
-    const leavesHere = sameCity(leg.from, here ?? stays.from);
-    if (leavesHere && (follows(leg) || leg.to === null)) here = leg.to ?? whereAfterUnreadable(leg, here, stays);
-  }
-  return sameCity(here, stays.to);
+interface Followed {
+  here: string | null;
+  after: Leg[];
 }
+
+function follow(legs: Leg[], stays: Stays, follows: (leg: Leg) => boolean): Followed {
+  let here: string | null = stays.from;
+  let next = 0;
+  for (const [at, leg] of legs.entries()) {
+    if (leg.startMs >= stays.checkInMs && sameCity(leg.from, stays.to)) return { here, after: legs.slice(next, at) };
+    const leavesHere = sameCity(leg.from, here ?? stays.from);
+    if (!leavesHere || !(follows(leg) || leg.to === null)) continue;
+    here = leg.to ?? whereAfterUnreadable(leg, here, stays);
+    next = at + 1;
+  }
+  return { here, after: legs.slice(next) };
+}
+
+const arrivesForStay = (legs: Leg[], stays: Stays, follows: (leg: Leg) => boolean) => sameCity(follow(legs, stays, follows).here, stays.to);
 
 const directBetween = (stays: Stays) => (leg: Leg) =>
   (sameCity(leg.from, stays.from) && sameCity(leg.to, stays.to)) || (sameCity(leg.from, stays.to) && sameCity(leg.to, stays.from));
@@ -67,17 +77,36 @@ const mayConnect = (stays: Stays) => (leg: Leg) =>
   (leg.to === null || sameCity(leg.to, stays.to)) &&
   onMovingDay(stays, leg);
 
-export function moveBetweenStays(
-  view: Pick<PersonalTripView, "items" | "notYours">,
-  a: VisibleItem,
-  b: VisibleItem,
-  look: Lookups = direct,
-  window: MoveWindow = staysWindow(a, b, look),
-): boolean {
+export interface OpenLeg {
+  from: string;
+  to: string;
+}
+
+type MoveView = Pick<PersonalTripView, "items" | "notYours">;
+
+function staysOf(a: VisibleItem, b: VisibleItem, look: Lookups): Stays | null {
   const [from, to] = [itemCity(a, look), itemCity(b, look)];
-  if (from === null || to === null) return false;
-  const stays: Stays = { from, to, checkInMs: look.ms(b.start), movingDay: movingDay(a, b, look) };
-  const yours = legsIn(view.items.filter(isMove), window, look);
+  return from === null || to === null ? null : { from, to, checkInMs: look.ms(b.start), movingDay: movingDay(a, b, look) };
+}
+
+const yourLegs = (view: MoveView, window: MoveWindow, look: Lookups) => legsIn(view.items.filter(isMove), window, look);
+
+function connected(view: MoveView, stays: Stays, window: MoveWindow, look: Lookups): boolean {
+  const yours = yourLegs(view, window, look);
   const forOthers = legsIn(view.notYours.filter((m) => isMove(m) && m.booked && m.status === "confirmed"), window, look);
   return arrivesForStay(yours, stays, () => true) || yours.some(mayConnect(stays)) || arrivesForStay(forOthers, stays, directBetween(stays));
+}
+
+export function moveBetweenStays(view: MoveView, a: VisibleItem, b: VisibleItem, look: Lookups = direct, window: MoveWindow = staysWindow(a, b, look)): boolean {
+  const stays = staysOf(a, b, look);
+  return stays !== null && connected(view, stays, window, look);
+}
+
+export function openLeg(view: MoveView, a: VisibleItem, b: VisibleItem, look: Lookups = direct): OpenLeg | null {
+  const stays = staysOf(a, b, look);
+  const window = staysWindow(a, b, look);
+  if (stays === null || connected(view, stays, window, look)) return null;
+  const { here, after } = follow(yourLegs(view, window, look), stays, () => true);
+  const wayOnBooked = here !== null && !sameCity(here, stays.from) && arrivesForStay(after, stays, () => true);
+  return wayOnBooked ? { from: here, to: stays.from } : { from: stays.from, to: stays.to };
 }

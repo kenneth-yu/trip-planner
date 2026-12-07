@@ -8,7 +8,7 @@ import { sameBookingSignal } from "../import/matching";
 import { sharesTraveler } from "../people/share";
 import { USUAL_CHECK_OUT } from "../timeline/travel-times";
 import { airportByCode, airportShortName, differentCities, sameCity } from "../time/places";
-import { gapWindow, moveBetweenStays } from "./move-between";
+import { gapWindow, moveBetweenStays, openLeg } from "./move-between";
 import { smartChecks } from "../smarts";
 import {
   airportSwitchActions,
@@ -323,8 +323,10 @@ export function cityChangeNoTransport(view: PersonalTripView): Finding[] {
   const out: Finding[] = [];
   for (let i = 1; i < stays.length; i++) {
     const [prev, next] = [stays[i - 1], stays[i]];
-    const [from, to] = [itemCity(prev, look), itemCity(next, look)];
-    if (!from || !to || sameCity(from, to) || moveBetweenStays(view, prev, next, look)) continue;
+    if (sameCity(itemCity(prev, look), itemCity(next, look))) continue;
+    const open = openLeg(view, prev, next, look);
+    if (!open) continue;
+    const { from, to } = open;
     out.push({
       key: findingKey("city_change_no_transport", [prev, next]),
       kind: "city_change_no_transport",
