@@ -6,13 +6,14 @@ import { present } from "@/testing/present";
 import { buildFixtureTrip, FIXTURE_TODAY_MS, USERS } from "@/fixtures/december-trip";
 import { DateTime } from "../time/luxon";
 import { formatShortDate, instantMs, localDateKey, toLocal } from "../time/format";
-import { cityAfter, cityBefore, itemCity } from "../time/days";
+import { cityAfter, cityBefore, isMove, itemCity, moveEnds } from "../time/days";
 import { differentCities, sameCity } from "../time/places";
 import { projectTrip, type VisibleItem } from "../visibility/project";
 import type { Item, Requester, TripAggregate } from "../types";
-import { perspectives, wholeTripView } from "../people/personal";
-import { buildTripGrid, missingTransfers } from "../timeline/trip-grid";
+import { perspectives, personalView, wholeTripView, type PersonalTripView } from "../people/personal";
+import { buildTripGrid, edgeGaps, leavesLastStayMs, missingTransfers, stayChangeGaps } from "../timeline/trip-grid";
 import { sleepPlan } from "../timeline/sleep-plan";
+import { cityStays } from "./move-between";
 import { CHECK_KINDS, cityChangeNoTransport, FLIGHT_EXIT_MS, liveFindings, runChecks, type CheckKind, type Finding } from "./checks";
 
 const OWNER: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: USERS.kenny.homeZone };
@@ -272,35 +273,90 @@ describe("warnings make sense (WP-98)", () => {
     }, 20_000);
   });
 
-  it("the grid's stay-to-stay transfer bubbles are exactly the city change lines, pair and leg, for every perspective (WP-126)", () => {
-    let paired = 0;
-    fc.assert(
-      fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.nat(), (generated, viewer, keep) => {
-        const moves = generated.items.filter((i) => i.type === "flight" || i.type === "transfer");
-        const agg = { ...generated, items: generated.items.filter((i) => !moves.includes(i) || (keep >> moves.indexOf(i) % 30) % 2 === 1) };
-        for (const mine of perspectives(projectTrip(agg, viewer))) {
-          const gaps = missingTransfers(mine);
-          const between = gaps.flatMap((g) => (g.between ? [{ ...g, between: g.between }] : []));
-          const lines = cityChangeNoTransport(mine);
-          expect(between.map((g) => `${g.between.join(" ")} to ${g.to}`).sort()).toEqual(lines.map((f) => `${f.itemIds.join(" ")} to ${f.leg?.to}`).sort());
-          for (const g of between) {
-            const line = present(lines.find((f) => f.itemIds.join(" ") === g.between.join(" ")));
-            expect(line.sentence.startsWith(`Nothing booked to get from ${g.from} to ${g.to} on `), line.sentence).toBe(true);
-            expect(g.dayKey <= present(line.leg).dayKey, `${g.dayKey} after ${line.sentence}`).toBe(true);
+  describe("the grid follows the city change check (WP-126)", () => {
+    const isMoveItem = (i: Pick<Item, "type">) => i.type === "flight" || i.type === "transfer";
+    const bubblesOf = (mine: PersonalTripView) => {
+      const grid = buildTripGrid(mine, FIXTURE_TODAY_MS, sleepPlan(mine));
+      return grid ? grid.travel.flat().filter((t) => t.kind === "missing").map((t) => t.key) : [];
+    };
+    const directLegs = (mine: Pick<PersonalTripView, "items">) => {
+      const stays = cityStays(mine.items);
+      return stays.slice(1).flatMap((next, at) => {
+        const prev = present(stays[at]);
+        return mine.items.filter((m) => isMove(m) && sameCity(moveEnds(m).from, itemCity(prev)) && sameCity(moveEnds(m).to, itemCity(next))).map((move) => ({ prev, next, move }));
+      });
+    };
+
+    it("its stay-to-stay bubbles are the city change lines, and its walk bubbles never read a move between the first stay and leaving the last, for every perspective", () => {
+      let paired = 0;
+      let afterCheckIn = 0;
+      fc.assert(
+        fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.constantFrom(false, false, true), fc.nat(), (shaped, viewer, all, keep) => {
+          const lateBy = new Map(
+            directLegs(projectTrip(shaped, viewer)).flatMap(({ next, move }, at) => {
+              const shift = instantMs(next.start) + HOUR - instantMs(move.start);
+              return (at + keep) % 2 === 0 && shift > 0 && instantMs(move.end) + shift <= instantMs(next.end) ? [[move.id, shift] as const] : [];
+            }),
+          );
+          const generated = { ...shaped, items: shaped.items.map((i) => (lateBy.has(i.id) ? { ...i, start: shifted(i.start, lateBy.get(i.id) ?? 0), end: shifted(i.end, lateBy.get(i.id) ?? 0) } : i)) };
+          const moves = generated.items.filter(isMoveItem);
+          const dropped = moves[keep % Math.max(1, moves.length)];
+          const agg = all ? generated : { ...generated, items: generated.items.filter((i) => i !== dropped) };
+          for (const mine of perspectives(projectTrip(agg, viewer))) {
+            const changes = stayChangeGaps(mine);
+            const lines = cityChangeNoTransport(mine);
+            expect(changes.map((g) => g.to)).toEqual(lines.map((f) => f.leg?.to));
+            changes.forEach((g, at) => {
+              const line = present(lines[at]);
+              expect(line.sentence.startsWith(`Nothing booked to get from ${g.from} to ${g.to} on `), line.sentence).toBe(true);
+              expect(g.dayKey <= present(line.leg).dayKey, `${g.dayKey} after ${line.sentence}`).toBe(true);
+            });
+            paired += changes.length;
+            afterCheckIn += directLegs(mine).filter(({ next, move }) => instantMs(move.start) >= instantMs(next.start) && instantMs(move.end) <= instantMs(next.end)).length;
+            const stays = cityStays(mine.items);
+            const last = stays.at(-1);
+            if (last) {
+              const [firstMs, leavesMs] = [instantMs(present(stays[0]).start), leavesLastStayMs(mine.items, last)];
+              const inside = (i: VisibleItem) => isMove(i) && instantMs(i.start) > firstMs && instantMs(i.start) < leavesMs;
+              expect(edgeGaps({ ...mine, items: mine.items.filter((i) => !inside(i)) }), "a walk bubble depends on a move inside the paired stays").toEqual(edgeGaps(mine));
+            }
+            const grid = buildTripGrid(mine, FIXTURE_TODAY_MS, sleepPlan(mine));
+            if (!grid) continue;
+            const days = new Set(grid.days.map((d) => d.key));
+            const bubbles = bubblesOf(mine);
+            expect(new Set(bubbles).size, "travelOn merges gaps to one city on one day, so keys are unique by that merge").toBe(bubbles.length);
+            expect(new Set(bubbles)).toEqual(new Set(missingTransfers(mine).filter((g) => days.has(g.dayKey)).map((g) => `gap:${g.dayKey}:${g.to}`)));
           }
-          paired += between.length;
-          const grid = buildTripGrid(mine, FIXTURE_TODAY_MS, sleepPlan(mine));
-          if (!grid) continue;
-          const days = new Set(grid.days.map((d) => d.key));
-          const bubbles = grid.travel.flat().filter((t) => t.kind === "missing").map((t) => t.key);
-          expect(new Set(bubbles).size).toBe(bubbles.length);
-          expect(new Set(bubbles)).toEqual(new Set(gaps.filter((g) => days.has(g.dayKey)).map((g) => `gap:${g.dayKey}:${g.to}`)));
-        }
-      }),
-      fcParams(100),
-    );
-    expect(paired, "no generated case had a stay-to-stay bubble").toBeGreaterThan(0);
-  }, 30_000);
+        }),
+        fcParams(200),
+      );
+      expect(paired, "no generated case had a stay-to-stay bubble").toBeGreaterThan(0);
+      expect(afterCheckIn, "no generated case had a move that leaves after the next check-in").toBeGreaterThan(0);
+    }, 30_000);
+
+    it("moving a covering move later, past the next check-in but inside the next stay, never adds a bubble", () => {
+      let moved = 0;
+      fc.assert(
+        fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.nat(), fc.integer({ min: 0, max: 240 }), (agg, viewer, pick, minutes) => {
+          const mine = personalView(projectTrip(agg, viewer)).mine;
+          const covering = directLegs(mine).filter(({ prev, next, move }) => instantMs(move.start) >= instantMs(prev.start) && instantMs(move.end) <= instantMs(next.start));
+          fc.pre(covering.length > 0);
+          const { next, move } = present(covering[pick % covering.length]);
+          const shift = instantMs(next.start) + minutes * MINUTE - instantMs(move.start);
+          const endMs = instantMs(move.end) + shift;
+          fc.pre(endMs <= instantMs(next.end));
+          fc.pre(!mine.items.some((o) => o.id !== move.id && isMove(o) && instantMs(o.start) >= instantMs(move.start) && instantMs(o.start) <= endMs));
+          const later = { ...agg, items: agg.items.map((i) => (i.id === move.id ? { ...i, start: shifted(i.start, shift), end: shifted(i.end, shift) } : i)) };
+          const before = new Set(bubblesOf(mine));
+          const after = bubblesOf(personalView(projectTrip(later, viewer)).mine);
+          expect(after.filter((b) => !before.has(b))).toEqual([]);
+          moved += 1;
+        }),
+        fcParams(120),
+      );
+      expect(moved, "no generated case had a covering move to move").toBeGreaterThan(0);
+    }, 30_000);
+  });
 
   describe("metamorphic: back-to-back bookings at one hotel (WP-121)", () => {
     it("splitting a stay into two bookings at the same hotel on a middle day never asks a member about hours with no room between them", () => {

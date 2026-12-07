@@ -205,20 +205,17 @@ export interface TransferGap {
   dayKey: string;
   from: string;
   to: string;
-  between: [string, string] | null;
 }
 
 export type GridMoves = Pick<TripView, "items"> & { notYours?: VisibleItem[] };
 
-type Whereabout = { city: string; since: VisibleItem } | null;
-
-function walkGaps(anchors: VisibleItem[], start: Whereabout, look: Lookups): TransferGap[] {
+function walkGaps(anchors: VisibleItem[], look: Lookups): TransferGap[] {
   const out: TransferGap[] = [];
-  let current = start;
+  let current: { city: string; since: VisibleItem } | null = null;
   for (const item of anchors) {
     const startsIn = cityBefore(item, look);
     if (current && startsIn && differentCities(startsIn, current.city)) {
-      out.push({ dayKey: look.dateKey(current.since.end), from: current.city, to: startsIn, between: null });
+      out.push({ dayKey: look.dateKey(current.since.end), from: current.city, to: startsIn });
     }
     const endsIn = cityAfter(item, look);
     if (endsIn) current = { city: endsIn, since: item };
@@ -229,26 +226,41 @@ function walkGaps(anchors: VisibleItem[], start: Whereabout, look: Lookups): Tra
 function changeGap({ before, after, leg }: OpenChange, look: Lookups): TransferGap {
   const opens = look.dateKey(leg.via ? leg.via.end : before.end);
   const due = look.dateKey(leg.by ?? after.start);
-  return { dayKey: opens < due ? opens : due, from: leg.from, to: leg.to, between: [before.id, after.id] };
+  return { dayKey: opens < due ? opens : due, from: leg.from, to: leg.to };
 }
 
-function leavesLast(view: GridMoves, last: VisibleItem, city: string, look: Lookups): number {
+export function leavesLastStayMs(items: VisibleItem[], last: VisibleItem, look: Lookups = direct): number {
   const checkInMs = look.ms(last.start);
-  const departures = view.items.filter((m) => isMove(m) && look.ms(m.start) >= checkInMs && sameCity(moveEnds(m, look).from, city)).map((m) => look.ms(m.start));
+  const city = itemCity(last, look);
+  const departures = items.filter((m) => isMove(m) && look.ms(m.start) >= checkInMs && sameCity(moveEnds(m, look).from, city)).map((m) => look.ms(m.start));
   return Math.min(look.ms(last.end), ...departures);
 }
 
-export function missingTransfers(view: GridMoves, look: Lookups = direct): TransferGap[] {
+export interface EdgeGaps {
+  opening: TransferGap[];
+  closing: TransferGap[];
+}
+
+export function edgeGaps(view: GridMoves, look: Lookups = direct): EdgeGaps {
   const anchors = view.items.filter((i) => isConfirmed(i) && (i.type === "stay" || i.type === "flight" || i.type === "transfer")).sort(byStartWith(look));
   const stays = cityStays(view.items, look);
-  const [first, last] = [stays[0], stays.at(-1)];
-  const lastCity = last ? itemCity(last, look) : null;
-  if (!first || !last || lastCity === null) return walkGaps(anchors, null, look);
-  const opening = walkGaps(anchors.filter((i) => look.ms(i.start) <= look.ms(first.start)), null, look);
-  const changes = openChanges({ items: view.items, notYours: view.notYours ?? [] }, look).map((c) => changeGap(c, look));
-  const fromMs = leavesLast(view, last, lastCity, look);
-  const closing = walkGaps(anchors.filter((i) => i !== last && look.ms(i.start) >= fromMs), { city: lastCity, since: last }, look);
-  return [...opening, ...changes, ...closing];
+  const last = stays.at(-1);
+  if (!last) return { opening: walkGaps(anchors, look), closing: [] };
+  const firstMs = Math.min(...stays.map((s) => look.ms(s.start)));
+  const fromMs = leavesLastStayMs(view.items, last, look);
+  return {
+    opening: walkGaps(anchors.filter((i) => look.ms(i.start) <= firstMs), look),
+    closing: walkGaps([last, ...anchors.filter((i) => i !== last && look.ms(i.start) >= fromMs)], look),
+  };
+}
+
+export function stayChangeGaps(view: GridMoves, look: Lookups = direct): TransferGap[] {
+  return openChanges({ items: view.items, notYours: view.notYours ?? [] }, look).map((c) => changeGap(c, look));
+}
+
+export function missingTransfers(view: GridMoves, look: Lookups = direct): TransferGap[] {
+  const { opening, closing } = edgeGaps(view, look);
+  return [...opening, ...stayChangeGaps(view, look), ...closing];
 }
 
 function clockParts(item: VisibleItem): { short: string; words: string } | null {
