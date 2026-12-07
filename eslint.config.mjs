@@ -72,6 +72,11 @@ const domainPatterns = [
   { group: ["next", "next/*", "drizzle-orm", "drizzle-orm/*", "pg", "@electric-sql/*", "node:*", "react", "react-dom"], message: "src/domain does no I/O and knows no framework. Do the I/O in a service and pass the result in. See docs/ARCHITECTURE.md, Layers." },
 ];
 
+const timeNeverImportsImport = {
+  group: ["**/import", "**/import/**", "**/server/import-trip"],
+  message: "src/domain/time must not import the import layer (src/domain/import, src/server/import). Import depends on time, never the other way round. Move the shared helper into src/domain/time or a neutral module, and test import behaviour under src/domain/import. See docs/ARCHITECTURE.md, Layers.",
+};
+
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -184,8 +189,12 @@ export default defineConfig([
     rules: { "no-restricted-imports": ["error", { paths: [luxonPath, postalMimeOnlyInEml], patterns: domainPatterns }] },
   },
   {
+    files: ["src/domain/time/**"],
+    rules: { "no-restricted-imports": ["error", { paths: [luxonPath, icalOnlyInIcs, postalMimeOnlyInEml], patterns: [timeNeverImportsImport, ...domainPatterns, icalSubpaths] }] },
+  },
+  {
     files: ["src/domain/time/luxon.ts"],
-    rules: { "no-restricted-imports": ["error", { paths: [icalOnlyInIcs, postalMimeOnlyInEml], patterns: [icalSubpaths] }] },
+    rules: { "no-restricted-imports": ["error", { paths: [icalOnlyInIcs, postalMimeOnlyInEml], patterns: [timeNeverImportsImport, icalSubpaths] }] },
   },
   {
     files: ["src/server/**"],

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildFixtureTrip, byFlight, byTitle, fixtureItem, TRAVELERS } from "@/fixtures/december-trip";
+import { localTimeFlag } from "../time/local-time";
 import { inputToProposal, InputProblem } from "./quick-add";
 
 const trip = buildFixtureTrip();
@@ -71,5 +72,35 @@ describe("quick add input", () => {
 
   it("rejects malformed times instead of reading them loosely", () => {
     expect(() => inputToProposal({ type: "plan", title: "Dinner", city: "Tokyo", startLocal: "Dec 5 7pm", endLocal: "2026-12-05T21:00" }, travelers, places)).toThrow();
+  });
+});
+
+describe("quick add input at local times that are ambiguous or do not exist", () => {
+  it("flags a flight that departs in the repeated hour instead of choosing silently", () => {
+    const p = inputToProposal(
+      { type: "flight", flightNumber: "UA 1", fromAirport: "JFK", toAirport: "ORD", departLocal: "2026-11-01T01:30", arriveLocal: "2026-11-01T04:10" },
+      travelers,
+      places,
+    );
+    expect(p.status).toBe("needs_review");
+    expect(p.problems).toEqual([localTimeFlag("repeats", "2026-11-01T01:30", "Departure at")]);
+    expect(p.problems[0]).toContain("happens twice");
+  });
+
+  it("flags a stay whose check in time does not exist, and leaves ordinary bookings clean", () => {
+    const skipped = inputToProposal(
+      { type: "stay", name: "Hotel Kikyo Asakusa", city: "New York", checkInDate: "2027-03-14", checkInTime: "02:30", checkOutDate: "2027-03-16" },
+      travelers,
+      places,
+    );
+    expect(skipped.status).toBe("needs_review");
+    expect(skipped.problems.join(" ")).toContain("does not exist");
+    const clean = inputToProposal(
+      { type: "flight", flightNumber: "NH 147", fromAirport: "JFK", toAirport: "HND", departLocal: "2026-12-01T00:55", arriveLocal: "2026-12-02T05:25" },
+      travelers,
+      places,
+    );
+    expect(clean.status).toBe("confirmed");
+    expect(clean.problems).toEqual([]);
   });
 });
