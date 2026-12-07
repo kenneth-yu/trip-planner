@@ -1,9 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { buildFixtureTrip, byFlight, fixtureItem, fixtureUuid, FIXTURE_TODAY_MS, TRAVELERS, USERS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, byFlight, fixtureItem, fixtureUuid, FIXTURE_TODAY_MS, TRAVELERS, TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
-import { tripScreens } from "@/testing/night-invariants";
+import { tripScreens, visitorScreens } from "@/testing/night-invariants";
 import { TripGridView } from "./trip-grid";
 import { allFindings } from "@/domain/checks/checks";
 import { personalView } from "@/domain/people/personal";
@@ -38,14 +38,22 @@ function withCar(change: Partial<Item> = {}): TripAggregate {
   return { ...agg, items: [...agg.items, car] };
 }
 
-function seen(agg: TripAggregate, user: "kenny" | "jacob") {
-  const view = projectTrip(agg, as(user));
-  const { grid, overview } = tripScreens(view, FIXTURE_TODAY_MS);
+const VISITOR: Requester = { kind: "link", homeZone: "America/New_York" };
+const MOM: Requester = { kind: "member", userId: "user-mom", homeZone: "America/New_York" };
+
+function withMom(agg: TripAggregate): TripAggregate {
+  return { ...agg, memberships: [...agg.memberships, { tripId: TRIP_ID, userId: "user-mom", role: "viewer" }] };
+}
+
+function seen(agg: TripAggregate, who: "kenny" | "jacob" | Requester) {
+  const requester = typeof who === "string" ? as(who) : who;
+  const view = projectTrip(agg, requester);
+  const { grid, overview } = requester.kind === "link" ? visitorScreens(view, FIXTURE_TODAY_MS) : tripScreens(view, FIXTURE_TODAY_MS);
   const g = present(grid);
   const dec6 = g.days.findIndex((d) => d.key === "2026-12-06");
-  const lines = allFindings(personalView(view).mine, { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "city_change_no_transport").map((f) => f.sentence);
+  const lines = requester.kind === "link" ? [] : allFindings(personalView(view).mine, { nowMs: FIXTURE_TODAY_MS }).filter((f) => f.kind === "city_change_no_transport").map((f) => f.sentence);
   const markup = renderToStaticMarkup(createElement(TripGridView, { grid: g, dayHref: (k: string) => `/d/${k}`, itemHref: (id: string) => `/i/${id}`, selectedKey: null, checkHref: () => null }));
-  return { grid: g, cell: g.travel[dec6], row: present(overview).rows[dec6], lines, markup };
+  return { grid: g, cell: g.travel[dec6], row: overview?.rows[dec6] ?? null, lines, markup };
 }
 
 describe("a Not sure yet move that clears a bubble is drawn on the grid (WP-128)", () => {
@@ -55,8 +63,27 @@ describe("a Not sure yet move that clears a bubble is drawn on the grid (WP-128)
     expect(lines).not.toContain(LINE);
     const car = present(cell.find((t) => t.itemId === CAR));
     expect(car).toMatchObject({ kind: "transfer", title: "Car to Lychee Hotel Luohu", time: "11:30am, not sure yet", unsure: true, draft: true });
-    expect(row.line).toEqual({ kind: "transfer", text: "Car to Lychee Hotel Luohu 11:30am, not sure yet", clocks: null });
+    expect(present(row).line).toEqual({ kind: "transfer", text: "Car to Lychee Hotel Luohu 11:30am, not sure yet", clocks: null });
     expect(markup).toContain("Car to Lychee Hotel Luohu<small>11:30am, not sure yet</small>");
+    expect(markup).toContain('title="Car to Lychee Hotel Luohu, not sure yet. Not booked yet"');
+  });
+
+  it("a view link visitor sees a booked Not sure yet car drawn as not sure yet, and never an unbooked one", () => {
+    const booked = seen(withCar({ booked: true }), VISITOR);
+    expect(present(booked.cell.find((t) => t.itemId === CAR))).toMatchObject({ time: "11:30am, not sure yet", unsure: true });
+    expect(booked.markup).toContain('title="Car to Lychee Hotel Luohu, not sure yet"');
+    const unbooked = seen(withCar(), VISITOR);
+    expect(JSON.stringify(unbooked.grid)).not.toContain(CAR);
+    expect(unbooked.markup).not.toContain("not sure yet</small>");
+  });
+
+  it("a viewer with no traveller of their own sees a booked Not sure yet car drawn, and its bubble cleared", () => {
+    const booked = seen(withMom(withCar({ booked: true })), MOM);
+    expect(present(booked.cell.find((t) => t.itemId === CAR))).toMatchObject({ unsure: true, time: "11:30am, not sure yet" });
+    expect(booked.cell.map((t) => t.title)).not.toContain(NO_WAY);
+    const unbooked = seen(withMom(withCar()), MOM);
+    expect(JSON.stringify(unbooked.grid)).not.toContain(CAR);
+    expect(unbooked.cell.map((t) => t.title)).toContain(NO_WAY);
   });
 
   it("a booked car still in Not sure yet says not sure yet in its title, and uses the dashed outline of a draft", () => {
