@@ -124,6 +124,6 @@ export function openLeg(view: MoveView, a: VisibleItem, b: VisibleItem, look: Lo
   const byMs = Math.min(onward.first.startMs, stays.checkInMs);
   const dayStartMs = DateTime.fromMillis(byMs, { zone: onward.first.item.start.zone }).startOf("day").toMillis();
   const back: Stays = { from: here, to: stays.from, checkInMs: byMs, movingDay: { fromMs: dayStartMs, toMs: byMs } };
-  if (yours.some(mayConnect(back))) return null;
+  if (yours.some((leg) => leg.startMs >= arrived.endMs && mayConnect(back)(leg))) return null;
   return { from: here, to: stays.from, via: arrived.item, by: onward.first.startMs < stays.checkInMs ? onward.first.item.start : null };
 }

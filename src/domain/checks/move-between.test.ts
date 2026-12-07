@@ -310,6 +310,13 @@ describe("the line names the leg that is really open (WP-120)", () => {
     expect(cityChanges(withItems(buildFixtureTrip(), oneWay(), toLoWu("2026-12-12T20:00", "2026-12-12T20:30")))).toContain(WAY_BACK);
   });
 
+  it("an unreadable move into Hong Kong before the one-way train that morning is not the way back", () => {
+    const early = train("Hong Kong", "Shenzhen", "2026-12-13T07:00", "2026-12-13T08:00", HONG_KONG);
+    const taxi = { ...train("Kowloon", "Hong Kong", "2026-12-13T05:30", "2026-12-13T06:00", HONG_KONG), title: "Taxi to Hong Kong" };
+    expect(cityChanges(withItems(buildFixtureTrip(), early))).toContain(WAY_BACK);
+    expect(cityChanges(withItems(buildFixtureTrip(), taxi, early))).toContain(WAY_BACK);
+  });
+
   it("'Already sorted' on the old Hong Kong to Tokyo line does not hide the way back, and lines that did not change keep their answers", () => {
     const agg = withItems(buildFixtureTrip(), oneWay());
     const view = projectTrip(agg, as("kenny"));
