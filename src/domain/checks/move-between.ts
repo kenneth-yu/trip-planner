@@ -11,6 +11,7 @@ export interface MoveWindow {
 }
 
 interface Leg {
+  item: VisibleItem;
   startMs: number;
   endMs: number;
   from: string | null;
@@ -37,7 +38,7 @@ function movingDay(a: VisibleItem, b: VisibleItem, look: Lookups): MoveWindow {
 
 function legsIn(moves: VisibleItem[], window: MoveWindow, look: Lookups): Leg[] {
   return moves
-    .map((m) => ({ startMs: look.ms(m.start), endMs: look.ms(m.end), ...moveEnds(m, look) }))
+    .map((m) => ({ item: m, startMs: look.ms(m.start), endMs: look.ms(m.end), ...moveEnds(m, look) }))
     .filter((leg) => leg.startMs >= window.fromMs && leg.endMs <= window.toMs)
     .sort((x, y) => x.startMs - y.startMs);
 }
@@ -50,20 +51,26 @@ function whereAfterUnreadable(leg: Leg, here: string | null, stays: Stays): stri
 
 interface Followed {
   here: string | null;
+  first: Leg | null;
+  arrived: Leg | null;
   after: Leg[];
 }
 
 function follow(legs: Leg[], stays: Stays, follows: (leg: Leg) => boolean): Followed {
   let here: string | null = stays.from;
+  let first: Leg | null = null;
+  let arrived: Leg | null = null;
   let next = 0;
   for (const [at, leg] of legs.entries()) {
-    if (leg.startMs >= stays.checkInMs && sameCity(leg.from, stays.to)) return { here, after: legs.slice(next, at) };
+    if (leg.startMs >= stays.checkInMs && sameCity(leg.from, stays.to)) return { here, first, arrived, after: legs.slice(next, at) };
     const leavesHere = sameCity(leg.from, here ?? stays.from);
     if (!leavesHere || !(follows(leg) || leg.to === null)) continue;
     here = leg.to ?? whereAfterUnreadable(leg, here, stays);
+    first = first ?? leg;
+    arrived = leg.to === null ? arrived : leg;
     next = at + 1;
   }
-  return { here, after: legs.slice(next) };
+  return { here, first, arrived, after: legs.slice(next) };
 }
 
 const arrivesForStay = (legs: Leg[], stays: Stays, follows: (leg: Leg) => boolean) => sameCity(follow(legs, stays, follows).here, stays.to);
@@ -80,6 +87,8 @@ const mayConnect = (stays: Stays) => (leg: Leg) =>
 export interface OpenLeg {
   from: string;
   to: string;
+  via: VisibleItem | null;
+  by: VisibleItem["start"] | null;
 }
 
 type MoveView = Pick<PersonalTripView, "items" | "notYours">;
@@ -106,7 +115,15 @@ export function openLeg(view: MoveView, a: VisibleItem, b: VisibleItem, look: Lo
   const stays = staysOf(a, b, look);
   const window = staysWindow(a, b, look);
   if (stays === null || connected(view, stays, window, look)) return null;
-  const { here, after } = follow(yourLegs(view, window, look), stays, () => true);
-  const wayOnBooked = here !== null && !sameCity(here, stays.from) && arrivesForStay(after, stays, () => true);
-  return wayOnBooked ? { from: here, to: stays.from } : { from: stays.from, to: stays.to };
+  const yours = yourLegs(view, window, look);
+  const { here, arrived, after } = follow(yours, stays, () => true);
+  const between = { from: stays.from, to: stays.to, via: null, by: null };
+  if (here === null || arrived === null || sameCity(here, stays.from)) return between;
+  const onward = follow(after, stays, () => true);
+  if (!sameCity(onward.here, stays.to) || onward.first === null) return between;
+  const byMs = Math.min(onward.first.startMs, stays.checkInMs);
+  const dayStartMs = DateTime.fromMillis(byMs, { zone: onward.first.item.start.zone }).startOf("day").toMillis();
+  const back: Stays = { from: here, to: stays.from, checkInMs: byMs, movingDay: { fromMs: dayStartMs, toMs: byMs } };
+  if (yours.some(mayConnect(back))) return null;
+  return { from: here, to: stays.from, via: arrived.item, by: onward.first.startMs < stays.checkInMs ? onward.first.item.start : null };
 }

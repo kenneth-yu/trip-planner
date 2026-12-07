@@ -1,14 +1,14 @@
 import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { describe, expect, it } from "vitest";
 import { present } from "@/testing/present";
-import { buildFixtureTrip, FIXTURE_TODAY, USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, byFlight, fixtureItem, fixtureUuid, FIXTURE_TODAY, USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { buildDemoTrip, EMPTY_TRIP, PACKED_TRIP, SPARSE_TRIP } from "@/fixtures/demo-trips";
 import { runChecks, byImportance } from "@/domain/checks/checks";
 import { buildDeadlineLines, withDone } from "@/domain/deadlines/deadlines";
-import { instantMs } from "@/domain/time/format";
+import { fromLocal, instantMs } from "@/domain/time/format";
 import { buildTripGrid, dayStrip } from "@/domain/timeline/trip-grid";
 import { projectTrip } from "@/domain/visibility/project";
-import type { Requester, TripAggregate } from "@/domain/types";
+import type { Item, Requester, TripAggregate } from "@/domain/types";
 import { checksForTripPage, gridChecks, phoneAlert, withoutHiddenBubbles } from "./attention";
 import { anchorOf, type OpenCheck } from "./services/check-service";
 
@@ -79,6 +79,31 @@ describe("checks the grid already draws", () => {
     const ringBefore = dayStrip(grid).filter((d) => d.needsAttention).length;
     const ringAfter = dayStrip(after).filter((d) => d.needsAttention).length;
     expect(ringAfter).toBeLessThan(ringBefore);
+  });
+});
+
+describe("a one-way train out of Hong Kong on Dec 12 (WP-120)", () => {
+  const HONG_KONG = "Asia/Hong_Kong";
+  const train = (from: string, to: string, leaves: string, arrives: string, zone: string, n: number): Item => {
+    const base = fixtureItem(buildFixtureTrip(), byFlight("CX562"));
+    return { ...base, id: fixtureUuid(4, n), type: "transfer", title: `Train to ${to}`, flight: undefined, location: null, start: fromLocal(leaves, zone), end: fromLocal(arrives, zone), transfer: { mode: "train", fromPlace: { city: from }, toPlace: { city: to } }, private: [], deadlines: [] };
+  };
+  const oneWay = train("Hong Kong", "Shenzhen", "2026-12-12T10:00", "2026-12-12T11:00", HONG_KONG, 1201);
+  const dec10 = train("Shenzhen", "Hong Kong", "2026-12-10T12:30", "2026-12-10T13:30", "Asia/Shanghai", 1001);
+  const bubbleLinks = (agg: TripAggregate) => {
+    const s = stateOf(agg);
+    const grid = present(buildTripGrid(s.view, now, sleepPlan(s.view)));
+    const links = gridChecks(s.view, grid, s.open, s.open).links;
+    const anchorOf = (sentence: string) => s.open.find((f) => f.sentence === sentence)?.anchor;
+    return { links, anchorOf };
+  };
+
+  it("the Dec 12 'No way to Hong Kong booked' bubble links to the way-back line, with or without the Dec 10 train", () => {
+    const withTrain = bubbleLinks({ ...buildFixtureTrip(), items: [...buildFixtureTrip().items, oneWay, dec10] });
+    expect(withTrain.links["gap:2026-12-12:Hong Kong"]).toBe(present(withTrain.anchorOf("Nothing booked to get from Shenzhen to Hong Kong on Dec 13.")));
+    const without = bubbleLinks({ ...buildFixtureTrip(), items: [...buildFixtureTrip().items, oneWay] });
+    expect(without.links["gap:2026-12-12:Hong Kong"]).toBe(present(without.anchorOf("Nothing booked to get from Shenzhen to Hong Kong on Dec 13.")));
+    expect(without.links["gap:2026-12-10:Hong Kong"]).toBe(present(without.anchorOf("Nothing booked to get from Shenzhen to Hong Kong on Dec 10.")));
   });
 });
 

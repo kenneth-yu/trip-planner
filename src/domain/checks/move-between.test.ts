@@ -5,7 +5,7 @@ import { fromLocal } from "../time/format";
 import { projectTrip } from "../visibility/project";
 import type { Item, Requester, TripAggregate } from "../types";
 import { personalView } from "../people/personal";
-import { allFindings } from "./checks";
+import { allFindings, findingKey, runChecks } from "./checks";
 
 const NY = "America/New_York";
 const SHENZHEN = "Asia/Shanghai";
@@ -290,6 +290,35 @@ describe("the line names the leg that is really open (WP-120)", () => {
     expect(sentences(withItems(buildFixtureTrip(), hidden), "jacob")).toEqual(sentences(buildFixtureTrip(), "jacob"));
     expect(onDec13(withItems(buildFixtureTrip(), hidden), "jacob")).toEqual([]);
     expect(cityChanges(withItems(buildFixtureTrip(), hidden), "kenny")).toContain(WAY_BACK);
+  });
+
+  it("an overnight onward flight dates the way back and its fixes by the flight's departure, not the next check-in", () => {
+    const agg = buildFixtureTrip();
+    agg.items = agg.items.map((i) => (i.flight?.flightNumber === "CX573" ? { ...i, start: fromLocal("2026-12-12T22:00", HONG_KONG), end: fromLocal("2026-12-13T03:00", "Asia/Tokyo") } : i));
+    const withOneWay = withItems(agg, oneWay());
+    expect(cityChanges(withOneWay)).toContain("Nothing booked to get from Shenzhen to Hong Kong on Dec 12.");
+    const line = present(findings(withOneWay, "kenny").find((f) => f.sentence.startsWith("Nothing booked to get from Shenzhen to Hong Kong on Dec 12")));
+    expect(line.leg).toEqual({ to: "Hong Kong", dayKey: "2026-12-12" });
+    expect(JSON.stringify(line.actions)).toContain("2026-12-12");
+    expect(JSON.stringify(line.actions)).not.toContain("2026-12-13");
+  });
+
+  it("your own way back to somewhere unreadable on the day of the onward flight may be the move, so no line shows; the evening before it does not", () => {
+    const toLoWu = (leaves: string, arrives: string) => ({ ...train("Shenzhen", "Lo Wu", leaves, arrives), title: "Train to Lo Wu" });
+    expect(onDec13(withItems(buildFixtureTrip(), oneWay(), toLoWu("2026-12-13T07:00", "2026-12-13T07:30")))).toEqual([]);
+    expect(cityChanges(withItems(buildFixtureTrip(), oneWay(), toLoWu("2026-12-13T07:00", "2026-12-13T07:30"))).some((s) => s.includes("Tokyo"))).toBe(false);
+    expect(cityChanges(withItems(buildFixtureTrip(), oneWay(), toLoWu("2026-12-12T20:00", "2026-12-12T20:30")))).toContain(WAY_BACK);
+  });
+
+  it("'Already sorted' on the old Hong Kong to Tokyo line does not hide the way back, and lines that did not change keep their answers", () => {
+    const agg = withItems(buildFixtureTrip(), oneWay());
+    const view = projectTrip(agg, as("kenny"));
+    const [cordis, tokyo] = ["Cordis", "Hotel Kikyo"].map((name) => present(view.items.filter((i) => i.type === "stay" && i.title.startsWith(name)).at(-1)));
+    const oldKey = findingKey("city_change_no_transport", [cordis, tokyo]);
+    const shown = (dismissed: string[]) => runChecks(view, { nowMs: FIXTURE_TODAY_MS, dismissedKeys: new Set(dismissed) }).filter((f) => f.kind === "city_change_no_transport").map((f) => f.sentence);
+    expect(shown([oldKey])).toContain(WAY_BACK);
+    const dec10 = present(runChecks(projectTrip(buildFixtureTrip(), as("kenny")), { nowMs: FIXTURE_TODAY_MS }).find((f) => f.sentence === SHENZHEN_TO_HONG_KONG));
+    expect(shown([dec10.key])).not.toContain(SHENZHEN_TO_HONG_KONG);
   });
 
   it("a trip that ends at a stay with no move out and no flight home invents no leg", () => {

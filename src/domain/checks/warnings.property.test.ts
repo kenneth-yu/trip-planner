@@ -5,7 +5,7 @@ import { shapedTripArb, VIEWERS } from "@/testing/trip-shapes";
 import { present } from "@/testing/present";
 import { buildFixtureTrip, FIXTURE_TODAY_MS, USERS } from "@/fixtures/december-trip";
 import { DateTime } from "../time/luxon";
-import { instantMs, localDateKey } from "../time/format";
+import { formatShortDate, instantMs, localDateKey, toLocal } from "../time/format";
 import { cityAfter, cityBefore, itemCity } from "../time/days";
 import { differentCities, sameCity } from "../time/places";
 import { projectTrip, type VisibleItem } from "../visibility/project";
@@ -195,6 +195,7 @@ describe("warnings make sense (WP-98)", () => {
     it("a one-way move out of a stay's city never makes the line name that stay's covered change; it names the way back (WP-120)", () => {
       const lineFrom = (agg: TripAggregate, viewer: Requester, stayId: string) =>
         runChecks(projectTrip(agg, viewer), { nowMs: FIXTURE_TODAY_MS }).find((f) => f.kind === "city_change_no_transport" && f.itemIds[0] === stayId)?.sentence;
+      let named = 0;
       fc.assert(
         fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.nat(), (agg, viewer, pick) => {
           const stays = projectTrip(agg, viewer).items.filter((i) => i.type === "stay" && itemCity(i) !== null && instantMs(i.end) - instantMs(i.start) > 4 * HOUR);
@@ -218,7 +219,51 @@ describe("warnings make sense (WP-98)", () => {
             private: [],
           };
           const line = lineFrom({ ...agg, items: [...agg.items, away] }, viewer, stay.id);
-          if (line !== undefined) expect(line.startsWith(`Nothing booked to get from Guangzhou to ${city} on `), line).toBe(true);
+          if (line === undefined) return;
+          named += 1;
+          expect(line.startsWith(`Nothing booked to get from Guangzhou to ${city} on `), line).toBe(true);
+        }),
+        fcParams(120),
+      );
+      expect(named, "no generated case named a line").toBeGreaterThan(0);
+    }, 20_000);
+
+    it("with the stays' change covered by your own move, a one-way move out first always names the way back, dated by that onward move (WP-120)", () => {
+      const memberViewers = VIEWERS.filter((v) => v.kind === "member");
+      fc.assert(
+        fc.property(shapedTripArb, fc.constantFrom(...memberViewers), fc.nat(), (generated, viewer, pick) => {
+          const agg = { ...generated, items: generated.items.filter((i) => !isMoveItem(i)) };
+          const view = projectTrip(agg, viewer);
+          fc.pre(view.permissions.canSeeDeadlines);
+          const stays = view.items.filter((i) => i.type === "stay" && itemCity(i) !== null).sort((a, b) => instantMs(a.start) - instantMs(b.start));
+          const pairs = stays.slice(1).map((next, at) => [stays[at], next] as const);
+          const candidates = pairs.filter(([a, b]) => differentCities(itemCity(a), itemCity(b)) && instantMs(b.start) - instantMs(a.start) > 5 * HOUR);
+          fc.pre(candidates.length > 0);
+          const [first, second] = candidates[pick % candidates.length];
+          const [city, nextCity] = [present(itemCity(first)), present(itemCity(second))];
+          const stay = present(agg.items.find((i) => i.id === first.id));
+          const leg = (id: number, from: string, to: string, start: Item["start"], end: Item["end"]): Item => ({
+            ...stay,
+            id: `00000000-0000-4000-8400-00000000${id}`,
+            type: "transfer",
+            title: `Train to ${to}`,
+            start,
+            end,
+            stay: undefined,
+            location: null,
+            transfer: { mode: "train", fromPlace: { city: from }, toPlace: { city: to } },
+            deadlines: [],
+            private: [],
+          });
+          const at = (base: Item["start"], ms: number, zone: string) => ({ at: new Date(instantMs(base) + ms).toISOString(), zone });
+          const onward = leg(9904, city, nextCity, at(second.start, -90 * MINUTE, first.start.zone), at(second.start, -30 * MINUTE, second.start.zone));
+          const away = leg(9905, city, "Guangzhou", at(first.start, HOUR + 17 * MINUTE, first.start.zone), at(first.start, 2 * HOUR + 17 * MINUTE, first.start.zone));
+          const lineFor = (items: Item[]) =>
+            runChecks(projectTrip({ ...agg, items: [...agg.items, ...items] }, viewer), { nowMs: FIXTURE_TODAY_MS }).find((f) => f.kind === "city_change_no_transport" && f.itemIds[0] === first.id && f.itemIds[1] === second.id);
+          expect(lineFor([onward])).toBeUndefined();
+          const wayBack = present(lineFor([onward, away]));
+          expect(wayBack.sentence).toBe(`Nothing booked to get from Guangzhou to ${city} on ${formatShortDate(toLocal(onward.start))}.`);
+          expect(wayBack.leg).toEqual({ to: city, dayKey: localDateKey(onward.start) });
         }),
         fcParams(120),
       );

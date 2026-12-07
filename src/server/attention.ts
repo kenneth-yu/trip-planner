@@ -82,7 +82,11 @@ export function gridChecks(view: Pick<TripView, "items">, grid: TripGrid | null,
   const missing: TravelEntry[] = grid.travel.flat().filter((t) => t.kind === "missing");
   for (const entry of missing) {
     const to = entry.title.replace(/^No way to /, "").replace(/ booked$/, "");
-    const finding = everyFinding.find((f) => f.kind === "city_change_no_transport" && f.itemIds[1] !== undefined && cityOf(f.itemIds[1]) === to);
+    const day = entry.key.split(":")[1] ?? "";
+    const towards = everyFinding
+      .filter((f) => f.kind === "city_change_no_transport" && (f.leg ? f.leg.to : f.itemIds[1] !== undefined ? cityOf(f.itemIds[1]) : null) === to)
+      .sort((x, y) => (x.leg?.dayKey ?? "").localeCompare(y.leg?.dayKey ?? ""));
+    const finding = towards.find((f) => (f.leg?.dayKey ?? day) >= day) ?? towards.at(-1);
     if (!finding) continue;
     if (openAnchors.has(finding.anchor)) {
       links[entry.key] = finding.anchor;
