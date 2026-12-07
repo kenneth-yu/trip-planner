@@ -8,7 +8,7 @@ import { sameBookingSignal } from "../import/matching";
 import { sharesTraveler } from "../people/share";
 import { USUAL_CHECK_OUT } from "../timeline/travel-times";
 import { airportByCode, airportShortName, differentCities, sameCity } from "../time/places";
-import { gapWindow, moveBetweenStays, openLeg, type OpenLeg } from "./move-between";
+import { gapWindow, moveBetweenStays, openChanges, openLeg, type OpenLeg } from "./move-between";
 import { smartChecks } from "../smarts";
 import {
   airportSwitchActions,
@@ -320,27 +320,19 @@ export function airportSwitch(view: TripView): Finding[] {
 const cityChangeKey = (a: VisibleItem, b: VisibleItem, open: OpenLeg | null) => findingKey("city_change_no_transport", open?.via ? [a, b, open.via] : [a, b]);
 
 export function cityChangeNoTransport(view: PersonalTripView): Finding[] {
-  const look = lookups();
-  const stays = of(view, "stay").filter((s) => itemCity(s, look));
-  const out: Finding[] = [];
-  for (let i = 1; i < stays.length; i++) {
-    const [prev, next] = [stays[i - 1], stays[i]];
-    if (sameCity(itemCity(prev, look), itemCity(next, look))) continue;
-    const open = openLeg(view, prev, next, look);
-    if (!open) continue;
+  return openChanges(view, lookups()).map(({ before: prev, after: next, leg: open }) => {
     const { from, to } = open;
     const by = open.by ?? next.start;
-    out.push({
+    return {
       key: cityChangeKey(prev, next, open),
-      kind: "city_change_no_transport",
+      kind: "city_change_no_transport" as const,
       sentence: `Nothing booked to get from ${from} to ${to} on ${dayOf(by)}.`,
       ...(view.permissions.canEdit ? { question: `How are you getting to ${to}?` } : {}),
       itemIds: [prev.id, next.id],
       leg: { to, dayKey: localDateKey(by) },
       actions: cityChangeActions(view.permissions.canEdit, view.trip.id, from, to, localDateKey(by)),
-    });
-  }
-  return out;
+    };
+  });
 }
 
 const doneMs = (i: VisibleItem) => instantMs(i.end) + (i.type === "flight" ? FLIGHT_EXIT_MS : 0);

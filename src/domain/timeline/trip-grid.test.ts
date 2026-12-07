@@ -1,6 +1,6 @@
 import { sleepPlan } from "@/domain/timeline/sleep-plan";
 import { describe, expect, it } from "vitest";
-import { buildFixtureTrip, FIXTURE_TODAY, TRIP_ID, USERS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, byFlight, fixtureItem, fixtureUuid, FIXTURE_TODAY, TRIP_ID, USERS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
 import { projectTrip } from "../visibility/project";
 import { DateTime } from "../time/luxon";
@@ -111,6 +111,47 @@ describe("trip grid on the fixture trip", () => {
       ["6", "No way to Shenzhen booked"],
       ["10", "No way to Hong Kong booked"],
     ]);
+  });
+
+  describe("bubbles outside the stay-to-stay changes (WP-126)", () => {
+    const missingIn = (agg: ReturnType<typeof buildFixtureTrip>) => {
+      const v = projectTrip(agg, kenny);
+      const g = present(buildTripGrid(v, now, sleepPlan(v)));
+      return g.travel.flatMap((cell, i) => cell.filter((t) => t.kind === "missing").map((t) => [g.days[i].key, t.title]));
+    };
+    const transfer = (agg: ReturnType<typeof buildFixtureTrip>, n: number, from: string, to: string, leaves: string, arrives: string): Item => ({
+      ...fixtureItem(agg, byFlight("CX562")),
+      id: fixtureUuid(4, n),
+      type: "transfer",
+      title: `Train to ${to}`,
+      flight: undefined,
+      location: null,
+      start: fromLocal(leaves, "Asia/Tokyo"),
+      end: fromLocal(arrives, "Asia/Tokyo"),
+      transfer: { mode: "train", fromPlace: { city: from }, toPlace: { city: to } },
+      private: [],
+      deadlines: [],
+    });
+
+    it("keeps a gap before the first stay and after the last one, as before", () => {
+      const agg = buildFixtureTrip();
+      agg.items.push(transfer(agg, 1262, "Yokohama", "Tokyo", "2026-12-02T08:00", "2026-12-02T09:00"), transfer(agg, 1263, "Yokohama", "Tokyo", "2026-12-15T18:00", "2026-12-15T19:00"));
+      expect(missingIn(agg)).toEqual([
+        ["2026-12-02", "No way to Yokohama booked"],
+        ["2026-12-06", "No way to Shenzhen booked"],
+        ["2026-12-10", "No way to Hong Kong booked"],
+        ["2026-12-15", "No way to Yokohama booked"],
+      ]);
+    });
+
+    it("a flight into the last stay's city that leaves after its check-in adds no bubble either way", () => {
+      const agg = buildFixtureTrip();
+      agg.items = agg.items.map((i) => (i.flight?.flightNumber === "CX573" ? { ...i, start: fromLocal("2026-12-13T16:00", "Asia/Hong_Kong"), end: fromLocal("2026-12-13T21:00", "Asia/Tokyo") } : i));
+      expect(missingIn(agg)).toEqual([
+        ["2026-12-06", "No way to Shenzhen booked"],
+        ["2026-12-10", "No way to Hong Kong booked"],
+      ]);
+    });
   });
 
   it("puts plans in their day, in time order", () => {

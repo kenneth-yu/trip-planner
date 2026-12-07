@@ -326,10 +326,9 @@
    ],
    [],
    [],
-   [],
    [
     {
-     "key": "gap:2026-12-10:Hong Kong",
+     "key": "gap:2026-12-09:Hong Kong",
      "itemId": null,
      "kind": "missing",
      "title": "No way to Hong Kong booked",
@@ -339,6 +338,7 @@
      "clockWords": null
     }
    ],
+   [],
    [],
    [],
    [
@@ -570,7 +570,7 @@
    "tone": 2,
    "city": "Shenzhen",
    "busy": false,
-   "needsAttention": false,
+   "needsAttention": true,
    "today": false
   },
   {
@@ -892,13 +892,13 @@
     ],
     "sleeping": "Shenzhen until Thu Dec 10",
     "line": {
-     "kind": "free",
-     "text": "Free day",
+     "kind": "check",
+     "text": "No way to Hong Kong booked",
      "clocks": null
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Wed Dec 9, sleeping in Shenzhen until Thu Dec 10, Free day"
+    "label": "Wed Dec 9, sleeping in Shenzhen until Thu Dec 10, No way to Hong Kong booked"
    },
    {
     "key": "2026-12-10",
@@ -922,13 +922,13 @@
     ],
     "sleeping": "Hong Kong until Sun Dec 13",
     "line": {
-     "kind": "check",
-     "text": "No way to Hong Kong booked",
+     "kind": "free",
+     "text": "Free day",
      "clocks": null
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Thu Dec 10, sleeping in Hong Kong until Sun Dec 13, No way to Hong Kong booked"
+    "label": "Thu Dec 10, sleeping in Hong Kong until Sun Dec 13, Free day"
    },
    {
     "key": "2026-12-11",

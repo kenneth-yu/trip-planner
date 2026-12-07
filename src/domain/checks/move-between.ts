@@ -127,3 +127,22 @@ export function openLeg(view: MoveView, a: VisibleItem, b: VisibleItem, look: Lo
   if (yours.some((leg) => leg.startMs >= arrived.endMs && mayConnect(back)(leg))) return null;
   return { from: here, to: stays.from, via: arrived.item, by: onward.first.startMs < stays.checkInMs ? onward.first.item.start : null };
 }
+
+export const cityStays = (items: VisibleItem[], look: Lookups = direct) =>
+  items.filter((s) => s.type === "stay" && itemCity(s, look) !== null).sort((x, y) => look.ms(x.start) - look.ms(y.start));
+
+export interface OpenChange {
+  before: VisibleItem;
+  after: VisibleItem;
+  leg: OpenLeg;
+}
+
+export function openChanges(view: MoveView, look: Lookups = direct): OpenChange[] {
+  const stays = cityStays(view.items, look);
+  return stays.slice(1).flatMap((after, at) => {
+    const before = stays[at];
+    if (sameCity(itemCity(before, look), itemCity(after, look))) return [];
+    const leg = openLeg(view, before, after, look);
+    return leg ? [{ before, after, leg }] : [];
+  });
+}
