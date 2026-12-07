@@ -75,7 +75,7 @@ export function TripGridView({ grid, dayHref, itemHref, selectedKey, checkHref }
                   <b>{t.names}</b> {t.title}
                 </a>
               ) : (
-                <a key={t.key} href={checkHref(t.key) ?? dayHref(grid.days[i].key)} className={`${styles.entry} ${t.kind === "missing" ? styles.missing : ""} ${t.draft ? styles.draft : ""}`} title={t.draft ? `${t.title}. Not booked yet` : undefined}>
+                <a key={t.key} href={checkHref(t.key) ?? dayHref(grid.days[i].key)} className={`${styles.entry} ${t.kind === "missing" ? styles.missing : ""} ${t.draft || t.unsure ? styles.draft : ""}`} title={t.draft || t.unsure ? `${t.title}${t.unsure ? ", not sure yet" : ""}${t.draft ? ". Not booked yet" : ""}` : undefined}>
                   {t.title}
                   {t.time && <small>{t.time}</small>}
                 </a>
