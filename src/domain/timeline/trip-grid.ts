@@ -73,6 +73,7 @@ export interface TravelEntry {
   clocks: string | null;
   clockWords: string | null;
   draft?: boolean;
+  unsure?: boolean;
 }
 
 export interface PlanEntry {
@@ -286,8 +287,9 @@ function travelOn(key: string, items: VisibleItem[], gaps: { dayKey: string; to:
         out.push({ key: `arr:${i.id}`, itemId: i.id, kind: "lands", title: `Land in ${to}`, time: [formatClock(toLocal(i.end)), clocks].filter(Boolean).join(", "), headline: `${number} lands ${formatClock(toLocal(i.end))}`, clocks: clock?.short ?? null, clockWords: clock?.words ?? null, draft: !i.booked });
       }
     }
-    if (i.type === "transfer" && isConfirmed(i) && look.dateKey(i.start) === key) {
-      out.push({ key: `tr:${i.id}`, itemId: i.id, kind: "transfer", title: i.title, time: formatClock(toLocal(i.start)), headline: `${i.title} ${formatClock(toLocal(i.start))}`, clocks: null, clockWords: null, draft: !i.booked });
+    if (i.type === "transfer" && look.dateKey(i.start) === key) {
+      const time = [formatClock(toLocal(i.start)), ...(isConfirmed(i) ? [] : ["not sure yet"])].join(", ");
+      out.push({ key: `tr:${i.id}`, itemId: i.id, kind: "transfer", title: i.title, time, headline: `${i.title} ${time}`, clocks: null, clockWords: null, draft: !i.booked, ...(isConfirmed(i) ? {} : { unsure: true }) });
     }
   }
   for (const to of new Set(gaps.filter((g) => g.dayKey === key).map((g) => g.to))) {
