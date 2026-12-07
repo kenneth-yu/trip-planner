@@ -8,7 +8,7 @@ import { sameBookingSignal } from "../import/matching";
 import { sharesTraveler } from "../people/share";
 import { USUAL_CHECK_OUT } from "../timeline/travel-times";
 import { airportByCode, airportShortName, differentCities, sameCity } from "../time/places";
-import { gapWindow, moveBetweenStays } from "./move-between";
+import { gapWindow, moveBetweenStays, openLeg, type OpenLeg } from "./move-between";
 import { smartChecks } from "../smarts";
 import {
   airportSwitchActions,
@@ -64,6 +64,7 @@ export interface Finding {
   question?: string;
   actions: CheckActions;
   coveredBy?: string[];
+  leg?: { to: string; dayKey: string };
 }
 
 const HOUR = 3600_000;
@@ -284,7 +285,6 @@ export function noBaseGap(view: PersonalTripView): Finding[] {
   return noBaseWindows(view)
     .filter(isNoBaseCheck)
     .flatMap((w) => {
-      const change = findingKey("city_change_no_transport", [w.before, w.after]);
       if (w.crossing && moveBetweenStays(view, w.before, w.after, look, gapWindow(w.before, w.after, look))) return [];
       return [
         {
@@ -293,7 +293,7 @@ export function noBaseGap(view: PersonalTripView): Finding[] {
           sentence: noBaseSentence(w),
           itemIds: [w.before.id, w.after.id],
           actions: noBaseActions(view.permissions.canEdit, view.trip.id, { before: w.before, after: w.after, city: w.city, ...noBaseLocal(w) }),
-          ...(w.crossing ? { coveredBy: [change] } : {}),
+          ...(w.crossing ? { coveredBy: [cityChangeKey(w.before, w.after, openLeg(view, w.before, w.after, look))] } : {}),
         },
       ];
     });
@@ -317,21 +317,27 @@ export function airportSwitch(view: TripView): Finding[] {
   return out;
 }
 
+const cityChangeKey = (a: VisibleItem, b: VisibleItem, open: OpenLeg | null) => findingKey("city_change_no_transport", open?.via ? [a, b, open.via] : [a, b]);
+
 export function cityChangeNoTransport(view: PersonalTripView): Finding[] {
   const look = lookups();
   const stays = of(view, "stay").filter((s) => itemCity(s, look));
   const out: Finding[] = [];
   for (let i = 1; i < stays.length; i++) {
     const [prev, next] = [stays[i - 1], stays[i]];
-    const [from, to] = [itemCity(prev, look), itemCity(next, look)];
-    if (!from || !to || sameCity(from, to) || moveBetweenStays(view, prev, next, look)) continue;
+    if (sameCity(itemCity(prev, look), itemCity(next, look))) continue;
+    const open = openLeg(view, prev, next, look);
+    if (!open) continue;
+    const { from, to } = open;
+    const by = open.by ?? next.start;
     out.push({
-      key: findingKey("city_change_no_transport", [prev, next]),
+      key: cityChangeKey(prev, next, open),
       kind: "city_change_no_transport",
-      sentence: `Nothing booked to get from ${from} to ${to} on ${dayOf(next.start)}.`,
+      sentence: `Nothing booked to get from ${from} to ${to} on ${dayOf(by)}.`,
       ...(view.permissions.canEdit ? { question: `How are you getting to ${to}?` } : {}),
       itemIds: [prev.id, next.id],
-      actions: cityChangeActions(view.permissions.canEdit, view.trip.id, from, to, localDateKey(next.start)),
+      leg: { to, dayKey: localDateKey(by) },
+      actions: cityChangeActions(view.permissions.canEdit, view.trip.id, from, to, localDateKey(by)),
     });
   }
   return out;
