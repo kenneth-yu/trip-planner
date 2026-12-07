@@ -6,7 +6,7 @@ import { sameCity } from "../time/places";
 import { formatClock, formatDayHeader, instantMs, localDateKey, toLocal } from "../time/format";
 import { exitMs, isDomesticFlight, leadMs, minutesMs } from "../timeline/travel-times";
 import type { Permissions, TripView, VisibleItem } from "../visibility/project";
-import { TIP_KINDS, type TipKind } from "./kinds";
+import { TIP_KINDS, VIEWER_TIP_KINDS, type TipKind } from "./kinds";
 import { sleepWindow } from "./sleep-window";
 import { NO_BASE_CHECK_HOURS, NO_BASE_TIP_HOURS } from "../checks/no-base";
 import { sharesTraveler } from "../people/share";
@@ -177,8 +177,6 @@ export function smartTips(view: TripView & { perspective?: Pick<Perspective, "tr
   return [...leaveByTips(view), ...sleepTips(view), ...bagTips(view), ...sameRoomTips(view)];
 }
 
-export const VIEWER_TIP_KINDS = ["same_room"] as const satisfies readonly TipKind[];
-
 export function tipKindsFor(permissions: Pick<Permissions, "role" | "canEdit">): readonly TipKind[] {
   if (permissions.canEdit) return TIP_KINDS;
   return permissions.role === "viewer" ? VIEWER_TIP_KINDS : [];
@@ -190,7 +188,7 @@ function ownTravelerOnly(view: Pick<TripView, "viewerTravelerId"> & { perspectiv
 }
 
 export function tipsFor(view: TripView & { perspective?: Pick<Perspective, "travelerIds"> }): SmartTip[] {
-  if (view.permissions.canEdit) return smartTips(view);
-  if (view.permissions.role !== "viewer" || !ownTravelerOnly(view)) return [];
-  return sameRoomTips(view);
+  const kinds = tipKindsFor(view.permissions);
+  if (kinds.length === 0 || (!view.permissions.canEdit && !ownTravelerOnly(view))) return [];
+  return smartTips(view).filter((tip) => kinds.includes(tip.kind));
 }

@@ -32,13 +32,13 @@ export function SmartFlashes({ tripId }: { tripId: string }) {
   );
 }
 
-export function SmartRow({ tripId, row, canEdit }: { tripId: string; row: RowLine | undefined; canEdit: boolean }) {
+export function SmartRow({ tripId, row, canActOnChecks }: { tripId: string; row: RowLine | undefined; canActOnChecks: boolean }) {
   if (!row) return null;
   const main = row.main;
   const isCheck = main.source === "check";
   return (
     <SmartLine key={main.anchor} kind={isCheck ? "check" : "tip"} tipKind={isCheck ? undefined : main.tipKind} line={main.line} why={main.why} also={row.also} flag={isCheck ? undefined : { tripId, anchor: main.anchor }}>
-      {isCheck && main.actions && <CheckActions tripId={tripId} anchor={main.anchor} sentence={main.line} actions={main.actions} canEdit={canEdit} />}
+      {isCheck && main.actions && <CheckActions tripId={tripId} anchor={main.anchor} sentence={main.line} actions={main.actions} canEdit={canActOnChecks} />}
       {!isCheck && main.tipKind && <TipButtons tripId={tripId} kind={main.tipKind} />}
     </SmartLine>
   );

@@ -45,6 +45,37 @@ function stay(n: number, checkIn: string, checkOut: string, over: Partial<Item>)
   };
 }
 
+const flightBase = present(buildFixtureTrip().items.find((i) => i.type === "flight"));
+
+function flight(n: number, number: string, from: string, to: string, leaves: [string, string], lands: [string, string]): Item {
+  return {
+    ...flightBase,
+    id: stayId(n),
+    tripId: TRIP_ID,
+    title: number,
+    start: fromLocal(...leaves),
+    end: fromLocal(...lands),
+    startIsEstimated: false,
+    endIsEstimated: false,
+    flight: { airline: "Sky Example", flightNumber: number, fromAirport: from, toAirport: to },
+    private: [],
+    deadlines: [],
+    visibility: "everyone",
+    visibleToUserIds: [],
+    showAsBusy: false,
+    createdBy: USERS.kenny.id,
+    updatedBy: USERS.kenny.id,
+    travelerIds: [...EDITORS_ONLY, MOM_TRAVELER],
+    status: "confirmed",
+    booked: true,
+  };
+}
+
+export const longFlights = (): Item[] => [
+  flight(3, "SX161", "JFK", "HND", ["2026-12-11T01:00", "America/New_York"], ["2026-12-12T05:00", TOKYO]),
+  flight(4, "SX160", "HND", "JFK", ["2026-12-16T16:30", TOKYO], ["2026-12-16T15:30", "America/New_York"]),
+];
+
 export const firstBooking = (over: Partial<Item> = {}) => stay(1, "2026-12-12T15:00", "2026-12-15T11:00", over);
 export const nextBooking = (over: Partial<Item> = {}) => stay(2, "2026-12-15T15:00", "2026-12-16T11:00", over);
 

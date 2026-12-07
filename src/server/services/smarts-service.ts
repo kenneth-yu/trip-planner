@@ -22,10 +22,12 @@ export interface PersonTips {
 }
 
 export async function tipsForPerson(ctx: ServiceContext, view: TripView, requester: Requester): Promise<PersonTips> {
-  if (requester.kind !== "member" || tipKindsFor(view.permissions).length === 0) return { tips: [], introSeen: true };
+  if (requester.kind !== "member") return { tips: [], introSeen: true };
+  const computed = tipsFor(view);
+  if (computed.length === 0) return { tips: [], introSeen: true };
   const prefs = await loadTipPreferences(ctx, requester.userId);
   if (!prefs.tipsOn) return { tips: [], introSeen: true };
-  const tips = tipsFor(view)
+  const tips = computed
     .filter((tip) => !prefs.kindsOff.includes(tip.kind))
     .map((tip) => ({ ...tip, anchor: flagAnchor(view.trip.id, tip.key) }));
   return { tips, introSeen: prefs.introSeen };
@@ -38,7 +40,7 @@ export async function loadTipsForPage(ctx: ServiceContext, view: TripView, reque
   return { tips, showIntro: tips.length > 0 && !all.introSeen };
 }
 
-export async function hideTipKindOnTrip(ctx: ServiceContext, view: TripView, requester: Requester, kind: TipKind): Promise<void> {
+export async function hideTipKindAccountWide(ctx: ServiceContext, view: TripView, requester: Requester, kind: TipKind): Promise<void> {
   if (requester.kind !== "member" || !tipKindsFor(view.permissions).includes(kind)) throw new AccessDenied();
   await hideTipKind(ctx, requester.userId, kind);
 }

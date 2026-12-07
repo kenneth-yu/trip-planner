@@ -142,7 +142,7 @@ Editors only (viewers and view links see the sentence and nothing to press, and 
 
 * At the bottom of the Deadlines page, a folded "Hidden (3)" group lists the dismissed checks the person can see ("Hidden for everyone on this trip." with who and when) and their own dismissed tips and sleep warnings ("Hidden for you."), each with "Show again" (checks: editors only). It is the only place they appear.
 * Both lists are computed from the person's own projected view, so a flag about an item hidden from them never appears in the list or its count. Someone else's dismissed tips never appear.
-* A viewer who may not see deadlines still sees their own hidden sleep warnings there.
+* A viewer who may not see deadlines still sees their own hidden sleep warnings and back-to-back bookings tip there, under "The trip owner has not shared deadlines.", with Show again. It is their only way to bring a dismissed one back (WP-122).
 
 ## Deadlines view
 

@@ -145,7 +145,7 @@ function Entry({ entry, view, colors, smart }: { entry: DayEntry; view: TripView
         <Row className={styles.flightRow} href={href} linked={linked}>
           <Flight card={entry.card} itemId={entry.itemId} item={item} />
         </Row>
-        <SmartRow tripId={view.trip.id} canEdit={view.permissions.canEdit} row={smart?.rows.get(rowKey(entry.itemId, "flight"))} />
+        <SmartRow tripId={view.trip.id} canActOnChecks={view.permissions.canEdit} row={smart?.rows.get(rowKey(entry.itemId, "flight"))} />
       </li>
     );
   }
@@ -172,7 +172,7 @@ function Entry({ entry, view, colors, smart }: { entry: DayEntry; view: TripView
             {item && item.flags.length > 0 && <span className={styles.flagged}>Check where this is</span>}
           </span>
       </Row>
-      <SmartRow tripId={view.trip.id} canEdit={view.permissions.canEdit} row={smart?.rows.get(rowKey(entry.itemId, entry.kind))} />
+      <SmartRow tripId={view.trip.id} canActOnChecks={view.permissions.canEdit} row={smart?.rows.get(rowKey(entry.itemId, entry.kind))} />
     </li>
   );
 }

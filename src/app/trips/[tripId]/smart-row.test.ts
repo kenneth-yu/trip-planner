@@ -14,7 +14,7 @@ const rows = arrangeRows([
   { source: "tip", anchor: "c".repeat(16), itemId: "s2", row: "check_in", line: "Back-to-back bookings at Hotel Kappa Ueno: ask to keep the same room.", why: "Why", tipKind: "same_room" },
 ]);
 
-const render = (id: string, row: "event" | "flight" | "check_in", canEdit: boolean) => renderToStaticMarkup(createElement(SmartRow, { tripId: "t", row: rows.get(rowKey(id, row)), canEdit }));
+const render = (id: string, row: "event" | "flight" | "check_in", canActOnChecks: boolean) => renderToStaticMarkup(createElement(SmartRow, { tripId: "t", row: rows.get(rowKey(id, row)), canActOnChecks }));
 
 describe("who sees the buttons under a line", () => {
   it("an editor sees the fix and the worded dismiss on a check, and Hide tips like this on a tip", () => {

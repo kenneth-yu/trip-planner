@@ -4,6 +4,8 @@ export type TipKind = (typeof TIP_KINDS)[number];
 
 export const LISTED_TIP_KINDS = ["airport", "bags", "sleep", "same_room"] as const;
 
+export const VIEWER_TIP_KINDS = ["same_room"] as const satisfies readonly TipKind[];
+
 export const TIP_KIND_LABELS: Record<TipKind, string> = {
   airport: "When to leave for the airport",
   bags: "Storing bags around check-in and check-out",

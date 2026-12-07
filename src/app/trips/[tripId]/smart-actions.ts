@@ -5,7 +5,7 @@ import { z } from "zod";
 import { loadTripPage } from "@/server/web";
 import { CheckAnchor, CheckGone } from "@/server/services/check-service";
 import { TipKindSchema } from "@/server/services/preference-service";
-import { applyCheckFix, hideTipKindOnTrip, type AppliedFix } from "@/server/services/smarts-service";
+import { applyCheckFix, hideTipKindAccountWide, type AppliedFix } from "@/server/services/smarts-service";
 import { undoActivity, UndoRefused } from "@/server/services/activity-service";
 import { dismissFlag, FlagGone, restoreFlag } from "@/server/services/flag-service";
 import { FlagAnchor } from "@/server/services/flag-store";
@@ -70,7 +70,7 @@ export async function flagAction(raw: unknown): Promise<string> {
   if (!(await consumeRateLimit(ctx.db, RATE_RULES.flagChange, user.id, ctx.now())).allowed) return MESSAGES.tooMany;
   try {
     if ("kind" in input) {
-      await hideTipKindOnTrip(ctx, view, requester, input.kind);
+      await hideTipKindAccountWide(ctx, view, requester, input.kind);
       await finish(input.tripId, TIP_HIDDEN_FLASH[input.kind]);
       return "";
     }

@@ -6,10 +6,10 @@ import type { Requester } from "@/domain/types";
 import { present } from "@/testing/present";
 import * as t from "../db/schema";
 import { kenny, testContext } from "../testing";
-import { aunt, AUNT, EDITORS_ONLY, firstBooking, hiddenFromMom, mom, MOM, nextBooking, SAME_ROOM_LINE, sameRoomWorld, stayId, type SameRoomWorld } from "../same-room-testing";
+import { aunt, AUNT, EDITORS_ONLY, firstBooking, hiddenFromMom, longFlights, mom, MOM, nextBooking, SAME_ROOM_LINE, sameRoomWorld, stayId, type SameRoomWorld } from "../same-room-testing";
 import { dismissFlag, FlagGone, listHiddenFlags, restoreFlag } from "./flag-service";
 import { loadTipPreferences } from "./preference-service";
-import { hideTipKindOnTrip, loadTipsForPage } from "./smarts-service";
+import { hideTipKindAccountWide, loadTipsForPage } from "./smarts-service";
 import { getTripView } from "./trip-service";
 
 const visitor: Requester = { kind: "link", homeZone: "UTC" };
@@ -46,12 +46,21 @@ describe("a viewer on both back-to-back bookings (WP-122)", () => {
 
   it("turns the kind off with Hide tips like this, only in their own preferences", async () => {
     const w = await sameRoomWorld([firstBooking(), nextBooking()]);
-    await hideTipKindOnTrip(w.ctx, await getTripView(w.ctx, TRIP_ID, mom), mom, "same_room");
+    await hideTipKindAccountWide(w.ctx, await getTripView(w.ctx, TRIP_ID, mom), mom, "same_room");
     expect((await loadTipPreferences(w.ctx, MOM.id)).kindsOff).toEqual(["same_room"]);
     expect((await loadTipPreferences(w.ctx, USERS.kenny.id)).kindsOff).toEqual([]);
     expect((await loadTipPreferences(w.ctx, AUNT.id)).kindsOff).toEqual([]);
     expect((await pageTips(w, mom)).tips).toEqual([]);
     expect((await pageTips(w, kenny)).tips.map((x) => x.line)).toContain(SAME_ROOM_LINE);
+  });
+});
+
+describe("a viewer on two long flights and both bookings", () => {
+  it("gets only the same-room tip while the editors on the same items get airport, sleep and bag tips too", async () => {
+    const w = await sameRoomWorld([firstBooking(), nextBooking(), ...longFlights()]);
+    const editorKinds = new Set((await pageTips(w, kenny)).tips.map((tip) => tip.kind));
+    expect(editorKinds).toEqual(new Set(["airport", "sleep", "bags", "same_room"]));
+    expect((await pageTips(w, mom)).tips.map((tip) => tip.kind)).toEqual(["same_room"]);
   });
 });
 
@@ -95,14 +104,14 @@ describe("what a viewer may write", () => {
     const w = await sameRoomWorld([firstBooking(), nextBooking()]);
     const view = await getTripView(w.ctx, TRIP_ID, mom);
     for (const kind of ["airport", "bags", "sleep", "arrival", "border"] as const) {
-      await expect(hideTipKindOnTrip(w.ctx, view, mom, kind)).rejects.toBeInstanceOf(AccessDenied);
+      await expect(hideTipKindAccountWide(w.ctx, view, mom, kind)).rejects.toBeInstanceOf(AccessDenied);
     }
     expect((await loadTipPreferences(w.ctx, MOM.id)).kindsOff).toEqual([]);
   });
 
   it("a link visitor cannot turn off anything", async () => {
     const w = await sameRoomWorld([firstBooking(), nextBooking()]);
-    await expect(hideTipKindOnTrip(w.ctx, await getTripView(w.ctx, TRIP_ID, visitor), visitor, "same_room")).rejects.toBeInstanceOf(AccessDenied);
+    await expect(hideTipKindAccountWide(w.ctx, await getTripView(w.ctx, TRIP_ID, visitor), visitor, "same_room")).rejects.toBeInstanceOf(AccessDenied);
   });
 
   it("cannot dismiss another kind of tip, even holding its anchor", async () => {
