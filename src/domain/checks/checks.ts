@@ -8,7 +8,7 @@ import { sameBookingSignal } from "../import/matching";
 import { sharesTraveler } from "../people/share";
 import { USUAL_CHECK_OUT } from "../timeline/travel-times";
 import { airportByCode, airportShortName, differentCities, sameCity } from "../time/places";
-import { gapWindow, moveBetweenStays, openChanges, openLeg, type OpenLeg } from "./move-between";
+import { changeId, changeItems, gapWindow, moveBetweenStays, openChanges, openLeg, type OpenLeg } from "./move-between";
 import { smartChecks } from "../smarts";
 import {
   airportSwitchActions,
@@ -64,7 +64,7 @@ export interface Finding {
   question?: string;
   actions: CheckActions;
   coveredBy?: string[];
-  leg?: { to: string; dayKey: string };
+  leg?: { to: string; dayKey: string; change: string };
 }
 
 const HOUR = 3600_000;
@@ -317,13 +317,11 @@ export function airportSwitch(view: TripView): Finding[] {
   return out;
 }
 
-const cityChangeKey = (a: VisibleItem, b: VisibleItem, open: OpenLeg | null) => {
-  const named = open?.via ?? open?.toward;
-  return findingKey("city_change_no_transport", named ? [a, b, named] : [a, b]);
-};
+const cityChangeKey = (a: VisibleItem, b: VisibleItem, open: OpenLeg | null) => findingKey("city_change_no_transport", changeItems(a, b, open));
 
 export function cityChangeNoTransport(view: PersonalTripView): Finding[] {
-  return openChanges(view, lookups()).map(({ before: prev, after: next, leg: open }) => {
+  return openChanges(view, lookups()).map((change) => {
+    const { before: prev, after: next, leg: open } = change;
     const { from, to } = open;
     const by = open.by ?? next.start;
     return {
@@ -332,7 +330,7 @@ export function cityChangeNoTransport(view: PersonalTripView): Finding[] {
       sentence: `Nothing booked to get from ${from} to ${to} on ${dayOf(by)}.`,
       ...(view.permissions.canEdit ? { question: `How are you getting to ${to}?` } : {}),
       itemIds: [prev.id, next.id],
-      leg: { to, dayKey: localDateKey(by) },
+      leg: { to, dayKey: localDateKey(by), change: changeId(change) },
       actions: cityChangeActions(view.permissions.canEdit, view.trip.id, from, to, localDateKey(by)),
     };
   });

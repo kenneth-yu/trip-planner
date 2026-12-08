@@ -321,7 +321,10 @@
      "time": null,
      "headline": "No way to Shenzhen booked",
      "clocks": null,
-     "clockWords": null
+     "clockWords": null,
+     "changes": [
+      "00000000-0000-4000-8400-000000000005 00000000-0000-4000-8400-000000000008"
+     ]
     }
    ],
    [],
@@ -335,7 +338,10 @@
      "time": null,
      "headline": "No way to Hong Kong booked",
      "clocks": null,
-     "clockWords": null
+     "clockWords": null,
+     "changes": [
+      "00000000-0000-4000-8400-000000000008 00000000-0000-4000-8900-000000000001"
+     ]
     }
    ],
    [],

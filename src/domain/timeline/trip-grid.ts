@@ -4,7 +4,7 @@ import type { ZonedTime } from "../types";
 import { buildDays, cityAfter, cityBefore, isMove, itemCity, moveEnds, whereAt } from "../time/days";
 import { flightCities } from "../time/flight-card";
 import { differentCities, sameCity } from "../time/places";
-import { cityStays, openChanges, reachesFirstStay, type OpenChange } from "../checks/move-between";
+import { changeId, cityStays, openChanges, reachesFirstStay, type OpenChange } from "../checks/move-between";
 import type { SleepPlan } from "./sleep-plan";
 import { formatClock, formatTimeUntil, instantMs, localDateKey, offsetAt, toLocal } from "../time/format";
 import { direct, lookups, type Lookups } from "../time/lookups";
@@ -74,6 +74,7 @@ export interface TravelEntry {
   clockWords: string | null;
   draft?: boolean;
   unsure?: boolean;
+  changes?: string[];
 }
 
 export interface PlanEntry {
@@ -206,6 +207,7 @@ export interface TransferGap {
   dayKey: string;
   from: string;
   to: string;
+  change?: string;
 }
 
 export type GridMoves = Pick<TripView, "items"> & { notYours?: VisibleItem[] };
@@ -226,10 +228,11 @@ function walkGaps(anchors: VisibleItem[], look: Lookups, covered: Covered = () =
   return out;
 }
 
-function changeGap({ before, after, leg }: OpenChange, look: Lookups): TransferGap {
+function changeGap(change: OpenChange, look: Lookups): TransferGap {
+  const { before, after, leg } = change;
   const opens = look.dateKey(leg.via ? leg.via.end : before.end);
   const due = look.dateKey(leg.by ?? after.start);
-  return { dayKey: opens < due ? opens : due, from: leg.from, to: leg.to };
+  return { dayKey: opens < due ? opens : due, from: leg.from, to: leg.to, change: changeId(change) };
 }
 
 export function leavesLastStayMs(items: VisibleItem[], last: VisibleItem, look: Lookups = direct): number {
@@ -266,7 +269,7 @@ export function stayChangeGaps(view: GridMoves, look: Lookups = direct): Transfe
   return openChanges({ items: view.items, notYours: view.notYours ?? [] }, look).map((c) => changeGap(c, look));
 }
 
-export function missingTransfers(view: GridMoves, look: Lookups = direct): TransferGap[] {
+function missingTransfers(view: GridMoves, look: Lookups = direct): TransferGap[] {
   const { opening, closing } = edgeGaps(view, look);
   return [...opening, ...stayChangeGaps(view, look), ...closing];
 }
@@ -279,7 +282,7 @@ function clockParts(item: VisibleItem): { short: string; words: string } | null 
   return { short: `${minutes > 0 ? "+" : "\u2212"}${n}h`, words: `${minutes > 0 ? "forward" : "back"} ${n} ${n === "1" ? "hour" : "hours"}` };
 }
 
-function travelOn(key: string, items: VisibleItem[], gaps: { dayKey: string; to: string }[], look: Lookups): TravelEntry[] {
+function travelOn(key: string, items: VisibleItem[], gaps: TransferGap[], look: Lookups): TravelEntry[] {
   const out: TravelEntry[] = [];
   for (const i of items) {
     if (i.type === "flight") {
@@ -299,9 +302,11 @@ function travelOn(key: string, items: VisibleItem[], gaps: { dayKey: string; to:
       out.push({ key: `tr:${i.id}`, itemId: i.id, kind: "transfer", title: i.title, time, headline: `${i.title} ${time}`, clocks: null, clockWords: null, draft: !i.booked, ...(isConfirmed(i) ? {} : { unsure: true }) });
     }
   }
-  for (const to of new Set(gaps.filter((g) => g.dayKey === key).map((g) => g.to))) {
+  const today = gaps.filter((g) => g.dayKey === key);
+  for (const to of new Set(today.map((g) => g.to))) {
     const title = `No way to ${to} booked`;
-    out.push({ key: `gap:${key}:${to}`, itemId: null, kind: "missing", title, time: null, headline: title, clocks: null, clockWords: null });
+    const changes = today.flatMap((g) => (g.to === to && g.change ? [g.change] : []));
+    out.push({ key: `gap:${key}:${to}`, itemId: null, kind: "missing", title, time: null, headline: title, clocks: null, clockWords: null, ...(changes.length ? { changes } : {}) });
   }
   return out;
 }

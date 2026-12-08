@@ -76,7 +76,7 @@ Each screen answers one question. What follows is what answers it, in order, wha
 - **Question:** where am I, and when?
 - **Order:** "‹ Your trips" back link; trip name with dates and countdown; nav; the grid at full content width; below it, the chosen day (left, wider column) and the attention panel (right, narrower).
 - **Grid:** fits the trip without sideways scrolling whenever the window can hold every day at the minimum day width. The content cap widens to the window for the grid only. Text in cells is never under 13px (DESIGN.md type floor).
-- **Attention panel:** at most five lines: deadlines within 3 days, then checks in the next 14 days, then "See 6 more" to Deadlines. A check that the grid already shows as a bubble (a missing transfer, a second booking) is not repeated here (rule 3). The bubble is where it belongs, and it links to the check.
+- **Attention panel:** at most five lines: deadlines within 3 days, then checks in the next 14 days, then "See 6 more" to Deadlines. A check that the grid already shows as a bubble (a missing transfer, a second booking) is not repeated here (rule 3). The bubble is where it belongs, and it links to the check: its own line, never another line to the same city (WP-129).
 - **Grid band (WP-58):** Sleeping in runs each stay from the middle of its check-in day to the middle of its check-out day (DESIGN.md, Trip grid), so check-out shows on the day it happens and a change day shows both places. The bar's label stays "3 nights, Cordis, 555 Shanghai Street"; its accessible name and title read "Hong Kong, Thu Dec 10 to Sun Dec 13, 3 nights, Cordis, 555 Shanghai Street".
 - **Left out:** the route line under the title (the Sleeping in row is the route).
 

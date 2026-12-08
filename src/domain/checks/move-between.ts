@@ -167,6 +167,13 @@ export interface OpenChange {
   leg: OpenLeg;
 }
 
+export function changeItems(before: VisibleItem, after: VisibleItem, leg: OpenLeg | null): VisibleItem[] {
+  const named = leg?.via ?? leg?.toward;
+  return named ? [before, after, named] : [before, after];
+}
+
+export const changeId = ({ before, after, leg }: OpenChange): string => changeItems(before, after, leg).map((i) => i.id).join(" ");
+
 export function openChanges(view: MoveView, look: Lookups = direct): OpenChange[] {
   const stays = cityStays(view.items, look);
   return stays.slice(1).flatMap((after, at) => {

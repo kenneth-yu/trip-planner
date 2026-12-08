@@ -1,10 +1,13 @@
+import fc from "fast-check";
 import { sleepPlan } from "@/domain/timeline/sleep-plan";
+import { fcParams } from "@/testing/arbitraries";
+import { shapedTripArb, VIEWERS } from "@/testing/trip-shapes";
 import { describe, expect, it } from "vitest";
 import { present } from "@/testing/present";
 import { buildFixtureTrip, byFlight, fixtureItem, fixtureUuid, FIXTURE_TODAY, TRAVELERS, USERS, FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 import { buildDemoTrip, EMPTY_TRIP, PACKED_TRIP, SPARSE_TRIP } from "@/fixtures/demo-trips";
-import { allFindings, runChecks, byImportance } from "@/domain/checks/checks";
-import { personalView } from "@/domain/people/personal";
+import { allFindings, cityChangeNoTransport, runChecks, byImportance } from "@/domain/checks/checks";
+import { perspectives, personalView } from "@/domain/people/personal";
 import { buildDeadlineLines, withDone } from "@/domain/deadlines/deadlines";
 import { fromLocal, instantMs } from "@/domain/time/format";
 import { buildTripGrid, dayStrip } from "@/domain/timeline/trip-grid";
@@ -204,6 +207,103 @@ describe("a car to Hong Kong that leaves after the Dec 10 check-in (WP-126)", ()
     expect(screen(agg, kenny)).toEqual(dec6Only);
     expect(screen(agg, jacob)).toEqual(both);
   });
+});
+
+describe("each stay-to-stay bubble links to its own line (WP-129)", () => {
+  const LISBON = "Europe/Lisbon";
+  const MADRID = "Europe/Madrid";
+  const stay = (name: string, city: string, n: number, checkIn: string, checkOut: string, zone: string): Item => {
+    const base = fixtureItem(buildFixtureTrip(), (i) => i.type === "stay");
+    return { ...base, id: fixtureUuid(4, 12900 + n), title: name, location: { name, city }, stay: { propertyName: name, kind: "hotel" }, start: fromLocal(checkIn, zone), end: fromLocal(checkOut, zone), private: [], deadlines: [] };
+  };
+  const train = (from: string, to: string, n: number, leaves: string, arrives: string, zone: string): Item => {
+    const base = fixtureItem(buildFixtureTrip(), byFlight("CX562"));
+    return { ...base, id: fixtureUuid(4, 12950 + n), type: "transfer", title: `Train to ${to}`, flight: undefined, location: null, start: fromLocal(leaves, zone), end: fromLocal(arrives, zone), transfer: { mode: "train", fromPlace: { city: from }, toPlace: { city: to } }, private: [], deadlines: [] };
+  };
+  const tripLeavingPorto = (checkOut: string): TripAggregate => ({
+    ...buildFixtureTrip(),
+    items: [
+      stay("Hotel Alpha", "Porto", 1, "2026-12-20T15:00", checkOut, LISBON),
+      stay("Hotel Beta", "Lisbon", 2, "2026-12-24T15:00", "2026-12-26T11:00", LISBON),
+      train("Lisbon", "Faro", 1, "2026-12-24T18:00", "2026-12-24T21:00", LISBON),
+      train("Lisbon", "Madrid", 2, "2026-12-25T09:00", "2026-12-25T18:00", LISBON),
+      stay("Hotel Gamma", "Madrid", 3, "2026-12-25T20:00", "2026-12-27T11:00", MADRID),
+    ],
+  });
+  const INTO_LISBON = "Nothing booked to get from Porto to Lisbon on Dec 24.";
+  const WAY_BACK = "Nothing booked to get from Faro to Lisbon on Dec 25.";
+  const screen = (dismissed: string[] = [], trip = tripLeavingPorto("2026-12-22T11:00")) => {
+    const mine = personalView(projectTrip(trip, kenny)).mine;
+    const every: OpenCheck[] = allFindings(mine, { nowMs: FIXTURE_TODAY_MS }).map((f) => ({ ...f, anchor: anchorOf(mine.trip.id, f.key) }));
+    const open = every.filter((f) => !dismissed.includes(f.sentence));
+    const grid = present(buildTripGrid(mine, now, sleepPlan(mine)));
+    const checks = gridChecks(mine, grid, every, open);
+    const lineAnchor = (sentence: string) => present(every.find((f) => f.sentence === sentence)).anchor;
+    const shown = withoutHiddenBubbles(grid, checks.hidden).travel.flat().filter((t) => t.kind === "missing");
+    return { checks, lineAnchor, bubbles: shown.map((t) => [t.key, t.title]), lines: every.filter((f) => f.kind === "city_change_no_transport").map((f) => f.sentence) };
+  };
+
+  it("two lines into Lisbon, the second due on the day the first is, each link from their own bubble", () => {
+    const { checks, lineAnchor: line, bubbles, lines } = screen();
+    expect(lines).toEqual([INTO_LISBON, WAY_BACK]);
+    expect(bubbles).toEqual([
+      ["gap:2026-12-22:Lisbon", "No way to Lisbon booked"],
+      ["gap:2026-12-24:Lisbon", "No way to Lisbon booked"],
+    ]);
+    expect(checks.links).toEqual({ "gap:2026-12-22:Lisbon": line(INTO_LISBON), "gap:2026-12-24:Lisbon": line(WAY_BACK) });
+    expect(checks.drawn).toEqual(new Set([line(INTO_LISBON), line(WAY_BACK)]));
+  });
+
+  it("dismissing one line hides only its own bubble", () => {
+    const first = screen([INTO_LISBON]);
+    expect(first.bubbles.map(([key]) => key)).toEqual(["gap:2026-12-24:Lisbon"]);
+    expect(first.checks.links).toEqual({ "gap:2026-12-24:Lisbon": first.lineAnchor(WAY_BACK) });
+    const second = screen([WAY_BACK]);
+    expect(second.bubbles.map(([key]) => key)).toEqual(["gap:2026-12-22:Lisbon"]);
+    expect(second.checks.links).toEqual({ "gap:2026-12-22:Lisbon": second.lineAnchor(INTO_LISBON) });
+  });
+
+  it("two lines into Lisbon on one day share one bubble: it links to the first open one, and goes only when both are dismissed", () => {
+    const sameDay = tripLeavingPorto("2026-12-24T11:00");
+    const both = screen([], sameDay);
+    expect(both.lines).toEqual([INTO_LISBON, WAY_BACK]);
+    expect(both.bubbles).toEqual([["gap:2026-12-24:Lisbon", "No way to Lisbon booked"]]);
+    expect(both.checks.links).toEqual({ "gap:2026-12-24:Lisbon": both.lineAnchor(INTO_LISBON) });
+    expect(both.checks.drawn).toEqual(new Set([both.lineAnchor(INTO_LISBON)]));
+    const first = screen([INTO_LISBON], sameDay);
+    expect(first.bubbles.map(([key]) => key)).toEqual(["gap:2026-12-24:Lisbon"]);
+    expect(first.checks.links).toEqual({ "gap:2026-12-24:Lisbon": first.lineAnchor(WAY_BACK) });
+    expect(first.checks.drawn).toEqual(new Set([first.lineAnchor(WAY_BACK)]));
+    const second = screen([WAY_BACK], sameDay);
+    expect(second.bubbles.map(([key]) => key)).toEqual(["gap:2026-12-24:Lisbon"]);
+    expect(second.checks.links).toEqual({ "gap:2026-12-24:Lisbon": second.lineAnchor(INTO_LISBON) });
+    const neither = screen([INTO_LISBON, WAY_BACK], sameDay);
+    expect(neither.bubbles).toEqual([]);
+    expect(neither.checks.links).toEqual({});
+    expect(neither.checks.hidden).toEqual(new Set(["gap:2026-12-24:Lisbon"]));
+  });
+
+  it("every stay-to-stay bubble links to a line with an identity it carries, for every perspective", () => {
+    let linked = 0;
+    fc.assert(
+      fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), (generated, viewer) => {
+        const noMoves = { ...generated, items: generated.items.filter((i) => i.type !== "flight" && i.type !== "transfer") };
+        for (const mine of [generated, noMoves].flatMap((agg) => [...perspectives(projectTrip(agg, viewer))])) {
+          const open: OpenCheck[] = cityChangeNoTransport(mine).map((f) => ({ ...f, anchor: anchorOf(mine.trip.id, f.key) }));
+          const grid = buildTripGrid(mine, now, sleepPlan(mine));
+          if (!grid) continue;
+          const { links } = gridChecks(mine, grid, open, open);
+          for (const bubble of grid.travel.flat().filter((t) => t.changes)) {
+            const line = present(open.find((f) => f.anchor === links[bubble.key]), bubble.key);
+            expect(bubble.changes).toContain(present(line.leg).change);
+            linked += 1;
+          }
+        }
+      }),
+      fcParams(200),
+    );
+    expect(linked, "no generated case had a stay-to-stay bubble").toBeGreaterThan(0);
+  }, 30_000);
 });
 
 describe("the one phone alert", () => {

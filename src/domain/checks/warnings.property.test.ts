@@ -11,7 +11,7 @@ import { differentCities, sameCity } from "../time/places";
 import { projectTrip, type VisibleItem } from "../visibility/project";
 import type { Item, Requester, TripAggregate } from "../types";
 import { perspectives, personalView, wholeTripView, type PersonalTripView } from "../people/personal";
-import { buildTripGrid, edgeGaps, leavesLastStayMs, missingTransfers, stayChangeGaps } from "../timeline/trip-grid";
+import { buildTripGrid, edgeGaps, leavesLastStayMs, stayChangeGaps } from "../timeline/trip-grid";
 import { sleepPlan } from "../timeline/sleep-plan";
 import { cityStays } from "./move-between";
 import { CHECK_KINDS, cityChangeNoTransport, FLIGHT_EXIT_MS, liveFindings, runChecks, type CheckKind, type Finding } from "./checks";
@@ -266,7 +266,7 @@ describe("warnings make sense (WP-98)", () => {
           expect(lineFor([onward])).toBeUndefined();
           const wayBack = present(lineFor([onward, away]));
           expect(wayBack.sentence).toBe(`Nothing booked to get from Guangzhou to ${city} on ${formatShortDate(toLocal(onward.start))}.`);
-          expect(wayBack.leg).toEqual({ to: city, dayKey: localDateKey(onward.start) });
+          expect(wayBack.leg).toEqual({ to: city, dayKey: localDateKey(onward.start), change: [first.id, second.id, away.id].join(" ") });
         }),
         fcParams(120),
       );
@@ -367,6 +367,7 @@ describe("warnings make sense (WP-98)", () => {
             const changes = stayChangeGaps(mine);
             const lines = cityChangeNoTransport(mine);
             expect(changes.map((g) => g.to)).toEqual(lines.map((f) => f.leg?.to));
+            expect(changes.map((g) => g.change), "a stay-to-stay bubble carries the identity of its line").toEqual(lines.map((f) => f.leg?.change));
             changes.forEach((g, at) => {
               const line = present(lines[at]);
               expect(line.sentence.startsWith(`Nothing booked to get from ${g.from} to ${g.to} on `), line.sentence).toBe(true);
@@ -395,7 +396,10 @@ describe("warnings make sense (WP-98)", () => {
             const days = new Set(grid.days.map((d) => d.key));
             const bubbles = bubblesOf(mine);
             expect(new Set(bubbles).size, "travelOn merges gaps to one city on one day, so keys are unique by that merge").toBe(bubbles.length);
-            expect(new Set(bubbles)).toEqual(new Set(missingTransfers(mine).filter((g) => days.has(g.dayKey)).map((g) => `gap:${g.dayKey}:${g.to}`)));
+            const gaps = [...edges.opening, ...changes, ...edges.closing].filter((g) => days.has(g.dayKey));
+            expect(new Set(bubbles)).toEqual(new Set(gaps.map((g) => `gap:${g.dayKey}:${g.to}`)));
+            const carried = grid.travel.flat().flatMap((t) => (t.changes ?? []).map((change) => `${t.key} ${change}`));
+            expect(carried.sort(), "each line's identity is on exactly the bubble for its day and city").toEqual(changes.filter((g) => days.has(g.dayKey)).map((g) => `gap:${g.dayKey}:${g.to} ${g.change}`).sort());
           }
         }),
         fcParams(200),
