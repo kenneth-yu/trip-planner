@@ -1,13 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, test, type DemoUser } from "./fixtures";
 import { DECEMBER_TRIP } from "./trips";
 
 const DESKTOP = { width: 1440, height: 900 };
-const DEMO_TRIPS = [
-  { name: "the December trip", path: `/trips/${DECEMBER_TRIP}` },
-  { name: "Chicago weekend", path: "/trips/00000000-0000-4000-8300-000000000102" },
-  { name: "Tokyo and Kyoto with friends", path: "/trips/00000000-0000-4000-8300-000000000103" },
+const DEMO_TRIPS: { name: string; path: string; owner: DemoUser }[] = [
+  { name: "the December trip", path: `/trips/${DECEMBER_TRIP}`, owner: "kenny" },
+  { name: "Chicago weekend", path: "/trips/00000000-0000-4000-8300-000000000102", owner: "kenny" },
+  { name: "Tokyo and Kyoto with friends", path: "/trips/00000000-0000-4000-8300-000000000103", owner: "kenny" },
+  { name: "London and Edinburgh", path: "/trips/00000000-0000-4000-8300-000000000104", owner: "juno" },
 ];
 
 const VARIANT = "Asia 2027, places as addresses";
@@ -106,7 +107,7 @@ async function addStay(page: Page, trip: string, stay: (typeof VARIANT_STAYS)[nu
 test.describe("WP-98: Sleeping in at 1440 px", () => {
   for (const trip of DEMO_TRIPS) {
     test(`every night of ${trip.name} holds a block or a mark, and change days touch`, async ({ pageSignedInAs }) => {
-      const page = await pageSignedInAs("kenny", "/");
+      const page = await pageSignedInAs(trip.owner, "/");
       await page.setViewportSize(DESKTOP);
       await page.goto(trip.path);
       await expectNightsAccounted(page, trip.name);

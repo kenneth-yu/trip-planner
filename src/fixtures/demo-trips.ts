@@ -5,6 +5,7 @@ import { fixtureUuid, USERS } from "./december-trip";
 type UserKey = keyof typeof USERS;
 
 interface DemoItem {
+  id?: string;
   input: ItemInput;
   by?: UserKey;
   visibility?: Visibility;
@@ -18,6 +19,7 @@ export interface DemoTripSpec {
   name: string;
   travelers: string[];
   members: { user: UserKey; role: "owner" | "editor" | "viewer" }[];
+  viewersSeeDeadlines?: boolean;
   items: DemoItem[];
 }
 
@@ -104,7 +106,53 @@ export const PACKED_TRIP: DemoTripSpec = {
   ],
 };
 
-export const DEMO_TRIPS = [EMPTY_TRIP, SPARSE_TRIP, PACKED_TRIP];
+const uk = { country: "United Kingdom" };
+
+export const SHARED_TRIP_ITEMS = { secondBooking: fixtureUuid(6, 4901), unsureTrain: fixtureUuid(6, 4902) } as const;
+
+export const SHARED_TRIP: DemoTripSpec = {
+  index: 4,
+  name: "London and Edinburgh",
+  travelers: ["Wren Hallett", "Theo Brannock"],
+  members: [
+    { user: "juno", role: "owner" },
+    { user: "wren", role: "viewer" },
+    { user: "pip", role: "viewer" },
+  ],
+  viewersSeeDeadlines: true,
+  items: [
+    { input: { type: "flight", flightNumber: "BA112", airline: "British Airways", fromAirport: "JFK", toAirport: "LHR", departLocal: "2027-05-06T18:25", arriveLocal: "2027-05-07T06:35" } },
+    {
+      input: {
+        type: "stay",
+        name: "Larkspur Rooms",
+        city: "London",
+        ...uk,
+        checkInDate: "2027-05-07",
+        checkInTime: "15:00",
+        checkOutDate: "2027-05-09",
+        checkOutTime: "11:00",
+        confirmationCode: "LARK-PLACEHOLDER",
+        price: { amount: "420", currency: "GBP" },
+        deadlines: [{ kind: "free_cancellation", local: "2027-05-04T23:59", consequence: "Pay for the first night" }],
+      },
+    },
+    { id: SHARED_TRIP_ITEMS.secondBooking, input: { type: "stay", name: "Larkspur Rooms", city: "London", ...uk, checkInDate: "2027-05-09", checkInTime: "15:00", checkOutDate: "2027-05-10", checkOutTime: "11:00" } },
+    { input: { type: "plan", title: "British Museum", city: "London", ...uk, startLocal: "2027-05-08T10:00", endLocal: "2027-05-08T12:30" } },
+    { input: { type: "plan", title: "Cake for Wren's birthday", city: "London", ...uk, startLocal: "2027-05-08T16:00", endLocal: "2027-05-08T17:00", travelers: ["Theo"] }, visibility: "only_me", showAsBusy: true },
+    { input: { type: "plan", title: "Dinner somewhere in Soho", city: "London", ...uk, startLocal: "2027-05-09T19:30", endLocal: "2027-05-09T21:30" }, booked: false },
+    { id: SHARED_TRIP_ITEMS.unsureTrain, input: { type: "transfer", title: "Train to Edinburgh", mode: "train", fromCity: "London", toCity: "Edinburgh", ...uk, startLocal: "2027-05-10T12:00", endLocal: "2027-05-10T16:20" }, status: "needs_review" },
+    { input: { type: "stay", name: "Thistle Close Guesthouse", city: "Edinburgh", ...uk, checkInDate: "2027-05-10", checkInTime: "17:00", checkOutDate: "2027-05-13", checkOutTime: "10:00" } },
+    { input: { type: "plan", title: "Arthur's Seat walk", city: "Edinburgh", ...uk, startLocal: "2027-05-11T09:00", endLocal: "2027-05-11T11:30" } },
+    { input: { type: "flight", flightNumber: "DL209", airline: "Delta", fromAirport: "EDI", toAirport: "JFK", departLocal: "2027-05-13T13:05", arriveLocal: "2027-05-13T15:55" }, status: "needs_review" },
+  ],
+};
+
+export const DEMO_TRIPS = [EMPTY_TRIP, SPARSE_TRIP, PACKED_TRIP, SHARED_TRIP];
+
+export function demoOwner(spec: DemoTripSpec): UserKey {
+  return (spec.members.find((m) => m.role === "owner") ?? spec.members[0]).user;
+}
 
 export function demoTripId(spec: DemoTripSpec): string {
   return fixtureUuid(3, 100 + spec.index);
@@ -112,16 +160,16 @@ export function demoTripId(spec: DemoTripSpec): string {
 
 export function buildDemoTrip(spec: DemoTripSpec): TripAggregate {
   const tripId = demoTripId(spec);
-  const owner = spec.members.find((m) => m.role === "owner") ?? spec.members[0];
+  const owner = demoOwner(spec);
   const travelers = spec.travelers.map((name, i) => {
     const user = Object.values(USERS).find((u) => u.name === name);
     return { id: fixtureUuid(7, spec.index * 100 + i + 1), tripId, name, userId: user?.id ?? null };
   });
   const now = "2026-11-20T12:00:00.000Z";
   const items: Item[] = spec.items.map((demo, i) => {
-    const p = inputToProposal(demo.input, travelers, { homeZone: USERS[owner.user].homeZone });
-    const id = fixtureUuid(6, spec.index * 1000 + i + 1);
-    const by = USERS[demo.by ?? owner.user].id;
+    const p = inputToProposal(demo.input, travelers, { homeZone: USERS[owner].homeZone });
+    const id = demo.id ?? fixtureUuid(6, spec.index * 1000 + i + 1);
+    const by = USERS[demo.by ?? owner].id;
     return {
       id,
       tripId,
@@ -152,7 +200,7 @@ export function buildDemoTrip(spec: DemoTripSpec): TripAggregate {
     };
   });
   return {
-    trip: { id: tripId, name: spec.name, ownerId: USERS[owner.user].id, viewersSeeDeadlines: false, createdAt: now, updatedAt: now },
+    trip: { id: tripId, name: spec.name, ownerId: USERS[owner].id, viewersSeeDeadlines: spec.viewersSeeDeadlines ?? false, createdAt: now, updatedAt: now },
     memberships: spec.members.map((m) => ({ tripId, userId: USERS[m.user].id, role: m.role })),
     travelers,
     items,

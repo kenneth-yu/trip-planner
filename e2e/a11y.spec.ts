@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, signInAs, test } from "./fixtures";
 import { contrastRatio, FORM_BORDER_MIN_CONTRAST, over, parseColor, type Rgba } from "./a11y-contrast";
 import { PAGES, pageRoutesInApp } from "./a11y-pages";
 
@@ -90,12 +90,13 @@ test.describe("accessibility gate", () => {
 
   for (const scheme of SCHEMES) {
     for (const entry of PAGES) {
-      test(`${entry.label} (${scheme}) has no serious axe violation, ${FORM_BORDER_MIN_CONTRAST} to 1 field borders and ${MIN_TARGET_PX}px tap targets`, async ({ browser }) => {
-        const context = await browser.newContext({ colorScheme: scheme, viewport: { width: 390, height: 844 } });
+      test(`${entry.label} (${scheme}) has no serious axe violation, ${FORM_BORDER_MIN_CONTRAST} to 1 field borders${entry.width === undefined ? ` and ${MIN_TARGET_PX}px tap targets` : ""}`, async ({ browser }) => {
+        const context = await browser.newContext({ colorScheme: scheme, viewport: { width: entry.width ?? 390, height: 844 } });
         try {
           const page = await context.newPage();
-          if (entry.signedIn) await page.goto("/api/dev/sign-in?as=kenny&next=/");
+          if (entry.signedIn) await signInAs(page, entry.as ?? "kenny");
           await open(page, entry.path, entry.status);
+          for (const shown of entry.shows ?? []) await expect(page.locator(shown).filter({ visible: true }).first(), `${entry.path} should show ${shown} for axe to check it`).toBeVisible();
 
           const results = await new AxeBuilder({ page }).analyze();
           const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
@@ -108,7 +109,7 @@ test.describe("accessibility gate", () => {
             .map((x) => `${x.f.description} border is ${x.ratio.toFixed(2)} to 1`);
           expect.soft(weak, `Use a border colour with at least ${FORM_BORDER_MIN_CONTRAST} to 1 against the field's surroundings, as one CSS variable shared by every field. ${entry.path}`).toEqual([]);
 
-          if (scheme === "light") {
+          if (scheme === "light" && entry.width === undefined) {
             const small = (await readTargets(page)).filter((t) => t.width < MIN_TARGET_PX - 0.5 || t.height < MIN_TARGET_PX - 0.5);
             const sizes = small.map((t) => `${t.description} is ${Math.round(t.width)} by ${Math.round(t.height)}`);
             expect.soft(sizes, `Give each control a min-height and min-width of ${MIN_TARGET_PX}px (padding counts), or make it inline text in a sentence. ${entry.path}`).toEqual([]);

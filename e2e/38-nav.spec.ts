@@ -26,7 +26,7 @@ async function undersizedTargets(page: Page): Promise<string[]> {
 for (const width of WIDTHS) {
   for (const trip of DEMO_TRIPS) {
     test(`${trip.name} at ${width} wide: a "‹ Your trips" back link above the name, one nav line, 44px targets, axe clean`, async ({ pageSignedInAs }) => {
-      const page = await pageSignedInAs("kenny", `/trips/${trip.id}`);
+      const page = await pageSignedInAs(trip.owner, `/trips/${trip.id}`);
       await page.setViewportSize({ width, height: 800 });
       await page.goto(`/trips/${trip.id}`);
       const back = page.getByRole("link", { name: "Your trips", exact: true });

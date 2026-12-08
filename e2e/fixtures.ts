@@ -1,6 +1,6 @@
 import { expect, test as base, type Page } from "@playwright/test";
 
-export type DemoUser = "kenny" | "jacob" | "lwin";
+export type DemoUser = "kenny" | "jacob" | "lwin" | "wren" | "pip" | "juno";
 
 export async function signInAs(page: Page, user: DemoUser, next = "/"): Promise<void> {
   await page.goto(`/api/dev/sign-in?as=${user}&next=${encodeURIComponent(next)}`);
