@@ -317,7 +317,10 @@ export function airportSwitch(view: TripView): Finding[] {
   return out;
 }
 
-const cityChangeKey = (a: VisibleItem, b: VisibleItem, open: OpenLeg | null) => findingKey("city_change_no_transport", open?.via ? [a, b, open.via] : [a, b]);
+const cityChangeKey = (a: VisibleItem, b: VisibleItem, open: OpenLeg | null) => {
+  const named = open?.via ?? open?.toward;
+  return findingKey("city_change_no_transport", named ? [a, b, named] : [a, b]);
+};
 
 export function cityChangeNoTransport(view: PersonalTripView): Finding[] {
   return openChanges(view, lookups()).map(({ before: prev, after: next, leg: open }) => {

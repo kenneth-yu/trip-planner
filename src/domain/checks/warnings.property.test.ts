@@ -273,6 +273,56 @@ describe("warnings make sense (WP-98)", () => {
     }, 20_000);
   });
 
+  describe("the named leg (WP-125)", () => {
+    const isMoveItem = (i: Pick<Item, "type">) => i.type === "flight" || i.type === "transfer";
+    const PREFIX = "Nothing booked to get from ";
+    const legStart = (f: Finding) => f.sentence.slice(PREFIX.length, f.sentence.indexOf(` to ${present(f.leg).to} on `));
+
+    it("a line starts at the first stay's city and ends at the second's, or at the start city of a visible move into it, unless it is the way back", () => {
+      let thirdCity = 0;
+      fc.assert(
+        fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.nat(), fc.boolean(), (generated, viewer, pick, stripped) => {
+          const stays = cityStays(projectTrip(generated, viewer).items).slice(1);
+          fc.pre(stays.length > 0);
+          const target = present(stays[pick % stays.length]);
+          const city = present(itemCity(target));
+          const stay = present(generated.items.find((i) => i.id === target.id));
+          const at = (ms: number) => ({ at: new Date(instantMs(stay.start) + ms).toISOString(), zone: stay.start.zone });
+          const onward: Item = {
+            ...stay,
+            id: "00000000-0000-4000-8400-000000009906",
+            type: "transfer",
+            title: `Train to ${city}`,
+            start: at(-150 * MINUTE),
+            end: at(-30 * MINUTE),
+            stay: undefined,
+            location: null,
+            transfer: { mode: "train", fromPlace: { city: "Guangzhou" }, toPlace: { city } },
+            deadlines: [],
+            private: [],
+          };
+          const intoTarget = (i: Item) => isMoveItem(i) && instantMs(i.end) <= instantMs(stay.end) && instantMs(i.start) >= instantMs(stay.start) - 72 * HOUR;
+          const kept = stripped ? generated.items.filter((i) => !intoTarget(i)) : generated.items;
+          const agg = { ...generated, items: [...kept, onward] };
+          for (const mine of perspectives(projectTrip(agg, viewer))) {
+            const moves = [...mine.items, ...mine.notYours].filter(isMove);
+            for (const line of cityChangeNoTransport(mine)) {
+              const [prev, next] = line.itemIds.map((id) => present(mine.items.find((i) => i.id === id)));
+              const [a, b, to] = [itemCity(prev), itemCity(next), present(line.leg).to];
+              if (sameCity(to, a)) continue;
+              expect(legStart(line), line.sentence).toBe(a);
+              const named = sameCity(to, b) || moves.some((m) => sameCity(moveEnds(m).to, b) && sameCity(moveEnds(m).from, to));
+              expect(named, line.sentence).toBe(true);
+              if (to === "Guangzhou") thirdCity += 1;
+            }
+          }
+        }),
+        fcParams(120),
+      );
+      expect(thirdCity, "no generated case named a third city").toBeGreaterThan(0);
+    }, 30_000);
+  });
+
   describe("the grid follows the city change check (WP-126)", () => {
     const isMoveItem = (i: Pick<Item, "type">) => i.type === "flight" || i.type === "transfer";
     const bubblesOf = (mine: PersonalTripView) => {

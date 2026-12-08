@@ -108,6 +108,37 @@ describe("a one-way train out of Hong Kong on Dec 12 (WP-120)", () => {
   });
 });
 
+describe("the onward flight leaves from a third city (WP-125)", () => {
+  const TOKYO = "Asia/Tokyo";
+  const stay = (name: string, city: string, n: number, checkIn: string, checkOut: string, zone: string): Item => {
+    const base = fixtureItem(buildFixtureTrip(), (i) => i.type === "stay");
+    return { ...base, id: fixtureUuid(4, 7100 + n), title: name, location: { name, city }, stay: { propertyName: name, kind: "hotel" }, start: fromLocal(checkIn, zone), end: fromLocal(checkOut, zone), private: [], deadlines: [] };
+  };
+  const base = fixtureItem(buildFixtureTrip(), byFlight("CX562"));
+  const onward: Item = { ...base, id: fixtureUuid(4, 7201), title: "Flight ZZ801", flight: { ...present(base.flight), flightNumber: "ZZ801", fromAirport: "HKG", toAirport: "NRT" }, start: fromLocal("2026-12-22T23:30", "Asia/Hong_Kong"), end: fromLocal("2026-12-23T04:30", TOKYO), private: [], deadlines: [] };
+  const crossing: Item = { ...base, id: fixtureUuid(4, 7202), type: "transfer", title: "Train to Hong Kong", flight: undefined, location: null, start: fromLocal("2026-12-22T13:00", "Asia/Shanghai"), end: fromLocal("2026-12-22T14:00", "Asia/Shanghai"), transfer: { mode: "train", fromPlace: { city: "Shenzhen" }, toPlace: { city: "Hong Kong" } }, private: [], deadlines: [] };
+  const trip = (...moves: Item[]): TripAggregate => ({ ...buildFixtureTrip(), items: [stay("Hotel Alpha", "Shenzhen", 1, "2026-12-20T15:00", "2026-12-22T11:00", "Asia/Shanghai"), stay("Hotel Beta", "Tokyo", 2, "2026-12-23T15:00", "2026-12-26T11:00", TOKYO), ...moves] });
+  const bubbles = (agg: TripAggregate) => {
+    const s = stateOf(agg);
+    const grid = present(buildTripGrid(s.view, now, sleepPlan(s.view)));
+    const missing = grid.travel.flat().filter((t) => t.kind === "missing");
+    return { s, missing, links: gridChecks(s.view, grid, s.open, s.open).links };
+  };
+
+  it("the bubble says 'No way to Hong Kong booked' on the line's day and links to the Shenzhen to Hong Kong line", () => {
+    const { s, missing, links } = bubbles(trip(onward));
+    expect(missing.map((t) => [t.key, t.title])).toEqual([["gap:2026-12-22:Hong Kong", "No way to Hong Kong booked"]]);
+    const line = present(s.open.find((f) => f.sentence === "Nothing booked to get from Shenzhen to Hong Kong on Dec 22."));
+    expect(links["gap:2026-12-22:Hong Kong"]).toBe(line.anchor);
+  });
+
+  it("a train from Shenzhen to Hong Kong before the flight leaves no bubble and no line", () => {
+    const { s, missing } = bubbles(trip(crossing, onward));
+    expect(missing).toEqual([]);
+    expect(s.open.filter((f) => f.kind === "city_change_no_transport")).toEqual([]);
+  });
+});
+
 describe("a car to Hong Kong that leaves after the Dec 10 check-in (WP-126)", () => {
   const jacob: Requester = { kind: "member", userId: USERS.jacob.id, homeZone: USERS.jacob.homeZone };
   const car = (leaves: string, arrives: string, change: Partial<Item> = {}): Item => {

@@ -3,7 +3,7 @@ import type { PersonalTripView } from "../people/personal";
 import { isMove, itemCity, moveEnds } from "../time/days";
 import { DateTime } from "../time/luxon";
 import { direct, type Lookups } from "../time/lookups";
-import { sameCity } from "../time/places";
+import { differentCities, sameCity } from "../time/places";
 
 export interface MoveWindow {
   fromMs: number;
@@ -88,6 +88,7 @@ export interface OpenLeg {
   from: string;
   to: string;
   via: VisibleItem | null;
+  toward: VisibleItem | null;
   by: VisibleItem["start"] | null;
 }
 
@@ -99,10 +100,11 @@ function staysOf(a: VisibleItem, b: VisibleItem, look: Lookups, from: string | n
 }
 
 const yourLegs = (view: MoveView, window: MoveWindow, look: Lookups) => legsIn(view.items.filter(isMove), window, look);
+const bookedForOthers = (view: MoveView, window: MoveWindow, look: Lookups) => legsIn(view.notYours.filter((m) => isMove(m) && m.booked && m.status === "confirmed"), window, look);
 
 function connected(view: MoveView, stays: Stays, window: MoveWindow, look: Lookups): boolean {
   const yours = yourLegs(view, window, look);
-  const forOthers = legsIn(view.notYours.filter((m) => isMove(m) && m.booked && m.status === "confirmed"), window, look);
+  const forOthers = bookedForOthers(view, window, look);
   return arrivesForStay(yours, stays, () => true) || yours.some(mayConnect(stays)) || arrivesForStay(forOthers, stays, directBetween(stays));
 }
 
@@ -116,21 +118,44 @@ export function reachesFirstStay(view: MoveView, from: string, since: VisibleIte
   return stays !== null && connected(view, stays, { fromMs: look.ms(since.start), toMs: look.ms(stay.end) }, look);
 }
 
+const dayStartOf = (ms: number, zone: string) => DateTime.fromMillis(ms, { zone }).startOf("day").toMillis();
+const byOnward = (onward: Leg, stays: Stays) => (onward.startMs < stays.checkInMs ? onward.item.start : null);
+
+function onwardFromElsewhere(view: MoveView, stays: Stays, window: MoveWindow, look: Lookups): Leg | null {
+  const [yours, others] = [yourLegs(view, window, look), bookedForOthers(view, window, look)];
+  const leaves = [...yours, ...others].filter((leg) => leg.startMs >= stays.checkInMs && sameCity(leg.from, stays.to)).map((leg) => leg.startMs);
+  const untilMs = Math.min(Infinity, ...leaves);
+  const into = (legs: Leg[]) => legs.find((leg) => leg.startMs < untilMs && differentCities(leg.from, stays.from) && differentCities(leg.from, stays.to) && sameCity(leg.to, stays.to));
+  return into(yours) ?? into(others) ?? null;
+}
+
+function towardOnward(view: MoveView, stays: Stays, window: MoveWindow, look: Lookups, between: OpenLeg): OpenLeg | null {
+  const onward = onwardFromElsewhere(view, stays, window, look);
+  if (onward === null || onward.from === null) return between;
+  const movingDay = { fromMs: Math.min(stays.movingDay.fromMs, dayStartOf(onward.startMs, onward.item.start.zone)), toMs: onward.startMs };
+  const toStart: Stays = { from: stays.from, to: onward.from, checkInMs: onward.startMs, movingDay };
+  const toOnward = { fromMs: window.fromMs, toMs: onward.startMs };
+  if (connected({ items: view.items, notYours: [] }, toStart, toOnward, look)) return null;
+  if (connected(view, toStart, toOnward, look)) return between;
+  return { from: stays.from, to: onward.from, via: null, toward: onward.item, by: byOnward(onward, stays) };
+}
+
 export function openLeg(view: MoveView, a: VisibleItem, b: VisibleItem, look: Lookups = direct): OpenLeg | null {
   const stays = staysOf(a, b, look);
   const window = staysWindow(a, b, look);
   if (stays === null || connected(view, stays, window, look)) return null;
   const yours = yourLegs(view, window, look);
   const { here, arrived, after } = follow(yours, stays, () => true);
-  const between = { from: stays.from, to: stays.to, via: null, by: null };
-  if (here === null || arrived === null || sameCity(here, stays.from)) return between;
+  const between = { from: stays.from, to: stays.to, via: null, toward: null, by: null };
+  if (here === null) return between;
+  if (sameCity(here, stays.from)) return towardOnward(view, stays, window, look, between);
+  if (arrived === null) return between;
   const onward = follow(after, stays, () => true);
   if (!sameCity(onward.here, stays.to) || onward.first === null) return between;
   const byMs = Math.min(onward.first.startMs, stays.checkInMs);
-  const dayStartMs = DateTime.fromMillis(byMs, { zone: onward.first.item.start.zone }).startOf("day").toMillis();
-  const back: Stays = { from: here, to: stays.from, checkInMs: byMs, movingDay: { fromMs: dayStartMs, toMs: byMs } };
+  const back: Stays = { from: here, to: stays.from, checkInMs: byMs, movingDay: { fromMs: dayStartOf(byMs, onward.first.item.start.zone), toMs: byMs } };
   if (yours.some((leg) => leg.startMs >= arrived.endMs && mayConnect(back)(leg))) return null;
-  return { from: here, to: stays.from, via: arrived.item, by: onward.first.startMs < stays.checkInMs ? onward.first.item.start : null };
+  return { from: here, to: stays.from, via: arrived.item, toward: null, by: byOnward(onward.first, stays) };
 }
 
 export const cityStays = (items: VisibleItem[], look: Lookups = direct) =>
