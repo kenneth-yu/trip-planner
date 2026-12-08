@@ -286,14 +286,21 @@ describe("warnings make sense (WP-98)", () => {
         return mine.items.filter((m) => isMove(m) && sameCity(moveEnds(m).from, itemCity(prev)) && sameCity(moveEnds(m).to, itemCity(next))).map((move) => ({ prev, next, move }));
       });
     };
+    const intoFirstStay = (mine: Pick<PersonalTripView, "items">) => {
+      const next = cityStays(mine.items)[0];
+      if (!next) return [];
+      return mine.items.filter((m) => isMove(m) && differentCities(moveEnds(m).from, itemCity(next)) && sameCity(moveEnds(m).to, itemCity(next))).map((move) => ({ next, move }));
+    };
 
     it("its stay-to-stay bubbles are the city change lines, and its walk bubbles never read a move between the first stay and leaving the last, for every perspective", () => {
       let paired = 0;
       let afterCheckIn = 0;
+      let lateIntoFirst = 0;
       fc.assert(
         fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.constantFrom(false, false, true), fc.nat(), (shaped, viewer, all, keep) => {
+          const shapedView = projectTrip(shaped, viewer);
           const lateBy = new Map(
-            directLegs(projectTrip(shaped, viewer)).flatMap(({ next, move }, at) => {
+            [...directLegs(shapedView), ...intoFirstStay(shapedView)].flatMap(({ next, move }, at) => {
               const shift = instantMs(next.start) + HOUR - instantMs(move.start);
               return (at + keep) % 2 === 0 && shift > 0 && instantMs(move.end) + shift <= instantMs(next.end) ? [[move.id, shift] as const] : [];
             }),
@@ -315,11 +322,19 @@ describe("warnings make sense (WP-98)", () => {
             afterCheckIn += directLegs(mine).filter(({ next, move }) => instantMs(move.start) >= instantMs(next.start) && instantMs(move.end) <= instantMs(next.end)).length;
             const stays = cityStays(mine.items);
             const last = stays.at(-1);
+            const edges = edgeGaps(mine);
             if (last) {
-              const [firstMs, leavesMs] = [instantMs(present(stays[0]).start), leavesLastStayMs(mine.items, last)];
+              const first = present(stays[0]);
+              const [firstMs, leavesMs] = [instantMs(first.start), leavesLastStayMs(mine.items, last)];
               const inside = (i: VisibleItem) => isMove(i) && instantMs(i.start) > firstMs && instantMs(i.start) < leavesMs;
-              expect(edgeGaps({ ...mine, items: mine.items.filter((i) => !inside(i)) }), "a walk bubble depends on a move inside the paired stays").toEqual(edgeGaps(mine));
+              const duringFirst = (i: VisibleItem) => instantMs(i.end) <= instantMs(first.end);
+              expect(edgeGaps({ ...mine, items: mine.items.filter((i) => !inside(i)) }).closing, "a closing bubble depends on a move inside the paired stays").toEqual(edges.closing);
+              expect(edgeGaps({ ...mine, items: mine.items.filter((i) => !inside(i) || duringFirst(i)) }).opening, "an opening bubble depends on a move that ends after the first stay").toEqual(edges.opening);
+              lateIntoFirst += intoFirstStay(mine).filter(({ next, move }) => instantMs(move.start) >= instantMs(next.start) && instantMs(move.end) <= instantMs(next.end)).length;
             }
+            const turn = keep % Math.max(1, mine.items.length);
+            const shuffled = [...mine.items.slice(turn), ...mine.items.slice(0, turn)].reverse();
+            expect(edgeGaps({ ...mine, items: shuffled }).opening, "the opening bubbles depend on the order of the items").toEqual(edges.opening);
             const grid = buildTripGrid(mine, FIXTURE_TODAY_MS, sleepPlan(mine));
             if (!grid) continue;
             const days = new Set(grid.days.map((d) => d.key));
@@ -332,6 +347,7 @@ describe("warnings make sense (WP-98)", () => {
       );
       expect(paired, "no generated case had a stay-to-stay bubble").toBeGreaterThan(0);
       expect(afterCheckIn, "no generated case had a move that leaves after the next check-in").toBeGreaterThan(0);
+      expect(lateIntoFirst, "no generated case had a move into the first stay's city that leaves after its check-in").toBeGreaterThan(0);
     }, 30_000);
 
     it("moving a covering move later, past the next check-in but inside the next stay, never adds a bubble", () => {
@@ -355,6 +371,30 @@ describe("warnings make sense (WP-98)", () => {
         fcParams(120),
       );
       expect(moved, "no generated case had a covering move to move").toBeGreaterThan(0);
+    }, 30_000);
+
+    it("a move into the first stay's city counts the same when it leaves after that stay's check-in, while the stay runs (WP-127)", () => {
+      let moved = 0;
+      fc.assert(
+        fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.nat(), fc.integer({ min: 0, max: 240 }), (agg, viewer, pick, minutes) => {
+          const mine = personalView(projectTrip(agg, viewer)).mine;
+          const arriving = intoFirstStay(mine).filter(({ next, move }) => instantMs(move.end) <= instantMs(next.start));
+          fc.pre(arriving.length > 0);
+          const { next, move } = present(arriving[pick % arriving.length]);
+          const shift = instantMs(next.start) + minutes * MINUTE - instantMs(move.start);
+          const endMs = instantMs(move.end) + shift;
+          fc.pre(endMs <= instantMs(next.end));
+          fc.pre(!mine.items.some((o) => o.id !== move.id && isMove(o) && instantMs(o.start) >= instantMs(move.start) && instantMs(o.start) <= endMs));
+          const earlier = mine.items.filter((i) => i.id !== move.id && i.status === "confirmed" && (i.type === "stay" || isMove(i)) && cityAfter(i) !== null && instantMs(i.start) < instantMs(move.start));
+          const lastMs = Math.max(-Infinity, ...earlier.map((i) => instantMs(i.start)));
+          fc.pre(earlier.filter((i) => instantMs(i.start) === lastMs).every((i) => sameCity(cityAfter(i), moveEnds(move).from)));
+          const later = { ...agg, items: agg.items.map((i) => (i.id === move.id ? { ...i, start: shifted(i.start, shift), end: shifted(i.end, shift) } : i)) };
+          expect(edgeGaps(personalView(projectTrip(later, viewer)).mine).opening).toEqual(edgeGaps(mine).opening);
+          moved += 1;
+        }),
+        fcParams(120),
+      );
+      expect(moved, "no generated case had a move into the first stay's city to move").toBeGreaterThan(0);
     }, 30_000);
   });
 

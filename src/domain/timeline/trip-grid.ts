@@ -4,7 +4,7 @@ import type { ZonedTime } from "../types";
 import { buildDays, cityAfter, cityBefore, isMove, itemCity, moveEnds, whereAt } from "../time/days";
 import { flightCities } from "../time/flight-card";
 import { differentCities, sameCity } from "../time/places";
-import { cityStays, openChanges, type OpenChange } from "../checks/move-between";
+import { cityStays, moveBetweenStays, openChanges, type OpenChange } from "../checks/move-between";
 import type { SleepPlan } from "./sleep-plan";
 import { formatClock, formatTimeUntil, instantMs, localDateKey, offsetAt, toLocal } from "../time/format";
 import { direct, lookups, type Lookups } from "../time/lookups";
@@ -210,12 +210,14 @@ export interface TransferGap {
 
 export type GridMoves = Pick<TripView, "items"> & { notYours?: VisibleItem[] };
 
-function walkGaps(anchors: VisibleItem[], look: Lookups): TransferGap[] {
+type Covered = (from: string, since: VisibleItem, item: VisibleItem) => boolean;
+
+function walkGaps(anchors: VisibleItem[], look: Lookups, covered: Covered = () => false): TransferGap[] {
   const out: TransferGap[] = [];
   let current: { city: string; since: VisibleItem } | null = null;
   for (const item of anchors) {
     const startsIn = cityBefore(item, look);
-    if (current && startsIn && differentCities(startsIn, current.city)) {
+    if (current && startsIn && differentCities(startsIn, current.city) && !covered(current.city, current.since, item)) {
       out.push({ dayKey: look.dateKey(current.since.end), from: current.city, to: startsIn });
     }
     const endsIn = cityAfter(item, look);
@@ -242,15 +244,20 @@ export interface EdgeGaps {
   closing: TransferGap[];
 }
 
+const movesFirst = (look: Lookups) => (a: VisibleItem, b: VisibleItem) => look.ms(a.start) - look.ms(b.start) || Number(isMove(b)) - Number(isMove(a));
+
 export function edgeGaps(view: GridMoves, look: Lookups = direct): EdgeGaps {
-  const anchors = view.items.filter((i) => isConfirmed(i) && (i.type === "stay" || i.type === "flight" || i.type === "transfer")).sort(byStartWith(look));
+  const anchors = view.items.filter((i) => isConfirmed(i) && (i.type === "stay" || i.type === "flight" || i.type === "transfer")).sort(movesFirst(look));
   const stays = cityStays(view.items, look);
   const last = stays.at(-1);
   if (!last) return { opening: walkGaps(anchors, look), closing: [] };
-  const firstMs = Math.min(...stays.map((s) => look.ms(s.start)));
+  const first = stays[0] ?? last;
+  const firstMs = look.ms(first.start);
   const fromMs = leavesLastStayMs(view.items, last, look);
+  const moves = { items: view.items, notYours: view.notYours ?? [] };
+  const arrivesLate: Covered = (from, since, item) => item === first && moveBetweenStays(moves, since, first, look, { fromMs: look.ms(since.start), toMs: look.ms(first.end) }, from);
   return {
-    opening: walkGaps(anchors.filter((i) => look.ms(i.start) <= firstMs), look),
+    opening: walkGaps(anchors.filter((i) => look.ms(i.start) <= firstMs), look, arrivesLate),
     closing: walkGaps([last, ...anchors.filter((i) => i !== last && look.ms(i.start) >= fromMs)], look),
   };
 }
