@@ -1,11 +1,13 @@
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import type { DemoUser } from "./fixtures";
 
 export const DEMO_TRIPS = [
   { name: "December trip", id: "00000000-0000-4000-8300-000000000001" },
   { name: "Lisbon, someday", id: "00000000-0000-4000-8300-000000000101" },
   { name: "Chicago weekend", id: "00000000-0000-4000-8300-000000000102" },
   { name: "Tokyo and Kyoto with friends", id: "00000000-0000-4000-8300-000000000103" },
+  { name: "London and Edinburgh", id: "00000000-0000-4000-8300-000000000104" },
 ] as const;
 
 export interface PageUnderTest {
@@ -13,6 +15,9 @@ export interface PageUnderTest {
   path: string;
   route: string;
   signedIn: boolean;
+  as?: DemoUser;
+  width?: number;
+  shows?: string;
   status?: number;
 }
 
@@ -35,6 +40,17 @@ const TRIP_PAGES: { suffix: string; route: string }[] = [
 const DECEMBER_FLIGHT = "00000000-0000-4000-8400-000000000001";
 const DECEMBER_STAY = "00000000-0000-4000-8400-000000000002";
 const DECEMBER = DEMO_TRIPS[0].id;
+const SHARED = DEMO_TRIPS[4].id;
+const SHARED_SECOND_BOOKING = "00000000-0000-4000-8600-000000004003";
+const SHARED_UNSURE_TRAIN = "00000000-0000-4000-8600-000000004007";
+const DESKTOP_WIDTH = 1440;
+
+const UNSURE_ON_GRID = '[class*="draft"][title*="not sure yet"]';
+const UNSURE_TEXT = "text=/not sure yet/";
+const SAME_ROOM_TIP = "text=/ask to keep the same room/";
+
+const sharedTripAs = (as: DemoUser, who: string, pages: { suffix: string; route: string; width?: number; shows?: string }[]): PageUnderTest[] =>
+  pages.map((p) => ({ label: `${DEMO_TRIPS[4].name} as ${who}${p.suffix === "" ? "" : ` ${p.suffix}`}${p.width ? ` at ${p.width} wide` : ""}`, path: `/trips/${SHARED}${p.suffix}`, route: p.route, signedIn: true, as, width: p.width, shows: p.shows }));
 
 export const PAGES: PageUnderTest[] = [
   { label: "sign in", path: "/sign-in", route: "/sign-in", signedIn: false },
@@ -55,6 +71,19 @@ export const PAGES: PageUnderTest[] = [
   { label: "December stay details", path: `/trips/${DECEMBER}/items/${DECEMBER_STAY}`, route: "/trips/[tripId]/items/[itemId]", signedIn: true },
   { label: "December flight edit", path: `/trips/${DECEMBER}/items/${DECEMBER_FLIGHT}/edit`, route: "/trips/[tripId]/items/[itemId]/edit", signedIn: true },
   ...DEMO_TRIPS.flatMap((trip) => TRIP_PAGES.map((p) => ({ label: `${trip.name}${p.suffix === "" ? "" : ` ${p.suffix}`}`, path: `/trips/${trip.id}${p.suffix}`, route: p.route, signedIn: true }))),
+  ...sharedTripAs("kenny", "the owner", [{ suffix: "", route: "/trips/[tripId]", width: DESKTOP_WIDTH, shows: UNSURE_ON_GRID }]),
+  ...sharedTripAs("wren", "a viewer", [
+    { suffix: "", route: "/trips/[tripId]", shows: UNSURE_TEXT },
+    { suffix: "", route: "/trips/[tripId]", width: DESKTOP_WIDTH, shows: UNSURE_ON_GRID },
+    { suffix: "?day=all", route: "/trips/[tripId]", shows: SAME_ROOM_TIP },
+    { suffix: `/items/${SHARED_SECOND_BOOKING}`, route: "/trips/[tripId]/items/[itemId]", shows: SAME_ROOM_TIP },
+    { suffix: `/items/${SHARED_UNSURE_TRAIN}`, route: "/trips/[tripId]/items/[itemId]" },
+    { suffix: "/deadlines", route: "/trips/[tripId]/deadlines" },
+  ]),
+  ...sharedTripAs("pip", "a viewer with no traveller", [
+    { suffix: "", route: "/trips/[tripId]", shows: UNSURE_TEXT },
+    { suffix: "/deadlines", route: "/trips/[tripId]/deadlines" },
+  ]),
 ];
 
 function walk(dir: string): string[] {

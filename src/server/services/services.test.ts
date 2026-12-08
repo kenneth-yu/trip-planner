@@ -291,9 +291,9 @@ describe("seeding", () => {
     const { seedEverything } = await import("../seed");
     const db = await createPgliteDb();
     const first = await seedEverything(db);
-    expect(first.created).toEqual(["Asia, December 2026", "Lisbon, someday", "Chicago weekend", "Tokyo and Kyoto with friends"]);
+    expect(first.created).toEqual(["Asia, December 2026", "Lisbon, someday", "Chicago weekend", "Tokyo and Kyoto with friends", "London and Edinburgh"]);
     const second = await seedEverything(db);
     expect(second.created).toEqual([]);
-    expect(second.skipped).toHaveLength(4);
+    expect(second.skipped).toHaveLength(5);
   });
 });

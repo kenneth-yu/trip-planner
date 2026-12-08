@@ -5,7 +5,7 @@ import { getDb } from "@/server/db/client";
 import { resetRateLimits } from "@/server/security/rate-limit";
 import { USERS } from "@/fixtures/december-trip";
 
-const query = z.object({ as: z.enum(["kenny", "jacob", "lwin"]), next: z.string().optional() });
+const query = z.object({ as: z.enum(["kenny", "jacob", "lwin", "wren", "pip"]), next: z.string().optional() });
 
 export async function GET(request: Request) {
   if (!devSignInEnabled()) return new Response("Not found", { status: 404 });

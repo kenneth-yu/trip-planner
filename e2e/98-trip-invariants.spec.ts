@@ -8,6 +8,7 @@ const DEMO_TRIPS = [
   { name: "the December trip", path: `/trips/${DECEMBER_TRIP}` },
   { name: "Chicago weekend", path: "/trips/00000000-0000-4000-8300-000000000102" },
   { name: "Tokyo and Kyoto with friends", path: "/trips/00000000-0000-4000-8300-000000000103" },
+  { name: "London and Edinburgh", path: "/trips/00000000-0000-4000-8300-000000000104" },
 ];
 
 const VARIANT = "Asia 2027, places as addresses";

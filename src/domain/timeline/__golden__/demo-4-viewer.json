@@ -1,0 +1,817 @@
+{
+ "plan": {
+  "stretches": [],
+  "planeNights": [
+   {
+    "night": "2027-05-06",
+    "reason": "overnight_flight",
+    "flightId": "00000000-0000-4000-8600-000000004001",
+    "lands": {
+     "at": "2027-05-07T05:35:00.000Z",
+     "zone": "Europe/London"
+    },
+    "landsIsEstimated": false,
+    "landsCity": "London",
+    "line": "Thu May 6: on the plane. No bed needed.",
+    "explanation": "You are on the plane overnight and land Fri May 7, 6:35am London time (1:35am New York)."
+   }
+  ],
+  "entries": [
+   {
+    "kind": "plane",
+    "night": "2027-05-06",
+    "reason": "overnight_flight",
+    "flightId": "00000000-0000-4000-8600-000000004001",
+    "lands": {
+     "at": "2027-05-07T05:35:00.000Z",
+     "zone": "Europe/London"
+    },
+    "landsIsEstimated": false,
+    "landsCity": "London",
+    "line": "Thu May 6: on the plane. No bed needed.",
+    "explanation": "You are on the plane overnight and land Fri May 7, 6:35am London time (1:35am New York)."
+   }
+  ],
+  "summary": null
+ },
+ "grid": {
+  "days": [
+   {
+    "key": "2027-05-06",
+    "weekday": "Thu",
+    "day": "6",
+    "month": "May",
+    "place": "New York to London",
+    "today": false
+   },
+   {
+    "key": "2027-05-07",
+    "weekday": "Fri",
+    "day": "7",
+    "month": null,
+    "place": "London",
+    "today": false
+   },
+   {
+    "key": "2027-05-08",
+    "weekday": "Sat",
+    "day": "8",
+    "month": null,
+    "place": "London",
+    "today": false
+   },
+   {
+    "key": "2027-05-09",
+    "weekday": "Sun",
+    "day": "9",
+    "month": null,
+    "place": "London",
+    "today": false
+   },
+   {
+    "key": "2027-05-10",
+    "weekday": "Mon",
+    "day": "10",
+    "month": null,
+    "place": "London",
+    "today": false
+   },
+   {
+    "key": "2027-05-11",
+    "weekday": "Tue",
+    "day": "11",
+    "month": null,
+    "place": "Edinburgh",
+    "today": false
+   },
+   {
+    "key": "2027-05-12",
+    "weekday": "Wed",
+    "day": "12",
+    "month": null,
+    "place": "Edinburgh",
+    "today": false
+   },
+   {
+    "key": "2027-05-13",
+    "weekday": "Thu",
+    "day": "13",
+    "month": null,
+    "place": "Edinburgh to New York",
+    "today": false
+   }
+  ],
+  "sleep": [
+   {
+    "key": "sleep:2027-05-07",
+    "from": 1,
+    "to": 4,
+    "city": "London",
+    "cityIndex": 0,
+    "where": "London",
+    "stayId": null,
+    "nights": 3,
+    "stays": [
+     "Larkspur Rooms"
+    ],
+    "draft": false,
+    "unsure": false,
+    "start": 3,
+    "end": 9,
+    "dates": "Fri May 7 to Mon May 10",
+    "checkOut": "Mon May 10",
+    "label": "London, Fri May 7 to Mon May 10, 3 nights, Larkspur Rooms"
+   },
+   {
+    "key": "sleep:2027-05-10",
+    "from": 4,
+    "to": 7,
+    "city": "Edinburgh",
+    "cityIndex": 1,
+    "where": "Edinburgh",
+    "stayId": null,
+    "nights": 3,
+    "stays": [
+     "Thistle Close Guesthouse"
+    ],
+    "draft": false,
+    "unsure": false,
+    "start": 9,
+    "end": 15,
+    "dates": "Mon May 10 to Thu May 13",
+    "checkOut": "Thu May 13",
+    "label": "Edinburgh, Mon May 10 to Thu May 13, 3 nights, Thistle Close Guesthouse"
+   }
+  ],
+  "travel": [
+   [
+    {
+     "key": "dep:00000000-0000-4000-8600-000000004001",
+     "itemId": "00000000-0000-4000-8600-000000004001",
+     "kind": "departs",
+     "title": "BA112 to London",
+     "time": "leaves 6:25pm",
+     "headline": "BA112 departs 6:25pm",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false
+    }
+   ],
+   [
+    {
+     "key": "arr:00000000-0000-4000-8600-000000004001",
+     "itemId": "00000000-0000-4000-8600-000000004001",
+     "kind": "lands",
+     "title": "Land in London",
+     "time": "6:35am, clocks +5h",
+     "headline": "BA112 lands 6:35am",
+     "clocks": "+5h",
+     "clockWords": "forward 5 hours",
+     "draft": false
+    }
+   ],
+   [],
+   [],
+   [
+    {
+     "key": "tr:00000000-0000-4000-8600-000000004007",
+     "itemId": "00000000-0000-4000-8600-000000004007",
+     "kind": "transfer",
+     "title": "Train to Edinburgh",
+     "time": "noon, not sure yet",
+     "headline": "Train to Edinburgh noon, not sure yet",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false,
+     "unsure": true
+    }
+   ],
+   [],
+   [],
+   [
+    {
+     "key": "dep:00000000-0000-4000-8600-000000004010",
+     "itemId": "00000000-0000-4000-8600-000000004010",
+     "kind": "departs",
+     "title": "DL209 to New York",
+     "time": "leaves 1:05pm, not sure yet",
+     "headline": "DL209 departs 1:05pm, not sure yet",
+     "clocks": null,
+     "clockWords": null,
+     "draft": false,
+     "unsure": true
+    },
+    {
+     "key": "arr:00000000-0000-4000-8600-000000004010",
+     "itemId": "00000000-0000-4000-8600-000000004010",
+     "kind": "lands",
+     "title": "Land in New York",
+     "time": "3:55pm, clocks −5h, not sure yet",
+     "headline": "DL209 lands 3:55pm, not sure yet",
+     "clocks": "−5h",
+     "clockWords": "back 5 hours",
+     "draft": false,
+     "unsure": true
+    }
+   ]
+  ],
+  "plans": [
+   [],
+   [],
+   [
+    {
+     "key": "plan:00000000-0000-4000-8600-000000004004",
+     "itemId": "00000000-0000-4000-8600-000000004004",
+     "title": "British Museum",
+     "time": "10:00am",
+     "draft": false
+    },
+    {
+     "key": "busy-2027-05-08T15:00:00.000Z-2027-05-08T16:00:00.000Z",
+     "itemId": null,
+     "title": "Busy",
+     "time": "4:00pm"
+    }
+   ],
+   [],
+   [],
+   [
+    {
+     "key": "plan:00000000-0000-4000-8600-000000004009",
+     "itemId": "00000000-0000-4000-8600-000000004009",
+     "title": "Arthur's Seat walk",
+     "time": "9:00am",
+     "draft": false
+    }
+   ],
+   [],
+   []
+  ],
+  "unsure": [],
+  "nights": [
+   "plane",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "cities": [
+   "London",
+   "Edinburgh"
+  ],
+  "route": [
+   "New York",
+   "London",
+   "Edinburgh"
+  ],
+  "fallbackNights": 0
+ },
+ "strip": [
+  {
+   "key": "2027-05-06",
+   "weekday": "Thu",
+   "day": "6",
+   "month": "May",
+   "tone": null,
+   "city": null,
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-05-07",
+   "weekday": "Fri",
+   "day": "7",
+   "month": null,
+   "tone": 0,
+   "city": "London",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-05-08",
+   "weekday": "Sat",
+   "day": "8",
+   "month": null,
+   "tone": 0,
+   "city": "London",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-05-09",
+   "weekday": "Sun",
+   "day": "9",
+   "month": null,
+   "tone": 0,
+   "city": "London",
+   "busy": false,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-05-10",
+   "weekday": "Mon",
+   "day": "10",
+   "month": null,
+   "tone": 1,
+   "city": "Edinburgh",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-05-11",
+   "weekday": "Tue",
+   "day": "11",
+   "month": null,
+   "tone": 1,
+   "city": "Edinburgh",
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-05-12",
+   "weekday": "Wed",
+   "day": "12",
+   "month": null,
+   "tone": 1,
+   "city": "Edinburgh",
+   "busy": false,
+   "needsAttention": false,
+   "today": false
+  },
+  {
+   "key": "2027-05-13",
+   "weekday": "Thu",
+   "day": "13",
+   "month": null,
+   "tone": null,
+   "city": null,
+   "busy": true,
+   "needsAttention": false,
+   "today": false
+  }
+ ],
+ "overview": {
+  "rows": [
+   {
+    "key": "2027-05-06",
+    "date": "Thu May 6",
+    "today": false,
+    "night": "plane",
+    "city": null,
+    "cityIndex": null,
+    "morningCityIndex": null,
+    "bar": [
+     null,
+     null
+    ],
+    "sleeping": null,
+    "line": {
+     "kind": "travel",
+     "text": "BA112 departs 6:25pm",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Thu May 6, night on the plane, BA112 departs 6:25pm"
+   },
+   {
+    "key": "2027-05-07",
+    "date": "Fri May 7",
+    "today": false,
+    "night": "city",
+    "city": "London",
+    "cityIndex": 0,
+    "morningCityIndex": null,
+    "bar": [
+     null,
+     {
+      "tone": 0,
+      "first": true,
+      "last": false
+     }
+    ],
+    "sleeping": "London until Mon May 10",
+    "line": {
+     "kind": "travel",
+     "text": "BA112 lands 6:35am",
+     "clocks": "+5h"
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Fri May 7, sleeping in London until Mon May 10, BA112 lands 6:35am, clocks forward 5 hours"
+   },
+   {
+    "key": "2027-05-08",
+    "date": "Sat May 8",
+    "today": false,
+    "night": "city",
+    "city": "London",
+    "cityIndex": 0,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "London until Mon May 10",
+    "line": {
+     "kind": "plans",
+     "text": "2 plans",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Sat May 8, sleeping in London until Mon May 10, 2 plans"
+   },
+   {
+    "key": "2027-05-09",
+    "date": "Sun May 9",
+    "today": false,
+    "night": "city",
+    "city": "London",
+    "cityIndex": 0,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 0,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "London until Mon May 10",
+    "line": {
+     "kind": "free",
+     "text": "Free day",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Sun May 9, sleeping in London until Mon May 10, Free day"
+   },
+   {
+    "key": "2027-05-10",
+    "date": "Mon May 10",
+    "today": false,
+    "night": "city",
+    "city": "Edinburgh",
+    "cityIndex": 1,
+    "morningCityIndex": 0,
+    "bar": [
+     {
+      "tone": 0,
+      "first": false,
+      "last": true
+     },
+     {
+      "tone": 1,
+      "first": true,
+      "last": false
+     }
+    ],
+    "sleeping": "Edinburgh until Thu May 13",
+    "line": {
+     "kind": "transfer",
+     "text": "Train to Edinburgh noon, not sure yet",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Mon May 10, sleeping in Edinburgh until Thu May 13, Train to Edinburgh noon, not sure yet"
+   },
+   {
+    "key": "2027-05-11",
+    "date": "Tue May 11",
+    "today": false,
+    "night": "city",
+    "city": "Edinburgh",
+    "cityIndex": 1,
+    "morningCityIndex": 1,
+    "bar": [
+     {
+      "tone": 1,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 1,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Edinburgh until Thu May 13",
+    "line": {
+     "kind": "plans",
+     "text": "1 plan",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Tue May 11, sleeping in Edinburgh until Thu May 13, 1 plan"
+   },
+   {
+    "key": "2027-05-12",
+    "date": "Wed May 12",
+    "today": false,
+    "night": "city",
+    "city": "Edinburgh",
+    "cityIndex": 1,
+    "morningCityIndex": 1,
+    "bar": [
+     {
+      "tone": 1,
+      "first": false,
+      "last": false
+     },
+     {
+      "tone": 1,
+      "first": false,
+      "last": false
+     }
+    ],
+    "sleeping": "Edinburgh until Thu May 13",
+    "line": {
+     "kind": "free",
+     "text": "Free day",
+     "clocks": null
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Wed May 12, sleeping in Edinburgh until Thu May 13, Free day"
+   },
+   {
+    "key": "2027-05-13",
+    "date": "Thu May 13",
+    "today": false,
+    "night": "none",
+    "city": null,
+    "cityIndex": null,
+    "morningCityIndex": 1,
+    "bar": [
+     {
+      "tone": 1,
+      "first": false,
+      "last": true
+     },
+     null
+    ],
+    "sleeping": null,
+    "line": {
+     "kind": "travel",
+     "text": "DL209 lands 3:55pm, not sure yet",
+     "clocks": "−5h"
+    },
+    "more": 0,
+    "checkAnchor": null,
+    "label": "Thu May 13, DL209 lands 3:55pm, not sure yet, clocks back 5 hours"
+   }
+  ],
+  "phase": "before",
+  "start": 0,
+  "visible": 7
+ },
+ "days": [
+  {
+   "key": "2027-05-06",
+   "header": "Thu May 6",
+   "place": "New York to London",
+   "entries": [
+    {
+     "kind": "flight",
+     "at": "2027-05-06T22:25:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000004001",
+     "card": {
+      "header": "BA112 British Airways",
+      "label": "BA112 to London",
+      "dayKey": "2027-05-06",
+      "depart": {
+       "time": "6:25pm",
+       "city": "New York",
+       "airport": "JFK",
+       "place": "New York, JFK"
+      },
+      "duration": "7h 10m",
+      "arrive": {
+       "time": "6:35am",
+       "city": "London",
+       "airport": "Heathrow",
+       "place": "London, Heathrow",
+       "tag": "Fri",
+       "home": "1:35am NY"
+      },
+      "clockSentence": "Lands the next day. Clocks go forward 5 hours."
+     }
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-05-07",
+   "header": "Fri May 7",
+   "place": "London",
+   "entries": [
+    {
+     "kind": "arrival",
+     "at": "2027-05-07T05:35:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000004001",
+     "time": "6:35am",
+     "text": "Landed from New York",
+     "label": "BA112 to London"
+    },
+    {
+     "kind": "check_in",
+     "at": "2027-05-07T14:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000004002",
+     "time": "3:00pm",
+     "text": "Check in: Larkspur Rooms",
+     "place": "London",
+     "home": "10:00am NY",
+     "lead": null,
+     "note": null
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-05-08",
+   "header": "Sat May 8",
+   "place": "London",
+   "entries": [
+    {
+     "kind": "event",
+     "at": "2027-05-08T09:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000004004",
+     "time": "10:00am",
+     "title": "British Museum",
+     "place": "London",
+     "home": "5:00am NY",
+     "itemType": "plan"
+    },
+    {
+     "kind": "busy",
+     "at": "2027-05-08T15:00:00.000Z",
+     "key": "busy-2027-05-08T15:00:00.000Z-2027-05-08T16:00:00.000Z",
+     "time": "4:00pm"
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-05-09",
+   "header": "Sun May 9",
+   "place": "London",
+   "entries": [
+    {
+     "kind": "check_in",
+     "at": "2027-05-09T10:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000004003",
+     "time": "11:00am",
+     "text": "Staying on at Larkspur Rooms (next booking)",
+     "place": "London",
+     "home": "6:00am NY",
+     "lead": "",
+     "note": null
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-05-10",
+   "header": "Mon May 10",
+   "place": "London",
+   "entries": [
+    {
+     "kind": "check_out",
+     "at": "2027-05-10T10:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000004003",
+     "time": "11:00am",
+     "text": "Check out: Larkspur Rooms",
+     "place": "London",
+     "home": "6:00am NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "event",
+     "at": "2027-05-10T11:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000004007",
+     "time": "noon",
+     "title": "Train to Edinburgh",
+     "place": "Edinburgh",
+     "home": "7:00am NY",
+     "itemType": "transfer"
+    },
+    {
+     "kind": "check_in",
+     "at": "2027-05-10T16:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000004008",
+     "time": "5:00pm",
+     "text": "Check in: Thistle Close Guesthouse",
+     "place": "Edinburgh",
+     "home": "noon NY",
+     "lead": null,
+     "note": null
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-05-11",
+   "header": "Tue May 11",
+   "place": "Edinburgh",
+   "entries": [
+    {
+     "kind": "event",
+     "at": "2027-05-11T08:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000004009",
+     "time": "9:00am",
+     "title": "Arthur's Seat walk",
+     "place": "Edinburgh",
+     "home": "4:00am NY",
+     "itemType": "plan"
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  },
+  {
+   "key": "2027-05-12",
+   "header": "Wed May 12",
+   "place": "Edinburgh",
+   "entries": [],
+   "summary": null,
+   "isFree": true
+  },
+  {
+   "key": "2027-05-13",
+   "header": "Thu May 13",
+   "place": "Edinburgh to New York",
+   "entries": [
+    {
+     "kind": "check_out",
+     "at": "2027-05-13T09:00:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000004008",
+     "time": "10:00am",
+     "text": "Check out: Thistle Close Guesthouse",
+     "place": "Edinburgh",
+     "home": "5:00am NY",
+     "lead": null,
+     "note": null
+    },
+    {
+     "kind": "flight",
+     "at": "2027-05-13T12:05:00.000Z",
+     "itemId": "00000000-0000-4000-8600-000000004010",
+     "card": {
+      "header": "DL209 Delta",
+      "label": "DL209 to New York",
+      "dayKey": "2027-05-13",
+      "depart": {
+       "time": "1:05pm",
+       "city": "Edinburgh",
+       "airport": null,
+       "place": "Edinburgh"
+      },
+      "duration": "7h 50m",
+      "arrive": {
+       "time": "3:55pm",
+       "city": "New York",
+       "airport": "JFK",
+       "place": "New York, JFK",
+       "tag": null,
+       "home": null
+      },
+      "clockSentence": "Clocks go back 5 hours."
+     }
+    }
+   ],
+   "summary": null,
+   "isFree": false
+  }
+ ]
+}
