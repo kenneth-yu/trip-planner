@@ -4,7 +4,7 @@ import type { ZonedTime } from "../types";
 import { buildDays, cityAfter, cityBefore, isMove, itemCity, moveEnds, whereAt } from "../time/days";
 import { flightCities } from "../time/flight-card";
 import { differentCities, sameCity } from "../time/places";
-import { changeId, cityStays, openChanges, reachesFirstStay, type OpenChange } from "../checks/move-between";
+import { changeId, cityStays, leavesLastStay, openChanges, reachesFirstStay, type OpenChange } from "../checks/move-between";
 import type { SleepPlan } from "./sleep-plan";
 import { formatClock, formatTimeUntil, instantMs, localDateKey, offsetAt, toLocal } from "../time/format";
 import { direct, lookups, type Lookups } from "../time/lookups";
@@ -212,14 +212,14 @@ export interface TransferGap {
 
 export type GridMoves = Pick<TripView, "items"> & { notYours?: VisibleItem[] };
 
-type Covered = (from: string, since: VisibleItem, item: VisibleItem) => boolean;
+type Covered = (from: string, to: string, since: VisibleItem, item: VisibleItem) => boolean;
 
 function walkGaps(anchors: VisibleItem[], look: Lookups, covered: Covered = () => false): TransferGap[] {
   const out: TransferGap[] = [];
   let current: { city: string; since: VisibleItem } | null = null;
   for (const item of anchors) {
     const startsIn = cityBefore(item, look);
-    if (current && startsIn && differentCities(startsIn, current.city) && !covered(current.city, current.since, item)) {
+    if (current && startsIn && differentCities(startsIn, current.city) && !covered(current.city, startsIn, current.since, item)) {
       out.push({ dayKey: look.dateKey(current.since.end), from: current.city, to: startsIn });
     }
     const endsIn = cityAfter(item, look);
@@ -258,10 +258,11 @@ export function edgeGaps(view: GridMoves, look: Lookups = direct): EdgeGaps {
   const firstMs = look.ms(first.start);
   const fromMs = leavesLastStayMs(view.items, last, look);
   const moves = { items: view.items, notYours: view.notYours ?? [] };
-  const arrivesLate: Covered = (from, since, item) => item.id === first.id && reachesFirstStay(moves, from, since, first, look);
+  const arrivesLate: Covered = (from, _to, since, item) => item.id === first.id && reachesFirstStay(moves, from, since, first, look);
+  const movesOut: Covered = (_from, to, since, item) => since.id === last.id && leavesLastStay(moves, last, to, item, look);
   return {
     opening: walkGaps(anchors.filter((i) => look.ms(i.start) <= firstMs), look, arrivesLate),
-    closing: walkGaps([last, ...anchors.filter((i) => i !== last && look.ms(i.start) >= fromMs)], look),
+    closing: walkGaps([last, ...anchors.filter((i) => i !== last && look.ms(i.start) >= fromMs)], look, movesOut),
   };
 }
 
@@ -285,21 +286,25 @@ function clockParts(item: VisibleItem): { short: string; words: string } | null 
 function travelOn(key: string, items: VisibleItem[], gaps: TransferGap[], look: Lookups): TravelEntry[] {
   const out: TravelEntry[] = [];
   for (const i of items) {
+    if (!isMove(i)) continue;
+    const notSure = isConfirmed(i) ? [] : ["not sure yet"];
+    const marks = { draft: !i.booked, ...(isConfirmed(i) ? {} : { unsure: true }) };
     if (i.type === "flight") {
       const to = flightCities(i).to ?? i.flight?.toAirport ?? "";
       const number = i.flight?.flightNumber || "Flight";
       if (look.dateKey(i.start) === key) {
-        out.push({ key: `dep:${i.id}`, itemId: i.id, kind: "departs", title: `${number} to ${to}`, time: `leaves ${formatClock(toLocal(i.start))}`, headline: `${number} departs ${formatClock(toLocal(i.start))}`, clocks: null, clockWords: null, draft: !i.booked });
+        const leaves = formatClock(toLocal(i.start));
+        out.push({ key: `dep:${i.id}`, itemId: i.id, kind: "departs", title: `${number} to ${to}`, time: [`leaves ${leaves}`, ...notSure].join(", "), headline: [`${number} departs ${leaves}`, ...notSure].join(", "), clocks: null, clockWords: null, ...marks });
       }
       if (look.dateKey(i.end) === key) {
         const clock = clockParts(i);
-        const clocks = clock ? `clocks ${clock.short}` : null;
-        out.push({ key: `arr:${i.id}`, itemId: i.id, kind: "lands", title: `Land in ${to}`, time: [formatClock(toLocal(i.end)), clocks].filter(Boolean).join(", "), headline: `${number} lands ${formatClock(toLocal(i.end))}`, clocks: clock?.short ?? null, clockWords: clock?.words ?? null, draft: !i.booked });
+        const lands = formatClock(toLocal(i.end));
+        out.push({ key: `arr:${i.id}`, itemId: i.id, kind: "lands", title: `Land in ${to}`, time: [lands, ...(clock ? [`clocks ${clock.short}`] : []), ...notSure].join(", "), headline: [`${number} lands ${lands}`, ...notSure].join(", "), clocks: clock?.short ?? null, clockWords: clock?.words ?? null, ...marks });
       }
     }
     if (i.type === "transfer" && look.dateKey(i.start) === key) {
-      const time = [formatClock(toLocal(i.start)), ...(isConfirmed(i) ? [] : ["not sure yet"])].join(", ");
-      out.push({ key: `tr:${i.id}`, itemId: i.id, kind: "transfer", title: i.title, time, headline: `${i.title} ${time}`, clocks: null, clockWords: null, draft: !i.booked, ...(isConfirmed(i) ? {} : { unsure: true }) });
+      const time = [formatClock(toLocal(i.start)), ...notSure].join(", ");
+      out.push({ key: `tr:${i.id}`, itemId: i.id, kind: "transfer", title: i.title, time, headline: `${i.title} ${time}`, clocks: null, clockWords: null, ...marks });
     }
   }
   const today = gaps.filter((g) => g.dayKey === key);

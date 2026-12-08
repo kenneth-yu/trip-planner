@@ -94,8 +94,7 @@ export interface OpenLeg {
 
 type MoveView = Pick<PersonalTripView, "items" | "notYours">;
 
-function staysOf(a: VisibleItem, b: VisibleItem, look: Lookups, from: string | null = itemCity(a, look)): Stays | null {
-  const to = itemCity(b, look);
+function staysOf(a: VisibleItem, b: VisibleItem, look: Lookups, from: string | null = itemCity(a, look), to: string | null = itemCity(b, look)): Stays | null {
   return from === null || to === null ? null : { from, to, checkInMs: look.ms(b.start), movingDay: movingDay(a, b, look) };
 }
 
@@ -116,6 +115,11 @@ export function moveBetweenStays(view: MoveView, a: VisibleItem, b: VisibleItem,
 export function reachesFirstStay(view: MoveView, from: string, since: VisibleItem, stay: VisibleItem, look: Lookups = direct): boolean {
   const stays = staysOf(since, stay, look, from);
   return stays !== null && connected(view, stays, { fromMs: look.ms(since.start), toMs: look.ms(stay.end) }, look);
+}
+
+export function leavesLastStay(view: MoveView, stay: VisibleItem, to: string, next: VisibleItem, look: Lookups = direct): boolean {
+  const stays = staysOf(stay, next, look, itemCity(stay, look), to);
+  return stays !== null && connected(view, stays, { fromMs: look.ms(stay.start), toMs: look.ms(next.start) }, look);
 }
 
 const dayStartOf = (ms: number, zone: string) => DateTime.fromMillis(ms, { zone }).startOf("day").toMillis();
