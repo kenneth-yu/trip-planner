@@ -122,10 +122,11 @@ const dayStartOf = (ms: number, zone: string) => DateTime.fromMillis(ms, { zone 
 const byOnward = (onward: Leg, stays: Stays) => (onward.startMs < stays.checkInMs ? onward.item.start : null);
 
 function onwardFromElsewhere(view: MoveView, stays: Stays, window: MoveWindow, look: Lookups): Leg | null {
-  const legs = [...yourLegs(view, window, look), ...bookedForOthers(view, window, look)].sort((x, y) => x.startMs - y.startMs);
-  const there = legs.findIndex((leg) => leg.startMs >= stays.checkInMs && sameCity(leg.from, stays.to));
-  const before = there < 0 ? legs : legs.slice(0, there);
-  return before.find((leg) => differentCities(leg.from, stays.from) && differentCities(leg.from, stays.to) && sameCity(leg.to, stays.to)) ?? null;
+  const [yours, others] = [yourLegs(view, window, look), bookedForOthers(view, window, look)];
+  const leaves = [...yours, ...others].filter((leg) => leg.startMs >= stays.checkInMs && sameCity(leg.from, stays.to)).map((leg) => leg.startMs);
+  const untilMs = Math.min(Infinity, ...leaves);
+  const into = (legs: Leg[]) => legs.find((leg) => leg.startMs < untilMs && differentCities(leg.from, stays.from) && differentCities(leg.from, stays.to) && sameCity(leg.to, stays.to));
+  return into(yours) ?? into(others) ?? null;
 }
 
 function towardOnward(view: MoveView, stays: Stays, window: MoveWindow, look: Lookups, between: OpenLeg): OpenLeg | null {

@@ -363,23 +363,32 @@ describe("the way back from anywhere, for your moves and for others' (WP-116 rou
 
 describe("the onward move leaves from a third city (WP-125)", () => {
   const TOKYO = "Asia/Tokyo";
+  const HONG_KONG = "Asia/Hong_Kong";
+  const TRAVELLER_A = "kenny" as const;
+  const TRAVELLER_B = "jacob" as const;
   const stay = (name: string, city: string, n: number, checkIn: string, checkOut: string, zone: string): Item => {
     const base = fixtureItem(buildFixtureTrip(), (i) => i.type === "stay");
     return { ...base, id: fixtureUuid(4, 7000 + n), title: name, location: { name, city }, stay: { propertyName: name, kind: "hotel" }, start: fromLocal(checkIn, zone), end: fromLocal(checkOut, zone), private: [], deadlines: [] };
   };
   const alpha = () => stay("Hotel Alpha", "Shenzhen", 1, "2026-12-20T15:00", "2026-12-22T11:00", SHENZHEN);
   const beta = () => stay("Hotel Beta", "Tokyo", 2, "2026-12-23T15:00", "2026-12-26T11:00", TOKYO);
-  const onward = (change: Partial<Item> = {}) => ({ ...flight("HKG", "NRT", "ZZ801", fromLocal("2026-12-22T23:30", "Asia/Hong_Kong"), fromLocal("2026-12-23T04:30", TOKYO)), ...change });
+  const onward = (change: Partial<Item> = {}) => ({ ...flight("HKG", "NRT", "ZZ801", fromLocal("2026-12-22T23:30", HONG_KONG), fromLocal("2026-12-23T04:30", TOKYO)), ...change });
   const crossing = (change: Partial<Item> = {}) => train("Shenzhen", "Hong Kong", "2026-12-22T13:00", "2026-12-22T14:00", SHENZHEN, change);
-  const trip = (...moves: Item[]): TripAggregate => ({ ...withLwin(), items: [alpha(), beta(), ...moves] });
-  const lines = (agg: TripAggregate, user: keyof typeof USERS = "kenny") => findings(agg, user).filter((f) => f.kind === "city_change_no_transport");
+  const trip = (...moves: Item[]): TripAggregate => ({ ...buildFixtureTrip(), items: [alpha(), beta(), ...moves] });
+  const lines = (agg: TripAggregate, user: keyof typeof USERS = TRAVELLER_A) => findings(agg, user).filter((f) => f.kind === "city_change_no_transport");
+  const named = (agg: TripAggregate, user: keyof typeof USERS = TRAVELLER_A) => lines(agg, user).map((f) => f.sentence);
   const THIRD_CITY = "Nothing booked to get from Shenzhen to Hong Kong on Dec 22.";
+  const TO_GUANGZHOU = "Nothing booked to get from Shenzhen to Guangzhou on Dec 22.";
   const BETWEEN = "Nothing booked to get from Shenzhen to Tokyo on Dec 23.";
-  const onlyKenny = { visibility: "specific" as const, visibleToUserIds: [USERS.kenny.id] };
+  const seenOnlyByA = { visibility: "specific" as const, visibleToUserIds: [USERS[TRAVELLER_A].id] };
+  const forA = { travelerIds: [TRAVELERS[TRAVELLER_A]], booked: true, status: "confirmed" as const };
+  const forB = { travelerIds: [TRAVELERS[TRAVELLER_B]] };
+  const fromGuangzhou = (leaves: string, lands: string, change: Partial<Item> = {}) => ({ ...flight("CAN", "NRT", "ZZ802", fromLocal(leaves, SHENZHEN), fromLocal(lands, TOKYO)), ...change });
+  const fromHongKong = (leaves: string, lands: string, change: Partial<Item> = {}) => onward({ start: fromLocal(leaves, HONG_KONG), end: fromLocal(lands, TOKYO), ...change });
 
   it("a booked flight from Hong Kong to Tokyo and nothing else names Shenzhen to Hong Kong, dated by the flight, with no flight to Tokyo offered", () => {
     const [line] = lines(trip(onward()));
-    expect(lines(trip(onward())).map((f) => f.sentence)).toEqual([THIRD_CITY]);
+    expect(named(trip(onward()))).toEqual([THIRD_CITY]);
     expect(line.question).toBe("How are you getting to Hong Kong?");
     expect(line.leg).toEqual({ to: "Hong Kong", dayKey: "2026-12-22" });
     expect(JSON.stringify(line.actions)).not.toContain("Tokyo");
@@ -387,46 +396,69 @@ describe("the onward move leaves from a third city (WP-125)", () => {
   });
 
   it("with no stay in between and nothing booked anywhere, the line still names the two stays' cities", () => {
-    expect(lines(trip()).map((f) => f.sentence)).toEqual([BETWEEN]);
+    expect(named(trip())).toEqual([BETWEEN]);
   });
 
   it("a booked train from Shenzhen to Hong Kong before the flight covers it: no line", () => {
     expect(lines(trip(crossing(), onward()))).toEqual([]);
   });
 
+  it("your own move from somewhere unreadable into Hong Kong before the flight may be the leg, so no line shows", () => {
+    const fromBorder = train("Lo Wu", "Hong Kong", "2026-12-22T13:00", "2026-12-22T14:00");
+    expect(lines(trip(fromBorder, onward()))).toEqual([]);
+    expect(named(trip(train("Lo Wu", "Hong Kong", "2026-12-21T13:00", "2026-12-21T14:00"), onward()))).toEqual([THIRD_CITY]);
+  });
+
   it("the train hidden from the viewer brings the line back, exactly as with no train", () => {
-    const hidden = crossing(onlyKenny);
-    expect(sentences(trip(hidden, onward()), "jacob")).toEqual(sentences(trip(onward()), "jacob"));
-    expect(lines(trip(hidden, onward()), "jacob").map((f) => f.sentence)).toEqual([THIRD_CITY]);
+    const hidden = crossing(seenOnlyByA);
+    expect(sentences(trip(hidden, onward()), TRAVELLER_B)).toEqual(sentences(trip(onward()), TRAVELLER_B));
+    expect(named(trip(hidden, onward()), TRAVELLER_B)).toEqual([THIRD_CITY]);
   });
 
   it("the onward flight hidden from the viewer leaves Shenzhen to Tokyo, and Hong Kong is never named", () => {
-    const agg = trip(crossing(), onward(onlyKenny));
-    expect(lines(agg, "jacob").map((f) => f.sentence)).toEqual([BETWEEN]);
-    expect(JSON.stringify(findings(trip(onward(onlyKenny)), "jacob"))).not.toContain("Hong Kong");
-    expect(sentences(trip(onward(onlyKenny)), "jacob")).toEqual(sentences(trip(), "jacob"));
+    expect(named(trip(crossing(), onward(seenOnlyByA)), TRAVELLER_B)).toEqual([BETWEEN]);
+    expect(JSON.stringify(findings(trip(onward(seenOnlyByA)), TRAVELLER_B))).not.toContain("Hong Kong");
+    expect(sentences(trip(onward(seenOnlyByA)), TRAVELLER_B)).toEqual(sentences(trip(), TRAVELLER_B));
   });
 
   it("a flight booked only for others names the leg too; one that is not booked does not", () => {
-    const forKenny = { travelerIds: [TRAVELERS.kenny], booked: true, status: "confirmed" as const };
-    expect(lines(trip(onward(forKenny)), "jacob").map((f) => f.sentence)).toEqual([THIRD_CITY]);
-    expect(lines(trip(onward({ ...forKenny, booked: false })), "jacob").map((f) => f.sentence)).toEqual([BETWEEN]);
+    expect(named(trip(onward(forA)), TRAVELLER_B)).toEqual([THIRD_CITY]);
+    expect(named(trip(onward({ ...forA, booked: false })), TRAVELLER_B)).toEqual([BETWEEN]);
+  });
+
+  it("your own onward flight wins over an earlier one booked only for others", () => {
+    const agg = trip(fromHongKong("2026-12-22T18:00", "2026-12-22T23:00", forA), fromGuangzhou("2026-12-22T23:30", "2026-12-23T04:30", forB));
+    expect(named(agg, TRAVELLER_B)).toEqual([TO_GUANGZHOU]);
+    expect(JSON.stringify(lines(agg, TRAVELLER_B))).not.toContain("Hong Kong");
+  });
+
+  it("your own onward flight wins over a later one booked only for others", () => {
+    const agg = trip(fromGuangzhou("2026-12-22T18:00", "2026-12-22T23:00", forB), fromHongKong("2026-12-22T23:30", "2026-12-23T04:30", forA));
+    expect(named(agg, TRAVELLER_B)).toEqual([TO_GUANGZHOU]);
+  });
+
+  it("booking the train the line suggests clears it, and it does not flip back to Shenzhen to Tokyo", () => {
+    const others = fromHongKong("2026-12-22T18:00", "2026-12-22T23:00", forA);
+    const yours = fromGuangzhou("2026-12-22T23:30", "2026-12-23T04:30", forB);
+    expect(named(trip(others, yours), TRAVELLER_B)).toEqual([TO_GUANGZHOU]);
+    const suggested = train("Shenzhen", "Guangzhou", "2026-12-22T13:00", "2026-12-22T14:00", SHENZHEN, forB);
+    expect(lines(trip(others, yours, suggested), TRAVELLER_B)).toEqual([]);
+    const toHongKong = train("Shenzhen", "Hong Kong", "2026-12-22T13:00", "2026-12-22T14:00", SHENZHEN, forB);
+    expect(lines(trip(onward(forB), toHongKong), TRAVELLER_B)).toEqual([]);
   });
 
   it("others' legs are still never chained: their Shenzhen to Hong Kong train and their flight keep Shenzhen to Tokyo", () => {
-    const forKenny = { travelerIds: [TRAVELERS.kenny], booked: true, status: "confirmed" as const };
-    expect(lines(trip(crossing(forKenny), onward(forKenny)), "jacob").map((f) => f.sentence)).toEqual([BETWEEN]);
-    expect(lines(trip(crossing(), onward(forKenny)), "jacob").map((f) => f.sentence)).toEqual([BETWEEN]);
+    expect(named(trip(crossing(forA), onward(forA)), TRAVELLER_B)).toEqual([BETWEEN]);
+    expect(named(trip(crossing(), onward(forA)), TRAVELLER_B)).toEqual([BETWEEN]);
   });
 
   it("a flight that leaves after the next check-in day dates the line by that check-in", () => {
-    const late = onward({ start: fromLocal("2026-12-24T09:00", "Asia/Hong_Kong"), end: fromLocal("2026-12-24T14:00", TOKYO) });
-    expect(lines(trip(late)).map((f) => f.sentence)).toEqual(["Nothing booked to get from Shenzhen to Hong Kong on Dec 23."]);
+    const late = fromHongKong("2026-12-24T09:00", "2026-12-24T14:00");
+    expect(named(trip(late))).toEqual(["Nothing booked to get from Shenzhen to Hong Kong on Dec 23."]);
   });
 
   it("'Already sorted' on the old Shenzhen to Tokyo line does not hide the Shenzhen to Hong Kong line", () => {
-    const agg = trip(onward());
-    const view = projectTrip(agg, as("kenny"));
+    const view = projectTrip(trip(onward()), as(TRAVELLER_A));
     const [a, b] = ["Hotel Alpha", "Hotel Beta"].map((name) => present(view.items.find((i) => i.title === name)));
     const shown = (dismissed: string[]) => runChecks(view, { nowMs: FIXTURE_TODAY_MS, dismissedKeys: new Set(dismissed) }).filter((f) => f.kind === "city_change_no_transport").map((f) => f.sentence);
     expect(shown([findingKey("city_change_no_transport", [a, b])])).toEqual([THIRD_CITY]);
