@@ -117,6 +117,26 @@ describe("the grid's trip-end bubbles (WP-133)", () => {
     expect(closing(stay, unsure(train("2027-03-14T18:30", "2027-03-14T20:15")), flight)).toEqual(NO_WAY);
   });
 
+  it("count only the step out of the last stay, so a Not sure yet bus later in the walk keeps its own bubble", () => {
+    const own = unsure(train("2027-03-14T09:00", "2027-03-14T10:45"));
+    const bus = unsure(
+      base(4, {
+        title: "Bus to Wellington",
+        start: fromLocal("2027-03-17T08:00", "Pacific/Auckland"),
+        end: fromLocal("2027-03-17T19:00", "Pacific/Auckland"),
+        transfer: { mode: "bus", fromPlace: { city: "Auckland" }, toPlace: { city: "Wellington" } },
+      }),
+    );
+    const onward = base(5, {
+      type: "flight",
+      title: "XX300",
+      start: fromLocal("2027-03-18T10:00", "Pacific/Auckland"),
+      end: fromLocal("2027-03-18T11:00", "Australia/Sydney"),
+      flight: { flightNumber: "XX300", airline: "Example Air", fromAirport: "WLG", toAirport: "SYD" },
+    });
+    expect(closing(stay, own, flight, bus, onward)).toEqual([{ dayKey: "2027-03-16", from: "Auckland", to: "Wellington" }]);
+  });
+
   it("give the same answer whatever order the items come in, with a move that gets in at the minute the flight leaves", () => {
     const tie = unsure(train("2027-03-14T17:15", "2027-03-14T19:00"));
     const orders = [
