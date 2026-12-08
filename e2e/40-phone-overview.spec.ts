@@ -17,7 +17,7 @@ async function reveal(page: Page): Promise<void> {
 for (const width of WIDTHS) {
   for (const trip of DEMO_TRIPS) {
     test(`${trip.name} at ${width} wide: the overview is one row per day, nothing cut off, tappable, with no sideways scroll`, async ({ pageSignedInAs }) => {
-      const page = await pageSignedInAs("kenny", `/trips/${trip.id}`);
+      const page = await pageSignedInAs(trip.owner, `/trips/${trip.id}`);
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`/trips/${trip.id}`);
       await expect(page.getByRole("main")).toBeVisible();

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { DEMO_TRIPS } from "./a11y-pages";
 import { DECEMBER_TRIP, LISBON_TRIP } from "./trips";
 
 async function seriousProblems(page: Page): Promise<string[]> {
@@ -31,6 +32,14 @@ test("December: Jacob is already a member, so Kenneth sees no list", async ({ pa
   await expect(page.getByRole("heading", { name: "Invite someone" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "People from your trips" })).toHaveCount(0);
   await expect(page.getByText("No one yet")).toHaveCount(0);
+  expect(await seriousProblems(page)).toEqual([]);
+});
+
+test("London and Edinburgh: everyone from its owner's trips is already a member, so the owner sees no list", async ({ page, signIn }) => {
+  const london = DEMO_TRIPS[4];
+  await signIn(london.owner, `/trips/${london.id}/share`);
+  await expect(page.getByRole("heading", { name: "Invite someone" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "People from your trips" })).toHaveCount(0);
   expect(await seriousProblems(page)).toEqual([]);
 });
 

@@ -18,6 +18,7 @@ export const USERS = {
   lwin: { id: fixtureUuid(1, 31), name: "Lwin Demo", email: "lwin@example.com", homeZone: "America/New_York" },
   wren: { id: fixtureUuid(1, 41), name: "Wren Hallett", email: "wren@example.com", homeZone: "America/New_York" },
   pip: { id: fixtureUuid(1, 42), name: "Pip Ardley", email: "pip@example.com", homeZone: "America/New_York" },
+  juno: { id: fixtureUuid(1, 43), name: "Juno Pell", email: "juno@example.com", homeZone: "America/New_York" },
 } as const;
 
 export const TRAVELERS = { kenny: fixtureUuid(2, 1), jacob: fixtureUuid(2, 2) } as const;

@@ -88,7 +88,7 @@ describe("shared trip, with viewers and Not sure yet moves", () => {
 
   it("has Wren as a viewer linked to her traveller, and Pip as a viewer with no traveller", () => {
     expect(agg.memberships.map((m) => [m.userId, m.role])).toEqual([
-      [USERS.kenny.id, "owner"],
+      [USERS.juno.id, "owner"],
       [USERS.wren.id, "viewer"],
       [USERS.pip.id, "viewer"],
     ]);
@@ -110,21 +110,21 @@ describe("shared trip, with viewers and Not sure yet moves", () => {
   it("gives Wren the same room tip for her back-to-back bookings, and Pip no tip", () => {
     expect(screens(agg, "wren").tips.map((t) => [t.kind, t.line])).toEqual([["same_room", "Back-to-back bookings at Larkspur Rooms: ask to keep the same room."]]);
     expect(screens(agg, "pip").tips).toEqual([]);
-    expect(screens(agg, "kenny").tips.map((t) => t.kind)).toContain("same_room");
+    expect(screens(agg, "juno").tips.map((t) => t.kind)).toContain("same_room");
   });
 
   it("draws a booked Not sure yet train that clears the bubble it would leave", () => {
-    for (const who of ["kenny", "wren", "pip"] as const) {
+    for (const who of ["juno", "wren", "pip"] as const) {
       const train = present(cell(screens(agg, who).grid, "2027-05-10").find((t) => t.kind === "transfer"));
       expect(train).toMatchObject({ time: "noon, not sure yet", unsure: true });
       expect(train.title).toContain(TRAIN);
     }
-    expect(cell(screens(agg, "kenny").grid, "2027-05-10").filter((t) => t.kind === "missing")).toEqual([]);
-    expect(cell(screens(without(TRAIN), "kenny").grid, "2027-05-10").filter((t) => t.kind === "missing").map((t) => t.title)).toEqual(["No way to Edinburgh booked"]);
+    expect(cell(screens(agg, "juno").grid, "2027-05-10").filter((t) => t.kind === "missing")).toEqual([]);
+    expect(cell(screens(without(TRAIN), "juno").grid, "2027-05-10").filter((t) => t.kind === "missing").map((t) => t.title)).toEqual(["No way to Edinburgh booked"]);
   });
 
   it("ends with a booked Not sure yet flight home, drawn as not sure yet on the last day, with no bubble", () => {
-    for (const who of ["kenny", "wren", "pip"] as const) {
+    for (const who of ["juno", "wren", "pip"] as const) {
       const { grid } = screens(agg, who);
       expect(grid.days.at(-1)?.key).toBe("2027-05-13");
       expect(cell(grid, "2027-05-13").map((t) => [t.kind, t.time, "unsure" in t && t.unsure])).toEqual([
@@ -136,7 +136,7 @@ describe("shared trip, with viewers and Not sure yet moves", () => {
   });
 
   it("shows viewers no sensitive field, no unbooked plan and no hidden plan, only a Busy block", () => {
-    const owner = JSON.stringify(screens(agg, "kenny").view);
+    const owner = JSON.stringify(screens(agg, "juno").view);
     expect(owner).toContain("Dinner somewhere in Soho");
     expect(owner).toContain("Cake for");
     for (const who of ["wren", "pip"] as const) {

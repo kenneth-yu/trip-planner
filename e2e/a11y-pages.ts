@@ -3,12 +3,12 @@ import path from "node:path";
 import type { DemoUser } from "./fixtures";
 
 export const DEMO_TRIPS = [
-  { name: "December trip", id: "00000000-0000-4000-8300-000000000001" },
-  { name: "Lisbon, someday", id: "00000000-0000-4000-8300-000000000101" },
-  { name: "Chicago weekend", id: "00000000-0000-4000-8300-000000000102" },
-  { name: "Tokyo and Kyoto with friends", id: "00000000-0000-4000-8300-000000000103" },
-  { name: "London and Edinburgh", id: "00000000-0000-4000-8300-000000000104" },
-] as const;
+  { name: "December trip", id: "00000000-0000-4000-8300-000000000001", owner: "kenny" },
+  { name: "Lisbon, someday", id: "00000000-0000-4000-8300-000000000101", owner: "kenny" },
+  { name: "Chicago weekend", id: "00000000-0000-4000-8300-000000000102", owner: "kenny" },
+  { name: "Tokyo and Kyoto with friends", id: "00000000-0000-4000-8300-000000000103", owner: "kenny" },
+  { name: "London and Edinburgh", id: "00000000-0000-4000-8300-000000000104", owner: "juno" },
+] as const satisfies readonly { name: string; id: string; owner: DemoUser }[];
 
 export interface PageUnderTest {
   label: string;
@@ -73,8 +73,8 @@ export const PAGES: PageUnderTest[] = [
   { label: "December flight details", path: `/trips/${DECEMBER}/items/${DECEMBER_FLIGHT}`, route: "/trips/[tripId]/items/[itemId]", signedIn: true },
   { label: "December stay details", path: `/trips/${DECEMBER}/items/${DECEMBER_STAY}`, route: "/trips/[tripId]/items/[itemId]", signedIn: true },
   { label: "December flight edit", path: `/trips/${DECEMBER}/items/${DECEMBER_FLIGHT}/edit`, route: "/trips/[tripId]/items/[itemId]/edit", signedIn: true },
-  ...DEMO_TRIPS.flatMap((trip) => TRIP_PAGES.map((p) => ({ label: `${trip.name}${p.suffix === "" ? "" : ` ${p.suffix}`}`, path: `/trips/${trip.id}${p.suffix}`, route: p.route, signedIn: true }))),
-  ...sharedTripAs("kenny", "the owner", [{ suffix: "", route: "/trips/[tripId]", width: DESKTOP_WIDTH, shows: [TRAIN_ON_GRID, FLIGHT_ON_GRID] }]),
+  ...DEMO_TRIPS.flatMap((trip) => TRIP_PAGES.map((p) => ({ label: `${trip.name}${p.suffix === "" ? "" : ` ${p.suffix}`}`, path: `/trips/${trip.id}${p.suffix}`, route: p.route, signedIn: true, as: trip.owner }))),
+  ...sharedTripAs("juno", "the owner", [{ suffix: "", route: "/trips/[tripId]", width: DESKTOP_WIDTH, shows: [TRAIN_ON_GRID, FLIGHT_ON_GRID] }]),
   ...sharedTripAs("wren", "a viewer", [
     { suffix: "", route: "/trips/[tripId]", shows: [TRAIN_OVERVIEW] },
     { suffix: "", route: "/trips/[tripId]", width: DESKTOP_WIDTH, shows: [TRAIN_ON_GRID, FLIGHT_ON_GRID] },

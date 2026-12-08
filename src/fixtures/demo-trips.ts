@@ -115,7 +115,7 @@ export const SHARED_TRIP: DemoTripSpec = {
   name: "London and Edinburgh",
   travelers: ["Wren Hallett", "Theo Brannock"],
   members: [
-    { user: "kenny", role: "owner" },
+    { user: "juno", role: "owner" },
     { user: "wren", role: "viewer" },
     { user: "pip", role: "viewer" },
   ],
@@ -150,22 +150,26 @@ export const SHARED_TRIP: DemoTripSpec = {
 
 export const DEMO_TRIPS = [EMPTY_TRIP, SPARSE_TRIP, PACKED_TRIP, SHARED_TRIP];
 
+export function demoOwner(spec: DemoTripSpec): UserKey {
+  return (spec.members.find((m) => m.role === "owner") ?? spec.members[0]).user;
+}
+
 export function demoTripId(spec: DemoTripSpec): string {
   return fixtureUuid(3, 100 + spec.index);
 }
 
 export function buildDemoTrip(spec: DemoTripSpec): TripAggregate {
   const tripId = demoTripId(spec);
-  const owner = spec.members.find((m) => m.role === "owner") ?? spec.members[0];
+  const owner = demoOwner(spec);
   const travelers = spec.travelers.map((name, i) => {
     const user = Object.values(USERS).find((u) => u.name === name);
     return { id: fixtureUuid(7, spec.index * 100 + i + 1), tripId, name, userId: user?.id ?? null };
   });
   const now = "2026-11-20T12:00:00.000Z";
   const items: Item[] = spec.items.map((demo, i) => {
-    const p = inputToProposal(demo.input, travelers, { homeZone: USERS[owner.user].homeZone });
+    const p = inputToProposal(demo.input, travelers, { homeZone: USERS[owner].homeZone });
     const id = demo.id ?? fixtureUuid(6, spec.index * 1000 + i + 1);
-    const by = USERS[demo.by ?? owner.user].id;
+    const by = USERS[demo.by ?? owner].id;
     return {
       id,
       tripId,
@@ -196,7 +200,7 @@ export function buildDemoTrip(spec: DemoTripSpec): TripAggregate {
     };
   });
   return {
-    trip: { id: tripId, name: spec.name, ownerId: USERS[owner.user].id, viewersSeeDeadlines: spec.viewersSeeDeadlines ?? false, createdAt: now, updatedAt: now },
+    trip: { id: tripId, name: spec.name, ownerId: USERS[owner].id, viewersSeeDeadlines: spec.viewersSeeDeadlines ?? false, createdAt: now, updatedAt: now },
     memberships: spec.members.map((m) => ({ tripId, userId: USERS[m.user].id, role: m.role })),
     travelers,
     items,
