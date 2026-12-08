@@ -5,6 +5,7 @@ import { fixtureUuid, USERS } from "./december-trip";
 type UserKey = keyof typeof USERS;
 
 interface DemoItem {
+  id?: string;
   input: ItemInput;
   by?: UserKey;
   visibility?: Visibility;
@@ -107,6 +108,8 @@ export const PACKED_TRIP: DemoTripSpec = {
 
 const uk = { country: "United Kingdom" };
 
+export const SHARED_TRIP_ITEMS = { secondBooking: fixtureUuid(6, 4901), unsureTrain: fixtureUuid(6, 4902) } as const;
+
 export const SHARED_TRIP: DemoTripSpec = {
   index: 4,
   name: "London and Edinburgh",
@@ -134,11 +137,11 @@ export const SHARED_TRIP: DemoTripSpec = {
         deadlines: [{ kind: "free_cancellation", local: "2027-05-04T23:59", consequence: "Pay for the first night" }],
       },
     },
-    { input: { type: "stay", name: "Larkspur Rooms", city: "London", ...uk, checkInDate: "2027-05-09", checkInTime: "15:00", checkOutDate: "2027-05-10", checkOutTime: "11:00" } },
+    { id: SHARED_TRIP_ITEMS.secondBooking, input: { type: "stay", name: "Larkspur Rooms", city: "London", ...uk, checkInDate: "2027-05-09", checkInTime: "15:00", checkOutDate: "2027-05-10", checkOutTime: "11:00" } },
     { input: { type: "plan", title: "British Museum", city: "London", ...uk, startLocal: "2027-05-08T10:00", endLocal: "2027-05-08T12:30" } },
     { input: { type: "plan", title: "Cake for Wren's birthday", city: "London", ...uk, startLocal: "2027-05-08T16:00", endLocal: "2027-05-08T17:00", travelers: ["Theo"] }, visibility: "only_me", showAsBusy: true },
     { input: { type: "plan", title: "Dinner somewhere in Soho", city: "London", ...uk, startLocal: "2027-05-09T19:30", endLocal: "2027-05-09T21:30" }, booked: false },
-    { input: { type: "transfer", title: "Train to Edinburgh", mode: "train", fromCity: "London", toCity: "Edinburgh", ...uk, startLocal: "2027-05-10T12:00", endLocal: "2027-05-10T16:20" }, status: "needs_review" },
+    { id: SHARED_TRIP_ITEMS.unsureTrain, input: { type: "transfer", title: "Train to Edinburgh", mode: "train", fromCity: "London", toCity: "Edinburgh", ...uk, startLocal: "2027-05-10T12:00", endLocal: "2027-05-10T16:20" }, status: "needs_review" },
     { input: { type: "stay", name: "Thistle Close Guesthouse", city: "Edinburgh", ...uk, checkInDate: "2027-05-10", checkInTime: "17:00", checkOutDate: "2027-05-13", checkOutTime: "10:00" } },
     { input: { type: "plan", title: "Arthur's Seat walk", city: "Edinburgh", ...uk, startLocal: "2027-05-11T09:00", endLocal: "2027-05-11T11:30" } },
     { input: { type: "flight", flightNumber: "DL209", airline: "Delta", fromAirport: "EDI", toAirport: "JFK", departLocal: "2027-05-13T13:05", arriveLocal: "2027-05-13T15:55" }, status: "needs_review" },
@@ -161,7 +164,7 @@ export function buildDemoTrip(spec: DemoTripSpec): TripAggregate {
   const now = "2026-11-20T12:00:00.000Z";
   const items: Item[] = spec.items.map((demo, i) => {
     const p = inputToProposal(demo.input, travelers, { homeZone: USERS[owner.user].homeZone });
-    const id = fixtureUuid(6, spec.index * 1000 + i + 1);
+    const id = demo.id ?? fixtureUuid(6, spec.index * 1000 + i + 1);
     const by = USERS[demo.by ?? owner.user].id;
     return {
       id,

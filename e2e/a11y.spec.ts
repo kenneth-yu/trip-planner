@@ -96,7 +96,7 @@ test.describe("accessibility gate", () => {
           const page = await context.newPage();
           if (entry.signedIn) await signInAs(page, entry.as ?? "kenny");
           await open(page, entry.path, entry.status);
-          if (entry.shows) await expect(page.locator(entry.shows).filter({ visible: true }).first(), `${entry.path} should show ${entry.shows} for axe to check it`).toBeVisible();
+          for (const shown of entry.shows ?? []) await expect(page.locator(shown).filter({ visible: true }).first(), `${entry.path} should show ${shown} for axe to check it`).toBeVisible();
 
           const results = await new AxeBuilder({ page }).analyze();
           const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");

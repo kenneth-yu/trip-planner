@@ -9,7 +9,7 @@ import { tripScreens } from "@/testing/night-invariants";
 import { personalView } from "@/domain/people/personal";
 import { tipsFor } from "@/domain/smarts/tips";
 import type { Requester, TripAggregate } from "@/domain/types";
-import { buildDemoTrip, EMPTY_TRIP, PACKED_TRIP, SHARED_TRIP, SPARSE_TRIP } from "./demo-trips";
+import { buildDemoTrip, DEMO_TRIPS, EMPTY_TRIP, PACKED_TRIP, SHARED_TRIP, SHARED_TRIP_ITEMS, SPARSE_TRIP } from "./demo-trips";
 import { USERS } from "./december-trip";
 import { FIXTURE_TODAY_MS } from "@/fixtures/december-trip";
 
@@ -97,6 +97,14 @@ describe("shared trip, with viewers and Not sure yet moves", () => {
       ["Theo Brannock", null],
     ]);
     expect(agg.trip.viewersSeeDeadlines).toBe(true);
+  });
+
+  it("keeps the item ids the a11y e2e opens on the same items, whatever their order, and every id is unique", () => {
+    const byId = (id: string) => present(agg.items.find((i) => i.id === id));
+    expect(byId(SHARED_TRIP_ITEMS.secondBooking)).toMatchObject({ type: "stay", title: "Larkspur Rooms", start: { at: "2027-05-09T14:00:00.000Z" } });
+    expect(byId(SHARED_TRIP_ITEMS.unsureTrain)).toMatchObject({ type: "transfer", title: TRAIN, status: "needs_review", booked: true });
+    const ids = DEMO_TRIPS.flatMap((spec) => buildDemoTrip(spec).items.map((i) => i.id));
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("gives Wren the same room tip for her back-to-back bookings, and Pip no tip", () => {

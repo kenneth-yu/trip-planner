@@ -56,8 +56,8 @@ function timeline(agg: TripAggregate, requester: Requester, nowMs: number) {
   return { plan, grid, strip: grid ? dayStrip(grid) : null, overview: grid ? phoneOverview(grid, [], fixture.today.slice(0, 10)) : null, days: buildDays(view) };
 }
 
-describe("the trip grid, days and sleep plan are unchanged by the hot path work", () => {
-  it.each(cases)("$name matches what main produced before WP-93", async ({ name, agg, requester, nowMs }) => {
+describe("the trip grid, days and sleep plan match their goldens", () => {
+  it.each(cases)("$name matches its golden and gives the same answer twice", async ({ name, agg, requester, nowMs }) => {
     const first = timeline(agg, requester, nowMs);
     expect(timeline(agg, requester, nowMs)).toEqual(first);
     await expect(`${JSON.stringify(first, null, 1)}\n`).toMatchFileSnapshot(`./__golden__/${name}.json`);

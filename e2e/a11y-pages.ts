@@ -17,7 +17,7 @@ export interface PageUnderTest {
   signedIn: boolean;
   as?: DemoUser;
   width?: number;
-  shows?: string;
+  shows?: string[];
   status?: number;
 }
 
@@ -41,15 +41,18 @@ const DECEMBER_FLIGHT = "00000000-0000-4000-8400-000000000001";
 const DECEMBER_STAY = "00000000-0000-4000-8400-000000000002";
 const DECEMBER = DEMO_TRIPS[0].id;
 const SHARED = DEMO_TRIPS[4].id;
-const SHARED_SECOND_BOOKING = "00000000-0000-4000-8600-000000004003";
-const SHARED_UNSURE_TRAIN = "00000000-0000-4000-8600-000000004007";
+const SHARED_SECOND_BOOKING = "00000000-0000-4000-8600-000000004901";
+const SHARED_UNSURE_TRAIN = "00000000-0000-4000-8600-000000004902";
 const DESKTOP_WIDTH = 1440;
 
-const UNSURE_ON_GRID = '[class*="draft"][title*="not sure yet"]';
-const UNSURE_TEXT = "text=/not sure yet/";
+const TRAIN_ON_GRID = '[class*="draft"][title*="Train to Edinburgh"][title*="not sure yet"]';
+const FLIGHT_ON_GRID = '[class*="draft"][title*="DL209"][title*="not sure yet"]';
+const TRAIN_OVERVIEW = "text=/Train to Edinburgh noon, not sure yet/";
+const TRAIN_ITEM = "role=heading[name=\"Train to Edinburgh\"]";
 const SAME_ROOM_TIP = "text=/ask to keep the same room/";
+const DEADLINE_ROW = "text=/Larkspur Rooms becomes non refundable/";
 
-const sharedTripAs = (as: DemoUser, who: string, pages: { suffix: string; route: string; width?: number; shows?: string }[]): PageUnderTest[] =>
+const sharedTripAs = (as: DemoUser, who: string, pages: { suffix: string; route: string; width?: number; shows?: string[] }[]): PageUnderTest[] =>
   pages.map((p) => ({ label: `${DEMO_TRIPS[4].name} as ${who}${p.suffix === "" ? "" : ` ${p.suffix}`}${p.width ? ` at ${p.width} wide` : ""}`, path: `/trips/${SHARED}${p.suffix}`, route: p.route, signedIn: true, as, width: p.width, shows: p.shows }));
 
 export const PAGES: PageUnderTest[] = [
@@ -71,18 +74,18 @@ export const PAGES: PageUnderTest[] = [
   { label: "December stay details", path: `/trips/${DECEMBER}/items/${DECEMBER_STAY}`, route: "/trips/[tripId]/items/[itemId]", signedIn: true },
   { label: "December flight edit", path: `/trips/${DECEMBER}/items/${DECEMBER_FLIGHT}/edit`, route: "/trips/[tripId]/items/[itemId]/edit", signedIn: true },
   ...DEMO_TRIPS.flatMap((trip) => TRIP_PAGES.map((p) => ({ label: `${trip.name}${p.suffix === "" ? "" : ` ${p.suffix}`}`, path: `/trips/${trip.id}${p.suffix}`, route: p.route, signedIn: true }))),
-  ...sharedTripAs("kenny", "the owner", [{ suffix: "", route: "/trips/[tripId]", width: DESKTOP_WIDTH, shows: UNSURE_ON_GRID }]),
+  ...sharedTripAs("kenny", "the owner", [{ suffix: "", route: "/trips/[tripId]", width: DESKTOP_WIDTH, shows: [TRAIN_ON_GRID, FLIGHT_ON_GRID] }]),
   ...sharedTripAs("wren", "a viewer", [
-    { suffix: "", route: "/trips/[tripId]", shows: UNSURE_TEXT },
-    { suffix: "", route: "/trips/[tripId]", width: DESKTOP_WIDTH, shows: UNSURE_ON_GRID },
-    { suffix: "?day=all", route: "/trips/[tripId]", shows: SAME_ROOM_TIP },
-    { suffix: `/items/${SHARED_SECOND_BOOKING}`, route: "/trips/[tripId]/items/[itemId]", shows: SAME_ROOM_TIP },
-    { suffix: `/items/${SHARED_UNSURE_TRAIN}`, route: "/trips/[tripId]/items/[itemId]" },
-    { suffix: "/deadlines", route: "/trips/[tripId]/deadlines" },
+    { suffix: "", route: "/trips/[tripId]", shows: [TRAIN_OVERVIEW] },
+    { suffix: "", route: "/trips/[tripId]", width: DESKTOP_WIDTH, shows: [TRAIN_ON_GRID, FLIGHT_ON_GRID] },
+    { suffix: "?day=all", route: "/trips/[tripId]", shows: [SAME_ROOM_TIP] },
+    { suffix: `/items/${SHARED_SECOND_BOOKING}`, route: "/trips/[tripId]/items/[itemId]", shows: [SAME_ROOM_TIP] },
+    { suffix: `/items/${SHARED_UNSURE_TRAIN}`, route: "/trips/[tripId]/items/[itemId]", shows: [TRAIN_ITEM] },
+    { suffix: "/deadlines", route: "/trips/[tripId]/deadlines", shows: [DEADLINE_ROW] },
   ]),
   ...sharedTripAs("pip", "a viewer with no traveller", [
-    { suffix: "", route: "/trips/[tripId]", shows: UNSURE_TEXT },
-    { suffix: "/deadlines", route: "/trips/[tripId]/deadlines" },
+    { suffix: "", route: "/trips/[tripId]", shows: [TRAIN_OVERVIEW] },
+    { suffix: "/deadlines", route: "/trips/[tripId]/deadlines", shows: [DEADLINE_ROW] },
   ]),
 ];
 
