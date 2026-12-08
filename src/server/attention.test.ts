@@ -220,19 +220,19 @@ describe("each stay-to-stay bubble links to its own line (WP-129)", () => {
     const base = fixtureItem(buildFixtureTrip(), byFlight("CX562"));
     return { ...base, id: fixtureUuid(4, 12950 + n), type: "transfer", title: `Train to ${to}`, flight: undefined, location: null, start: fromLocal(leaves, zone), end: fromLocal(arrives, zone), transfer: { mode: "train", fromPlace: { city: from }, toPlace: { city: to } }, private: [], deadlines: [] };
   };
-  const trip: TripAggregate = {
+  const tripLeavingPorto = (checkOut: string): TripAggregate => ({
     ...buildFixtureTrip(),
     items: [
-      stay("Hotel Alpha", "Porto", 1, "2026-12-20T15:00", "2026-12-22T11:00", LISBON),
+      stay("Hotel Alpha", "Porto", 1, "2026-12-20T15:00", checkOut, LISBON),
       stay("Hotel Beta", "Lisbon", 2, "2026-12-24T15:00", "2026-12-26T11:00", LISBON),
       train("Lisbon", "Faro", 1, "2026-12-24T18:00", "2026-12-24T21:00", LISBON),
       train("Lisbon", "Madrid", 2, "2026-12-25T09:00", "2026-12-25T18:00", LISBON),
       stay("Hotel Gamma", "Madrid", 3, "2026-12-25T20:00", "2026-12-27T11:00", MADRID),
     ],
-  };
+  });
   const INTO_LISBON = "Nothing booked to get from Porto to Lisbon on Dec 24.";
   const WAY_BACK = "Nothing booked to get from Faro to Lisbon on Dec 25.";
-  const screen = (dismissed: string[] = []) => {
+  const screen = (dismissed: string[] = [], trip = tripLeavingPorto("2026-12-22T11:00")) => {
     const mine = personalView(projectTrip(trip, kenny)).mine;
     const every: OpenCheck[] = allFindings(mine, { nowMs: FIXTURE_TODAY_MS }).map((f) => ({ ...f, anchor: anchorOf(mine.trip.id, f.key) }));
     const open = every.filter((f) => !dismissed.includes(f.sentence));
@@ -263,11 +263,32 @@ describe("each stay-to-stay bubble links to its own line (WP-129)", () => {
     expect(second.checks.links).toEqual({ "gap:2026-12-22:Lisbon": second.lineAnchor(INTO_LISBON) });
   });
 
+  it("two lines into Lisbon on one day share one bubble: it links to the first open one, and goes only when both are dismissed", () => {
+    const sameDay = tripLeavingPorto("2026-12-24T11:00");
+    const both = screen([], sameDay);
+    expect(both.lines).toEqual([INTO_LISBON, WAY_BACK]);
+    expect(both.bubbles).toEqual([["gap:2026-12-24:Lisbon", "No way to Lisbon booked"]]);
+    expect(both.checks.links).toEqual({ "gap:2026-12-24:Lisbon": both.lineAnchor(INTO_LISBON) });
+    expect(both.checks.drawn).toEqual(new Set([both.lineAnchor(INTO_LISBON)]));
+    const first = screen([INTO_LISBON], sameDay);
+    expect(first.bubbles.map(([key]) => key)).toEqual(["gap:2026-12-24:Lisbon"]);
+    expect(first.checks.links).toEqual({ "gap:2026-12-24:Lisbon": first.lineAnchor(WAY_BACK) });
+    expect(first.checks.drawn).toEqual(new Set([first.lineAnchor(WAY_BACK)]));
+    const second = screen([WAY_BACK], sameDay);
+    expect(second.bubbles.map(([key]) => key)).toEqual(["gap:2026-12-24:Lisbon"]);
+    expect(second.checks.links).toEqual({ "gap:2026-12-24:Lisbon": second.lineAnchor(INTO_LISBON) });
+    const neither = screen([INTO_LISBON, WAY_BACK], sameDay);
+    expect(neither.bubbles).toEqual([]);
+    expect(neither.checks.links).toEqual({});
+    expect(neither.checks.hidden).toEqual(new Set(["gap:2026-12-24:Lisbon"]));
+  });
+
   it("every stay-to-stay bubble links to a line with an identity it carries, for every perspective", () => {
     let linked = 0;
     fc.assert(
-      fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), (agg, viewer) => {
-        for (const mine of perspectives(projectTrip(agg, viewer))) {
+      fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), (generated, viewer) => {
+        const noMoves = { ...generated, items: generated.items.filter((i) => i.type !== "flight" && i.type !== "transfer") };
+        for (const mine of [generated, noMoves].flatMap((agg) => [...perspectives(projectTrip(agg, viewer))])) {
           const open: OpenCheck[] = cityChangeNoTransport(mine).map((f) => ({ ...f, anchor: anchorOf(mine.trip.id, f.key) }));
           const grid = buildTripGrid(mine, now, sleepPlan(mine));
           if (!grid) continue;
@@ -279,7 +300,7 @@ describe("each stay-to-stay bubble links to its own line (WP-129)", () => {
           }
         }
       }),
-      fcParams(80),
+      fcParams(200),
     );
     expect(linked, "no generated case had a stay-to-stay bubble").toBeGreaterThan(0);
   }, 30_000);

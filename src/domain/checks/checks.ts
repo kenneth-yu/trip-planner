@@ -8,7 +8,7 @@ import { sameBookingSignal } from "../import/matching";
 import { sharesTraveler } from "../people/share";
 import { USUAL_CHECK_OUT } from "../timeline/travel-times";
 import { airportByCode, airportShortName, differentCities, sameCity } from "../time/places";
-import { changeId, gapWindow, moveBetweenStays, namedMove, openChanges, openLeg, type OpenLeg } from "./move-between";
+import { changeId, changeItems, gapWindow, moveBetweenStays, openChanges, openLeg, type OpenLeg } from "./move-between";
 import { smartChecks } from "../smarts";
 import {
   airportSwitchActions,
@@ -317,10 +317,7 @@ export function airportSwitch(view: TripView): Finding[] {
   return out;
 }
 
-const cityChangeKey = (a: VisibleItem, b: VisibleItem, open: OpenLeg | null) => {
-  const named = open && namedMove(open);
-  return findingKey("city_change_no_transport", named ? [a, b, named] : [a, b]);
-};
+const cityChangeKey = (a: VisibleItem, b: VisibleItem, open: OpenLeg | null) => findingKey("city_change_no_transport", changeItems(a, b, open));
 
 export function cityChangeNoTransport(view: PersonalTripView): Finding[] {
   return openChanges(view, lookups()).map((change) => {
