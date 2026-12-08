@@ -93,8 +93,8 @@ export interface OpenLeg {
 
 type MoveView = Pick<PersonalTripView, "items" | "notYours">;
 
-function staysOf(a: VisibleItem, b: VisibleItem, look: Lookups): Stays | null {
-  const [from, to] = [itemCity(a, look), itemCity(b, look)];
+function staysOf(a: VisibleItem, b: VisibleItem, look: Lookups, from: string | null = itemCity(a, look)): Stays | null {
+  const to = itemCity(b, look);
   return from === null || to === null ? null : { from, to, checkInMs: look.ms(b.start), movingDay: movingDay(a, b, look) };
 }
 
@@ -109,6 +109,11 @@ function connected(view: MoveView, stays: Stays, window: MoveWindow, look: Looku
 export function moveBetweenStays(view: MoveView, a: VisibleItem, b: VisibleItem, look: Lookups = direct, window: MoveWindow = staysWindow(a, b, look)): boolean {
   const stays = staysOf(a, b, look);
   return stays !== null && connected(view, stays, window, look);
+}
+
+export function reachesFirstStay(view: MoveView, from: string, since: VisibleItem, stay: VisibleItem, look: Lookups = direct): boolean {
+  const stays = staysOf(since, stay, look, from);
+  return stays !== null && connected(view, stays, { fromMs: look.ms(since.start), toMs: look.ms(stay.end) }, look);
 }
 
 export function openLeg(view: MoveView, a: VisibleItem, b: VisibleItem, look: Lookups = direct): OpenLeg | null {
