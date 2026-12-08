@@ -79,16 +79,23 @@ export function gridChecks(view: Pick<TripView, "items">, grid: TripGrid | null,
     const item = view.items.find((i) => i.id === id);
     return item ? itemCity(item) : null;
   };
-  const missing: TravelEntry[] = grid.travel.flat().filter((t) => t.kind === "missing");
-  for (const entry of missing) {
+  const cityChanges = everyFinding.filter((f) => f.kind === "city_change_no_transport");
+  const guess = (entry: TravelEntry): OpenCheck[] => {
     const to = entry.title.replace(/^No way to /, "").replace(/ booked$/, "");
     const day = entry.key.split(":")[1] ?? "";
-    const towards = everyFinding
-      .filter((f) => f.kind === "city_change_no_transport" && (f.leg ? f.leg.to : f.itemIds[1] !== undefined ? cityOf(f.itemIds[1]) : null) === to)
+    const towards = cityChanges
+      .filter((f) => (f.leg ? f.leg.to : f.itemIds[1] !== undefined ? cityOf(f.itemIds[1]) : null) === to)
       .sort((x, y) => (x.leg?.dayKey ?? "").localeCompare(y.leg?.dayKey ?? ""));
     const finding = towards.find((f) => (f.leg?.dayKey ?? day) >= day) ?? towards.at(-1);
-    if (!finding) continue;
-    if (openAnchors.has(finding.anchor)) {
+    return finding ? [finding] : [];
+  };
+  const exact = (changes: string[]) => changes.flatMap((change) => cityChanges.filter((f) => f.leg?.change === change));
+  const missing: TravelEntry[] = grid.travel.flat().filter((t) => t.kind === "missing");
+  for (const entry of missing) {
+    const lines = entry.changes ? exact(entry.changes) : guess(entry);
+    if (!lines.length) continue;
+    const finding = lines.find((f) => openAnchors.has(f.anchor));
+    if (finding) {
       links[entry.key] = finding.anchor;
       drawn.add(finding.anchor);
     } else {

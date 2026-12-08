@@ -167,6 +167,10 @@ export interface OpenChange {
   leg: OpenLeg;
 }
 
+export const namedMove = (leg: OpenLeg): VisibleItem | null => leg.via ?? leg.toward;
+
+export const changeId = ({ before, after, leg }: OpenChange): string => [before, after, namedMove(leg)].flatMap((i) => (i ? [i.id] : [])).join(" ");
+
 export function openChanges(view: MoveView, look: Lookups = direct): OpenChange[] {
   const stays = cityStays(view.items, look);
   return stays.slice(1).flatMap((after, at) => {

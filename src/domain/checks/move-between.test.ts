@@ -298,7 +298,7 @@ describe("the line names the leg that is really open (WP-120)", () => {
     const withOneWay = withItems(agg, oneWay());
     expect(cityChanges(withOneWay)).toContain("Nothing booked to get from Shenzhen to Hong Kong on Dec 12.");
     const line = present(findings(withOneWay, "kenny").find((f) => f.sentence.startsWith("Nothing booked to get from Shenzhen to Hong Kong on Dec 12")));
-    expect(line.leg).toEqual({ to: "Hong Kong", dayKey: "2026-12-12" });
+    expect(line.leg).toEqual({ to: "Hong Kong", dayKey: "2026-12-12", change: [...line.itemIds, oneWay().id].join(" ") });
     expect(JSON.stringify(line.actions)).toContain("2026-12-12");
     expect(JSON.stringify(line.actions)).not.toContain("2026-12-13");
   });
@@ -390,7 +390,7 @@ describe("the onward move leaves from a third city (WP-125)", () => {
     const [line] = lines(trip(onward()));
     expect(named(trip(onward()))).toEqual([THIRD_CITY]);
     expect(line.question).toBe("How are you getting to Hong Kong?");
-    expect(line.leg).toEqual({ to: "Hong Kong", dayKey: "2026-12-22" });
+    expect(line.leg).toEqual({ to: "Hong Kong", dayKey: "2026-12-22", change: [...line.itemIds, onward().id].join(" ") });
     expect(JSON.stringify(line.actions)).not.toContain("Tokyo");
     expect(JSON.stringify(line.actions)).toContain("2026-12-22");
   });

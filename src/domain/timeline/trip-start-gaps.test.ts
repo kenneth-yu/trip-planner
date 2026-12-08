@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildFixtureTrip, byFlight, byTitle, fixtureItem, fixtureUuid, TRAVELERS, USERS } from "@/fixtures/december-trip";
+import { buildFixtureTrip, byFlight, byTitle, fixtureItem, fixtureUuid, FIXTURE_TODAY_MS, TRAVELERS, USERS } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
 import { fromLocal } from "../time/format";
 import { personalView } from "../people/personal";
 import { projectTrip } from "../visibility/project";
 import type { Item, Requester } from "../types";
-import { edgeGaps, missingTransfers } from "./trip-grid";
+import { sleepPlan } from "./sleep-plan";
+import { buildTripGrid, edgeGaps } from "./trip-grid";
 
 const TOKYO = "Asia/Tokyo";
 const kenny: Requester = { kind: "member", userId: USERS.kenny.id, homeZone: USERS.kenny.homeZone };
@@ -52,16 +53,21 @@ const train = (leaves: string, arrives: string): Item => ({
 
 const viewOf = (...items: Item[]) => projectTrip({ ...trip, items }, kenny);
 const opening = (...items: Item[]) => edgeGaps(viewOf(...items)).opening;
+const bubbles = (...items: Item[]) => {
+  const view = viewOf(...items);
+  return present(buildTripGrid(view, FIXTURE_TODAY_MS, sleepPlan(view))).travel.flat().filter((t) => t.kind === "missing");
+};
 const NO_WAY = [{ dayKey: "2026-12-01", from: "Tokyo", to: "Yokohama" }];
 
 describe("the grid's trip-start bubbles (WP-127)", () => {
   it("draw no bubble when the move into the first stay's city leaves after its check-in", () => {
     expect(opening(flight, stay, train("2026-12-02T09:00", "2026-12-02T09:40"))).toEqual([]);
-    expect(missingTransfers(viewOf(flight, stay, train("2026-12-02T09:00", "2026-12-02T09:40")))).toEqual([]);
+    expect(bubbles(flight, stay, train("2026-12-02T09:00", "2026-12-02T09:40"))).toEqual([]);
   });
 
   it("still draw the bubble with no move into the first stay's city", () => {
     expect(opening(flight, stay)).toEqual(NO_WAY);
+    expect(bubbles(flight, stay).map((t) => [t.key, t.changes])).toEqual([["gap:2026-12-01:Yokohama", undefined]]);
   });
 
   it("still draw the bubble when the move arrives after the first stay has ended", () => {
@@ -96,7 +102,7 @@ describe("the grid's trip-start bubbles (WP-127)", () => {
     ];
     for (const items of orders) {
       expect(edgeGaps(viewOf(...items))).toEqual({ opening: [], closing: [] });
-      expect(missingTransfers(viewOf(...items))).toEqual([]);
+      expect(bubbles(...items)).toEqual([]);
     }
   });
 });
