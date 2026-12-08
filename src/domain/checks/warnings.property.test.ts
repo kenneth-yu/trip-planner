@@ -341,12 +341,25 @@ describe("warnings make sense (WP-98)", () => {
       if (!next) return [];
       return mine.items.filter((m) => isMove(m) && differentCities(moveEnds(m).from, itemCity(next)) && sameCity(moveEnds(m).to, itemCity(next))).map((move) => ({ next, move }));
     };
+    const movedApart = (items: Item[], by: ReadonlyMap<string, number>) =>
+      [...by].reduce((now, [id, ms]) => {
+        const startMs = now.flatMap((i) => (i.id === id ? [instantMs(i.start) + ms] : []))[0];
+        const taken = now.some((o) => o.id !== id && isMoveItem(o) && instantMs(o.start) === startMs);
+        return taken ? now : now.map((i) => (i.id === id ? { ...i, start: shifted(i.start, ms), end: shifted(i.end, ms) } : i));
+      }, items);
+    const outOfLastStay = (mine: Pick<PersonalTripView, "items">) => {
+      const last = cityStays(mine.items).at(-1);
+      if (!last) return [];
+      return mine.items.filter((m) => isMove(m) && sameCity(moveEnds(m).from, itemCity(last)) && differentCities(moveEnds(m).to, itemCity(last))).map((move) => ({ last, move }));
+    };
 
     it("its stay-to-stay bubbles are the city change lines, and its walk bubbles never read a move between the first stay and leaving the last, for every perspective", () => {
       let paired = 0;
       let afterCheckIn = 0;
       let lateIntoFirst = 0;
       let ties = 0;
+      let lateOutOfLast = 0;
+      let lastTies = 0;
       fc.assert(
         fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.constantFrom(false, false, true), fc.nat(), (shaped, viewer, all, keep) => {
           const shapedView = projectTrip(shaped, viewer);
@@ -359,7 +372,16 @@ describe("warnings make sense (WP-98)", () => {
               return picked && shift > 0 && instantMs(move.end) + shift <= instantMs(next.end) ? [[move.id, shift] as const] : [];
             }),
           );
-          const generated = { ...shaped, items: shaped.items.map((i) => (lateBy.has(i.id) ? { ...i, start: shifted(i.start, lateBy.get(i.id) ?? 0), end: shifted(i.end, lateBy.get(i.id) ?? 0) } : i)) };
+          const opened = { ...shaped, items: movedApart(shaped.items, lateBy) };
+          const outOf = Math.floor(keep / 3) % 3;
+          const leaving = outOfLastStay(projectTrip(opened, viewer));
+          const leaveBy = new Map(
+            leaving.flatMap(({ last, move }, at) => {
+              const atMs = outOf === 0 ? instantMs(last.start) : instantMs(last.end) + HOUR;
+              return outOf !== 2 && at === keep % leaving.length && atMs !== instantMs(move.start) ? [[move.id, atMs - instantMs(move.start)] as const] : [];
+            }),
+          );
+          const generated = { ...opened, items: movedApart(opened.items, leaveBy) };
           const moves = generated.items.filter(isMoveItem);
           const dropped = moves[keep % Math.max(1, moves.length)];
           const agg = all ? generated : { ...generated, items: generated.items.filter((i) => i !== dropped) };
@@ -383,14 +405,18 @@ describe("warnings make sense (WP-98)", () => {
               const [firstMs, leavesMs] = [instantMs(first.start), leavesLastStayMs(mine.items, last)];
               const inside = (i: VisibleItem) => isMove(i) && instantMs(i.start) > firstMs && instantMs(i.start) < leavesMs;
               const duringFirst = (i: VisibleItem) => instantMs(i.end) <= instantMs(first.end);
-              expect(edgeGaps({ ...mine, items: mine.items.filter((i) => !inside(i)) }).closing, "a closing bubble depends on a move inside the paired stays").toEqual(edges.closing);
+              const duringLast = (i: VisibleItem) => instantMs(i.start) >= instantMs(last.start);
+              expect(edgeGaps({ ...mine, items: mine.items.filter((i) => !inside(i) || duringLast(i)) }).closing, "a closing bubble depends on a move that starts before the last stay").toEqual(edges.closing);
               expect(edgeGaps({ ...mine, items: mine.items.filter((i) => !inside(i) || duringFirst(i)) }).opening, "an opening bubble depends on a move that ends after the first stay").toEqual(edges.opening);
               lateIntoFirst += intoFirstStay(mine).filter(({ next, move }) => instantMs(move.start) >= instantMs(next.start) && instantMs(move.end) <= instantMs(next.end)).length;
               if (first.status === "confirmed") ties += intoFirstStay(mine).filter(({ move }) => move.status === "confirmed" && instantMs(move.start) === firstMs).length;
+              lateOutOfLast += outOfLastStay(mine).filter(({ move }) => instantMs(move.start) > instantMs(last.end)).length;
+              lastTies += outOfLastStay(mine).filter(({ move }) => instantMs(move.start) === instantMs(last.start)).length;
             }
             const turn = keep % Math.max(1, mine.items.length);
             const shuffled = [...mine.items.slice(turn), ...mine.items.slice(0, turn)].reverse();
             expect(edgeGaps({ ...mine, items: shuffled }).opening, "the opening bubbles depend on the order of the items").toEqual(edges.opening);
+            expect(edgeGaps({ ...mine, items: shuffled }).closing, "the closing bubbles depend on the order of the items").toEqual(edges.closing);
             const grid = buildTripGrid(mine, FIXTURE_TODAY_MS, sleepPlan(mine));
             if (!grid) continue;
             const days = new Set(grid.days.map((d) => d.key));
@@ -408,6 +434,8 @@ describe("warnings make sense (WP-98)", () => {
       expect(afterCheckIn, "no generated case had a move that leaves after the next check-in").toBeGreaterThan(0);
       expect(lateIntoFirst, "no generated case had a move into the first stay's city that leaves after its check-in").toBeGreaterThan(0);
       expect(ties, "no generated case had a move into the first stay's city that leaves at its check-in minute").toBeGreaterThan(0);
+      expect(lateOutOfLast, "no generated case had a move out of the last stay's city that leaves after its check-out").toBeGreaterThan(0);
+      expect(lastTies, "no generated case had a move out of the last stay's city that leaves at its check-in minute").toBeGreaterThan(0);
     }, 30_000);
 
     it("moving a covering move later, past the next check-in but inside the next stay, never adds a bubble", () => {
@@ -455,6 +483,26 @@ describe("warnings make sense (WP-98)", () => {
         fcParams(120),
       );
       expect(moved, "no generated case had a move into the first stay's city to move").toBeGreaterThan(0);
+    }, 30_000);
+
+    it("a move out of the last stay's city counts the same when it leaves after that stay's check-out, before the next move (WP-133)", () => {
+      let moved = 0;
+      fc.assert(
+        fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.nat(), fc.integer({ min: 0, max: 240 }), (agg, viewer, pick, minutes) => {
+          const mine = personalView(projectTrip(agg, viewer)).mine;
+          const leaving = outOfLastStay(mine).filter(({ last, move }) => instantMs(move.start) >= instantMs(last.start) && instantMs(move.start) <= instantMs(last.end));
+          fc.pre(leaving.length > 0);
+          const { last, move } = present(leaving[pick % leaving.length]);
+          const shift = instantMs(last.end) + minutes * MINUTE - instantMs(move.start);
+          const endMs = instantMs(move.end) + shift;
+          fc.pre(!mine.items.some((o) => o.id !== move.id && isMove(o) && instantMs(o.start) >= instantMs(last.start) && instantMs(o.start) <= endMs));
+          const later = { ...agg, items: agg.items.map((i) => (i.id === move.id ? { ...i, start: shifted(i.start, shift), end: shifted(i.end, shift) } : i)) };
+          expect(edgeGaps(personalView(projectTrip(later, viewer)).mine).closing).toEqual(edgeGaps(mine).closing);
+          moved += 1;
+        }),
+        fcParams(120),
+      );
+      expect(moved, "no generated case had a move out of the last stay's city to move").toBeGreaterThan(0);
     }, 30_000);
   });
 

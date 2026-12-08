@@ -187,6 +187,8 @@ export interface OtherLine {
 
 const verb = (many: boolean, one: string, more: string) => (many ? more : one);
 
+const travelAt = (item: VisibleItem, words: string) => (item.status === "confirmed" ? words : `${words}, not sure yet`);
+
 const MODE_WORD: Record<string, string> = { train: "Train", ferry: "Ferry", car: "Car", bus: "Bus", border: "Border crossing" };
 
 function flightLine(item: VisibleItem, mine: TripView, names: { text: string; many: boolean }): OtherLine {
@@ -201,8 +203,8 @@ function flightLine(item: VisibleItem, mine: TripView, names: { text: string; ma
   const time = formatClock(toLocal(at));
   const base = { key: `other:${item.id}`, itemId: item.id, dayKey: localDateKey(at), at: at.at, time, names: names.text };
   return leavesYourCity
-    ? { ...base, rest: `${verb(names.many, "flies", "fly")} to ${toCity}${suffix}`, travel: `${verb(names.many, "leaves", "leave")} ${time}` }
-    : { ...base, rest: `${verb(names.many, "lands", "land")} from ${fromCity}${suffix}`, travel: `${verb(names.many, "lands", "land")} ${time}` };
+    ? { ...base, rest: `${verb(names.many, "flies", "fly")} to ${toCity}${suffix}`, travel: travelAt(item, `${verb(names.many, "leaves", "leave")} ${time}`) }
+    : { ...base, rest: `${verb(names.many, "lands", "land")} from ${fromCity}${suffix}`, travel: travelAt(item, `${verb(names.many, "lands", "land")} ${time}`) };
 }
 
 export function otherLines(personal: Personal): OtherLine[] {
@@ -218,7 +220,7 @@ export function otherLines(personal: Personal): OtherLine[] {
         const how = (item.transfer?.mode && MODE_WORD[item.transfer.mode]) || item.title;
         const to = cityAfter(item);
         const rest = to ? `${verb(names.many, "leaves", "leave")} for ${to} · ${how}` : `${verb(names.many, "leaves", "leave")} · ${how}`;
-        return [{ ...base, key: `other:${item.id}`, rest, travel: `${verb(names.many, "leaves", "leave")} ${time}` }];
+        return [{ ...base, key: `other:${item.id}`, rest, travel: travelAt(item, `${verb(names.many, "leaves", "leave")} ${time}`) }];
       }
       if (item.type === "stay") {
         const out = { ...base, key: `other-out:${item.id}`, dayKey: localDateKey(item.end), at: item.end.at, time: formatClock(toLocal(item.end)), rest: `${verb(names.many, "checks out", "check out")} of ${item.title}`, travel: null };
