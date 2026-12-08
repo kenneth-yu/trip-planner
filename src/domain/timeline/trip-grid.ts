@@ -4,7 +4,7 @@ import type { ZonedTime } from "../types";
 import { buildDays, cityAfter, cityBefore, isMove, itemCity, moveEnds, whereAt } from "../time/days";
 import { flightCities } from "../time/flight-card";
 import { differentCities, sameCity } from "../time/places";
-import { cityStays, moveBetweenStays, openChanges, type OpenChange } from "../checks/move-between";
+import { cityStays, openChanges, reachesFirstStay, type OpenChange } from "../checks/move-between";
 import type { SleepPlan } from "./sleep-plan";
 import { formatClock, formatTimeUntil, instantMs, localDateKey, offsetAt, toLocal } from "../time/format";
 import { direct, lookups, type Lookups } from "../time/lookups";
@@ -255,7 +255,7 @@ export function edgeGaps(view: GridMoves, look: Lookups = direct): EdgeGaps {
   const firstMs = look.ms(first.start);
   const fromMs = leavesLastStayMs(view.items, last, look);
   const moves = { items: view.items, notYours: view.notYours ?? [] };
-  const arrivesLate: Covered = (from, since, item) => item === first && moveBetweenStays(moves, since, first, look, { fromMs: look.ms(since.start), toMs: look.ms(first.end) }, from);
+  const arrivesLate: Covered = (from, since, item) => item.id === first.id && reachesFirstStay(moves, from, since, first, look);
   return {
     opening: walkGaps(anchors.filter((i) => look.ms(i.start) <= firstMs), look, arrivesLate),
     closing: walkGaps([last, ...anchors.filter((i) => i !== last && look.ms(i.start) >= fromMs)], look),

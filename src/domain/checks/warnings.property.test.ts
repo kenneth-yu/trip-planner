@@ -296,13 +296,17 @@ describe("warnings make sense (WP-98)", () => {
       let paired = 0;
       let afterCheckIn = 0;
       let lateIntoFirst = 0;
+      let ties = 0;
       fc.assert(
         fc.property(shapedTripArb, fc.constantFrom(...VIEWERS), fc.constantFrom(false, false, true), fc.nat(), (shaped, viewer, all, keep) => {
           const shapedView = projectTrip(shaped, viewer);
           const lateBy = new Map(
-            [...directLegs(shapedView), ...intoFirstStay(shapedView)].flatMap(({ next, move }, at) => {
-              const shift = instantMs(next.start) + HOUR - instantMs(move.start);
-              return (at + keep) % 2 === 0 && shift > 0 && instantMs(move.end) + shift <= instantMs(next.end) ? [[move.id, shift] as const] : [];
+            [
+              ...directLegs(shapedView).map((leg, at) => ({ ...leg, after: HOUR, picked: (at + keep) % 2 === 0 })),
+              ...intoFirstStay(shapedView).map((leg) => ({ ...leg, after: keep % 3 === 0 ? 0 : HOUR, picked: keep % 3 !== 2 })),
+            ].flatMap(({ next, move, after, picked }) => {
+              const shift = instantMs(next.start) + after - instantMs(move.start);
+              return picked && shift > 0 && instantMs(move.end) + shift <= instantMs(next.end) ? [[move.id, shift] as const] : [];
             }),
           );
           const generated = { ...shaped, items: shaped.items.map((i) => (lateBy.has(i.id) ? { ...i, start: shifted(i.start, lateBy.get(i.id) ?? 0), end: shifted(i.end, lateBy.get(i.id) ?? 0) } : i)) };
@@ -331,6 +335,7 @@ describe("warnings make sense (WP-98)", () => {
               expect(edgeGaps({ ...mine, items: mine.items.filter((i) => !inside(i)) }).closing, "a closing bubble depends on a move inside the paired stays").toEqual(edges.closing);
               expect(edgeGaps({ ...mine, items: mine.items.filter((i) => !inside(i) || duringFirst(i)) }).opening, "an opening bubble depends on a move that ends after the first stay").toEqual(edges.opening);
               lateIntoFirst += intoFirstStay(mine).filter(({ next, move }) => instantMs(move.start) >= instantMs(next.start) && instantMs(move.end) <= instantMs(next.end)).length;
+              if (first.status === "confirmed") ties += intoFirstStay(mine).filter(({ move }) => move.status === "confirmed" && instantMs(move.start) === firstMs).length;
             }
             const turn = keep % Math.max(1, mine.items.length);
             const shuffled = [...mine.items.slice(turn), ...mine.items.slice(0, turn)].reverse();
@@ -348,6 +353,7 @@ describe("warnings make sense (WP-98)", () => {
       expect(paired, "no generated case had a stay-to-stay bubble").toBeGreaterThan(0);
       expect(afterCheckIn, "no generated case had a move that leaves after the next check-in").toBeGreaterThan(0);
       expect(lateIntoFirst, "no generated case had a move into the first stay's city that leaves after its check-in").toBeGreaterThan(0);
+      expect(ties, "no generated case had a move into the first stay's city that leaves at its check-in minute").toBeGreaterThan(0);
     }, 30_000);
 
     it("moving a covering move later, past the next check-in but inside the next stay, never adds a bubble", () => {
