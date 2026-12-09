@@ -207,7 +207,8 @@
      "kind": "lands",
      "title": "Land in New York",
      "time": "3:55pm, clocks −5h, not sure yet",
-     "headline": "DL209 lands 3:55pm, not sure yet",
+     "headline": "DL209 1:05pm to 3:55pm, not sure yet",
+     "spoken": "DL209 departs 1:05pm, lands 3:55pm, not sure yet",
      "clocks": "−5h",
      "clockWords": "back 5 hours",
      "draft": false,
@@ -578,12 +579,12 @@
     "sleeping": null,
     "line": {
      "kind": "travel",
-     "text": "DL209 lands 3:55pm, not sure yet",
+     "text": "DL209 1:05pm to 3:55pm, not sure yet",
      "clocks": "−5h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Thu May 13, DL209 lands 3:55pm, not sure yet, clocks back 5 hours"
+    "label": "Thu May 13, DL209 departs 1:05pm, lands 3:55pm, not sure yet, clocks back 5 hours"
    }
   ],
   "phase": "before",

@@ -335,8 +335,8 @@ describe("the phone overview", () => {
     expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH147 lands 5:25am, clocks forward 14 hours");
   });
 
-  it("shows a flight that leaves and lands on one day once, with its clocks, and counts nothing else", () => {
-    expect(row("2026-12-05").line).toEqual({ kind: "travel", text: "CX562 lands 1:25pm", clocks: "\u22121h" });
+  it("shows a flight that leaves and lands on one day once, with both times and its clocks, and counts nothing else", () => {
+    expect(row("2026-12-05").line).toEqual({ kind: "travel", text: "CX562 8:50am to 1:25pm", clocks: "\u22121h" });
     expect(row("2026-12-05").more).toBe(0);
   });
 

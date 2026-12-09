@@ -291,7 +291,7 @@ describe("others' lines", () => {
     const strip = dayStrip({ ...grid, plans: grid.plans.map(() => []) });
     expect(strip[i].busy).toBe(false);
     const glance = phoneOverview(grid, [], "2026-12-11");
-    expect(glance.rows[i].line.text).toBe("Lwin lands 2:15pm");
+    expect(glance.rows[i].line.text).toBe("Lwin 10:25am to 2:15pm");
   });
 });
 

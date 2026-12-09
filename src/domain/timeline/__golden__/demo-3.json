@@ -216,7 +216,8 @@
      "kind": "lands",
      "title": "Land in New York",
      "time": "10:55am, clocks −13h",
-     "headline": "JL6 lands 10:55am",
+     "headline": "JL6 11:10am to 10:55am",
+     "spoken": "JL6 departs 11:10am, lands 10:55am",
      "clocks": "−13h",
      "clockWords": "back 13 hours",
      "draft": false
@@ -796,12 +797,12 @@
     "sleeping": null,
     "line": {
      "kind": "travel",
-     "text": "JL6 lands 10:55am",
+     "text": "JL6 11:10am to 10:55am",
      "clocks": "−13h"
     },
     "more": 1,
     "checkAnchor": null,
-    "label": "Sun Mar 14, JL6 lands 10:55am, clocks back 13 hours, and 1 more"
+    "label": "Sun Mar 14, JL6 departs 11:10am, lands 10:55am, clocks back 13 hours, and 1 more"
    }
   ],
   "phase": "before",
