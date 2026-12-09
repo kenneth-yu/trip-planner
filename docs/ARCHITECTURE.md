@@ -87,7 +87,7 @@ flowchart TB
   MS --> GAPI
 ```
 
-Dependency rule: arrows point inward. `src/domain` imports nothing from `src/server` or `src/app`, and does no I/O. Inside the domain, time rules are pure and sit below import: `src/domain/time` never imports the import layer (`src/domain/import`, `src/server/import`, `src/server/import-trip`), while import uses time freely. Services get everything external (database, clock, id generator, Google client, the change hook) through `ServiceContext`, so tests pass a fresh embedded database, a fixed clock and a fake Google.
+Dependency rule: arrows point inward. `src/domain` imports nothing from `src/server` or `src/app`, and does no I/O. Inside the domain, time rules are pure and sit below import: `src/domain/time` never imports the import layer (`src/domain/import`, `src/server/import`, `src/server/import-trip`), while import uses time freely. Lint holds both, inline import types included: the time rules are the domain rules plus the import layer rule, built from one list in `eslint.config.mjs` (`domainImports`), so the two cannot drift (WP-132). Services get everything external (database, clock, id generator, Google client, the change hook) through `ServiceContext`, so tests pass a fresh embedded database, a fixed clock and a fake Google.
 
 | Layer | Tested with | Why it is shaped this way |
 |---|---|---|

@@ -1,9 +1,11 @@
 import { ESLint } from "eslint";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const root = path.join(import.meta.dirname, "..", "..");
 const eslint = new ESLint({ cwd: root, overrideConfigFile: path.join(root, "eslint.config.mjs") });
+
+beforeAll(() => eslint.lintText("export {};\n", { filePath: path.join(root, "src/domain/time/example.ts") }), 60_000);
 
 async function lint(code: string, filePath: string) {
   const [result] = await eslint.lintText(code, { filePath: path.join(root, filePath), warnIgnored: false });
@@ -13,7 +15,7 @@ async function lint(code: string, filePath: string) {
 async function timeLayerProblems(code: string, filePath: string): Promise<string[]> {
   const messages = await lint(code, filePath);
   return messages
-    .filter((m) => (m.ruleId === "no-restricted-imports" || m.ruleId === "no-restricted-syntax") && m.message.includes("src/domain/time must not import the import layer"))
+    .filter((m) => (m.ruleId === "no-restricted-imports" || m.ruleId === "layers/import-types") && m.message.includes("src/domain/time must not import the import layer"))
     .map((m) => m.message);
 }
 
@@ -50,8 +52,9 @@ describe("the time never imports import lint rule", () => {
 
   it("flags an inline import type in a time test file and keeps the frozen clock rule there", async () => {
     const messages = await lint('export type P = import("../import/proposal").Proposal;\nexport const a = Date.now();', "src/domain/time/example.test.ts");
+    const layer = messages.filter((m) => m.ruleId === "layers/import-types").map((m) => m.message);
     const syntax = messages.filter((m) => m.ruleId === "no-restricted-syntax").map((m) => m.message);
-    expect(syntax.filter((m) => m.includes("src/domain/time must not import the import layer"))).toHaveLength(1);
+    expect(layer.filter((m) => m.includes("src/domain/time must not import the import layer"))).toHaveLength(1);
     expect(syntax.filter((m) => m.includes("frozen clock"))).toHaveLength(1);
   });
 
