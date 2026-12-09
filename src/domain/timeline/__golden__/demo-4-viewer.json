@@ -164,8 +164,7 @@
      "kind": "lands",
      "title": "Land in London",
      "time": "6:35am, clocks +5h",
-     "headline": "BA112 Thu 6:25pm to 6:35am",
-     "spoken": "BA112 departs Thursday 6:25pm, lands 6:35am",
+     "headline": "BA112 lands 6:35am",
      "clocks": "+5h",
      "clockWords": "forward 5 hours",
      "draft": false
@@ -404,12 +403,12 @@
     "sleeping": "London until Mon May 10",
     "line": {
      "kind": "travel",
-     "text": "BA112 Thu 6:25pm to 6:35am",
+     "text": "BA112 lands 6:35am",
      "clocks": "+5h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Fri May 7, sleeping in London until Mon May 10, BA112 departs Thursday 6:25pm, lands 6:35am, clocks forward 5 hours"
+    "label": "Fri May 7, sleeping in London until Mon May 10, BA112 lands 6:35am, clocks forward 5 hours"
    },
    {
     "key": "2027-05-08",

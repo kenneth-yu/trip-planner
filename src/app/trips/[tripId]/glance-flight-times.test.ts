@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fixtureUuid } from "@/fixtures/december-trip";
 import { present } from "@/testing/present";
 import { tripScreens } from "@/testing/night-invariants";
-import { flightTimes } from "@/domain/time/flight-card";
+import { sameDayFlightTimes } from "@/domain/time/flight-card";
 import { fromLocal } from "@/domain/time/format";
 import { projectTrip } from "@/domain/visibility/project";
 import type { Item, Requester, TripAggregate } from "@/domain/types";
@@ -90,7 +90,7 @@ function seen(...items: Item[]) {
   return { cell: (key: string) => g.travel[on(key)] ?? [], row: (key: string) => o.rows[on(key)], rowHtml };
 }
 
-describe("Trip at a glance gives a flight's departure time as well as its landing (WP-140)", () => {
+describe("Trip at a glance gives a same-day flight's departure time as well as its landing (WP-140)", () => {
   it("a flight that leaves and lands on one day shows both local times, departure first, across a zone change", () => {
     const { row, rowHtml } = seen(stay, hop(), longHaul);
     expect(row("2027-03-10").line).toEqual({ kind: "travel", text: "XX310 9:05am to 11:25am", clocks: "+1h" });
@@ -99,11 +99,11 @@ describe("Trip at a glance gives a flight's departure time as well as its landin
     expect(rowHtml("2027-03-10")).toMatch(/XX310 9:05am to 11:25am<span class="_clocks_[^"]*"> · clocks \+1h<\/span>/);
   });
 
-  it("an overnight flight says departs on its first day, and on the day it lands, the weekday and time it left", () => {
+  it("an overnight flight says departs on its first day and lands on the day it lands, as before", () => {
     const { row, cell } = seen(stay, hop(), longHaul);
     expect(row("2027-03-14").line).toEqual({ kind: "travel", text: "XX200 departs 7:00pm", clocks: null });
-    expect(row("2027-03-16").line).toEqual({ kind: "travel", text: "XX200 Sun 7:00pm to 6:00am", clocks: "+12h" });
-    expect(row("2027-03-16").label).toContain("XX200 departs Sunday 7:00pm, lands 6:00am, clocks forward 12 hours");
+    expect(row("2027-03-16").line).toEqual({ kind: "travel", text: "XX200 lands 6:00am", clocks: "+12h" });
+    expect(row("2027-03-16").label).toContain("XX200 lands 6:00am, clocks forward 12 hours");
     expect(present(cell("2027-03-16").find((t) => t.kind === "lands"))).toMatchObject({ title: "Land in Auckland", time: "6:00am, clocks +12h" });
     expect(present(cell("2027-03-14").find((t) => t.kind === "departs"))).toMatchObject({ title: "XX200 to Auckland", time: "leaves 7:00pm" });
   });
@@ -121,10 +121,10 @@ describe("Trip at a glance gives a flight's departure time as well as its landin
     expect(present(cell("2027-03-12").find((t) => t.kind === "other")).title).toBe("lands 10:20am");
   });
 
-  it("another traveller's overnight flight says when it left on the day it lands", () => {
+  it("another traveller's overnight flight still says only when it lands", () => {
     const { row } = seen(stay, hop(), longHaul, samOvernight);
-    expect(row("2027-03-13").line).toEqual({ kind: "travel", text: "Sam Fri 6:00pm to 7:30am", clocks: null });
-    expect(row("2027-03-13").label).toContain("Sam departs Friday 6:00pm, lands 7:30am");
+    expect(row("2027-03-13").line).toEqual({ kind: "travel", text: "Sam lands 7:30am", clocks: null });
+    expect(row("2027-03-13").label).toContain("Sam lands 7:30am");
   });
 
   it("another traveller's not sure yet flight keeps not sure yet at the end", () => {
@@ -133,9 +133,9 @@ describe("Trip at a glance gives a flight's departure time as well as its landin
   });
 });
 
-describe("flightTimes", () => {
-  it("agrees with more than one name", () => {
-    expect(flightTimes(hop(), true).words).toBe("depart 9:05am, land 11:25am");
-    expect(flightTimes(longHaul).words).toBe("departs Sunday 7:00pm, lands 6:00am");
+describe("sameDayFlightTimes", () => {
+  it("agrees with more than one name, and gives nothing for a flight that lands on another day", () => {
+    expect(sameDayFlightTimes(hop(), true)).toEqual({ text: "9:05am to 11:25am", words: "depart 9:05am, land 11:25am" });
+    expect(sameDayFlightTimes(longHaul)).toBeNull();
   });
 });

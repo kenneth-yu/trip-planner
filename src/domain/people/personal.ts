@@ -1,7 +1,7 @@
 import type { TripView, VisibleItem } from "../visibility/project";
 import type { ItemType } from "../types";
 import { formatClock, instantMs, localDateKey, toLocal } from "../time/format";
-import { flightCities, flightTimes, type FlightTimes } from "../time/flight-card";
+import { flightCities, sameDayFlightTimes, type FlightTimes } from "../time/flight-card";
 import { cityAfter, cityBefore, itemCity, whereAt } from "../time/days";
 import { sameCity } from "../time/places";
 import { firstName } from "./first-name";
@@ -203,8 +203,8 @@ function flightLine(item: VisibleItem, mine: TripView, names: { text: string; ma
   const at = leavesYourCity ? item.start : item.end;
   const time = formatClock(toLocal(at));
   const dayKey = localDateKey(at);
-  const times = flightTimes(item, names.many);
-  const glance = dayKey === localDateKey(item.end) ? { glance: { text: travelAt(item, times.text), words: travelAt(item, times.words) } } : {};
+  const times = sameDayFlightTimes(item, names.many);
+  const glance = times ? { glance: { text: travelAt(item, times.text), words: travelAt(item, times.words) } } : {};
   const base = { key: `other:${item.id}`, itemId: item.id, dayKey, at: at.at, time, names: names.text, ...glance };
   return leavesYourCity
     ? { ...base, rest: `${verb(names.many, "flies", "fly")} to ${toCity}${suffix}`, travel: travelAt(item, `${verb(names.many, "leaves", "leave")} ${time}`) }

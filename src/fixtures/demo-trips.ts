@@ -44,7 +44,7 @@ export const SPARSE_TRIP: DemoTripSpec = {
   travelers: ["Kenneth Young"],
   members: [{ user: "kenny", role: "owner" }],
   items: [
-    { input: { type: "flight", flightNumber: "UA1531", airline: "United", fromAirport: "LGA", toAirport: "ORD", departLocal: "2027-04-16T17:00", arriveLocal: "2027-04-16T18:41" } },
+    { input: { type: "flight", flightNumber: "UA1531", airline: "United", fromAirport: "LGA", toAirport: "ORD", departLocal: "2027-04-16T17:00", arriveLocal: "2027-04-16T18:41" }, status: "needs_review" },
     { input: { type: "stay", name: "Thompson Chicago", address: "21 E Bellevue Pl, Chicago, IL 60611", city: "Chicago", checkInDate: "2027-04-16", checkInTime: "16:00", checkOutDate: "2027-04-18", checkOutTime: "12:00" } },
     { input: { type: "flight", flightNumber: "UA2304", airline: "United", fromAirport: "ORD", toAirport: "LGA", departLocal: "2027-04-18T18:00", arriveLocal: "2027-04-18T21:10" } },
   ],

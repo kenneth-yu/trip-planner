@@ -69,13 +69,11 @@ export interface FlightTimes {
   words: string;
 }
 
-export function flightTimes(item: Pick<Item, "start" | "end">, many = false): FlightTimes {
-  const leaves = toLocal(item.start);
+export function sameDayFlightTimes(item: Pick<Item, "start" | "end">, many = false): FlightTimes | null {
+  if (localDateKey(item.start) !== localDateKey(item.end)) return null;
+  const leaves = formatClock(toLocal(item.start));
   const lands = formatClock(toLocal(item.end));
-  const sameDay = localDateKey(item.start) === localDateKey(item.end);
-  const left = sameDay ? formatClock(leaves) : `${formatWeekday(leaves)} ${formatClock(leaves)}`;
-  const leftWords = sameDay ? formatClock(leaves) : `${leaves.toFormat("cccc", { locale: "en-US" })} ${formatClock(leaves)}`;
-  return { text: `${left} to ${lands}`, words: `${many ? "depart" : "departs"} ${leftWords}, ${many ? "land" : "lands"} ${lands}` };
+  return { text: `${leaves} to ${lands}`, words: `${many ? "depart" : "departs"} ${leaves}, ${many ? "land" : "lands"} ${lands}` };
 }
 
 export function flightLabel(item: FlightLike): string {

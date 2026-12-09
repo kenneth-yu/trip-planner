@@ -164,8 +164,7 @@
      "kind": "lands",
      "title": "Land in Tokyo",
      "time": "4:55pm, clocks +14h",
-     "headline": "JL5 Sun 1:25pm to 4:55pm",
-     "spoken": "JL5 departs Sunday 1:25pm, lands 4:55pm",
+     "headline": "JL5 lands 4:55pm",
      "clocks": "+14h",
      "clockWords": "forward 14 hours",
      "draft": false
@@ -622,12 +621,12 @@
     "sleeping": "Tokyo until Thu Mar 11",
     "line": {
      "kind": "travel",
-     "text": "JL5 Sun 1:25pm to 4:55pm",
+     "text": "JL5 lands 4:55pm",
      "clocks": "+14h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Mon Mar 8, sleeping in Tokyo until Thu Mar 11, JL5 departs Sunday 1:25pm, lands 4:55pm, clocks forward 14 hours"
+    "label": "Mon Mar 8, sleeping in Tokyo until Thu Mar 11, JL5 lands 4:55pm, clocks forward 14 hours"
    },
    {
     "key": "2027-03-09",

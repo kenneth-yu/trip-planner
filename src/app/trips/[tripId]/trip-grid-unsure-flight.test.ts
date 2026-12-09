@@ -95,7 +95,7 @@ describe("a Not sure yet flight reads as not sure yet on the grid (WP-133)", () 
   it("says not sure yet when it leaves and when it lands, in the text, the title and the accessible name", () => {
     const { cell, markup } = seen(stay, unsure);
     expect(present(cell("2027-03-14").find((t) => t.kind === "departs"))).toMatchObject({ title: "XX200 to Auckland", time: "leaves 7:00pm, not sure yet", headline: "XX200 departs 7:00pm, not sure yet", unsure: true, draft: false });
-    expect(present(cell("2027-03-16").find((t) => t.kind === "lands"))).toMatchObject({ title: "Land in Auckland", time: "6:00am, clocks +13h, not sure yet", headline: "XX200 Sun 7:00pm to 6:00am, not sure yet", spoken: "XX200 departs Sunday 7:00pm, lands 6:00am, not sure yet", unsure: true, draft: false });
+    expect(present(cell("2027-03-16").find((t) => t.kind === "lands"))).toMatchObject({ title: "Land in Auckland", time: "6:00am, clocks +13h, not sure yet", headline: "XX200 lands 6:00am, not sure yet", unsure: true, draft: false });
     const [leaves, leavesName] = anchorTitled(markup, "XX200 to Auckland, not sure yet");
     expect(leaves).toMatch(/class="[^"]*draft/);
     expect(leavesName).toBe("XX200 to Auckland<small>leaves 7:00pm, not sure yet</small>");
@@ -113,15 +113,14 @@ describe("a Not sure yet flight reads as not sure yet on the grid (WP-133)", () 
     const { row } = seen(stay, unsure);
     expect(row("2027-03-14").line).toEqual({ kind: "travel", text: "XX200 departs 7:00pm, not sure yet", clocks: null });
     expect(row("2027-03-14").label).toContain("XX200 departs 7:00pm, not sure yet");
-    expect(row("2027-03-16").line).toEqual({ kind: "travel", text: "XX200 Sun 7:00pm to 6:00am, not sure yet", clocks: "+13h" });
-    expect(row("2027-03-16").label).toContain("XX200 departs Sunday 7:00pm, lands 6:00am, not sure yet, clocks forward 13 hours");
+    expect(row("2027-03-16").line).toEqual({ kind: "travel", text: "XX200 lands 6:00am, not sure yet", clocks: "+13h" });
   });
 
   it("a confirmed flight reads as before, with no not sure yet and no outline", () => {
     const { cell, markup } = seen(stay, flight());
     const id = flight().id;
     expect(cell("2027-03-14").find((t) => t.kind === "departs")).toEqual({ key: `dep:${id}`, itemId: id, kind: "departs", title: "XX200 to Auckland", time: "leaves 7:00pm", headline: "XX200 departs 7:00pm", clocks: null, clockWords: null, draft: false });
-    expect(cell("2027-03-16").find((t) => t.kind === "lands")).toEqual({ key: `arr:${id}`, itemId: id, kind: "lands", title: "Land in Auckland", time: "6:00am, clocks +13h", headline: "XX200 Sun 7:00pm to 6:00am", spoken: "XX200 departs Sunday 7:00pm, lands 6:00am", clocks: "+13h", clockWords: "forward 13 hours", draft: false });
+    expect(cell("2027-03-16").find((t) => t.kind === "lands")).toEqual({ key: `arr:${id}`, itemId: id, kind: "lands", title: "Land in Auckland", time: "6:00am, clocks +13h", headline: "XX200 lands 6:00am", clocks: "+13h", clockWords: "forward 13 hours", draft: false });
     expect(markup).not.toContain("not sure yet");
   });
 });

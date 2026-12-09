@@ -61,23 +61,25 @@
      "itemId": "00000000-0000-4000-8600-000000002001",
      "kind": "departs",
      "title": "UA1531 to Chicago",
-     "time": "leaves 5:00pm",
-     "headline": "UA1531 departs 5:00pm",
+     "time": "leaves 5:00pm, not sure yet",
+     "headline": "UA1531 departs 5:00pm, not sure yet",
      "clocks": null,
      "clockWords": null,
-     "draft": false
+     "draft": false,
+     "unsure": true
     },
     {
      "key": "arr:00000000-0000-4000-8600-000000002001",
      "itemId": "00000000-0000-4000-8600-000000002001",
      "kind": "lands",
      "title": "Land in Chicago",
-     "time": "6:41pm, clocks −1h",
-     "headline": "UA1531 5:00pm to 6:41pm",
-     "spoken": "UA1531 departs 5:00pm, lands 6:41pm",
+     "time": "6:41pm, clocks −1h, not sure yet",
+     "headline": "UA1531 5:00pm to 6:41pm, not sure yet",
+     "spoken": "UA1531 departs 5:00pm, lands 6:41pm, not sure yet",
      "clocks": "−1h",
      "clockWords": "back 1 hour",
-     "draft": false
+     "draft": false,
+     "unsure": true
     }
    ],
    [],
@@ -122,7 +124,6 @@
    "Chicago"
   ],
   "route": [
-   "New York",
    "Chicago",
    "New York"
   ],
@@ -184,12 +185,12 @@
     "sleeping": "Chicago until Sun Apr 18",
     "line": {
      "kind": "travel",
-     "text": "UA1531 5:00pm to 6:41pm",
+     "text": "UA1531 5:00pm to 6:41pm, not sure yet",
      "clocks": "−1h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Fri Apr 16, sleeping in Chicago until Sun Apr 18, UA1531 departs 5:00pm, lands 6:41pm, clocks back 1 hour"
+    "label": "Fri Apr 16, sleeping in Chicago until Sun Apr 18, UA1531 departs 5:00pm, lands 6:41pm, not sure yet, clocks back 1 hour"
    },
    {
     "key": "2027-04-17",

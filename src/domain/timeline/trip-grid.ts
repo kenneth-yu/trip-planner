@@ -2,7 +2,7 @@ import { DateTime } from "../time/luxon";
 import type { TripView, VisibleItem } from "../visibility/project";
 import type { ZonedTime } from "../types";
 import { buildDays, cityAfter, cityBefore, isMove, itemCity, moveEnds, whereAt } from "../time/days";
-import { flightCities, flightTimes, type FlightTimes } from "../time/flight-card";
+import { flightCities, sameDayFlightTimes, type FlightTimes } from "../time/flight-card";
 import { differentCities, sameCity } from "../time/places";
 import { changeId, cityStays, leavesLastStay, openChanges, reachesFirstStay, type OpenChange } from "../checks/move-between";
 import type { SleepPlan } from "./sleep-plan";
@@ -300,8 +300,9 @@ function travelOn(key: string, items: VisibleItem[], gaps: TransferGap[], look: 
       if (look.dateKey(i.end) === key) {
         const clock = clockParts(i);
         const lands = formatClock(toLocal(i.end));
-        const times = flightTimes(i);
-        out.push({ key: `arr:${i.id}`, itemId: i.id, kind: "lands", title: `Land in ${to}`, time: [lands, ...(clock ? [`clocks ${clock.short}`] : []), ...notSure].join(", "), headline: [`${number} ${times.text}`, ...notSure].join(", "), spoken: [`${number} ${times.words}`, ...notSure].join(", "), clocks: clock?.short ?? null, clockWords: clock?.words ?? null, ...marks });
+        const times = sameDayFlightTimes(i);
+        const said = times ? { headline: [`${number} ${times.text}`, ...notSure].join(", "), spoken: [`${number} ${times.words}`, ...notSure].join(", ") } : { headline: [`${number} lands ${lands}`, ...notSure].join(", ") };
+        out.push({ key: `arr:${i.id}`, itemId: i.id, kind: "lands", title: `Land in ${to}`, time: [lands, ...(clock ? [`clocks ${clock.short}`] : []), ...notSure].join(", "), ...said, clocks: clock?.short ?? null, clockWords: clock?.words ?? null, ...marks });
       }
     }
     if (i.type === "transfer" && look.dateKey(i.start) === key) {

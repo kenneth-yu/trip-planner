@@ -280,8 +280,7 @@
      "kind": "lands",
      "title": "Land in Tokyo",
      "time": "5:25am, clocks +14h",
-     "headline": "NH147 Tue 12:55am to 5:25am",
-     "spoken": "NH147 departs Tuesday 12:55am, lands 5:25am",
+     "headline": "NH147 lands 5:25am",
      "clocks": "+14h",
      "clockWords": "forward 14 hours",
      "draft": false
@@ -693,12 +692,12 @@
     "sleeping": "Tokyo until Sat Dec 5",
     "line": {
      "kind": "travel",
-     "text": "NH147 Tue 12:55am to 5:25am",
+     "text": "NH147 lands 5:25am",
      "clocks": "+14h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH147 departs Tuesday 12:55am, lands 5:25am, clocks forward 14 hours"
+    "label": "Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH147 lands 5:25am, clocks forward 14 hours"
    },
    {
     "key": "2026-12-03",
