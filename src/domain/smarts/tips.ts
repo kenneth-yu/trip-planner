@@ -7,7 +7,7 @@ import { formatClock, formatDayHeader, instantMs, localDateKey, toLocal } from "
 import { exitMs, isDomesticFlight, leadMs, minutesMs } from "../timeline/travel-times";
 import type { Permissions, TripView, VisibleItem } from "../visibility/project";
 import { TIP_KINDS, VIEWER_TIP_KINDS, type TipKind } from "./kinds";
-import { sleepWindow } from "./sleep-window";
+import { sleepWindow, stayAwake } from "./sleep-window";
 import { NO_BASE_CHECK_HOURS, NO_BASE_TIP_HOURS } from "../checks/no-base";
 import { sharesTraveler } from "../people/share";
 import { propertyTitle } from "../places/property";
@@ -154,7 +154,7 @@ export function sleepTips(view: TripView): SmartTip[] {
   const out: SmartTip[] = [];
   for (const flight of view.items) {
     if (flight.type !== "flight" || !flight.flight) continue;
-    const found = sleepWindow(flight, view.homeZone);
+    const found = sleepWindow(flight, view.homeZone) ?? stayAwake(flight, view.homeZone);
     if (!found) continue;
     out.push({ key: found.key, kind: "sleep", itemId: flight.id, row: "flight", itemIds: [flight.id], line: found.line, why: found.why.join("\n") });
   }

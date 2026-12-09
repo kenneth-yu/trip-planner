@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fromLocal } from "../time/format";
 import { DateTime } from "../time/luxon";
 import type { ZonedTime } from "../types";
-import { MIN_WINDOW_MS, sleepWindow, type SleepFlight } from "./sleep-window";
+import { MIN_WINDOW_MS, sleepWindow, stayAwake, type SleepFlight } from "./sleep-window";
 
 const NY = "America/New_York";
 const HOUR = 3600_000;
@@ -26,7 +26,7 @@ describe("the sleep window on a long eastbound flight (JFK to HND)", () => {
   });
 
   it("reads the short line from the spec", () => {
-    expect(tokyo?.line).toBe("Sleep tip: from 8:00pm Tokyo time (6:00am New York), about 7½ hours.");
+    expect(tokyo?.line).toBe("Jump-start your jet lag: sleep from 8:00pm Tokyo time (6:00am New York), about 7½ hours.");
   });
 
   it("explains the window, the meals, the landing and that it is not medical advice", () => {
@@ -50,7 +50,7 @@ describe("the owner's JFK to HKG flight on Fri Jan 15 2027", () => {
   });
 
   it("reads the line and the landing hint from the spec", () => {
-    expect(hongKong?.line).toBe("Sleep tip: from 12:00am Hong Kong time (11:00am New York), about 6 hours.");
+    expect(hongKong?.line).toBe("Jump-start your jet lag: sleep from 12:00am Hong Kong time (11:00am New York), about 6 hours.");
     expect(hongKong?.landingHint).toBe("On landing at 2:00pm, stay up until about 9:00pm.");
     expect(hongKong?.why[0]).toBe("To shift toward Hong Kong time, stay awake until about 12:00am Hong Kong time (11:00am New York), then sleep until about 6:00am Hong Kong time (5:00pm New York).");
   });
@@ -78,6 +78,78 @@ describe("when there is no sleep tip", () => {
 
   it("counts zones from the offsets on the day, so a spring change does not hide a real crossing", () => {
     expect(sleepWindow(flight(fromLocal("2027-03-13T22:00", NY), 14, "Asia/Tokyo"), NY)).not.toBeNull();
+  });
+});
+
+describe("stay awake on a long westbound flight through the destination's daytime (Tokyo 10:55pm to New York, 13 hours)", () => {
+  const westbound = flight(fromLocal("2027-03-10T22:55", "Asia/Tokyo"), 13, NY, "f9");
+
+  it("has no sleep window, because only about 25 minutes of New York night fall on board", () => {
+    expect(sleepWindow(westbound, NY)).toBeNull();
+  });
+
+  it("says to stay awake, then sleep on landing, framed as jump-starting jet lag", () => {
+    const awake = stayAwake(westbound, NY);
+    expect(awake?.line).toBe("Jump-start your jet lag: stay awake on this flight, then sleep when you land at 9:55pm.");
+    expect(awake?.daytimeMinutes).toBe(665);
+  });
+
+  it("explains the daytime span, a short nap at most, the meals, the bedtime landing and that it is not medical advice", () => {
+    expect(stayAwake(westbound, NY)?.why).toEqual([
+      "This flight runs from 8:55am New York time to 9:55pm New York time, mostly in New York's daytime. Stay awake, with a short nap at most.",
+      "Meals are usually served about 1 to 2 hours after takeoff and about 1½ to 2 hours before landing.",
+      "On landing at 9:55pm, go to bed at local bedtime.",
+      "General guidance, not medical advice.",
+    ]);
+  });
+
+  it("gives home time in brackets when home is elsewhere", () => {
+    expect(stayAwake(westbound, "Asia/Tokyo")?.why[0]).toBe("This flight runs from 8:55am New York time (10:55pm Tokyo) to 9:55pm New York time (11:55am Tokyo), mostly in New York's daytime. Stay awake, with a short nap at most.");
+  });
+
+  it("has its own key, apart from the sleep window's, that changes when the flight is edited", () => {
+    const key = stayAwake(westbound, NY)?.key ?? "";
+    expect(key).toBe(`awake|f9@2026-11-01T00:00:00.000Z|${NY}`);
+    expect(stayAwake({ ...westbound, updatedAt: "2026-12-01T00:00:00.000Z" }, NY)?.key).not.toBe(key);
+  });
+});
+
+describe("where the landing falls on a stay-awake flight", () => {
+  it("in the destination's daytime: stay up until about 9:00pm", () => {
+    const daytime = stayAwake(flight(fromLocal("2027-03-01T10:00", "America/Los_Angeles"), 11, "Asia/Tokyo"), NY);
+    expect(daytime?.line).toBe("Jump-start your jet lag: stay awake on this flight, then stay up after landing until about 9:00pm.");
+    expect(daytime?.why[2]).toBe("On landing at 2:00pm, get daylight and stay up until about 9:00pm.");
+  });
+
+  it("in the early evening: stay up until local bedtime", () => {
+    const evening = stayAwake(flight(fromLocal("2027-03-01T02:00", NY), 12, "Europe/London"), NY);
+    expect(evening?.line).toBe("Jump-start your jet lag: stay awake on this flight, then stay up until local bedtime after you land at 7:00pm.");
+    expect(evening?.why[2]).toBe("On landing at 7:00pm, go to bed at local bedtime.");
+  });
+
+  it("at night: sleep when you land", () => {
+    const night = stayAwake(flight(fromLocal("2027-03-01T09:00", NY), 7, "Europe/London"), NY);
+    expect(night?.line).toBe("Jump-start your jet lag: stay awake on this flight, then sleep when you land at 9:00pm.");
+    expect(night?.why[2]).toBe("On landing at 9:00pm, go to bed at local bedtime.");
+  });
+});
+
+describe("when there is no stay-awake tip", () => {
+  it("a flight with a sleep window keeps the sleep window, newly framed, and gets no stay-awake tip", () => {
+    const eastbound = flight(fromLocal("2027-03-01T01:00", NY), 14, "Asia/Tokyo");
+    expect(sleepWindow(eastbound, NY)?.line).toBe("Jump-start your jet lag: sleep from 8:00pm Tokyo time (6:00am New York), about 7½ hours.");
+    expect(stayAwake(eastbound, NY)).toBeNull();
+  });
+
+  it("is silent under 7 hours, and across fewer than 5 zones", () => {
+    expect(stayAwake(flight(fromLocal("2027-03-01T10:00", NY), 6.5, "Europe/London"), NY)).toBeNull();
+    expect(stayAwake(flight(fromLocal("2027-03-01T08:00", NY), 10, "America/Sao_Paulo"), NY)).toBeNull();
+  });
+
+  it("is silent on a flight mostly in the destination's night whose window is under 3 hours", () => {
+    const mixed = flight(fromLocal("2027-03-01T21:00", NY), 7, "Europe/London");
+    expect(sleepWindow(mixed, NY)).toBeNull();
+    expect(stayAwake(mixed, NY)).toBeNull();
   });
 });
 
@@ -147,7 +219,29 @@ describe("the window, whatever the flight", () => {
         const found = sleepWindow(input, NY);
         const offset = Math.abs(DateTime.fromISO(input.end.at, { zone: input.end.zone }).offset - DateTime.fromISO(input.start.at, { zone: input.start.zone }).offset) / 60;
         if (offset < 5) return found === null;
-        return found === null || (/^Sleep tip: from \d{1,2}:\d{2}[ap]m .+ time( \(\d{1,2}:\d{2}[ap]m .+\))?, about \d+½? hours?\.$/.test(found.line) && found.why.length === 4);
+        return found === null || (/^Jump-start your jet lag: sleep from \d{1,2}:\d{2}[ap]m .+ time( \(\d{1,2}:\d{2}[ap]m .+\))?, about \d+½? hours?\.$/.test(found.line) && found.why.length === 4);
+      }),
+      { numRuns: 500 },
+    );
+  });
+
+  it("says stay awake only without a sleep window, on a long flight across 5 or more zones that is mostly in the destination's daytime", () => {
+    fc.assert(
+      fc.property(flights, (f) => {
+        const input = build(f);
+        const awake = stayAwake(input, NY);
+        if (!awake) return true;
+        const offset = Math.abs(DateTime.fromISO(input.end.at, { zone: input.end.zone }).offset - DateTime.fromISO(input.start.at, { zone: input.start.zone }).offset) / 60;
+        const flightMinutes = (Date.parse(input.end.at) - Date.parse(input.start.at)) / 60000;
+        return (
+          sleepWindow(input, NY) === null &&
+          offset >= 5 &&
+          awake.daytimeMinutes * 2 >= flightMinutes &&
+          awake.daytimeMinutes <= flightMinutes &&
+          /^Jump-start your jet lag: stay awake on this flight, then .+\.$/.test(awake.line) &&
+          awake.why.length === 4 &&
+          awake.key.startsWith("awake|")
+        );
       }),
       { numRuns: 500 },
     );

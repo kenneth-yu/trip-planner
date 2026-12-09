@@ -95,7 +95,7 @@ describe("the days in the owner's January 2027 cases", () => {
       const item = present(view([flight(out), flight(back), stay(hotel())]).items.find((i) => i.id === t.itemId));
       return `${t.row} ${toLocal(t.row === "check_in" ? item.start : t.row === "check_out" ? item.end : item.start).toFormat("ccc LLL d")}`;
     });
-    expect(days).toEqual(["flight Wed Jan 27", "flight Fri Jan 15"]);
+    expect(days).toEqual(["flight Wed Jan 27", "flight Fri Jan 15", "flight Wed Jan 27"]);
   });
 });
 
@@ -226,7 +226,7 @@ describe("the sleep tip under a long flight", () => {
   it("sits under the flight with the spec's line and a Why? in four paragraphs", () => {
     const found = sleepTips(view([flight(tokyoOut)]));
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ kind: "sleep", itemId: id(7), row: "flight", line: "Sleep tip: from 8:00pm Tokyo time (6:00am New York), about 7½ hours." });
+    expect(found[0]).toMatchObject({ kind: "sleep", itemId: id(7), row: "flight", line: "Jump-start your jet lag: sleep from 8:00pm Tokyo time (6:00am New York), about 7½ hours." });
     const paragraphs = found[0]?.why.split("\n") ?? [];
     expect(paragraphs).toHaveLength(4);
     expect(paragraphs[2]).toBe("On landing at 5:00am, get daylight and stay up until about 9:00pm.");
@@ -241,7 +241,18 @@ describe("the sleep tip under a long flight", () => {
 
   it("is on the owner's January flight to Hong Kong as the spec's line", () => {
     const hk: FlightSpec = { ...out, leaves: "2027-01-15T09:00", lands: "2027-01-16T14:00" };
-    expect(sleepTips(view([flight(hk)]))[0]?.line).toBe("Sleep tip: from 12:00am Hong Kong time (11:00am New York), about 6 hours.");
+    expect(sleepTips(view([flight(hk)]))[0]?.line).toBe("Jump-start your jet lag: sleep from 12:00am Hong Kong time (11:00am New York), about 6 hours.");
+  });
+
+  it("says stay awake under a westbound flight through New York's daytime, as a sleep tip with its own key", () => {
+    const homeward: FlightSpec = { id: id(9), number: "XX801", from: "HND", to: "JFK", leaves: "2027-03-10T22:55", fromZone: "Asia/Tokyo", lands: "2027-03-10T21:55", toZone: "America/New_York" };
+    const found = sleepTips(view([flight(tokyoOut), flight(homeward)]));
+    expect(found.map((t) => [t.itemId, t.kind, t.line])).toEqual([
+      [id(7), "sleep", "Jump-start your jet lag: sleep from 8:00pm Tokyo time (6:00am New York), about 7½ hours."],
+      [id(9), "sleep", "Jump-start your jet lag: stay awake on this flight, then sleep when you land at 9:55pm."],
+    ]);
+    expect(found[1]?.why.split("\n")).toHaveLength(4);
+    expect(new Set(found.map((t) => t.key.split("|")[0]))).toEqual(new Set(["sleep", "awake"]));
   });
 
   it("is quiet for a short flight, and never for viewers' projection of someone else's hidden flight", () => {

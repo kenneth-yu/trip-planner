@@ -4,7 +4,7 @@ import { DECEMBER_TRIP } from "./trips";
 
 test("the long flight to Tokyo has a sleep tip with Why?, and the same line is on the flight page", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-01`);
-  const line = "Sleep tip: from 8:00pm Tokyo time (6:00am New York), about 8 hours.";
+  const line = "Jump-start your jet lag: sleep from 8:00pm Tokyo time (6:00am New York), about 8 hours.";
   await expect(kenny.getByText(line).filter({ visible: true }).first()).toBeVisible();
 
   const why = kenny.getByRole("button", { name: `Why? ${line}` }).filter({ visible: true }).first();
@@ -23,7 +23,7 @@ test("the long flight to Tokyo has a sleep tip with Why?, and the same line is o
 
 test("Hide tips like this on the sleep tip turns sleep tips off, says so, and Account turns them back on", async ({ pageSignedInAs }) => {
   const kenny = await pageSignedInAs("kenny", `/trips/${DECEMBER_TRIP}?day=2026-12-01`);
-  const line = "Sleep tip: from 8:00pm Tokyo time (6:00am New York), about 8 hours.";
+  const line = "Jump-start your jet lag: sleep from 8:00pm Tokyo time (6:00am New York), about 8 hours.";
   await kenny.getByRole("button", { name: `Why? ${line}` }).filter({ visible: true }).first().click();
   await kenny.getByRole("button", { name: "Hide tips like this" }).filter({ visible: true }).first().click();
   const message = kenny.getByRole("status").filter({ hasText: "Sleep tips are off. Turn them back on in Account." });
