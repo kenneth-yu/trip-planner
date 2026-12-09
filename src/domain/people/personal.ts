@@ -1,7 +1,7 @@
 import type { TripView, VisibleItem } from "../visibility/project";
 import type { ItemType } from "../types";
 import { formatClock, instantMs, localDateKey, toLocal } from "../time/format";
-import { flightCities } from "../time/flight-card";
+import { flightCities, flightTimes, type FlightTimes } from "../time/flight-card";
 import { cityAfter, cityBefore, itemCity, whereAt } from "../time/days";
 import { sameCity } from "../time/places";
 import { firstName } from "./first-name";
@@ -183,6 +183,7 @@ export interface OtherLine {
   names: string;
   rest: string;
   travel: string | null;
+  glance?: FlightTimes;
 }
 
 const verb = (many: boolean, one: string, more: string) => (many ? more : one);
@@ -201,7 +202,10 @@ function flightLine(item: VisibleItem, mine: TripView, names: { text: string; ma
   const leavesYourCity = here.kind === "ground" && sameCity(here.city, from);
   const at = leavesYourCity ? item.start : item.end;
   const time = formatClock(toLocal(at));
-  const base = { key: `other:${item.id}`, itemId: item.id, dayKey: localDateKey(at), at: at.at, time, names: names.text };
+  const dayKey = localDateKey(at);
+  const times = flightTimes(item, names.many);
+  const glance = dayKey === localDateKey(item.end) ? { glance: { text: travelAt(item, times.text), words: travelAt(item, times.words) } } : {};
+  const base = { key: `other:${item.id}`, itemId: item.id, dayKey, at: at.at, time, names: names.text, ...glance };
   return leavesYourCity
     ? { ...base, rest: `${verb(names.many, "flies", "fly")} to ${toCity}${suffix}`, travel: travelAt(item, `${verb(names.many, "leaves", "leave")} ${time}`) }
     : { ...base, rest: `${verb(names.many, "lands", "land")} from ${fromCity}${suffix}`, travel: travelAt(item, `${verb(names.many, "lands", "land")} ${time}`) };

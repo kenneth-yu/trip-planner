@@ -64,6 +64,20 @@ export function arrivalTag(item: Pick<Item, "start" | "end">): string | null {
   return arr.toFormat("HH:mm") < dep.toFormat("HH:mm") ? "Same day" : null;
 }
 
+export interface FlightTimes {
+  text: string;
+  words: string;
+}
+
+export function flightTimes(item: Pick<Item, "start" | "end">, many = false): FlightTimes {
+  const leaves = toLocal(item.start);
+  const lands = formatClock(toLocal(item.end));
+  const sameDay = localDateKey(item.start) === localDateKey(item.end);
+  const left = sameDay ? formatClock(leaves) : `${formatWeekday(leaves)} ${formatClock(leaves)}`;
+  const leftWords = sameDay ? formatClock(leaves) : `${leaves.toFormat("cccc", { locale: "en-US" })} ${formatClock(leaves)}`;
+  return { text: `${left} to ${lands}`, words: `${many ? "depart" : "departs"} ${leftWords}, ${many ? "land" : "lands"} ${lands}` };
+}
+
 export function flightLabel(item: FlightLike): string {
   if (item.type !== "flight" || !item.flight) throw new Error(`Item ${item.id} is not a flight`);
   const to = placeFor(item.flight.toAirport);

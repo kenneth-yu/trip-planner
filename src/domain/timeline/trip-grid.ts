@@ -2,7 +2,7 @@ import { DateTime } from "../time/luxon";
 import type { TripView, VisibleItem } from "../visibility/project";
 import type { ZonedTime } from "../types";
 import { buildDays, cityAfter, cityBefore, isMove, itemCity, moveEnds, whereAt } from "../time/days";
-import { flightCities } from "../time/flight-card";
+import { flightCities, flightTimes, type FlightTimes } from "../time/flight-card";
 import { differentCities, sameCity } from "../time/places";
 import { changeId, cityStays, leavesLastStay, openChanges, reachesFirstStay, type OpenChange } from "../checks/move-between";
 import type { SleepPlan } from "./sleep-plan";
@@ -70,6 +70,7 @@ export interface TravelEntry {
   href?: string;
   time: string | null;
   headline: string;
+  spoken?: string;
   clocks: string | null;
   clockWords: string | null;
   draft?: boolean;
@@ -299,7 +300,8 @@ function travelOn(key: string, items: VisibleItem[], gaps: TransferGap[], look: 
       if (look.dateKey(i.end) === key) {
         const clock = clockParts(i);
         const lands = formatClock(toLocal(i.end));
-        out.push({ key: `arr:${i.id}`, itemId: i.id, kind: "lands", title: `Land in ${to}`, time: [lands, ...(clock ? [`clocks ${clock.short}`] : []), ...notSure].join(", "), headline: [`${number} lands ${lands}`, ...notSure].join(", "), clocks: clock?.short ?? null, clockWords: clock?.words ?? null, ...marks });
+        const times = flightTimes(i);
+        out.push({ key: `arr:${i.id}`, itemId: i.id, kind: "lands", title: `Land in ${to}`, time: [lands, ...(clock ? [`clocks ${clock.short}`] : []), ...notSure].join(", "), headline: [`${number} ${times.text}`, ...notSure].join(", "), spoken: [`${number} ${times.words}`, ...notSure].join(", "), clocks: clock?.short ?? null, clockWords: clock?.words ?? null, ...marks });
       }
     }
     if (i.type === "transfer" && look.dateKey(i.start) === key) {
@@ -354,12 +356,13 @@ export interface OthersTravel {
   dayKey: string;
   names: string;
   travel: string | null;
+  glance?: FlightTimes;
 }
 
 function othersOn(key: string, view: TripView, others: OthersTravel[]): TravelEntry[] {
   return others.flatMap((o) =>
     o.dayKey === key && o.travel
-      ? [{ key: o.key, itemId: o.itemId, kind: "other" as const, title: o.travel, names: o.names, href: `/trips/${view.trip.id}/items/${o.itemId}`, time: null, headline: `${o.names} ${o.travel}`, clocks: null, clockWords: null }]
+      ? [{ key: o.key, itemId: o.itemId, kind: "other" as const, title: o.travel, names: o.names, href: `/trips/${view.trip.id}/items/${o.itemId}`, time: null, headline: `${o.names} ${o.glance?.text ?? o.travel}`, ...(o.glance ? { spoken: `${o.names} ${o.glance.words}` } : {}), clocks: null, clockWords: null }]
       : [],
   );
 }
@@ -597,6 +600,7 @@ const plansText = (n: number) => (n === 0 ? "Free day" : n === 1 ? "1 plan" : `$
 
 interface Candidate {
   line: OverviewLine;
+  spoken?: string;
   words: string | null;
   anchor: string | null;
 }
@@ -607,14 +611,11 @@ function candidatesFor(grid: TripGrid, i: number, checks: PhoneCheck[], gapAncho
   const landed = new Set(flights.filter((t) => t.kind === "lands").map((t) => t.itemId));
   const flightLines: Candidate[] = flights
     .filter((t) => !(t.kind === "departs" && landed.has(t.itemId)))
-    .map((t) => {
-      const lands = flights.find((l) => l.kind === "lands" && l.itemId === t.itemId);
-      return { line: { kind: "travel" as const, text: t.headline, clocks: lands?.clocks ?? t.clocks }, words: lands?.clockWords ?? t.clockWords, anchor: null };
-    });
+    .map((t) => ({ line: { kind: "travel" as const, text: t.headline, clocks: t.clocks }, spoken: t.spoken, words: t.clockWords, anchor: null }));
   const transfers: Candidate[] = travel.filter((t) => t.kind === "transfer").map((t) => ({ line: { kind: "transfer" as const, text: t.headline, clocks: null }, words: null, anchor: null }));
   const gaps: Candidate[] = travel.filter((t) => t.kind === "missing").map((t) => ({ line: { kind: "check" as const, text: t.headline, clocks: null }, words: null, anchor: gapAnchors[t.key] ?? null }));
   const found: Candidate[] = checks.filter((c) => c.dayKey === grid.days[i].key).map((c) => ({ line: { kind: "check" as const, text: firstClause(c.sentence), clocks: null }, words: null, anchor: c.anchor }));
-  const others: Candidate[] = travel.filter((t) => t.kind === "other").map((t) => ({ line: { kind: "travel" as const, text: t.headline, clocks: null }, words: null, anchor: null }));
+  const others: Candidate[] = travel.filter((t) => t.kind === "other").map((t) => ({ line: { kind: "travel" as const, text: t.headline, clocks: null }, spoken: t.spoken, words: null, anchor: null }));
   return [...flightLines, ...transfers, ...gaps, ...found, ...others];
 }
 
@@ -632,7 +633,7 @@ export function phoneOverview(grid: TripGrid, checks: PhoneCheck[], todayKey: st
     const date = DateTime.fromISO(d.key).toFormat("ccc LLL d", { locale: "en-US" });
     const until = span ? `${span.where} until ${span.checkOut}${span.unsure ? ", not sure yet" : ""}` : null;
     const sleeping = night === "city" && span ? `sleeping in ${until}` : night === "plane" ? "night on the plane" : night === "unbooked" ? "nowhere booked to sleep" : null;
-    const spoken = [first ? first.line.text : line.text, first?.words ? `clocks ${first.words}` : null].filter(Boolean).join(", ");
+    const spoken = [first ? (first.spoken ?? first.line.text) : line.text, first?.words ? `clocks ${first.words}` : null].filter(Boolean).join(", ");
     return {
       key: d.key,
       date,

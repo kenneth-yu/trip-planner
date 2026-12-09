@@ -329,14 +329,14 @@ describe("the phone overview", () => {
     expect(row("2026-12-06").cityIndex).toBe(2);
   });
 
-  it("puts the flight and its clock change on the travel days", () => {
+  it("puts the flight and its clock change on the travel days, with when it left on the day it lands", () => {
     expect(row("2026-12-01").line).toEqual({ kind: "travel", text: "NH147 departs 12:55am", clocks: null });
-    expect(row("2026-12-02").line).toEqual({ kind: "travel", text: "NH147 lands 5:25am", clocks: "+14h" });
-    expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH147 lands 5:25am, clocks forward 14 hours");
+    expect(row("2026-12-02").line).toEqual({ kind: "travel", text: "NH147 Tue 12:55am to 5:25am", clocks: "+14h" });
+    expect(row("2026-12-02").label).toBe("Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH147 departs Tuesday 12:55am, lands 5:25am, clocks forward 14 hours");
   });
 
-  it("shows a flight that leaves and lands on one day once, with its clocks, and counts nothing else", () => {
-    expect(row("2026-12-05").line).toEqual({ kind: "travel", text: "CX562 lands 1:25pm", clocks: "\u22121h" });
+  it("shows a flight that leaves and lands on one day once, with both times and its clocks, and counts nothing else", () => {
+    expect(row("2026-12-05").line).toEqual({ kind: "travel", text: "CX562 8:50am to 1:25pm", clocks: "\u22121h" });
     expect(row("2026-12-05").more).toBe(0);
   });
 

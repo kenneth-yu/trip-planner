@@ -280,7 +280,8 @@
      "kind": "lands",
      "title": "Land in Tokyo",
      "time": "5:25am, clocks +14h",
-     "headline": "NH147 lands 5:25am",
+     "headline": "NH147 Tue 12:55am to 5:25am",
+     "spoken": "NH147 departs Tuesday 12:55am, lands 5:25am",
      "clocks": "+14h",
      "clockWords": "forward 14 hours",
      "draft": false
@@ -306,7 +307,8 @@
      "kind": "lands",
      "title": "Land in Hong Kong",
      "time": "1:25pm, clocks −1h",
-     "headline": "CX562 lands 1:25pm",
+     "headline": "CX562 8:50am to 1:25pm",
+     "spoken": "CX562 departs 8:50am, lands 1:25pm",
      "clocks": "−1h",
      "clockWords": "back 1 hour",
      "draft": false
@@ -365,7 +367,8 @@
      "kind": "lands",
      "title": "Land in Tokyo",
      "time": "3:30pm, clocks +1h",
-     "headline": "CX573 lands 3:30pm",
+     "headline": "CX573 10:30am to 3:30pm",
+     "spoken": "CX573 departs 10:30am, lands 3:30pm",
      "clocks": "+1h",
      "clockWords": "forward 1 hour",
      "draft": false
@@ -390,7 +393,8 @@
      "kind": "lands",
      "title": "Land in New York",
      "time": "9:55pm, clocks −14h",
-     "headline": "NH148 lands 9:55pm",
+     "headline": "NH148 10:55pm to 9:55pm",
+     "spoken": "NH148 departs 10:55pm, lands 9:55pm",
      "clocks": "−14h",
      "clockWords": "back 14 hours",
      "draft": false
@@ -689,12 +693,12 @@
     "sleeping": "Tokyo until Sat Dec 5",
     "line": {
      "kind": "travel",
-     "text": "NH147 lands 5:25am",
+     "text": "NH147 Tue 12:55am to 5:25am",
      "clocks": "+14h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH147 lands 5:25am, clocks forward 14 hours"
+    "label": "Wed Dec 2, sleeping in Tokyo until Sat Dec 5, NH147 departs Tuesday 12:55am, lands 5:25am, clocks forward 14 hours"
    },
    {
     "key": "2026-12-03",
@@ -779,12 +783,12 @@
     "sleeping": "Hong Kong until Sun Dec 6",
     "line": {
      "kind": "travel",
-     "text": "CX562 lands 1:25pm",
+     "text": "CX562 8:50am to 1:25pm",
      "clocks": "−1h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Sat Dec 5, sleeping in Hong Kong until Sun Dec 6, CX562 lands 1:25pm, clocks back 1 hour"
+    "label": "Sat Dec 5, sleeping in Hong Kong until Sun Dec 6, CX562 departs 8:50am, lands 1:25pm, clocks back 1 hour"
    },
    {
     "key": "2026-12-06",
@@ -1019,12 +1023,12 @@
     "sleeping": "Tokyo until Tue Dec 15",
     "line": {
      "kind": "travel",
-     "text": "CX573 lands 3:30pm",
+     "text": "CX573 10:30am to 3:30pm",
      "clocks": "+1h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Sun Dec 13, sleeping in Tokyo until Tue Dec 15, CX573 lands 3:30pm, clocks forward 1 hour"
+    "label": "Sun Dec 13, sleeping in Tokyo until Tue Dec 15, CX573 departs 10:30am, lands 3:30pm, clocks forward 1 hour"
    },
    {
     "key": "2026-12-14",
@@ -1075,12 +1079,12 @@
     "sleeping": null,
     "line": {
      "kind": "travel",
-     "text": "NH148 lands 9:55pm",
+     "text": "NH148 10:55pm to 9:55pm",
      "clocks": "−14h"
     },
     "more": 0,
     "checkAnchor": null,
-    "label": "Tue Dec 15, NH148 lands 9:55pm, clocks back 14 hours"
+    "label": "Tue Dec 15, NH148 departs 10:55pm, lands 9:55pm, clocks back 14 hours"
    }
   ],
   "phase": "before",
