@@ -1,9 +1,11 @@
 import { ESLint } from "eslint";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const root = path.join(import.meta.dirname, "..", "..");
 const eslint = new ESLint({ cwd: root, overrideConfigFile: path.join(root, "eslint.config.mjs") });
+
+beforeAll(() => eslint.lintText("export {};\n", { filePath: path.join(root, "src/server/example.test.ts") }), 60_000);
 
 async function clockProblems(code: string, filePath: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath: path.join(root, filePath), warnIgnored: false });

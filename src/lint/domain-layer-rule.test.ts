@@ -1,10 +1,15 @@
-import { ESLint } from "eslint";
+import { ESLint, Linter, type Rule } from "eslint";
+import { builtinRules } from "eslint/use-at-your-own-risk";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { importTypesRule, MISSING_LISTENER } from "../../tools/lint/import-types.mjs";
+import { present } from "../testing/present";
 
 const root = path.join(import.meta.dirname, "..", "..");
 const eslint = new ESLint({ cwd: root, overrideConfigFile: path.join(root, "eslint.config.mjs") });
+
+beforeAll(() => eslint.lintText("export {};\n", { filePath: path.join(root, "src/domain/example.ts") }), 60_000);
 
 const options = z.object({
   paths: z.array(z.object({ name: z.string(), message: z.string() })),
@@ -135,5 +140,23 @@ describe("inline import types in the domain layer", () => {
     ["zod", 'export type Z = import("zod").ZodType;'],
   ])("leave %s alone", async (_name, code) => {
     expect(await layerMessages(code, "src/domain/checks/example.ts")).toEqual([]);
+  });
+});
+
+describe("the inline import type rule's reuse of no-restricted-imports", () => {
+  const core = present(builtinRules.get("no-restricted-imports"));
+
+  function lintWith(rule: Rule.RuleModule, ruleOptions: unknown[]) {
+    const config: Linter.Config = { plugins: { layers: { rules: { "import-types": rule } } }, rules: { "layers/import-types": ["error", ...ruleOptions] } };
+    return new Linter({ configType: "flat" }).verify("export const a = 1;\n", config);
+  }
+
+  it("fails lint loudly when the core rule loses its TSImportEqualsDeclaration listener", () => {
+    const withoutListener: Rule.RuleModule = { meta: core.meta, create: () => ({ ImportDeclaration: () => undefined }) };
+    expect(() => lintWith(importTypesRule(withoutListener), [{ patterns: [{ group: ["@/server/*"], message: "Not here." }] }])).toThrow(MISSING_LISTENER);
+  });
+
+  it("does nothing, without failing, when nothing is restricted", () => {
+    expect(lintWith(importTypesRule(core), [])).toEqual([]);
   });
 });
