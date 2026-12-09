@@ -90,7 +90,7 @@ test.describe("accessibility gate", () => {
 
   for (const scheme of SCHEMES) {
     for (const entry of PAGES) {
-      test(`${entry.label} (${scheme}) has no serious axe violation, ${FORM_BORDER_MIN_CONTRAST} to 1 field borders${entry.width === undefined ? ` and ${MIN_TARGET_PX}px tap targets` : ""}`, async ({ browser }) => {
+      test(`${entry.label} (${scheme}) has no serious axe violation, ${FORM_BORDER_MIN_CONTRAST} to 1 field borders and ${MIN_TARGET_PX}px tap targets`, async ({ browser }) => {
         const context = await browser.newContext({ colorScheme: scheme, viewport: { width: entry.width ?? 390, height: 844 } });
         try {
           const page = await context.newPage();
@@ -109,7 +109,7 @@ test.describe("accessibility gate", () => {
             .map((x) => `${x.f.description} border is ${x.ratio.toFixed(2)} to 1`);
           expect.soft(weak, `Use a border colour with at least ${FORM_BORDER_MIN_CONTRAST} to 1 against the field's surroundings, as one CSS variable shared by every field. ${entry.path}`).toEqual([]);
 
-          if (scheme === "light" && entry.width === undefined) {
+          if (scheme === "light") {
             const small = (await readTargets(page)).filter((t) => t.width < MIN_TARGET_PX - 0.5 || t.height < MIN_TARGET_PX - 0.5);
             const sizes = small.map((t) => `${t.description} is ${Math.round(t.width)} by ${Math.round(t.height)}`);
             expect.soft(sizes, `Give each control a min-height and min-width of ${MIN_TARGET_PX}px (padding counts), or make it inline text in a sentence. ${entry.path}`).toEqual([]);

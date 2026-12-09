@@ -332,7 +332,9 @@
 .panelLink {
   color: var(--text);
   text-decoration: underline;
-  display: block;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .summaryRow {
