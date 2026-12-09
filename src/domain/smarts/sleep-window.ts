@@ -93,12 +93,64 @@ function landingSentences(arrivalMs: number, zone: string): { hint: string; why:
   return { hint: bedtime, why: bedtime };
 }
 
+function longAndFar(flight: SleepFlight): boolean {
+  return Date.parse(flight.end.at) - Date.parse(flight.start.at) >= MIN_FLIGHT_MS && zonesCrossed(flight) >= MIN_ZONES_CROSSED;
+}
+
+function daytimeMs(departMs: number, arriveMs: number, zone: string): number {
+  let total = 0;
+  for (let day = at(departMs, zone).startOf("day"); day.toMillis() < arriveMs; day = day.plus({ days: 1 })) {
+    const from = Math.max(departMs, day.set({ hour: DESTINATION_WAKE_HOUR }).toMillis());
+    const until = Math.min(arriveMs, day.set({ hour: DESTINATION_BEDTIME_HOUR }).toMillis());
+    total += Math.max(0, until - from);
+  }
+  return total;
+}
+
+function afterLanding(arrivalMs: number, zone: string): string {
+  const local = at(arrivalMs, zone);
+  if (local.hour >= LANDING_DAY_FROM_HOUR && local.hour < LANDING_DAY_UNTIL_HOUR) return `then stay up after landing until about ${STAY_UP_UNTIL}.`;
+  if (local.hour >= LANDING_DAY_UNTIL_HOUR && local.hour < DESTINATION_BEDTIME_HOUR) return `then stay up until local bedtime after you land at ${formatClockExact(local)}.`;
+  return `then sleep when you land at ${formatClockExact(local)}.`;
+}
+
+export const JUMP_START = "Jump-start your jet lag:";
+
+export interface StayAwake {
+  key: string;
+  itemId: string;
+  daytimeMinutes: number;
+  line: string;
+  why: string[];
+}
+
+export function stayAwake(flight: SleepFlight, homeZone: string): StayAwake | null {
+  if (!longAndFar(flight) || sleepWindow(flight, homeZone) !== null) return null;
+  const departMs = Date.parse(flight.start.at);
+  const arriveMs = Date.parse(flight.end.at);
+  const zone = flight.end.zone;
+  const daytime = daytimeMs(departMs, arriveMs, zone);
+  if (!(daytime * 2 > arriveMs - departMs)) return null;
+
+  return {
+    key: ["awake", `${flight.id}@${flight.updatedAt}`, homeZone].join("|"),
+    itemId: flight.id,
+    daytimeMinutes: Math.round(daytime / MINUTE),
+    line: `${JUMP_START} stay awake on this flight, ${afterLanding(arriveMs, zone)}`,
+    why: [
+      `This flight runs from ${both(departMs, zone, homeZone)} to ${both(arriveMs, zone, homeZone)}, mostly in ${placeLabel(zone)}'s daytime. Stay awake, with a short nap at most.`,
+      MEAL_NOTE,
+      landingSentences(arriveMs, zone).why,
+      NOT_MEDICAL,
+    ],
+  };
+}
+
 export function sleepWindow(flight: SleepFlight, homeZone: string): SleepWindow | null {
   const departMs = Date.parse(flight.start.at);
   const arriveMs = Date.parse(flight.end.at);
   const zone = flight.end.zone;
-  if (!(arriveMs - departMs >= MIN_FLIGHT_MS)) return null;
-  if (!(zonesCrossed(flight) >= MIN_ZONES_CROSSED)) return null;
+  if (!longAndFar(flight)) return null;
 
   const evening = latestAtHourBefore(arriveMs, zone, DESTINATION_BEDTIME_HOUR);
   const from = Math.max(departMs + AFTER_FIRST_MEAL_MS, evening);
@@ -121,7 +173,7 @@ export function sleepWindow(flight: SleepFlight, homeZone: string): SleepWindow 
     until: { at: new Date(until).toISOString(), zone },
     minutes: Math.round(length / MINUTE),
     endsBeforeMeal,
-    line: `Sleep tip: from ${both(from, zone, homeZone)}, about ${roundedHalfHours(length)}.`,
+    line: `${JUMP_START} sleep from ${both(from, zone, homeZone)}, about ${roundedHalfHours(length)}.`,
     landingHint: landing.hint,
     why: [
       `To shift toward ${place} time, stay awake until about ${both(from, zone, homeZone)}, ${sleepUntil}`,
