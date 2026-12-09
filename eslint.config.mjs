@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import copyPlugin from "./tools/lint/copy.mjs";
+import importTypesPlugin from "./tools/lint/import-types.mjs";
 import logsPlugin from "./tools/lint/log-calls.mjs";
 
 const noComments = {
@@ -71,18 +72,45 @@ const domainOutsideLayerMessage = "src/domain is pure and sits at the center. Mo
 
 const domainNoIo = { group: ["next", "next/*", "drizzle-orm", "drizzle-orm/*", "pg", "@electric-sql/*", "node:*", "react", "react-dom"], message: "src/domain does no I/O and knows no framework. Do the I/O in a service and pass the result in. See docs/ARCHITECTURE.md, Layers." };
 
-const domainPatterns = [{ group: outsideLayer(["server", "app"]), message: domainOutsideLayerMessage }, domainNoIo];
+const domainOutsideLayers = ["server", "app"];
 
-const timeNeverImportsImportMessage =
-  "src/domain/time must not import the import layer (src/domain/import, src/server/import, src/server/import-trip). Import depends on time, never the other way round. Move the shared helper into src/domain/time or a neutral module, and test import behaviour under src/domain/import. See docs/ARCHITECTURE.md, Layers.";
+const domainPaths = [luxonPath, icalOnlyInIcs, postalMimeOnlyInEml];
 
-const timeNeverImportsImport = { group: ["**/import", "**/import/**", "**/server/import-trip", "**/server/import-trip.ts"], message: timeNeverImportsImportMessage };
+const importLayerFolders = ["domain/import", "server/import"];
 
-const timeOutsideLayerExceptImport = { regex: "(^|/)(app/|server/(?!import(/|$)|import-trip(\\.ts)?$))", message: domainOutsideLayerMessage };
+const importLayerFiles = ["server/import-trip"];
 
-const timeImportPatterns = [timeNeverImportsImport, timeOutsideLayerExceptImport, domainNoIo, icalSubpaths];
+const importLayerModules = [...importLayerFolders, ...importLayerFiles];
 
-const timeInlineImportType = { selector: "TSImportType[argument.literal.value=/(^|\\x2F)import(\\x2F|$)|server\\x2Fimport-trip/]", message: timeNeverImportsImportMessage };
+const timeNeverImportsImportMessage = `src/domain/time must not import the import layer (${importLayerModules.map((m) => `src/${m}`).join(", ")}). Import depends on time, never the other way round. Move the shared helper into src/domain/time or a neutral module, and test import behaviour under src/domain/import. See docs/ARCHITECTURE.md, Layers.`;
+
+const folderName = (folder) => folder.split("/").at(-1);
+
+const timeNeverImportsImport = {
+  group: [...new Set([...importLayerFolders.flatMap((f) => [`**/${folderName(f)}`, `**/${folderName(f)}/**`]), ...importLayerFiles.flatMap((f) => [`**/${f}`, `**/${f}.ts`])])],
+  message: timeNeverImportsImportMessage,
+};
+
+const outsideLayerModules = (modules) => modules.filter((m) => domainOutsideLayers.includes(m.split("/")[0]));
+
+const reportedByTimeRuleOnly = [
+  ...outsideLayerModules(importLayerFolders).map((f) => `!**/${f}`),
+  ...outsideLayerModules(importLayerFiles).flatMap((f) => [`!**/${f}`, `!**/${f}.ts`]),
+];
+
+const domainImports = ({ allow = [], before = [], outsideLayerExcept = [] } = {}) => ({
+  paths: domainPaths.filter((p) => !allow.includes(p.name)),
+  patterns: [
+    ...before,
+    { group: [...outsideLayer(domainOutsideLayers), ...outsideLayerExcept], message: domainOutsideLayerMessage },
+    domainNoIo,
+    ...(allow.includes(icalOnlyInIcs.name) ? [] : [icalSubpaths]),
+  ],
+});
+
+const timeImports = ({ allow = [] } = {}) => domainImports({ allow, before: [timeNeverImportsImport], outsideLayerExcept: reportedByTimeRuleOnly });
+
+const domainLayerRules = (options) => ({ "no-restricted-imports": ["error", options], "layers/import-types": ["error", options] });
 
 const testClockSyntax = [
   {
@@ -117,7 +145,7 @@ export default defineConfig([
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "drizzle/**", "node_modules/**", ".claude/worktrees/**", ".pipeline/**"]),
   {
     files: ["**/*.{ts,tsx,mts,mjs,js}"],
-    plugins: { principles },
+    plugins: { principles, layers: importTypesPlugin },
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "off" },
     rules: {
       "principles/no-comments": "error",
@@ -187,26 +215,19 @@ export default defineConfig([
   },
   {
     files: ["src/domain/**"],
-    rules: { "no-restricted-imports": ["error", { paths: [luxonPath, icalOnlyInIcs, postalMimeOnlyInEml], patterns: [...domainPatterns, icalSubpaths] }] },
+    rules: domainLayerRules(domainImports()),
   },
   {
     files: ["src/domain/import/ics.ts"],
-    rules: { "no-restricted-imports": ["error", { paths: [luxonPath, postalMimeOnlyInEml], patterns: domainPatterns }] },
+    rules: domainLayerRules(domainImports({ allow: [icalOnlyInIcs.name] })),
   },
   {
     files: ["src/domain/time/**"],
-    rules: {
-      "no-restricted-imports": ["error", { paths: [luxonPath, icalOnlyInIcs, postalMimeOnlyInEml], patterns: timeImportPatterns }],
-      "no-restricted-syntax": ["error", ...restrictedSyntax, timeInlineImportType],
-    },
-  },
-  {
-    files: ["src/domain/time/**/*.test.ts"],
-    rules: { "no-restricted-syntax": ["error", ...restrictedSyntax, ...testClockSyntax, timeInlineImportType] },
+    rules: domainLayerRules(timeImports()),
   },
   {
     files: ["src/domain/time/luxon.ts"],
-    rules: { "no-restricted-imports": ["error", { paths: [icalOnlyInIcs, postalMimeOnlyInEml], patterns: [timeNeverImportsImport, icalSubpaths] }] },
+    rules: domainLayerRules(timeImports({ allow: [luxonPath.name] })),
   },
   {
     files: ["src/server/**"],
