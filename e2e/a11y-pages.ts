@@ -74,6 +74,7 @@ export const PAGES: PageUnderTest[] = [
   { label: "December stay details", path: `/trips/${DECEMBER}/items/${DECEMBER_STAY}`, route: "/trips/[tripId]/items/[itemId]", signedIn: true },
   { label: "December flight edit", path: `/trips/${DECEMBER}/items/${DECEMBER_FLIGHT}/edit`, route: "/trips/[tripId]/items/[itemId]/edit", signedIn: true },
   ...DEMO_TRIPS.flatMap((trip) => TRIP_PAGES.map((p) => ({ label: `${trip.name}${p.suffix === "" ? "" : ` ${p.suffix}`}`, path: `/trips/${trip.id}${p.suffix}`, route: p.route, signedIn: true, as: trip.owner }))),
+  ...DEMO_TRIPS.filter((trip) => trip.id !== SHARED).map((trip) => ({ label: `${trip.name} at ${DESKTOP_WIDTH} wide`, path: `/trips/${trip.id}`, route: "/trips/[tripId]", signedIn: true, as: trip.owner, width: DESKTOP_WIDTH })),
   ...sharedTripAs("juno", "the owner", [{ suffix: "", route: "/trips/[tripId]", width: DESKTOP_WIDTH, shows: [TRAIN_ON_GRID, FLIGHT_ON_GRID] }]),
   ...sharedTripAs("wren", "a viewer", [
     { suffix: "", route: "/trips/[tripId]", shows: [TRAIN_OVERVIEW] },
@@ -85,6 +86,7 @@ export const PAGES: PageUnderTest[] = [
   ]),
   ...sharedTripAs("pip", "a viewer with no traveller", [
     { suffix: "", route: "/trips/[tripId]", shows: [TRAIN_OVERVIEW] },
+    { suffix: "", route: "/trips/[tripId]", width: DESKTOP_WIDTH, shows: [TRAIN_ON_GRID, FLIGHT_ON_GRID] },
     { suffix: "/deadlines", route: "/trips/[tripId]/deadlines", shows: [DEADLINE_ROW] },
   ]),
 ];

@@ -163,7 +163,7 @@ Each screen answers one question. What follows is what answers it, in order, wha
 ## Mechanical checks (asked of the architect)
 
 - **Type floor:** no `font-size` under 13px (0.8125rem) in any CSS module. Stylelint rule, or a test over the CSS modules.
-- **Targets (enforced):** `e2e/a11y.spec.ts` checks that every visible link, button, summary and input is at least 44 by 44 CSS px on every page of the demo trips, apart from inline links inside running text.
+- **Targets (enforced):** `e2e/a11y.spec.ts` checks that every visible link, button, summary and input is at least 44 by 44 CSS px on every page of the demo trips, apart from inline links inside running text. It runs at 1440 px too (WP-138): the trip page of every demo trip as its owner, and of the shared trip as each viewer, so desktop-only controls such as the attention column's Ideas link and the grid's "+N more" are covered.
 - **One filled button:** in the e2e phone project, at most one visible filled button per page state.
 - **Copy (enforced):** the `copy/copy` lint rule over `src/app/**/*.tsx` rejects emoji, "please", "simply", "successfully", "N/A", "!", "12:00am" and "12:00pm", and title case in headings and buttons.
 - **Contrast:** form field borders need 3:1 against their ground, in both modes (enforced in `e2e/a11y.spec.ts`). A unit test over every text and background token pair at 4.5:1 is still to do.
